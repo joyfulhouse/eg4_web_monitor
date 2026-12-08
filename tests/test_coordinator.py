@@ -63,6 +63,7 @@ from custom_components.eg4_web_monitor.coordinator_mappings import (
     _features_from_family,
     alias_common_voltage_sensors,
     compute_bank_charge_rate,
+    compute_parallel_group_soc,
 )
 from custom_components.eg4_web_monitor.coordinator_mixins import (
     AC_COUPLE_SOC_FETCH_INTERVAL,
@@ -1115,6 +1116,23 @@ class TestParallelGroupAggregation:
         mock_config_entry.add_to_hass(hass)
         coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
         processed = self._two_inverter_processed()
+
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        # Both members report capacity, so SOC is capacity-weighted like the
+        # cloud path (#725): (240 + 140) / (300 + 200) * 100
+        assert sensors["parallel_battery_soc"] == 76.0
+
+    async def test_soc_simple_average_when_a_capacity_is_missing(
+        self, hass, mock_config_entry
+    ):
+        """A member without capacity falls back to the simple SOC average (#725)."""
+        mock_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
+        processed = self._two_inverter_processed()
+        processed["devices"]["INV002"]["sensors"]["battery_bank_max_capacity"] = 0
+        processed["devices"]["INV002"]["sensors"]["battery_bank_current_capacity"] = 0
 
         await coordinator._process_local_parallel_groups(processed)
 
@@ -2710,6 +2728,56 @@ class TestParallelGroupAggregationMath:
 
         sensors = processed["devices"]["parallel_group_a"]["sensors"]
         assert sensors["parallel_battery_soc"] == 75.0  # (85 + 65) / 2
+
+    @pytest.mark.asyncio
+    async def test_battery_soc_capacity_weighted_like_cloud(self, hass, local_entry):
+        """With every capacity known, local SOC is capacity-weighted (#725).
+
+        Same rule as the cloud/hybrid path, so the entity means the same thing
+        in every mode. Values from the #725 reporter's cloud diagnostics.
+        """
+        processed = self._make_processed(
+            {
+                "state_of_charge": 41,
+                "battery_bank_max_capacity": 500.0,
+                "battery_bank_current_capacity": 205.0,
+            },
+            {
+                "state_of_charge": 39,
+                "battery_bank_max_capacity": 400.0,
+                "battery_bank_current_capacity": 156.0,
+            },
+        )
+
+        coordinator = EG4DataUpdateCoordinator(hass, local_entry)
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        assert sensors["parallel_battery_soc"] == 40.1  # (205 + 156) / 900
+
+    @pytest.mark.asyncio
+    async def test_battery_soc_missing_capacity_falls_back_to_average(
+        self, hass, local_entry
+    ):
+        """A member without capacity keeps its SOC in the group value (#725)."""
+        processed = self._make_processed(
+            {
+                "state_of_charge": 93,
+                "battery_bank_max_capacity": 400.0,
+                "battery_bank_current_capacity": 372.0,
+            },
+            {
+                "state_of_charge": 60,
+                "battery_bank_max_capacity": 0,
+                "battery_bank_current_capacity": 0.0,
+            },
+        )
+
+        coordinator = EG4DataUpdateCoordinator(hass, local_entry)
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        assert sensors["parallel_battery_soc"] == 76.5  # (93 + 60) / 2
 
     @pytest.mark.asyncio
     async def test_battery_voltage_averaged(self, hass, local_entry):
@@ -6276,6 +6344,91 @@ class TestStaticParallelGroupDeviceRegistration:
         assert device is not None
         assert device.name == "Parallel Group A"
         assert device.model == "Parallel Group"
+
+
+class TestParallelGroupSoc:
+    """compute_parallel_group_soc mirrors pylxpweb ParallelGroup.battery_soc (#725)."""
+
+    def test_all_capacities_known_is_capacity_weighted(self):
+        """Every member reports capacity: weighted by capacity."""
+        members = [
+            {
+                "state_of_charge": 41,
+                "battery_bank_max_capacity": 500,
+                "battery_bank_current_capacity": 205,
+            },
+            {
+                "state_of_charge": 39,
+                "battery_bank_max_capacity": 400,
+                "battery_bank_current_capacity": 156,
+            },
+        ]
+        assert compute_parallel_group_soc(members) == 40.1
+
+    def test_one_capacity_zero_uses_simple_average(self):
+        """The #725 hybrid shape: 93 % @ 400 Ah and 60 % @ 0 Ah."""
+        members = [
+            {
+                "state_of_charge": 93,
+                "battery_bank_max_capacity": 400,
+                "battery_bank_current_capacity": 372,
+            },
+            {
+                "state_of_charge": 60,
+                "battery_bank_max_capacity": 0,
+                "battery_bank_current_capacity": 0,
+            },
+        ]
+        assert compute_parallel_group_soc(members) == 76.5
+
+    def test_capacity_absent_uses_simple_average(self):
+        """Members with no battery_bank_* capacity keys average their SOC."""
+        members = [{"state_of_charge": 85}, {"state_of_charge": 65}]
+        assert compute_parallel_group_soc(members) == 75.0
+
+    def test_secondary_without_capacity_or_charge_is_left_out(self):
+        """A 0 % reading with no capacity does not dilute the bank SOC."""
+        members = [
+            {
+                "state_of_charge": 85,
+                "battery_bank_max_capacity": 600,
+                "battery_bank_current_capacity": 510,
+            },
+            {"state_of_charge": 0, "battery_bank_max_capacity": 0},
+        ]
+        assert compute_parallel_group_soc(members) == 85.0
+
+    def test_member_without_soc_does_not_take_part(self):
+        """Capacity readings without an SOC do not join the weighting."""
+        members = [
+            {
+                "state_of_charge": 80,
+                "battery_bank_max_capacity": 300,
+                "battery_bank_current_capacity": 240,
+            },
+            {
+                "state_of_charge": None,
+                "battery_bank_max_capacity": 200,
+                "battery_bank_current_capacity": 140,
+            },
+        ]
+        assert compute_parallel_group_soc(members) == 80.0
+
+    def test_invalid_readings_are_ignored(self):
+        """None, out-of-range and non-numeric SOC readings are skipped."""
+        members = [
+            {"state_of_charge": 64},
+            {"state_of_charge": None},
+            {"state_of_charge": 255},
+            {"state_of_charge": "unknown"},
+            {},
+        ]
+        assert compute_parallel_group_soc(members) == 64.0
+
+    def test_no_usable_reading_returns_none(self):
+        """No member SOC leaves the group sensor unset."""
+        assert compute_parallel_group_soc([{}, {"state_of_charge": None}]) is None
+        assert compute_parallel_group_soc([]) is None
 
 
 class TestChargeRates:

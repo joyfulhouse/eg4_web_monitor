@@ -60,6 +60,7 @@ from .coordinator_mappings import (
     alias_common_voltage_sensors,
     compute_bank_charge_rate,
     compute_parallel_group_charge_rate,
+    compute_parallel_group_soc,
 )
 from .energy_evidence import (
     local_daily_evidence,
@@ -2466,9 +2467,7 @@ class LocalTransportMixin(_MixinBase):
                 "consumption_lifetime",
             ]
 
-            # Battery sensors - need weighted average for SOC
-            total_soc = 0.0
-            soc_count = 0
+            # Battery voltage is averaged; SOC uses compute_parallel_group_soc
             total_battery_voltage = 0.0
             voltage_count = 0
 
@@ -2491,12 +2490,6 @@ class LocalTransportMixin(_MixinBase):
                         group_sensors[sensor_key] = group_sensors.get(
                             sensor_key, 0.0
                         ) + float(value)
-
-                # Collect SOC for averaging
-                soc = device_sensors.get("state_of_charge")
-                if soc is not None:
-                    total_soc += float(soc)
-                    soc_count += 1
 
                 # Collect voltage for averaging
                 voltage = device_sensors.get("battery_voltage")
@@ -2527,8 +2520,14 @@ class LocalTransportMixin(_MixinBase):
                 net_power,
             )
 
-            if soc_count > 0:
-                group_sensors["parallel_battery_soc"] = round(total_soc / soc_count, 1)
+            # Same rule as the cloud/hybrid path (pylxpweb ParallelGroup.battery_soc):
+            # capacity-weighted when every member reports capacity, otherwise a
+            # simple average of valid member SOC readings (#725).
+            group_soc = compute_parallel_group_soc(
+                data.get("sensors", {}) for _, data in group_devices
+            )
+            if group_soc is not None:
+                group_sensors["parallel_battery_soc"] = group_soc
 
             if voltage_count > 0:
                 group_sensors["parallel_battery_voltage"] = round(

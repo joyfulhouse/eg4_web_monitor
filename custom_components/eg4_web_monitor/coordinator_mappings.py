@@ -8,7 +8,7 @@ key dictionaries used by Home Assistant entities.
 import dataclasses
 import inspect
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -127,6 +127,49 @@ def compute_parallel_group_charge_rate(
         _safe_float(group_sensors.get("parallel_battery_current")),
         _safe_float(group_sensors.get("parallel_battery_max_capacity")),
     )
+
+
+def compute_parallel_group_soc(
+    members: Iterable[Mapping[str, Any]],
+) -> float | None:
+    """Compute a parallel group's SOC from its members' sensor dicts.
+
+    Same rule as pylxpweb's ``ParallelGroup.battery_soc`` (cloud and hybrid
+    paths), so ``parallel_battery_soc`` means the same thing in every mode:
+
+    - Members take part when ``state_of_charge`` is a valid reading (0-100).
+      A member with no capacity *and* an SOC of 0 carries no evidence of a
+      charged bank (e.g. a shared-battery secondary) and is left out.
+    - Every participant reports a capacity: capacity-weighted average,
+      ``sum(battery_bank_current_capacity) /
+      sum(battery_bank_max_capacity) * 100``.
+    - Any participant's capacity is missing or 0: simple average of the
+      participants' SOC. Weighting would give that member a weight of zero and
+      report only the other banks (#725).
+
+    Returns ``None`` when no member has a usable reading, so the caller can
+    leave the sensor unset.
+    """
+    participants: list[tuple[float, float, float | None]] = []
+    for sensors in members:
+        soc = _safe_float(sensors.get("state_of_charge"))
+        if soc is None or not 0 <= soc <= 100:
+            continue
+        max_cap = _safe_float(sensors.get("battery_bank_max_capacity")) or 0.0
+        if soc == 0 and max_cap <= 0:
+            continue
+        cur_cap = _safe_float(sensors.get("battery_bank_current_capacity"))
+        participants.append((soc, max_cap, cur_cap))
+
+    if not participants:
+        return None
+
+    if all(max_cap > 0 and cur_cap is not None for _, max_cap, cur_cap in participants):
+        total_current = sum(cur_cap or 0.0 for _, _, cur_cap in participants)
+        total_max = sum(max_cap for _, max_cap, _ in participants)
+        return round(total_current / total_max * 100, 1)
+
+    return round(sum(soc for soc, _, _ in participants) / len(participants), 1)
 
 
 def alias_common_voltage_sensors(
