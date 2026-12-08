@@ -62,7 +62,7 @@ from . import EG4ConfigEntry
 from .base_entity import EG4BaseTime
 from .const import SCHEDULE_TIME_TYPES, ScheduleTimeSpec
 from .control_discovery import setup_control_entity_discovery
-from .coordinator import EG4DataUpdateCoordinator
+from .coordinator import DualFormSeed, EG4DataUpdateCoordinator
 from .smart_port_options import create_port_option_entities
 from .utils import (
     async_write_with_cloud_fallback,
@@ -169,6 +169,13 @@ def decode_schedule_boundary(
     ``HOLD_AC_CHARGE_START_HOUR_1``, is the cloud's WINDOW-2 start hour, and
     only its type tells the two apart.
 
+    Type identifies the representation, not its freshness: pylxpweb's #282
+    partial-read carry-forward can leave a stale packed alias beside fresh
+    cloud fields for the same boundary (or the reverse after link
+    recovery), and nothing in the cache says which one was just read. When
+    both representations are present they must AGREE; a disagreement is
+    unknown (None), never a guess between a stale and a fresh value.
+
     Args:
         spec: The schedule type's declarative table entry.
         window: User-facing window number (1-N).
@@ -181,36 +188,47 @@ def decode_schedule_boundary(
         spec, window, is_end=is_end
     )
     try:
-        if local_raw:
-            for key in spec.local_param_keys[register]:
-                raw = params.get(key)
-                if raw is None or isinstance(raw, (bool, str)):
-                    # A bool is a bit-field style decode and a str a cloud
-                    # field — never a packed register value; keep trying the
-                    # fallback keys.
-                    continue
-                hour, minute = unpack_time(int(raw))
-                if 0 <= hour <= 23 and 0 <= minute <= 59:
-                    return time(hour=hour, minute=minute)
+        if not local_raw:
+            return _decode_hour_minute(params.get(hour_param), params.get(minute_param))
+        raw_time: time | None = None
+        for key in spec.local_param_keys[register]:
+            raw = params.get(key)
+            if raw is None or isinstance(raw, (bool, str)):
+                # A bool is a bit-field style decode and a str a cloud
+                # field — never a packed register value; keep trying the
+                # fallback keys.
+                continue
+            hour, minute = unpack_time(int(raw))
+            if not (0 <= hour <= 23 and 0 <= minute <= 59):
                 # Present but not a plausible packed time (corrupt read).
                 return None
+            raw_time = time(hour=hour, minute=minute)
+            break
         hour_raw = params.get(hour_param)
         minute_raw = params.get(minute_param)
-        if hour_raw is None or minute_raw is None:
+        # Only a pair of strings is a cloud observation: an int under the
+        # cloud's hour/minute name is a packed register (local meaning).
+        if not (isinstance(hour_raw, str) and isinstance(minute_raw, str)):
+            return raw_time
+        cloud_time = _decode_hour_minute(hour_raw, minute_raw)
+        if raw_time is not None and raw_time != cloud_time:
+            # Two representations of one boundary disagree and the cache
+            # cannot say which is fresh (#724 review round 2).
             return None
-        if local_raw and not (
-            isinstance(hour_raw, str) and isinstance(minute_raw, str)
-        ):
-            # Same names, local meaning: a packed register (an int) under
-            # the cloud's hour/minute name is not an hour or a minute.
-            return None
-        hour = int(hour_raw)
-        minute = int(minute_raw)
-        if 0 <= hour <= 23 and 0 <= minute <= 59:
-            return time(hour=hour, minute=minute)
-        return None
+        return cloud_time
     except (TypeError, ValueError):
         return None
+
+
+def _decode_hour_minute(hour_raw: Any, minute_raw: Any) -> time | None:
+    """Decode separated hour/minute fields; None when absent or implausible."""
+    if hour_raw is None or minute_raw is None:
+        return None
+    hour = int(hour_raw)
+    minute = int(minute_raw)
+    if 0 <= hour <= 23 and 0 <= minute <= 59:
+        return time(hour=hour, minute=minute)
+    return None
 
 
 def decode_schedule_window(
@@ -592,15 +610,17 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
                 # not-yet-propagated packed register, report success, clear
                 # the optimistic value, and visibly revert the entity until
                 # a later poll.
-                # #724: skip alias keys that currently hold a cloud string —
-                # after a link-down cloud refill reg 68's local name is the
-                # cloud's window-2 start hour, and overwriting it with this
-                # packed int would hide window 2 until the next read.
-                local_values={
-                    key: packed
-                    for key in self._spec.local_param_keys[self._register]
-                    if not isinstance(self._parameter_data.get(key), str)
-                },
+                # #724: seed BOTH representations of the boundary — the packed
+                # int under every alias and the cloud hour/minute strings. The
+                # coordinator merges each one only where it cannot carry the
+                # wrong meaning (``resolve_parameter_seed``): a cloud string
+                # only over a cloud string, and a packed int under a
+                # reg-68..71 name (the cloud's window-2 hour/minute) only over
+                # a packed int. The rule runs at every merge, so a cloud
+                # refill during or after this write cannot turn the seed into
+                # window 2's hour, and both representations of this boundary
+                # agree for the decoder.
+                local_values=self._write_seed_values(boundary_value, packed),
                 local_write_blocked_reason=blocked_reason,
             )
             write_ok = True
@@ -627,6 +647,21 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
                 # value until fresh parameter data arrives or the TTL expires.
                 self._arm_retention(f"{self._spec.key} schedule time", pre_write_value)
             self.async_write_ha_state()
+
+    def _write_seed_values(self, value: time, packed: int) -> dict[str, Any]:
+        """Both representations of an acknowledged boundary write (#724)."""
+        _register, hour_param, minute_param = schedule_boundary_params(
+            self._spec, self._window, is_end=self._is_end
+        )
+        seeds: dict[str, Any] = dict.fromkeys(
+            self._spec.local_param_keys[self._register], packed
+        )
+        for key, field in ((hour_param, value.hour), (minute_param, value.minute)):
+            cloud = f"{field:02d}"
+            # Reg 71's local name is also this boundary's cloud minute: one
+            # key, the same setting in two formats.
+            seeds[key] = DualFormSeed(packed, cloud) if key in seeds else cloud
+        return seeds
 
     async def _async_write_cloud(self, value: time) -> None:
         """Write the schedule boundary via the cloud API.

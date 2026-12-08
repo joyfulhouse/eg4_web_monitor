@@ -87,6 +87,7 @@ from .const import (
     DOMAIN,
     HYBRID_LOCAL_DONGLE,
     HYBRID_LOCAL_MODBUS,
+    PARAMETER_KEYS_WITH_TWO_MEANINGS,
 )
 from .battery_migration import async_migrate_battery_keys
 from .bus_eligibility import evaluate_bus_owner_eligibility
@@ -164,6 +165,62 @@ PARAMETER_SEED_CONFIRMED_GRACE = 120.0  # seconds
 # confirmation — a sibling write must not re-arm another key's protection
 # or mask a fresh external change to it.
 PARAMETER_WRITE_SEED_SETTLE = 30.0  # seconds
+
+
+@dataclass(frozen=True)
+class DualFormSeed:
+    """A write seed for a key that names the SAME setting in both formats.
+
+    pylxpweb's local name for AC Charge reg 71 (window-2 end, packed) is
+    also the cloud's window-2 end MINUTE (#724): both meanings belong to the
+    one boundary, so the seed carries both forms and the merge picks the
+    one matching the value it replaces (``resolve_parameter_seed``).
+    """
+
+    raw: int
+    cloud: str
+
+
+_SEED_SKIP: Any = object()
+
+
+def resolve_parameter_seed(key: str, seed_value: Any, current: Any) -> Any:
+    """The value a write seed merges as over ``current``, or ``_SEED_SKIP`` (#724).
+
+    A HYBRID cache with an attached transport can hold either format, and
+    pylxpweb's local read and the cloud name some settings identically
+    (``PARAMETER_KEYS_WITH_TWO_MEANINGS``). The rule is applied wherever a
+    seed is MERGED — on the acknowledgement, at read reconciliation and at
+    the publish overlay — so it holds for a seed created before the cache
+    changed format:
+
+    - A str seed is the cloud representation (schedule hour/minute fields)
+      and only replaces an existing cloud str. No other seed producer emits
+      str values.
+    - A raw seed under a two-meaning key only replaces an existing raw int:
+      over a cloud str it would be another setting's value.
+    - A :class:`DualFormSeed` merges as whichever form matches ``current``.
+    - Every other seed applies as before.
+    """
+    if isinstance(seed_value, DualFormSeed):
+        if isinstance(current, str):
+            return seed_value.cloud
+        if isinstance(current, int) and not isinstance(current, bool):
+            return seed_value.raw
+        return _SEED_SKIP
+    if isinstance(seed_value, str):
+        return seed_value if isinstance(current, str) else _SEED_SKIP
+    if key in PARAMETER_KEYS_WITH_TWO_MEANINGS:
+        if (
+            isinstance(seed_value, int)
+            and not isinstance(seed_value, bool)
+            and isinstance(current, int)
+            and not isinstance(current, bool)
+        ):
+            return seed_value
+        return _SEED_SKIP
+    return seed_value
+
 
 # Reload-safe logical-control locks, keyed (serial, control). Survives the
 # coordinator across config-entry reloads so a mid-write reload cannot let a
@@ -1269,7 +1326,10 @@ class EG4DataUpdateCoordinator(
                 self._parameter_write_seed_key_stamps[(serial, key)] = now
             self._parameter_write_seed_stamps[serial] = now
         params = self.data.setdefault("parameters", {}).setdefault(serial, {})
-        params.update(values)
+        for key, value in values.items():
+            merged = resolve_parameter_seed(key, value, params.get(key))
+            if merged is not _SEED_SKIP:
+                params[key] = merged
         self._pending_listener_contexts = {
             device_listener_context(serial),
             DISCOVERY_LISTENER_CONTEXT,
@@ -1385,7 +1445,15 @@ class EG4DataUpdateCoordinator(
         reconciled = dict(values)
         remaining: dict[str, tuple[Any, int]] = {}
         now = time.monotonic()
-        for key, (seed_value, seed_generation) in seeds.items():
+        for key, (stored_seed, seed_generation) in seeds.items():
+            seed_value = resolve_parameter_seed(key, stored_seed, values.get(key))
+            if seed_value is _SEED_SKIP:
+                # #724: this read holds the key in the other representation
+                # (or not at all, for a format-guarded seed), so it neither
+                # observes nor may carry the seed — keep it for a read in
+                # the seed's own format, bounded by the seed TTL.
+                remaining[key] = (stored_seed, seed_generation)
+                continue
             observed_by_read = read_complete or (
                 observed_keys is not None and key in observed_keys
             )
@@ -1416,7 +1484,7 @@ class EG4DataUpdateCoordinator(
                         # targeted recheck at this key's settle expiry.
                         self._schedule_seed_settle_recheck(serial, stamp, now)
                         reconciled[key] = seed_value
-                        remaining[key] = (seed_value, seed_generation)
+                        remaining[key] = (stored_seed, seed_generation)
                         continue
                 # Confirmed by an authoritative observation — but an OLDER
                 # update cycle may still hold a pre-write snapshot it has not
@@ -1435,7 +1503,7 @@ class EG4DataUpdateCoordinator(
                 remaining[key] = (observed_value, seed_generation)
                 continue
             reconciled[key] = seed_value
-            remaining[key] = (seed_value, seed_generation)
+            remaining[key] = (stored_seed, seed_generation)
 
         for key in seeds:
             if key not in remaining:
@@ -1498,7 +1566,9 @@ class EG4DataUpdateCoordinator(
             if not isinstance(serial_parameters, dict):
                 continue
             for key, (value, _generation) in seeds.items():
-                serial_parameters[key] = value
+                merged = resolve_parameter_seed(key, value, serial_parameters.get(key))
+                if merged is not _SEED_SKIP:
+                    serial_parameters[key] = merged
 
     def note_ac_couple_soc_written(
         self, serial: str, key: str, value: float | bool

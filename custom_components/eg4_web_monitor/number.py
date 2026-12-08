@@ -596,6 +596,7 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
         cloud_write: Callable[[], Awaitable[Any]] | None = None,
         label: str,
         local_write_blocked_reason: str | None = None,
+        cloud_seed_values: dict[str, str] | None = None,
     ) -> None:
         """Write parameter via local transport or cloud API with optimistic context.
 
@@ -611,6 +612,12 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
         :func:`~.utils.async_write_with_cloud_fallback`), and without a cloud
         client the given reason is raised as a ``HomeAssistantError`` instead
         of an unverified local register write (#558).
+
+        ``cloud_seed_values`` adds the acknowledged value in its cloud
+        representation (str) under the cloud key, for settings whose two
+        formats live under different names (#724): the coordinator merges a
+        str seed only over an existing cloud str, so a link-down cloud cache
+        converges instead of holding two disagreeing spellings.
         """
         _LOGGER.info("Setting %s for %s", label, self.serial)
         self._warn_if_ineffective()
@@ -641,7 +648,7 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
                 local_write=_local_write,
                 cloud_write=cloud_write
                 or (_cloud_via_method if cloud_method else None),
-                local_values={local_param: write_val},
+                local_values={local_param: write_val, **(cloud_seed_values or {})},
                 local_write_blocked_reason=local_write_blocked_reason,
             )
             write.refresh_ok = await self._refresh_related_entities()
@@ -2744,16 +2751,20 @@ class StartDischargePowerNumber(EG4BaseNumberEntity):
                 value_min=self.native_min_value,
                 value_max=START_DISCHARGE_POWER_MAX,
             )
-            if local is not None:
-                return local
             # A link-down cloud refill (#724) carries the same watts under
             # the cloud's name; read it from the parameter cache only (the
             # pylxpweb dict may hold raw local values).
-            return self._read_param_value(
+            cloud = self._read_param_value(
                 param_key=PARAM_HOLD_P_TO_USER_START_DISCHG,
                 value_min=self.native_min_value,
                 value_max=START_DISCHARGE_POWER_MAX,
             )
+            if local is not None and cloud is not None and local != cloud:
+                # Both spellings survive a #282 partial-read carry-forward
+                # across a format switch, and nothing says which one was
+                # just read: unknown, not a guess (#724 review round 2).
+                return None
+            return local if local is not None else cloud
         return self._read_param_value(
             param_key=PARAM_HOLD_P_TO_USER_START_DISCHG,
             value_min=self.native_min_value,
@@ -2798,6 +2809,7 @@ class StartDischargePowerNumber(EG4BaseNumberEntity):
                 f"Failed to set start discharge power threshold to {int_value} W",
             ),
             label=f"start discharge power threshold to {int_value} W",
+            cloud_seed_values={PARAM_HOLD_P_TO_USER_START_DISCHG: str(int_value)},
         )
 
 

@@ -42,6 +42,11 @@ sequences that published wrong units, so decoding follows each value's type
 instead (cloud strings vs local ints). Register 68's local name colliding with
 the cloud's window-2 start hour is resolved the same way, not by dropping the
 name: pylxpweb 0.10.0b15 still emits it for the local read.
+A second review round showed type identifies representation, not freshness:
+a #282 partial read can carry a stale packed alias beside fresh cloud fields
+of the same setting, so disagreeing representations now decode as unknown,
+and write seeds are guarded by representation at every merge point
+(`resolve_parameter_seed`) instead of being filtered once when built.
 
 ## 2026-11-12
 

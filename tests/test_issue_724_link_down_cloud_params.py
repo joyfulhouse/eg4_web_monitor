@@ -48,6 +48,7 @@ from custom_components.eg4_web_monitor.const import (
     CONF_VERIFY_SSL,
     CONNECTION_TYPE_HYBRID,
     DOMAIN,
+    PARAMETER_KEYS_WITH_TWO_MEANINGS,
     SCHEDULE_TIME_TYPES,
 )
 from custom_components.eg4_web_monitor.const.working_modes import WORKING_MODES
@@ -65,6 +66,7 @@ from custom_components.eg4_web_monitor.switch import (
 )
 from custom_components.eg4_web_monitor.time import (
     EG4ScheduleTimeEntity,
+    schedule_boundary_params,
     decode_schedule_boundary,
 )
 from custom_components.eg4_web_monitor.utils import async_write_with_cloud_fallback
@@ -133,13 +135,16 @@ class Rig:
     returns for the base register range (other ranges return nothing). Set
     either to an exception instance to make that read fail. ``cloud_hook``
     (async) runs inside the cloud read, before it returns, to interleave
-    events with an in-flight read.
+    events with an in-flight read. ``local_fail`` / ``cloud_fail`` name
+    register-range starts that fail on their own, for #282 partial reads.
     """
 
     def __init__(self) -> None:
         self.local: Any = dict(LOCAL_PARAMS)
         self.cloud: Any = dict(CLOUD_PARAMS)
         self.cloud_hook: Any = None
+        self.local_fail: set[int] = set()
+        self.cloud_fail: set[int] = set()
         client = MagicMock()
         client.username = "user"  # enables pylxpweb's cloud fallback
         client.api.control.read_parameters = AsyncMock(side_effect=self._cloud_read)
@@ -150,6 +155,8 @@ class Rig:
     async def _local_read(self, start: int, count: int) -> dict[str, Any]:
         if isinstance(self.local, BaseException):
             raise self.local
+        if start in self.local_fail:
+            raise TimeoutError(f"range {start} lost")
         return dict(self.local) if start == 0 else {}
 
     async def _cloud_read(self, serial: str, start: int, count: int) -> Any:
@@ -157,6 +164,8 @@ class Rig:
             await self.cloud_hook()
         if isinstance(self.cloud, BaseException):
             raise self.cloud
+        if start in self.cloud_fail:
+            raise TimeoutError(f"range {start} lost")
         return SimpleNamespace(parameters=dict(self.cloud) if start == 0 else {})
 
     def attach(self) -> None:
@@ -391,6 +400,228 @@ class TestReviewSequences:
 
         assert coordinator._should_refresh_parameters() is True
         assert _ac_power(coordinator) == 7.1
+
+
+def _boundary(coordinator, schedule: str, window: int, *, is_end: bool):
+    """A fresh entity's value: the published cache, no optimistic state."""
+    return _time_entity(coordinator, schedule, window, is_end=is_end).native_value
+
+
+def _writer(coordinator, schedule: str, window: int, *, is_end: bool):
+    entity = _time_entity(coordinator, schedule, window, is_end=is_end)
+    entity.hass = MagicMock()
+    entity.entity_id = f"time.{schedule}_{window}_{int(is_end)}"
+    entity.async_write_ha_state = MagicMock()
+    return entity
+
+
+class TestReviewRound2Sequences:
+    """Codex round-2 review of PR #737 (both HIGH findings), real b15 fetch."""
+
+    async def test_cloud_refill_during_window_one_write_keeps_window_two(self, setup):
+        """Finding 1, sequence 1: the cache is local when the AC Charge
+        window-1 start write begins; a complete cloud refill lands while the
+        cloud write is awaiting its ACK. The seed must not put the packed
+        value on reg 68's local name, now the cloud's window-2 start hour."""
+        coordinator, rig = setup
+        rig.link(up=False)
+        coordinator.client = MagicMock()
+        start1 = _writer(coordinator, "ac_charge", 1, is_end=False)
+
+        async def _ack_after_refill(_value: time) -> None:
+            assert await coordinator._refresh_device_parameters(SERIAL) is True
+
+        with (
+            patch.object(coordinator, "has_local_transport", return_value=True),
+            patch.object(start1, "_async_write_cloud", side_effect=_ack_after_refill),
+        ):
+            await start1.async_set_value(time(2, 15))
+
+        params = coordinator.data["parameters"][SERIAL]
+        assert params["HOLD_AC_CHARGE_START_HOUR_1"] == "13"
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(13, 45)
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+
+    async def test_cloud_refill_after_window_one_write_keeps_window_two(self, setup):
+        """Finding 1, sequence 2: the write completes while the cache is
+        still local (its seeds include reg 68's local name); a complete cloud
+        refill follows inside the settle window. Reconciliation and the
+        publish overlay must not carry the packed seed onto window 2."""
+        coordinator, rig = setup
+        rig.link(up=False)
+        coordinator.client = MagicMock()
+        start1 = _writer(coordinator, "ac_charge", 1, is_end=False)
+        with (
+            patch.object(coordinator, "has_local_transport", return_value=True),
+            patch.object(start1, "_async_write_cloud", AsyncMock()),
+        ):
+            await start1.async_set_value(time(2, 15))
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        coordinator._overlay_parameter_write_seeds(coordinator.data)
+
+        params = coordinator.data["parameters"][SERIAL]
+        assert params["HOLD_AC_CHARGE_START_HOUR_1"] == "13"
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(13, 45)
+        # The cloud has not caught up ("01"/"30"); the acknowledged write is
+        # still shown, in agreement across both representations.
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+
+        # Link recovery: a local read in the seed's own format reconciles it.
+        rig.link(up=True)
+        rig.local = {**LOCAL_PARAMS, "HOLD_AC_CHARGE_START_HOUR_1": _pack(2, 15)}
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(13, 45)
+
+    @pytest.mark.parametrize("cloud_first", [False, True])
+    async def test_window_two_end_seed_follows_the_cache_format(
+        self, setup, cloud_first
+    ):
+        """Reg 71's local name is ALSO window 2's cloud end minute — one key,
+        the same boundary in both formats. The seed must land as the packed
+        int in a local cache and as the minute string in a cloud cache."""
+        coordinator, rig = setup
+        if cloud_first:
+            await _outage_refresh(coordinator, rig)
+        rig.link(up=False)
+        coordinator.client = MagicMock()
+        end2 = _writer(coordinator, "ac_charge", 2, is_end=True)
+        with (
+            patch.object(coordinator, "has_local_transport", return_value=True),
+            patch.object(end2, "_async_write_cloud", AsyncMock()),
+        ):
+            await end2.async_set_value(time(17, 30))
+
+        params = coordinator.data["parameters"][SERIAL]
+        assert params["HOLD_AC_CHARGE_END_MINUTE_1"] == (
+            "30" if cloud_first else _pack(17, 30)
+        )
+        assert _boundary(coordinator, "ac_charge", 2, is_end=True) == time(17, 30)
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(13, 45)
+        assert _boundary(coordinator, "ac_charge", 1, is_end=True) == time(5, 0)
+
+        if not cloud_first:
+            assert await coordinator._refresh_device_parameters(SERIAL) is True
+            assert params is not coordinator.data["parameters"][SERIAL]
+            assert (
+                coordinator.data["parameters"][SERIAL]["HOLD_AC_CHARGE_END_MINUTE_1"]
+                == "30"
+            )
+            assert _boundary(coordinator, "ac_charge", 2, is_end=True) == time(17, 30)
+            assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(13, 45)
+
+    async def test_partial_cloud_read_never_publishes_the_carried_alias(self, setup):
+        """Finding 2: only the cloud's base range succeeds; #282 carries the
+        old local dict forward and merges the fresh cloud fields over it, so
+        both spellings of one setting coexist. The stale numeric alias must
+        not win — with no way to tell which is fresh the value is unknown."""
+        coordinator, rig = setup
+        rig.link(up=False)
+        rig.cloud = {
+            "HOLD_FORCED_CHARGE_START_HOUR": "06",
+            "HOLD_FORCED_CHARGE_START_MINUTE": "45",
+            "HOLD_P_TO_USER_START_DISCHG": "800",
+        }
+        rig.cloud_fail = {127}
+
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+
+        params = coordinator.data["parameters"][SERIAL]
+        assert rig.inverter.parameters_complete is False
+        assert params["HOLD_FORCED_CHARGE_TIME_0_START"] == _pack(2, 0)  # carried
+        assert params["HOLD_FORCED_CHARGE_START_HOUR"] == "06"  # fresh
+        assert _boundary(coordinator, "forced_charge", 1, is_end=False) is None
+        assert StartDischargePowerNumber(coordinator, SERIAL).native_value is None
+        # The retry keeps failing that range: still unknown, never stale.
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        assert _boundary(coordinator, "forced_charge", 1, is_end=False) is None
+        # Untouched settings whose two spellings agree stay available.
+        assert _boundary(coordinator, "forced_charge", 1, is_end=True) == time(23, 59)
+
+        # A complete read settles it on the fresh value.
+        rig.cloud_fail = set()
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        assert _boundary(coordinator, "forced_charge", 1, is_end=False) == time(6, 45)
+        assert StartDischargePowerNumber(coordinator, SERIAL).native_value == 800
+
+    async def test_partial_cloud_read_agreeing_spellings_stay_available(self, setup):
+        coordinator, rig = setup
+        rig.link(up=False)
+        rig.cloud = {
+            "HOLD_FORCED_CHARGE_START_HOUR": "02",
+            "HOLD_FORCED_CHARGE_START_MINUTE": "00",
+            "HOLD_P_TO_USER_START_DISCHG": "300",
+        }
+        rig.cloud_fail = {127}
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        assert _boundary(coordinator, "forced_charge", 1, is_end=False) == time(2, 0)
+        assert StartDischargePowerNumber(coordinator, SERIAL).native_value == 300
+
+    async def test_partial_local_read_after_recovery_never_publishes_carried_cloud(
+        self, setup
+    ):
+        """The reverse transition: a cloud cache, then link recovery with a
+        partial local read. Neither representation may win by type."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        rig.link(up=True)
+        rig.local = {
+            "HOLD_FORCED_CHARGE_TIME_0_START": _pack(6, 45),
+            "HOLD_PTOUSER_START_DISCHARGE": 800,
+        }
+        rig.local_fail = {125}
+
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+
+        assert _boundary(coordinator, "forced_charge", 1, is_end=False) is None
+        assert StartDischargePowerNumber(coordinator, SERIAL).native_value is None
+
+    async def test_start_discharge_seed_converges_a_cloud_cache(self, setup):
+        """The Start Discharge write seeds both spellings, so a link-down
+        cloud cache shows the acknowledged value instead of a disagreement."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        coordinator.client = MagicMock()
+        entity = StartDischargePowerNumber(coordinator, SERIAL)
+        entity.hass = MagicMock()
+        entity.entity_id = "number.start_discharge"
+        entity.async_write_ha_state = MagicMock()
+        with (
+            patch.object(coordinator, "has_local_transport", return_value=True),
+            patch(
+                "custom_components.eg4_web_monitor.number._write_cloud_named_parameter",
+                AsyncMock(),
+            ),
+            patch.object(
+                entity, "_refresh_related_entities", AsyncMock(return_value=False)
+            ),
+        ):
+            await entity.async_set_native_value(500)
+
+        params = coordinator.data["parameters"][SERIAL]
+        assert params["HOLD_P_TO_USER_START_DISCHG"] == "500"
+        assert params["HOLD_PTOUSER_START_DISCHARGE"] == 500
+        assert StartDischargePowerNumber(coordinator, SERIAL).native_value == 500
+
+    def test_two_meaning_keys_are_derived_from_the_schedule_tables(self):
+        """Every name that is both a local packed-register alias and a cloud
+        hour/minute field is guarded — derived, not enumerated."""
+        local_names = {
+            key
+            for spec in SCHEDULE_TIME_TYPES
+            for chain in spec.local_param_keys.values()
+            for key in chain
+        }
+        cloud_names = {
+            name
+            for spec in SCHEDULE_TIME_TYPES
+            for window in range(1, len(spec.local_param_keys) // 2 + 1)
+            for is_end in (False, True)
+            for name in schedule_boundary_params(spec, window, is_end=is_end)[1:]
+        }
+        assert local_names & cloud_names == PARAMETER_KEYS_WITH_TWO_MEANINGS
 
 
 # ── Entities on the real coordinator, plain outage ───────────────────

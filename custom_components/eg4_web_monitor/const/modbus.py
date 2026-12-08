@@ -271,6 +271,17 @@ LOCAL_AC_CHARGE_TIME_PARAM_KEYS: dict[int, tuple[str, ...]] = {
     73: ("HOLD_AC_CHARGE_ENABLE_2", "HOLD_AC_CHARGE_TIME_2_END", "73"),
 }
 
+# The reg 68-71 primary names above carry two meanings (#724): a packed
+# register as an int from the local read, an AC Charge window-2 hour/minute
+# as a string from the cloud. A parameter write seed must never carry one
+# meaning over a value of the other, so the coordinator merges a raw (int)
+# seed into these keys only over an existing int
+# (coordinator.resolve_parameter_seed). A test derives this set from the
+# schedule tables.
+PARAMETER_KEYS_WITH_TWO_MEANINGS: frozenset[str] = frozenset(
+    LOCAL_AC_CHARGE_TIME_PARAM_KEYS[register][0] for register in range(68, 72)
+)
+
 
 # =============================================================================
 # Schedule time-window types (issues #277 + #295)
