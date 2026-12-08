@@ -307,15 +307,11 @@ async def async_write_with_cloud_fallback(
             raise HomeAssistantError(
                 f"Failed to set {action_name} via cloud API: {err}"
             ) from err
-        if local_attached and local_values and coordinator.params_are_local_raw(serial):
+        if local_attached and local_values:
             # Cloud fallback with an attached local transport: seed the
             # (local-raw) parameter cache with the acknowledged write so
             # the entity shows the new value even though the local param
-            # re-read is skipped/unreliable while the link is down. Only
-            # while the cache really is local-raw: after a link-down cloud
-            # refill (#724) the raw value would land beside cloud-format
-            # values and be decoded as one (a raw 71 under the cloud's
-            # kW-scaled AC charge power key reads as 71 kW).
+            # re-read is skipped/unreliable while the link is down.
             coordinator.note_parameters_written(serial, local_values)
         return
     raise HomeAssistantError(

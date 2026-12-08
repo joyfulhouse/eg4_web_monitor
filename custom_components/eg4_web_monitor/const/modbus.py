@@ -259,10 +259,9 @@ AC_CHARGE_SCHEDULE_BASE_REGISTER = 68
 # Collision (#724): regs 68-71's primary names ("HOLD_AC_CHARGE_START_HOUR_1",
 # ..._START_MINUTE_1, ..._END_HOUR_1, ..._END_MINUTE_1) are ALSO the cloud's
 # window-2 hour/minute params. They stay first because the pinned pylxpweb
-# still emits exactly these names for the local read; the local-raw decode is
-# instead kept off cloud data by cache provenance
-# (EG4DataUpdateCoordinator.params_are_local_raw) and by rejecting the
-# cloud's string-typed values (time.decode_schedule_boundary).
+# still emits exactly these names for the local read. The two meanings are
+# told apart by value type — local packed ints vs cloud strings — in
+# time.decode_schedule_boundary.
 LOCAL_AC_CHARGE_TIME_PARAM_KEYS: dict[int, tuple[str, ...]] = {
     68: ("HOLD_AC_CHARGE_START_HOUR_1", "HOLD_AC_CHARGE_TIME_0_START", "68"),
     69: ("HOLD_AC_CHARGE_START_MINUTE_1", "HOLD_AC_CHARGE_TIME_0_END", "69"),

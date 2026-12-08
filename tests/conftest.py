@@ -241,16 +241,7 @@ def wire_coordinator_write_helpers(coordinator: MagicMock) -> None:
         if include_configured and coordinator.has_configured_local_transport(target):
             return True
         inv = coordinator.get_inverter_object(target)
-        if getattr(inv, "transport", None) is None:
-            return False
-        if include_configured:
-            return True
-        # #724: a link-down cloud refill is not raw even with the transport
-        # attached. Tests opt in by assigning a real dict.
-        sources = getattr(coordinator, "_parameter_cache_source", None)
-        if isinstance(sources, dict):
-            return sources.get(target, "transport") == "transport"
-        return True
+        return getattr(inv, "transport", None) is not None
 
     coordinator.require_client = MagicMock(side_effect=_require_client)
     coordinator.refresh_inverter_params_if_linked = AsyncMock(

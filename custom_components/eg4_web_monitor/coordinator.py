@@ -118,7 +118,6 @@ from .coordinator_mixins import (
     DeviceInfoMixin,
     DeviceProcessingMixin,
     DSTSyncMixin,
-    PARAMETER_SOURCE_TRANSPORT,
     FirmwareUpdateMixin,
     ParameterManagementMixin,
     is_transport_link_down as _device_transport_link_down,
@@ -550,15 +549,6 @@ class EG4DataUpdateCoordinator(
         self._parameter_write_seed_key_stamps: dict[tuple[str, str], float] = {}
         # (serial, key) -> monotonic stamp of the confirming observation.
         self._parameter_seed_confirmed: dict[tuple[str, str], float] = {}
-        # serial -> PARAMETER_SOURCE_* of the inverter's current parameter
-        # cache (#724). Recorded by _refresh_device_parameters; consulted by
-        # params_are_local_raw so a link-down cloud refill is not decoded as
-        # raw registers just because the transport is still attached.
-        self._parameter_cache_source: dict[str, str] = {}
-        # serial -> the pylxpweb parameter dict OBJECT that source was
-        # recorded for; a partial read is only trusted to have merged into a
-        # dict whose format is known.
-        self._parameter_source_dict: dict[str, Any] = {}
         # Per-serial cancel handles for the one-shot settle-expiry recheck
         # (#570 review round 9): a disagreeing post-write read retains the
         # seed, so a follow-up targeted refresh is scheduled at settle
@@ -1215,58 +1205,29 @@ class EG4DataUpdateCoordinator(
 
         True in local-only modes (the coordinator reads registers itself) and
         when the pylxpweb inverter object has a local transport attached
-        (HYBRID ``local_transports``) AND its current parameter cache was read
-        through that transport. While the link is down pylxpweb refills the
-        cache from the cloud with the transport still attached (pylxpweb#206):
-        that cache holds the cloud's already-scaled/separated fields, so it is
-        NOT raw (#724) — decoding it as raw showed AC Charge Power at a tenth
-        of its value, schedule times unavailable or from another window. The
-        provenance is recorded per read by ``_refresh_device_parameters``; a
-        serial with no recorded read keeps the attached-transport answer.
-
-        The deprecated global-transport fallback inside
-        ``has_local_transport()`` deliberately does NOT count: legacy flat
-        HYBRID entries populate the cache from the cloud (scaled/decoded), and
-        treating them as raw would mis-scale the display (12 kW would show
-        1.2) or hide packed schedule registers.
+        (HYBRID ``local_transports``) — pylxpweb routes the parameter read
+        through that transport, so the cache holds raw register values instead
+        of the cloud's already-scaled/separated fields. The deprecated
+        global-transport fallback inside ``has_local_transport()`` deliberately
+        does NOT count: legacy flat HYBRID entries populate the cache from the
+        cloud (scaled/decoded), and treating them as raw would mis-scale the
+        display (12 kW would show 1.2) or hide packed schedule registers.
 
         Args:
             serial: Device serial to check.
-            include_configured: Ask the setup-time CAPABILITY question instead
-                — whether the cache is (or will become) local-raw once the
-                link is healthy. Treats a CONFIGURED-but-not-yet-attached
-                local transport as local-raw and ignores cache provenance.
-                Used by setup-time gates (evaluated once, before a hybrid
-                attach that fails at startup can recover) so a
-                cloud-param-only entity is not slipped through, and so a link
-                outage does not churn the entity set; per-update entity reads
-                leave this False and follow the live cache.
+            include_configured: Also treat a CONFIGURED-but-not-yet-attached
+                local transport as local-raw. Used by setup-time gates
+                (evaluated once, before a hybrid attach that fails at startup
+                can recover) so a cloud-param-only entity is not slipped
+                through; per-update entity reads leave this False and rely on
+                the live transport instead.
         """
         if self.is_local_only():
             return True
         if include_configured and self.has_configured_local_transport(serial):
             return True
         inverter = self.get_inverter_object(serial)
-        if getattr(inverter, "transport", None) is None:
-            return False
-        if include_configured:
-            return True
-        sources = getattr(self, "_parameter_cache_source", None)
-        if not isinstance(sources, dict):
-            return True
-        source: str = sources.get(serial, PARAMETER_SOURCE_TRANSPORT)
-        return source == PARAMETER_SOURCE_TRANSPORT
-
-    def _drop_parameter_write_seeds(self, serial: str) -> None:
-        """Forget a serial's retained write seeds and their stamps (#724).
-
-        Seeds are in the format of the cache they were written into; once
-        the cache switches format they would overlay wrong-format values.
-        """
-        for key in self._parameter_write_seeds.pop(serial, {}):
-            self._parameter_write_seed_key_stamps.pop((serial, key), None)
-            self._parameter_seed_confirmed.pop((serial, key), None)
-        self._parameter_write_seed_stamps.pop(serial, None)
+        return getattr(inverter, "transport", None) is not None
 
     def note_parameters_written(
         self, serial: str, values: dict[str, Any], *, seed: bool | None = None

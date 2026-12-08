@@ -2,10 +2,9 @@
 
 HYBRID keeps the local transport attached while pylxpweb declares the link
 down, and pylxpweb's link-down guard (pylxpweb#206) then refills
-``inverter.parameters`` from the CLOUD: separated hour/minute fields and
-kW-scaled power, as strings, under portal names. Before #724 the integration
-decided raw-vs-cloud decoding from "is a transport attached" alone, so that
-cloud cache was decoded as raw registers:
+``inverter.parameters`` from the CLOUD: kW-scaled power and separated
+hour/minute fields as strings, under portal names. Before #724 every decoder
+assumed an attached transport meant raw register values:
 
 - AC Charge Power 7.1 kW showed 0.71 kW (÷10 applied to a kW value);
 - Forced Charge/Discharge times went unavailable (raw keys absent);
@@ -13,25 +12,31 @@ cloud cache was decoded as raw registers:
   register 68, ``HOLD_AC_CHARGE_START_HOUR_1``, is the cloud's window-2
   start hour.
 
-These tests drive the REAL coordinator's ``_refresh_device_parameters`` with
-a pylxpweb-shaped fake inverter (real ``asyncio.Lock``), then read real
-entities built on that coordinator.
+The fix decodes each VALUE by its own type (pylxpweb's local read yields ints
+for these registers, the cloud yields strings), so there is no cache-wide
+provenance to get wrong. The ``TestReviewSequences`` cases reproduce the
+adversarial review of PR #737 against the REAL pylxpweb
+``HybridInverter._fetch_parameters`` (real ``asyncio.Lock``, real link-down
+counter), with only the transport and cloud I/O mocked: any provenance
+inferred from link-state timing published at least one of them in the wrong
+units.
 """
 
 from __future__ import annotations
 
 import asyncio
-from datetime import time
+from datetime import time, timedelta
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.util import dt as dt_util
+from pylxpweb.devices import HybridInverter
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.eg4_web_monitor import repair_registry
-
 from custom_components.eg4_web_monitor.const import (
     CONF_BASE_URL,
     CONF_CONNECTION_TYPE,
@@ -45,14 +50,15 @@ from custom_components.eg4_web_monitor.const import (
     DOMAIN,
     SCHEDULE_TIME_TYPES,
 )
+from custom_components.eg4_web_monitor.const.working_modes import WORKING_MODES
 from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
 from custom_components.eg4_web_monitor.number import (
     ACChargePowerNumber,
     ForcedDischargePowerNumber,
     GridSellBackPowerNumber,
     PVChargePowerNumber,
+    StartDischargePowerNumber,
 )
-from custom_components.eg4_web_monitor.const.working_modes import WORKING_MODES
 from custom_components.eg4_web_monitor.switch import (
     EG4WorkingModeSwitch,
     _switch_route_signature,
@@ -64,10 +70,7 @@ from custom_components.eg4_web_monitor.time import (
 from custom_components.eg4_web_monitor.utils import async_write_with_cloud_fallback
 
 SERIAL = "1234A56789"
-# coordinator_mixins.PARAMETER_SOURCE_* values, spelled out so this module
-# still imports (and fails meaningfully) on a pre-#724 tree.
-PARAMETER_SOURCE_CLOUD = "cloud"
-PARAMETER_SOURCE_TRANSPORT = "transport"
+LINK_DOWN_FAILURES = 3  # pylxpweb TRANSPORT_LINK_DOWN_THRESHOLD
 
 
 def _pack(hour: int, minute: int) -> int:
@@ -89,6 +92,7 @@ LOCAL_PARAMS: dict[str, Any] = {
     "HOLD_FORCED_CHG_POWER_CMD": 40,
     "HOLD_FORCED_DISCHG_POWER_CMD": 50,
     "HOLD_FEED_IN_GRID_POWER_PERCENT": 120,
+    "HOLD_PTOUSER_START_DISCHARGE": 300,
     "FUNC_AC_CHARGE": True,
 }
 
@@ -115,55 +119,51 @@ CLOUD_PARAMS: dict[str, Any] = {
     "HOLD_FORCED_CHG_POWER_CMD": "4",
     "HOLD_FORCED_DISCHG_POWER_CMD": "5",
     "HOLD_FEED_IN_GRID_POWER_PERCENT": "12",
+    "HOLD_P_TO_USER_START_DISCHG": "300",
     "FUNC_AC_CHARGE": True,
 }
 
 SPECS = {spec.key: spec for spec in SCHEDULE_TIME_TYPES}
 
 
-class FakeInverter:
-    """pylxpweb-shaped inverter double.
+class Rig:
+    """A REAL pylxpweb HybridInverter with scriptable transport/cloud I/O.
 
-    Mirrors the parts of ``BaseInverter._fetch_parameters`` this fix relies
-    on: the branch is chosen from ``transport_link_down`` after the
-    parameter lock is acquired, a successful read assigns a NEW dict, a
-    partial read merges fresh values over last-known ones (#282 sticky
-    carry-forward), and a total failure leaves the dict untouched.
+    ``local`` / ``cloud`` hold what the next local or cloud parameter read
+    returns for the base register range (other ranges return nothing). Set
+    either to an exception instance to make that read fail. ``cloud_hook``
+    (async) runs inside the cloud read, before it returns, to interleave
+    events with an in-flight read.
     """
 
-    def __init__(self, parameters: dict[str, Any] | None) -> None:
-        self.serial_number = SERIAL
-        self.transport = object()
-        self.transport_link_down = False
-        self.parameters = parameters
-        self.parameters_complete = True
-        self._parameters_cache_lock = asyncio.Lock()
-        self.local_result: dict[str, Any] | None = dict(LOCAL_PARAMS)
-        self.cloud_result: dict[str, Any] | None = dict(CLOUD_PARAMS)
-        self.partial = False
-        self.during_fetch: Any = None
-        # Properties the number entities consult on the cloud branch; None so
-        # the parameter cache is what they read.
-        self.ac_charge_power_limit = None
-        self.pv_charge_power_limit = None
-        self.forced_discharge_power = None
-        self.feed_in_grid_power_kw = None
+    def __init__(self) -> None:
+        self.local: Any = dict(LOCAL_PARAMS)
+        self.cloud: Any = dict(CLOUD_PARAMS)
+        self.cloud_hook: Any = None
+        client = MagicMock()
+        client.username = "user"  # enables pylxpweb's cloud fallback
+        client.api.control.read_parameters = AsyncMock(side_effect=self._cloud_read)
+        self.inverter = HybridInverter(client, SERIAL, "FlexBOSS21")
+        self.transport = MagicMock()
+        self.transport.read_named_parameters = AsyncMock(side_effect=self._local_read)
 
-    async def _fetch_parameters(self) -> None:
-        async with self._parameters_cache_lock:
-            link_down = self.transport_link_down
-            if self.during_fetch is not None:
-                await self.during_fetch(self)
-            fresh = self.cloud_result if link_down else self.local_result
-            if fresh is None:
-                self.parameters_complete = False
-                return
-            self.parameters_complete = not self.partial
-            if self.partial and self.parameters:
-                merged = dict(self.parameters)
-                merged.update(fresh)
-                fresh = merged
-            self.parameters = dict(fresh)
+    async def _local_read(self, start: int, count: int) -> dict[str, Any]:
+        if isinstance(self.local, BaseException):
+            raise self.local
+        return dict(self.local) if start == 0 else {}
+
+    async def _cloud_read(self, serial: str, start: int, count: int) -> Any:
+        if start == 0 and self.cloud_hook is not None:
+            await self.cloud_hook()
+        if isinstance(self.cloud, BaseException):
+            raise self.cloud
+        return SimpleNamespace(parameters=dict(self.cloud) if start == 0 else {})
+
+    def attach(self) -> None:
+        self.inverter._transport = self.transport
+
+    def link(self, *, up: bool) -> None:
+        self.inverter._transport_consecutive_failures = 0 if up else LINK_DOWN_FAILURES
 
 
 @pytest.fixture
@@ -197,13 +197,11 @@ def hybrid_entry() -> MockConfigEntry:
     )
 
 
-@pytest.fixture
-async def coordinator_and_inverter(hass, hybrid_entry):
-    hybrid_entry.add_to_hass(hass)
+async def _coordinator(hass, entry, rig: Rig) -> EG4DataUpdateCoordinator:
+    entry.add_to_hass(hass)
     await repair_registry.async_initialize(hass)
-    coordinator = EG4DataUpdateCoordinator(hass, hybrid_entry)
-    inverter = FakeInverter(dict(LOCAL_PARAMS))
-    coordinator._inverter_cache = {SERIAL: inverter}
+    coordinator = EG4DataUpdateCoordinator(hass, entry)
+    coordinator._inverter_cache = {SERIAL: rig.inverter}
     coordinator.data = {
         "devices": {
             SERIAL: {
@@ -213,15 +211,31 @@ async def coordinator_and_inverter(hass, hybrid_entry):
             }
         },
         "device_info": {},
-        "parameters": {SERIAL: dict(LOCAL_PARAMS)},
+        "parameters": {},
     }
     coordinator.async_update_listeners = MagicMock()
-    return coordinator, inverter
+    return coordinator
 
 
-async def _go_link_down_and_refresh(coordinator, inverter) -> bool:
-    inverter.transport_link_down = True
-    return await coordinator._refresh_device_parameters(SERIAL)
+@pytest.fixture
+async def setup(hass, hybrid_entry):
+    """Real coordinator + real inverter, attached, link up, local cache."""
+    rig = Rig()
+    rig.attach()
+    coordinator = await _coordinator(hass, hybrid_entry, rig)
+    assert await coordinator._refresh_device_parameters(SERIAL) is True
+    assert coordinator.data["parameters"][SERIAL] == LOCAL_PARAMS
+    return coordinator, rig
+
+
+async def _outage_refresh(coordinator, rig: Rig) -> None:
+    rig.link(up=False)
+    assert await coordinator._refresh_device_parameters(SERIAL) is True
+    assert coordinator.data["parameters"][SERIAL] == CLOUD_PARAMS
+
+
+def _ac_power(coordinator) -> float | None:
+    return ACChargePowerNumber(coordinator, SERIAL).native_value
 
 
 def _time_entity(coordinator, schedule: str, window: int, *, is_end: bool):
@@ -230,167 +244,156 @@ def _time_entity(coordinator, schedule: str, window: int, *, is_end: bool):
     )
 
 
-# ── Provenance tracking in the coordinator ───────────────────────────
-
-
-class TestParameterCacheProvenance:
-    async def test_link_down_cloud_refill_is_not_local_raw(
-        self, coordinator_and_inverter
-    ):
-        coordinator, inverter = coordinator_and_inverter
-        assert coordinator.params_are_local_raw(SERIAL) is True
-
-        assert await _go_link_down_and_refresh(coordinator, inverter) is True
-
-        assert coordinator.data["parameters"][SERIAL] == CLOUD_PARAMS
-        assert coordinator._parameter_cache_source[SERIAL] == PARAMETER_SOURCE_CLOUD
-        assert coordinator.params_are_local_raw(SERIAL) is False
-
-    async def test_local_read_after_recovery_is_local_raw_again(
-        self, coordinator_and_inverter
-    ):
-        coordinator, inverter = coordinator_and_inverter
-        await _go_link_down_and_refresh(coordinator, inverter)
-
-        inverter.transport_link_down = False
-        assert await coordinator._refresh_device_parameters(SERIAL) is True
-
-        assert coordinator.data["parameters"][SERIAL] == LOCAL_PARAMS
-        assert coordinator._parameter_cache_source[SERIAL] == PARAMETER_SOURCE_TRANSPORT
-        assert coordinator.params_are_local_raw(SERIAL) is True
-
-    async def test_failed_read_keeps_previous_provenance(
-        self, coordinator_and_inverter
-    ):
-        """No new dict means nothing was read: the old format still holds."""
-        coordinator, inverter = coordinator_and_inverter
-        await _go_link_down_and_refresh(coordinator, inverter)
-
-        inverter.transport_link_down = False
-        inverter.local_result = None  # every local range failed
-        await coordinator._refresh_device_parameters(SERIAL)
-
-        assert inverter.parameters == CLOUD_PARAMS
-        assert coordinator.params_are_local_raw(SERIAL) is False
-
-    async def test_partial_read_across_formats_is_discarded(
-        self, coordinator_and_inverter
-    ):
-        """A partial cloud read merged over the local dict mixes formats:
-        a raw ``HOLD_FORCED_CHARGE_TIME_0_START`` beside cloud strings. The
-        read is dropped, the local-format cache kept, a retry re-armed."""
-        coordinator, inverter = coordinator_and_inverter
-        previous = inverter.parameters
-        coordinator._last_parameter_refresh = dt_util.utcnow()
-        inverter.partial = True
-        inverter.cloud_result = {"HOLD_AC_CHARGE_POWER_CMD": "7.1"}
-
-        assert await _go_link_down_and_refresh(coordinator, inverter) is False
-
-        assert inverter.parameters is previous
-        assert coordinator.data["parameters"][SERIAL] == LOCAL_PARAMS
-        assert coordinator.params_are_local_raw(SERIAL) is True
-        assert coordinator._last_parameter_refresh is None
-
-    async def test_partial_read_into_untracked_dict_is_discarded(
-        self, coordinator_and_inverter
-    ):
-        """pylxpweb can replace its dict outside the coordinator's refresh
-        (feature detection, station-wide refresh). A partial local read that
-        merges into such a dict of unknown format must not be published,
-        even though the coordinator's last recorded source matches."""
-        coordinator, inverter = coordinator_and_inverter
-        await coordinator._refresh_device_parameters(SERIAL)  # local, tracked
-        untracked = dict(CLOUD_PARAMS)
-        inverter.parameters = untracked  # replaced behind the coordinator
-        inverter.partial = True
-        inverter.local_result = {"HOLD_AC_CHARGE_POWER_CMD": 71}
-
-        assert await coordinator._refresh_device_parameters(SERIAL) is False
-
-        assert inverter.parameters is untracked
-        assert coordinator.data["parameters"][SERIAL] == LOCAL_PARAMS
-
-    async def test_link_flip_during_contended_fetch_is_discarded(
-        self, coordinator_and_inverter
-    ):
-        """With the parameter lock already held the branch cannot be pinned
-        from the pre-fetch snapshot; a link-state change across the fetch
-        makes the result's format unprovable, so it is not published."""
-        coordinator, inverter = coordinator_and_inverter
-        previous = inverter.parameters
-        inverter.transport_link_down = True
-        await inverter._parameters_cache_lock.acquire()
-
-        async def _recover(inv: FakeInverter) -> None:
-            inv.transport_link_down = False
-
-        inverter.during_fetch = _recover
-        task = asyncio.ensure_future(coordinator._refresh_device_parameters(SERIAL))
+async def _yield(times: int = 5) -> None:
+    for _ in range(times):
         await asyncio.sleep(0)
-        inverter._parameters_cache_lock.release()
 
-        assert await task is False
-        assert inverter.parameters is previous
-        assert coordinator.params_are_local_raw(SERIAL) is True
 
-    async def test_format_switch_drops_write_seeds(self, coordinator_and_inverter):
-        """A local-raw write seed must not be overlaid onto a cloud read:
-        raw 71 under the shared HOLD_AC_CHARGE_POWER_CMD name reads as
-        71 kW once the cache is cloud-format."""
-        coordinator, inverter = coordinator_and_inverter
-        coordinator.note_parameters_written(SERIAL, {"HOLD_AC_CHARGE_POWER_CMD": 71})
-        assert SERIAL in coordinator._parameter_write_seeds
+async def _recover_during_cloud_read(rig: Rig) -> None:
+    async def _recover() -> None:
+        rig.link(up=True)
 
-        await _go_link_down_and_refresh(coordinator, inverter)
+    rig.cloud_hook = _recover
 
-        assert SERIAL not in coordinator._parameter_write_seeds
+
+# ── The adversarial review's sequences (real pylxpweb fetch) ─────────
+
+
+class TestReviewSequences:
+    async def test_up_down_up_across_contended_fetch(self, setup):
+        """Review #1a: the refresh waits on pylxpweb's parameter lock with
+        the link up, the link drops before the fetch runs (cloud branch),
+        and recovers while the cloud read is in flight. Both endpoint link
+        states say "up"; the published values are cloud kW."""
+        coordinator, rig = setup
+        lock = rig.inverter._parameters_cache_lock
+        await lock.acquire()
+        task = asyncio.ensure_future(coordinator._refresh_device_parameters(SERIAL))
+        await _yield()
+        rig.link(up=False)
+        await _recover_during_cloud_read(rig)
+        lock.release()
+        await task
+
         assert coordinator.data["parameters"][SERIAL]["HOLD_AC_CHARGE_POWER_CMD"] == (
             "7.1"
         )
+        assert _ac_power(coordinator) == 7.1
 
-    async def test_setup_capability_gate_ignores_provenance(
-        self, coordinator_and_inverter
-    ):
-        """include_configured asks whether the cache WILL be local-raw; a
-        link outage must not churn the switch set (route signature)."""
-        coordinator, inverter = coordinator_and_inverter
-        await _go_link_down_and_refresh(coordinator, inverter)
+    async def test_pending_waiter_with_lock_not_held(self, setup):
+        """Review #1b: ``locked()`` is False but a queued waiter (which marks
+        the link down) runs first, so the refresh's fetch takes the cloud
+        branch although the link was up when the refresh started."""
+        coordinator, rig = setup
+        lock = rig.inverter._parameters_cache_lock
+        await lock.acquire()
 
-        assert coordinator.params_are_local_raw(SERIAL) is False
-        assert coordinator.params_are_local_raw(SERIAL, include_configured=True)
+        async def _waiter() -> None:
+            async with lock:
+                rig.link(up=False)
 
-    async def test_link_recovery_rearms_parameter_refresh(
-        self, coordinator_and_inverter
-    ):
-        coordinator, inverter = coordinator_and_inverter
-        await _go_link_down_and_refresh(coordinator, inverter)
-        coordinator._tracked_local_devices = MagicMock(return_value={SERIAL: inverter})
-
-        stamp = dt_util.utcnow()
-        coordinator._last_parameter_refresh = stamp
-        coordinator._sync_transport_link_state(None)  # still down
-        assert coordinator._last_parameter_refresh == stamp
-
-        inverter.transport_link_down = False
-        coordinator._sync_transport_link_state(None)
-        assert coordinator._last_parameter_refresh is None
-
-    async def test_healthy_link_with_local_cache_does_not_rearm(
-        self, coordinator_and_inverter
-    ):
-        coordinator, inverter = coordinator_and_inverter
+        waiter = asyncio.ensure_future(_waiter())
+        await _yield()
+        lock.release()
+        assert not lock.locked()
         await coordinator._refresh_device_parameters(SERIAL)
-        coordinator._tracked_local_devices = MagicMock(return_value={SERIAL: inverter})
-        stamp = dt_util.utcnow()
-        coordinator._last_parameter_refresh = stamp
+        await waiter
+
+        assert coordinator.data["parameters"][SERIAL]["HOLD_AC_CHARGE_POWER_CMD"] == (
+            "7.1"
+        )
+        assert _ac_power(coordinator) == 7.1
+
+    async def test_queued_read_cannot_roll_back_a_newer_read(self, setup):
+        """Review #2: two cloud refreshes overlap during an outage and the
+        link recovers inside the second. Whatever is published must decode
+        in the right units — here 0.7 kW, never the raw 7 read as 7.0."""
+        coordinator, rig = setup
+        rig.local = {**LOCAL_PARAMS, "HOLD_AC_CHARGE_POWER_CMD": 7}
+        await coordinator._refresh_device_parameters(SERIAL)
+        assert _ac_power(coordinator) == 0.7
+
+        rig.link(up=False)
+        rig.cloud = {**CLOUD_PARAMS, "HOLD_AC_CHARGE_POWER_CMD": "0.7"}
+        gate_a = asyncio.Event()
+        calls = 0
+
+        async def _hook() -> None:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                await gate_a.wait()  # refresh A blocks in its cloud read
+            else:
+                rig.link(up=True)  # refresh B: link recovers mid-read
+
+        rig.cloud_hook = _hook
+        task_a = asyncio.ensure_future(coordinator._refresh_device_parameters(SERIAL))
+        await _yield()
+        task_b = asyncio.ensure_future(coordinator._refresh_device_parameters(SERIAL))
+        await _yield()
+        gate_a.set()
+        await asyncio.gather(task_a, task_b)
+
+        assert _ac_power(coordinator) == 0.7
+
+    async def test_startup_warm_cloud_cache_then_failed_local_read(
+        self, hass, hybrid_entry
+    ):
+        """Review #3: Station.load warms the parameter cache from the cloud
+        before the transport is attached; the first local read then fails
+        entirely and pylxpweb keeps the cloud dict. It must decode as cloud."""
+        rig = Rig()
+        await rig.inverter._fetch_parameters()  # warm-up, no transport yet
+        assert rig.inverter.parameters == CLOUD_PARAMS
+        rig.attach()
+        rig.local = TimeoutError("no response")
+        coordinator = await _coordinator(hass, hybrid_entry, rig)
+
+        await coordinator._refresh_device_parameters(SERIAL)
+
+        assert rig.inverter.parameters_complete is False
+        assert _ac_power(coordinator) == 7.1
+        start1 = _time_entity(coordinator, "ac_charge", 1, is_end=False)
+        assert start1.native_value == time(1, 30)
+
+    async def test_library_owned_cloud_refill_then_failed_local_read(self, setup):
+        """Review #3b: pylxpweb refills from the cloud outside the
+        coordinator's refresh; after recovery the local read fails and the
+        unchanged cloud dict is published — still cloud units."""
+        coordinator, rig = setup
+        rig.link(up=False)
+        await rig.inverter._fetch_parameters()
+        rig.link(up=True)
+        rig.local = TimeoutError("no response")
+
+        await coordinator._refresh_device_parameters(SERIAL)
+
+        assert _ac_power(coordinator) == 7.1
+
+    async def test_cloud_read_across_recovery_still_rearms_local_reread(self, setup):
+        """Review #4: the hourly refresh reads from the cloud (link down at
+        branch selection) and the link recovers during that read. The cycle's
+        link-state sync must leave a local re-read due once the retry floor
+        has passed, not at the next hourly interval."""
+        coordinator, rig = setup
+        lock = rig.inverter._parameters_cache_lock
+        await lock.acquire()
+        task = asyncio.ensure_future(coordinator._hourly_parameter_refresh())
+        await _yield()
+        rig.link(up=False)
+        await _recover_during_cloud_read(rig)
+        lock.release()
+        await task
+        assert coordinator._last_parameter_refresh is not None  # stamped
 
         coordinator._sync_transport_link_state(None)
+        coordinator._last_parameter_attempt = dt_util.utcnow() - timedelta(seconds=121)
 
-        assert coordinator._last_parameter_refresh == stamp
+        assert coordinator._should_refresh_parameters() is True
+        assert _ac_power(coordinator) == 7.1
 
 
-# ── Entities on the real coordinator ─────────────────────────────────
+# ── Entities on the real coordinator, plain outage ───────────────────
 
 
 class TestTimeEntitiesDuringOutage:
@@ -406,20 +409,19 @@ class TestTimeEntitiesDuringOutage:
         ],
     )
     async def test_same_value_before_and_during_outage(
-        self, coordinator_and_inverter, schedule, window, is_end, expected
+        self, setup, schedule, window, is_end, expected
     ):
-        coordinator, inverter = coordinator_and_inverter
+        coordinator, rig = setup
         entity = _time_entity(coordinator, schedule, window, is_end=is_end)
         assert entity.native_value == expected
 
-        await _go_link_down_and_refresh(coordinator, inverter)
+        await _outage_refresh(coordinator, rig)
 
         assert entity.native_value == expected
 
-    def test_raw_decode_rejects_cloud_string_under_colliding_name(self):
-        """Even if a cloud value reached the local-raw decoder, the cloud's
-        window-2 start hour ("13") under reg 68's local name must not be
-        unpacked as AC Charge window 1 (it decoded as 13:00 before)."""
+    def test_raw_decode_never_unpacks_a_cloud_string(self):
+        """The cloud's window-2 start hour ("13") under reg 68's local name
+        must not be unpacked as AC Charge window 1 (it decoded as 13:00)."""
         params = {"HOLD_AC_CHARGE_START_HOUR_1": "13"}
         assert (
             decode_schedule_boundary(
@@ -428,8 +430,22 @@ class TestTimeEntitiesDuringOutage:
             is None
         )
 
+    def test_packed_int_under_a_cloud_name_is_not_an_hour(self):
+        """With a transport attached, window 2's cloud hour/minute names hold
+        packed local registers; they must not be read as an hour/minute."""
+        params = {
+            "HOLD_AC_CHARGE_START_HOUR_1": _pack(1, 30),
+            "HOLD_AC_CHARGE_START_MINUTE_1": _pack(5, 0),
+        }
+        assert (
+            decode_schedule_boundary(
+                SPECS["ac_charge"], 2, is_end=False, params=params, local_raw=True
+            )
+            is None
+        )
 
-class TestPowerNumbersDuringOutage:
+
+class TestNumbersDuringOutage:
     @pytest.mark.parametrize(
         ("entity_cls", "expected"),
         [
@@ -437,57 +453,86 @@ class TestPowerNumbersDuringOutage:
             (PVChargePowerNumber, 4),
             (ForcedDischargePowerNumber, 5.0),
             (GridSellBackPowerNumber, 12.0),
+            (StartDischargePowerNumber, 300),
         ],
     )
-    async def test_same_kw_before_and_during_outage(
-        self, coordinator_and_inverter, entity_cls, expected
+    async def test_same_value_before_and_during_outage(
+        self, setup, entity_cls, expected
     ):
-        coordinator, inverter = coordinator_and_inverter
+        coordinator, rig = setup
         entity = entity_cls(coordinator, SERIAL)
         assert entity.native_value == expected
 
-        await _go_link_down_and_refresh(coordinator, inverter)
+        await _outage_refresh(coordinator, rig)
 
         assert entity.native_value == expected
 
+    async def test_mixed_cache_decodes_each_value_by_its_type(self, setup):
+        """A raw write seed beside cloud strings (or a #282 partial-read
+        merge across formats) still decodes in the right units per value."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        coordinator.data["parameters"][SERIAL]["HOLD_AC_CHARGE_POWER_CMD"] = 80
+
+        assert _ac_power(coordinator) == 8.0
+        assert ForcedDischargePowerNumber(coordinator, SERIAL).native_value == 5.0
+
 
 class TestSwitchesDuringOutage:
-    async def test_function_switch_state_survives_outage(
-        self, coordinator_and_inverter
-    ):
-        """FUNC_* bits are bools in both formats, so switch state reads the
-        same from the cloud refill."""
-        coordinator, inverter = coordinator_and_inverter
+    async def test_function_switch_state_survives_outage(self, setup):
+        """FUNC_* bits are bools in both formats."""
+        coordinator, rig = setup
         switch = EG4WorkingModeSwitch(
             coordinator, SERIAL, WORKING_MODES["ac_charge_mode"]
         )
         assert switch.is_on is True
 
-        await _go_link_down_and_refresh(coordinator, inverter)
+        await _outage_refresh(coordinator, rig)
 
         assert switch.is_on is True
 
-    async def test_switch_candidate_set_is_stable_across_outage(
-        self, coordinator_and_inverter
-    ):
-        """The switch platform re-evaluates its candidates when this
-        signature changes; a link outage must not add or remove switches."""
-        coordinator, inverter = coordinator_and_inverter
+    async def test_switch_candidate_set_is_stable_across_outage(self, setup):
+        coordinator, rig = setup
         before = _switch_route_signature(coordinator)
 
-        await _go_link_down_and_refresh(coordinator, inverter)
+        await _outage_refresh(coordinator, rig)
 
         assert _switch_route_signature(coordinator) == before
 
 
-class TestCloudFallbackSeedDuringOutage:
-    async def test_raw_seed_skipped_when_cache_is_cloud_format(
-        self, coordinator_and_inverter
-    ):
-        """A cloud-fallback write must not merge raw 100 W units into a
-        cloud-format cache (raw 80 beside kW strings reads as 80 kW)."""
-        coordinator, inverter = coordinator_and_inverter
-        await _go_link_down_and_refresh(coordinator, inverter)
+# ── Writes and recovery ─────────────────────────────────────────────
+
+
+class TestWritesDuringOutage:
+    async def test_time_seed_does_not_clobber_cloud_window_two(self, setup):
+        """A cloud-fallback write of AC Charge window-1 start must not seed
+        its packed value under reg 68's local name while that key holds the
+        cloud's window-2 start hour."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        coordinator.client = MagicMock()
+        start1 = _time_entity(coordinator, "ac_charge", 1, is_end=False)
+        start1.hass = MagicMock()
+        start1.entity_id = "time.ac_charge_start_1"
+        start1.async_write_ha_state = MagicMock()
+
+        with (
+            patch.object(coordinator, "has_local_transport", return_value=True),
+            patch.object(start1, "_async_write_cloud", AsyncMock()),
+        ):
+            await start1.async_set_value(time(2, 15))
+
+        params = coordinator.data["parameters"][SERIAL]
+        assert params["HOLD_AC_CHARGE_START_HOUR_1"] == "13"
+        assert params["HOLD_AC_CHARGE_TIME_0_START"] == _pack(2, 15)
+        assert start1.native_value == time(2, 15)
+        window2 = _time_entity(coordinator, "ac_charge", 2, is_end=False)
+        assert window2.native_value == time(13, 45)
+
+    async def test_power_seed_into_cloud_cache_reads_in_kw(self, setup):
+        """The raw cloud-fallback seed is self-describing (an int)."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
         coordinator.client = MagicMock()
 
         with patch.object(coordinator, "has_local_transport", return_value=True):
@@ -500,28 +545,28 @@ class TestCloudFallbackSeedDuringOutage:
                 local_values={"HOLD_AC_CHARGE_POWER_CMD": 80},
             )
 
-        assert coordinator.data["parameters"][SERIAL]["HOLD_AC_CHARGE_POWER_CMD"] == (
-            "7.1"
-        )
-        assert SERIAL not in coordinator._parameter_write_seeds
+        assert _ac_power(coordinator) == 8.0
 
-    async def test_raw_seed_kept_while_cache_is_still_local(
-        self, coordinator_and_inverter
-    ):
-        """Link just went down, no cloud refill yet: the cache is still
-        local-raw, so the existing convergence seed applies unchanged."""
-        coordinator, inverter = coordinator_and_inverter
-        inverter.transport_link_down = True
-        coordinator.client = MagicMock()
 
-        with patch.object(coordinator, "has_local_transport", return_value=True):
-            await async_write_with_cloud_fallback(
-                coordinator,
-                SERIAL,
-                "AC charge power",
-                local_write=AsyncMock(),
-                cloud_write=AsyncMock(),
-                local_values={"HOLD_AC_CHARGE_POWER_CMD": 80},
-            )
+class TestRecoveryRearm:
+    async def test_link_recovery_with_cloud_cache_rearms_refresh(self, setup):
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        stamp = dt_util.utcnow()
+        coordinator._last_parameter_refresh = stamp
 
-        assert coordinator.data["parameters"][SERIAL]["HOLD_AC_CHARGE_POWER_CMD"] == 80
+        coordinator._sync_transport_link_state(None)  # still down
+        assert coordinator._last_parameter_refresh == stamp
+
+        rig.link(up=True)
+        coordinator._sync_transport_link_state(None)
+        assert coordinator._last_parameter_refresh is None
+
+    async def test_healthy_link_with_local_cache_does_not_rearm(self, setup):
+        coordinator, _rig = setup
+        stamp = dt_util.utcnow()
+        coordinator._last_parameter_refresh = stamp
+
+        coordinator._sync_transport_link_state(None)
+
+        assert coordinator._last_parameter_refresh == stamp

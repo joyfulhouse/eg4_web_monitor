@@ -158,12 +158,24 @@ def decode_schedule_boundary(
     value is not a plausible time — callers must treat None as "unknown",
     never as "no schedule".
 
+    With a local transport attached (``local_raw``) the cache is USUALLY the
+    raw local read, but while pylxpweb declares the link down it refills the
+    same cache from the cloud (#724). Each value's type says which format it
+    is in — pylxpweb's local read yields ints for these registers, the cloud
+    yields strings — so the decode follows the value, never a cache-wide
+    assumption: packed ints are unpacked, cloud strings are read as separate
+    hour/minute fields, and anything else is unknown. This also resolves the
+    reg-68..71 name collision: pylxpweb's local name for reg 68,
+    ``HOLD_AC_CHARGE_START_HOUR_1``, is the cloud's WINDOW-2 start hour, and
+    only its type tells the two apart.
+
     Args:
         spec: The schedule type's declarative table entry.
         window: User-facing window number (1-N).
         is_end: False for the window start boundary, True for the end.
         params: The device's parameter cache.
-        local_raw: True when the cache holds raw register values.
+        local_raw: True when a local transport is attached (the cache may
+            hold raw register values).
     """
     register, hour_param, minute_param = schedule_boundary_params(
         spec, window, is_end=is_end
@@ -173,23 +185,24 @@ def decode_schedule_boundary(
             for key in spec.local_param_keys[register]:
                 raw = params.get(key)
                 if raw is None or isinstance(raw, (bool, str)):
-                    # A bool means a bit-field style decode and a str a cloud
+                    # A bool is a bit-field style decode and a str a cloud
                     # field — never a packed register value; keep trying the
-                    # fallback keys. The str case guards the reg-68..71 alias
-                    # collision (#724): pylxpweb's local name for reg 68,
-                    # HOLD_AC_CHARGE_START_HOUR_1, is also the cloud's
-                    # WINDOW-2 start hour ("13"), which must never be
-                    # unpacked as AC Charge window 1.
+                    # fallback keys.
                     continue
                 hour, minute = unpack_time(int(raw))
                 if 0 <= hour <= 23 and 0 <= minute <= 59:
                     return time(hour=hour, minute=minute)
                 # Present but not a plausible packed time (corrupt read).
                 return None
-            return None
         hour_raw = params.get(hour_param)
         minute_raw = params.get(minute_param)
         if hour_raw is None or minute_raw is None:
+            return None
+        if local_raw and not (
+            isinstance(hour_raw, str) and isinstance(minute_raw, str)
+        ):
+            # Same names, local meaning: a packed register (an int) under
+            # the cloud's hour/minute name is not an hour or a minute.
             return None
         hour = int(hour_raw)
         minute = int(minute_raw)
@@ -579,8 +592,14 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
                 # not-yet-propagated packed register, report success, clear
                 # the optimistic value, and visibly revert the entity until
                 # a later poll.
+                # #724: skip alias keys that currently hold a cloud string —
+                # after a link-down cloud refill reg 68's local name is the
+                # cloud's window-2 start hour, and overwriting it with this
+                # packed int would hide window 2 until the next read.
                 local_values={
-                    key: packed for key in self._spec.local_param_keys[self._register]
+                    key: packed
+                    for key in self._spec.local_param_keys[self._register]
+                    if not isinstance(self._parameter_data.get(key), str)
                 },
                 local_write_blocked_reason=blocked_reason,
             )

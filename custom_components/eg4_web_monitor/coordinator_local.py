@@ -34,7 +34,6 @@ from .const import (
 )
 from .coordinator_mixins import (
     BATTERY_CARRY_FORWARD_MAX_AGE,
-    PARAMETER_SOURCE_CLOUD,
     _PARAMETER_RETRY_INTERVAL,
     _MixinBase,
     apply_gridboss_to_parallel_group,
@@ -144,6 +143,21 @@ def _stale_parallel_member_error(
     else:
         reason = "Stale local data"
     return f"{reason} for member(s): {', '.join(serials)}"
+
+
+def parameters_hold_cloud_values(params: Any) -> bool:
+    """Whether a parameter cache contains values from a cloud read (#724).
+
+    The cloud returns HOLD_* value parameters as strings; pylxpweb's local
+    read returns ints for them (its only string values are the deci-scaled
+    ``_12K_HOLD_*`` peak-shaving keys, which do not start with ``HOLD_``).
+    """
+    if not isinstance(params, dict):
+        return False
+    return any(
+        isinstance(value, str) and key.startswith("HOLD_")
+        for key, value in params.items()
+    )
 
 
 class LocalTransportMixin(_MixinBase):
@@ -3184,20 +3198,20 @@ class LocalTransportMixin(_MixinBase):
                 ir.async_delete_issue(
                     self.hass, DOMAIN, f"transport_link_down_{serial}"
                 )
-                if (
-                    getattr(self, "_parameter_cache_source", {}).get(serial)
-                    == PARAMETER_SOURCE_CLOUD
-                    and self._last_parameter_refresh is not None
+                if getattr(self, "_last_parameter_refresh", None) is not None and (
+                    parameters_hold_cloud_values(
+                        (self.data or {}).get("parameters", {}).get(serial)
+                    )
                 ):
-                    # The link is back but the parameter cache still holds
-                    # the outage's cloud refill (#724). Re-arm the parameter
-                    # refresh so it is re-read locally on the next cycle
-                    # (still floored by _PARAMETER_RETRY_INTERVAL) instead of
-                    # at the next hourly poll.
+                    # The link is up but the published parameters still
+                    # include an outage's cloud refill (#724). Make the
+                    # parameter refresh due so they are re-read locally on the
+                    # next cycle (still floored by _PARAMETER_RETRY_INTERVAL)
+                    # rather than at the next hourly poll.
                     self._last_parameter_refresh = None
                     _LOGGER.debug(
-                        "Local link up for %s with a cloud-format parameter "
-                        "cache; re-arming a local parameter refresh",
+                        "Local link up for %s with cloud-sourced parameters "
+                        "cached; re-arming a local parameter refresh",
                         serial,
                     )
 

@@ -34,11 +34,14 @@ tenth of their value, whenever the local link dropped
 ([#724](https://github.com/joyfulhouse/eg4_web_monitor/issues/724)). The rule
 "attached transport ⇒ raw cache" was wrong: pylxpweb keeps the transport
 attached on a down link and refills the cache from the cloud. Recorded the
-provenance rule as landmine 4a and the gated cloud-fallback seed in
-[controls-and-writes.md](10-integration/controls-and-writes.md). Register 68's
-local name colliding with the cloud's window-2 start hour is handled by
-provenance plus a string-value guard in the raw schedule decoder, not by
-dropping the name: pylxpweb 0.10.0b15 still emits it for the local read.
+per-value decoding rule as landmine 4a in
+[controls-and-writes.md](10-integration/controls-and-writes.md). A first
+design inferred each cache's provenance from link-state timing; review of
+PR #737 reproduced contended-fetch, queued-waiter, rollback and startup
+sequences that published wrong units, so decoding follows each value's type
+instead (cloud strings vs local ints). Register 68's local name colliding with
+the cloud's window-2 start hour is resolved the same way, not by dropping the
+name: pylxpweb 0.10.0b15 still emits it for the local read.
 
 ## 2026-11-12
 

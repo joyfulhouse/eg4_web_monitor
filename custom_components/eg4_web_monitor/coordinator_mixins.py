@@ -415,16 +415,6 @@ SMART_LOAD_STORE = CloudParamStoreSpec(
 # dongle outage doesn't add a full parameter read to every ~20-30 s poll.
 _PARAMETER_RETRY_INTERVAL = timedelta(minutes=2)
 
-# Provenance of an inverter's parameter cache (#724). With a local transport
-# attached, pylxpweb fills ``inverter.parameters`` from local register reads
-# (raw packed/unscaled values under register-map names) — but while the link
-# is down its link-down guard (pylxpweb#206) refills the SAME dict from the
-# cloud (separated hour/minute fields, kW-scaled power, portal names), with
-# the transport still attached. Decoders must follow where the cache came
-# from, not whether a transport happens to be attached.
-PARAMETER_SOURCE_TRANSPORT = "transport"
-PARAMETER_SOURCE_CLOUD = "cloud"
-
 # How often a setup wait for the first parameter read rechecks whether the
 # loader has stored every inverter's parameters.
 _PARAMETER_WAIT_POLL_SECONDS = 0.25
@@ -1040,8 +1030,6 @@ if TYPE_CHECKING:
         _midbox_option_next_read: dict[str, float]
         _midbox_option_failures: dict[str, int]
         _parameter_write_seeds: dict[str, dict[str, tuple[Any, int]]]
-        _parameter_cache_source: dict[str, str]
-        _parameter_source_dict: dict[str, Any]
         _last_dst_sync: datetime | None
         _dst_sync_interval: timedelta
         _last_status_fetch: dict[str, float]
@@ -1077,7 +1065,6 @@ if TYPE_CHECKING:
         async def async_request_refresh(self) -> None: ...
         def _rebuild_inverter_cache(self) -> None: ...
         def _poll_gate_key(self, transport_type: str) -> str: ...
-        def _drop_parameter_write_seeds(self, serial: str) -> None: ...
         def _reconcile_parameter_read(
             self,
             serial: str,
@@ -4846,22 +4833,6 @@ class ParameterManagementMixin(_MixinBase):
                 current_generation if isinstance(current_generation, int) else 0
             )
 
-            # Provenance snapshot (#724): pylxpweb picks the local or cloud
-            # parameter branch from ``transport_link_down`` when the fetch
-            # acquires its parameter lock. With the lock free and only
-            # parameters fetched, nothing can run between this snapshot and
-            # that check (an uncontended asyncio.Lock acquire does not
-            # yield), so the snapshot names the branch exactly.
-            has_transport = getattr(inverter, "transport", None) is not None
-            previous_parameters = getattr(inverter, "parameters", None)
-            link_down_before = has_transport and is_transport_link_down(inverter)
-            params_lock = getattr(inverter, "_parameters_cache_lock", None)
-            branch_exact = (
-                not include_runtime_data
-                and isinstance(params_lock, asyncio.Lock)
-                and not params_lock.locked()
-            )
-
             if include_runtime_data:
                 # The explicit device Refresh button promises a full refresh;
                 # preserve that user-facing behavior while routine parameter
@@ -4875,16 +4846,6 @@ class ParameterManagementMixin(_MixinBase):
                 # This is the dependency's same locked parameter implementation,
                 # invoked directly so its runtime caches are untouched.
                 await inverter._fetch_parameters()
-
-            if not self._record_parameter_source(
-                serial,
-                inverter,
-                has_transport=has_transport,
-                previous_parameters=previous_parameters,
-                link_down_before=link_down_before,
-                branch_exact=branch_exact,
-            ):
-                return False
 
             if hasattr(inverter, "parameters") and inverter.parameters:
                 if not self.data:
@@ -4920,109 +4881,6 @@ class ParameterManagementMixin(_MixinBase):
         except Exception as e:
             _LOGGER.error("Failed to refresh parameters for device %s: %s", serial, e)
             raise
-
-    def _record_parameter_source(
-        self,
-        serial: str,
-        inverter: Any,
-        *,
-        has_transport: bool,
-        previous_parameters: Any,
-        link_down_before: bool,
-        branch_exact: bool,
-    ) -> bool:
-        """Record which format the inverter's fresh parameter cache holds (#724).
-
-        pylxpweb assigns a NEW dict whenever a read updates the cache, so the
-        provenance is recorded against that dict OBJECT: a new object came
-        from the local branch when the link was up and from the cloud branch
-        when it was down (pylxpweb#206).
-
-        Returns False when the new cache cannot be proven to hold a single
-        format; pylxpweb's previous dict is restored and an early parameter
-        refresh is re-armed. That happens when the link state changed during
-        a fetch whose branch could not be pinned exactly, or when a PARTIAL
-        read merged into a dict of another or unknown format — pylxpweb's
-        #282 sticky carry-forward then mixed fresh values of one format with
-        carried values of the other, and decoders would read the carried
-        keys in the wrong format.
-
-        Blind spot: a dict pylxpweb replaced outside this method (e.g. its
-        own feature-detection fetch) that no later read here replaces is
-        attributed to the link state now — best effort, as it was before
-        provenance existed.
-        """
-        current = getattr(inverter, "parameters", None)
-        sources = getattr(self, "_parameter_cache_source", None)
-        source_dicts = getattr(self, "_parameter_source_dict", None)
-        if (
-            not has_transport
-            or not current
-            or not isinstance(sources, dict)
-            or not isinstance(source_dicts, dict)
-        ):
-            # Partially constructed coordinators (test doubles) carry no
-            # provenance state, like the write-seed registry above.
-            return True
-        classified = source_dicts.get(serial)
-        link_down_after = is_transport_link_down(inverter)
-
-        if current is previous_parameters:
-            if current is not classified:
-                self._set_parameter_source(
-                    serial,
-                    current,
-                    PARAMETER_SOURCE_CLOUD
-                    if link_down_after
-                    else PARAMETER_SOURCE_TRANSPORT,
-                )
-            return True
-
-        source: str | None = None
-        if branch_exact or link_down_before == link_down_after:
-            source = (
-                PARAMETER_SOURCE_CLOUD
-                if link_down_before
-                else PARAMETER_SOURCE_TRANSPORT
-            )
-        prior = sources.get(serial)
-        mixed = (
-            source is not None
-            and bool(previous_parameters)
-            and getattr(inverter, "parameters_complete", True) is False
-            and (previous_parameters is not classified or source != prior)
-        )
-        if source is None or mixed:
-            inverter.parameters = previous_parameters
-            self._last_parameter_refresh = None
-            _LOGGER.debug(
-                "Discarded parameter read for %s: %s; keeping the previous "
-                "cache and re-arming an early refresh",
-                serial,
-                "a partial read merged into a cache of another format"
-                if mixed
-                else "link state changed while the read was in flight",
-            )
-            return False
-
-        self._set_parameter_source(serial, current, source)
-        return True
-
-    def _set_parameter_source(self, serial: str, params: Any, source: str) -> None:
-        """Pin ``source`` to the parameter dict object ``params``."""
-        if source != self._parameter_cache_source.get(
-            serial, PARAMETER_SOURCE_TRANSPORT
-        ):
-            # Write seeds are in the old cache's format; overlaying them onto
-            # the new one would reintroduce exactly a mixed cache.
-            self._drop_parameter_write_seeds(serial)
-            _LOGGER.info(
-                "Parameter cache for %s now holds %s-format values",
-                serial,
-                source,
-            )
-        self._parameter_cache_source[serial] = source
-        self._parameter_source_dict[serial] = params
 
     async def _refresh_missing_parameters(
         self, inverter_serials: list[str], processed_data: dict[str, Any]
