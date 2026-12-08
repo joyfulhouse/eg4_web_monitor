@@ -24,6 +24,19 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-08
+
+### ingest | Back off failed parameter loads and apiBlocked refusals (#734)
+
+Recorded the missing-parameter backoff knob and the refresh-only-after-success rule in
+[data flow by mode](10-integration/data-flow-by-mode.md), and the integration's
+`apiBlocked` handling in [errors](30-portal-api/errors.md). Before this change, a failed
+background parameter load still requested a coordinator refresh. That refresh re-scheduled
+the load, so HA's 10 s cooldown replaced the configured interval while parameter reads
+were refused (about 51k cloud requests/day reported). The pylxpweb typed
+`LuxpowerAPIBlockedError` is unreleased, so the errors page still describes the pinned
+library's untyped error.
+
 ## 2026-11-12
 
 ### ingest | Prepare 3.5.1-beta.22 release cut

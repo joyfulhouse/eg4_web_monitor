@@ -67,6 +67,8 @@ Live-test handling associates `apiBlocked` with an account that lacks permission
 
 A caller should stop retrying the operation, surface a permission/account-level error, and require the operator to use an account authorized for that parameter action. Reauthentication with the same account is not a demonstrated remedy. `inferred` from the terminal classification and permission-correlated integration handling above
 
+The integration detects the refusal at its cloud request limiter, because pylxpweb up to the pinned release swallows parameter-read failures. An `apiBlocked` parameter read logs one WARNING and suspends both background parameter paths. The suspension doubles from the parameter retry floor up to the parameter refresh interval and ends after the first complete read. Before #734 a failed background load requested a coordinator refresh, which re-polled the cloud every 10 s. `verified-against-code` in the #734 change set (base `91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62`): `cloud_requests.py` → `observe_api_blocked`, `is_api_blocked_error`; `coordinator_mixins.py` → `_note_parameter_reads_blocked`
+
 ## `REMOTE_SET_ERROR` is terminal firmware rejection
 
 | Wire outcome | Meaning | Client action | Evidence |

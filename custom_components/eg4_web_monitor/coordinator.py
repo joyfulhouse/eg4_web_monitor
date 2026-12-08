@@ -602,6 +602,12 @@ class EG4DataUpdateCoordinator(
         self._missing_parameter_active_serials: set[str] = set()
         self._missing_parameter_pending_serials: set[str] = set()
         self._missing_parameter_pending_data: dict[str, Any] | None = None
+        # Per-inverter backoff after a failed missing-parameter load (#734):
+        # serial -> (consecutive failures, monotonic time the next try is due).
+        self._missing_parameter_backoff: dict[str, tuple[int, float]] = {}
+        # Cloud parameter reads refused with ``apiBlocked`` (#734): consecutive
+        # blocked attempts and the monotonic time background reads may resume.
+        self._parameter_reads_blocked: tuple[int, float] | None = None
 
         # Firmware progress is an account-wide endpoint even though pylxpweb
         # exposes it on every device. Entries for separate plants on the same

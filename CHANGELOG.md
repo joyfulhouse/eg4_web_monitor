@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Stop polling the cloud every ~10 s when parameter reads fail. A failed background parameter load no longer requests an immediate refresh; each inverter retries with a delay that doubles up to the parameter refresh interval. An `apiBlocked` refusal now logs one warning and pauses background parameter reads on the same schedule. Previously this bypassed the configured polling interval and could reach about 51,000 requests per day (#734).
+
 ## [3.5.1-beta.22] - 2026-11-12
 
 ### Breaking Changes
