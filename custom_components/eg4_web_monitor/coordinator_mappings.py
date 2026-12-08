@@ -129,20 +129,38 @@ def compute_parallel_group_charge_rate(
     )
 
 
+def shares_battery(params: Mapping[str, Any] | None) -> bool:
+    """Whether an inverter's Share Battery setting (FUNC_BAT_SHARED) is on.
+
+    Unknown (no parameters yet, or no such key) is treated as not shared: a
+    missing capacity alone is not evidence of a shared bank.
+    """
+    if not params:
+        return False
+    value = params.get("FUNC_BAT_SHARED")
+    if not isinstance(value, (bool, int, str)):
+        return False
+    return str(value).strip().lower() in {"1", "true", "on"}
+
+
 def compute_parallel_group_soc(
-    members: Iterable[Mapping[str, Any]],
+    members: Iterable[tuple[Mapping[str, Any], bool]],
 ) -> float | None:
-    """Compute a parallel group's SOC from its members' sensor dicts.
+    """Compute a parallel group's SOC from ``(sensors, shares_battery)`` pairs.
 
     Same rule as pylxpweb's ``ParallelGroup.battery_soc`` (cloud and hybrid
     paths), so ``parallel_battery_soc`` means the same thing in every mode:
 
-    - Members take part when ``state_of_charge`` is a valid reading (0-100).
-      A member with no capacity *and* an SOC of 0 carries no evidence of a
-      charged bank (e.g. a shared-battery secondary) and is left out.
-    - Every participant reports a capacity: capacity-weighted average,
-      ``sum(battery_bank_current_capacity) /
-      sum(battery_bank_max_capacity) * 100``.
+    - Members take part when ``state_of_charge`` is a valid reading (0-100),
+      including 0 %: an empty independent bank must pull the group down.
+    - A member whose Share Battery setting is on *and* that reports no
+      capacity is a shared-bank secondary duplicating another member's bank;
+      it is left out as long as another member remains. Without that setting
+      nobody is excluded.
+    - Every participant reports a capacity: capacity-weighted average of the
+      members' fresh SOC, ``sum(soc * battery_bank_max_capacity) /
+      sum(battery_bank_max_capacity)``. The cached remaining-Ah figure is not
+      used: it can lag the runtime SOC when a battery frame is rejected.
     - Any participant's capacity is missing or 0: simple average of the
       participants' SOC. Weighting would give that member a weight of zero and
       report only the other banks (#725).
@@ -150,24 +168,24 @@ def compute_parallel_group_soc(
     Returns ``None`` when no member has a usable reading, so the caller can
     leave the sensor unset.
     """
-    participants: list[tuple[float, float, float | None]] = []
-    for sensors in members:
+    participants: list[tuple[float, float, bool]] = []
+    for sensors, shared in members:
         soc = _safe_float(sensors.get("state_of_charge"))
         if soc is None or not 0 <= soc <= 100:
             continue
         max_cap = _safe_float(sensors.get("battery_bank_max_capacity")) or 0.0
-        if soc == 0 and max_cap <= 0:
-            continue
-        cur_cap = _safe_float(sensors.get("battery_bank_current_capacity"))
-        participants.append((soc, max_cap, cur_cap))
+        participants.append((soc, max_cap, shared and max_cap <= 0))
 
+    independent = [p for p in participants if not p[2]]
+    if independent:
+        participants = independent
     if not participants:
         return None
 
-    if all(max_cap > 0 and cur_cap is not None for _, max_cap, cur_cap in participants):
-        total_current = sum(cur_cap or 0.0 for _, _, cur_cap in participants)
+    if all(max_cap > 0 for _, max_cap, _ in participants):
+        weighted = sum(soc * max_cap for soc, max_cap, _ in participants)
         total_max = sum(max_cap for _, max_cap, _ in participants)
-        return round(total_current / total_max * 100, 1)
+        return round(weighted / total_max, 1)
 
     return round(sum(soc for soc, _, _ in participants) / len(participants), 1)
 

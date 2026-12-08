@@ -61,6 +61,7 @@ from .coordinator_mappings import (
     compute_bank_charge_rate,
     compute_parallel_group_charge_rate,
     compute_parallel_group_soc,
+    shares_battery,
 )
 from .energy_evidence import (
     local_daily_evidence,
@@ -2521,10 +2522,19 @@ class LocalTransportMixin(_MixinBase):
             )
 
             # Same rule as the cloud/hybrid path (pylxpweb ParallelGroup.battery_soc):
-            # capacity-weighted when every member reports capacity, otherwise a
-            # simple average of valid member SOC readings (#725).
+            # SOC weighted by capacity when every member reports capacity,
+            # otherwise a simple average of valid member SOC readings; only a
+            # Share Battery secondary without capacity is left out (#725).
+            current_params = processed.get("parameters") or {}
+            previous_params = (self.data or {}).get("parameters") or {}
             group_soc = compute_parallel_group_soc(
-                data.get("sensors", {}) for _, data in group_devices
+                (
+                    data.get("sensors", {}),
+                    shares_battery(
+                        current_params.get(serial) or previous_params.get(serial)
+                    ),
+                )
+                for serial, data in group_devices
             )
             if group_soc is not None:
                 group_sensors["parallel_battery_soc"] = group_soc

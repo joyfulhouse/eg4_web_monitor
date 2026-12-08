@@ -1773,6 +1773,85 @@ class TestReconfigureDeviceManagement:
         assert "brand_name" in result["description_placeholders"]
         assert len(entry.data[CONF_LOCAL_TRANSPORTS]) == 1
 
+    async def test_add_dongle_owned_by_loaded_entry_holding_endpoint(
+        self, hass: HomeAssistant
+    ):
+        """A running owner holding the dongle endpoint still gets the named error.
+
+        Uses the real endpoint-bus registry and the real discovery function:
+        the other entry's capability owns the dongle endpoint, as it does while
+        that entry is loaded and polling. Without the ownership preflight,
+        discovery fails first with the generic endpoint_in_use (#726 review).
+        """
+        from pylxpweb.transports.config import TransportConfig, TransportType
+
+        from custom_components.eg4_web_monitor.endpoint_bus import (
+            get_endpoint_bus_registry,
+        )
+
+        entry = self._hybrid_entry_with_one_dongle(hass)
+        other = MockConfigEntry(
+            version=2,
+            domain=DOMAIN,
+            title="EG4 Electronics - EG4-15KXP 2222222222",
+            data={
+                CONF_CONNECTION_TYPE: "local",
+                CONF_LOCAL_TRANSPORTS: [
+                    {
+                        "transport_type": "wifi_dongle",
+                        "serial": "2222222222",
+                        "dongle_serial": "SYNTH10002",
+                        "model": "EG4-15KXP",
+                        "host": "192.168.1.101",
+                        "port": 8000,
+                    }
+                ],
+                CONF_VERIFY_SSL: True,
+                CONF_DST_SYNC: True,
+            },
+            source=config_entries.SOURCE_USER,
+            unique_id="local_eg4_15kxp_2222222222",
+        )
+        other.add_to_hass(hass)
+
+        registry = get_endpoint_bus_registry(hass)
+        owner = registry.create_capability(
+            TransportConfig(
+                host="192.168.1.101",
+                port=8000,
+                serial="2222222222",
+                transport_type=TransportType.WIFI_DONGLE,
+                dongle_serial="SYNTH10002",
+            )
+        )
+        try:
+            result = await _init_reconfigure(hass, entry)
+            for step in (
+                "reconfigure_devices",
+                "reconfigure_device_add",
+                "reconfigure_add_dongle",
+            ):
+                result = await hass.config_entries.flow.async_configure(
+                    result["flow_id"], {"next_step_id": step}
+                )
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"],
+                {
+                    "dongle_host": "192.168.1.101",
+                    "dongle_port": 8000,
+                    "dongle_serial": "SYNTH10002",
+                    "inverter_serial": "2222222222",
+                },
+            )
+        finally:
+            await registry.async_shutdown_capabilities((owner,))
+
+        assert result["type"] == data_entry_flow.FlowResultType.FORM
+        assert result["step_id"] == "reconfigure_add_dongle"
+        assert result["errors"] == {"base": "serial_in_other_entry"}
+        assert result["description_placeholders"]["entry_title"] == other.title
+        assert len(entry.data[CONF_LOCAL_TRANSPORTS]) == 1
+
     async def test_add_dongle_already_in_this_entry_keeps_duplicate_serial(
         self, hass: HomeAssistant
     ):
