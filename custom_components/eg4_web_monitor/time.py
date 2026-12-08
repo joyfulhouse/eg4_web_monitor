@@ -172,9 +172,14 @@ def decode_schedule_boundary(
         if local_raw:
             for key in spec.local_param_keys[register]:
                 raw = params.get(key)
-                if raw is None or isinstance(raw, bool):
-                    # A bool means a bit-field style decode — never a packed
-                    # time; keep trying the fallback keys.
+                if raw is None or isinstance(raw, (bool, str)):
+                    # A bool means a bit-field style decode and a str a cloud
+                    # field — never a packed register value; keep trying the
+                    # fallback keys. The str case guards the reg-68..71 alias
+                    # collision (#724): pylxpweb's local name for reg 68,
+                    # HOLD_AC_CHARGE_START_HOUR_1, is also the cloud's
+                    # WINDOW-2 start hour ("13"), which must never be
+                    # unpacked as AC Charge window 1.
                     continue
                 hour, minute = unpack_time(int(raw))
                 if 0 <= hour <= 23 and 0 <= minute <= 59:

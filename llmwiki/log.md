@@ -24,6 +24,22 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-08
+
+### ingest | #724 — link-down cloud parameter refill decoded as raw
+
+HYBRID schedule times went unavailable or showed another window's values, and
+AC Charge / Forced Charge / Forced Discharge / Grid Sell Back power showed a
+tenth of their value, whenever the local link dropped
+([#724](https://github.com/joyfulhouse/eg4_web_monitor/issues/724)). The rule
+"attached transport ⇒ raw cache" was wrong: pylxpweb keeps the transport
+attached on a down link and refills the cache from the cloud. Recorded the
+provenance rule as landmine 4a and the gated cloud-fallback seed in
+[controls-and-writes.md](10-integration/controls-and-writes.md). Register 68's
+local name colliding with the cloud's window-2 start hour is handled by
+provenance plus a string-value guard in the raw schedule decoder, not by
+dropping the name: pylxpweb 0.10.0b15 still emits it for the local read.
+
 ## 2026-11-12
 
 ### ingest | Prepare 3.5.1-beta.22 release cut

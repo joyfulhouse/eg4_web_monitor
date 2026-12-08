@@ -34,6 +34,7 @@ from .const import (
 )
 from .coordinator_mixins import (
     BATTERY_CARRY_FORWARD_MAX_AGE,
+    PARAMETER_SOURCE_CLOUD,
     _PARAMETER_RETRY_INTERVAL,
     _MixinBase,
     apply_gridboss_to_parallel_group,
@@ -3183,6 +3184,22 @@ class LocalTransportMixin(_MixinBase):
                 ir.async_delete_issue(
                     self.hass, DOMAIN, f"transport_link_down_{serial}"
                 )
+                if (
+                    getattr(self, "_parameter_cache_source", {}).get(serial)
+                    == PARAMETER_SOURCE_CLOUD
+                    and self._last_parameter_refresh is not None
+                ):
+                    # The link is back but the parameter cache still holds
+                    # the outage's cloud refill (#724). Re-arm the parameter
+                    # refresh so it is re-read locally on the next cycle
+                    # (still floored by _PARAMETER_RETRY_INTERVAL) instead of
+                    # at the next hourly poll.
+                    self._last_parameter_refresh = None
+                    _LOGGER.debug(
+                        "Local link up for %s with a cloud-format parameter "
+                        "cache; re-arming a local parameter refresh",
+                        serial,
+                    )
 
         available_serials = {
             serial

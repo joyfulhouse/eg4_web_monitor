@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- HYBRID: while the local link is down, schedule times and power controls no longer show wrong values. pylxpweb refills the parameter cache from the cloud on a down link, and the integration decoded those cloud values as raw registers: Forced Charge/Discharge times went unavailable, AC Charge times showed another window's value, and AC Charge, Forced Charge, Forced Discharge and Grid Sell Back power showed a tenth of the real value. The parameters are now re-read locally soon after the link recovers (#724).
+
 ## [3.5.1-beta.22] - 2026-11-12
 
 ### Breaking Changes
