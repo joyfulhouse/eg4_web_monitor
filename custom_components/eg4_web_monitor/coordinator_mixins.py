@@ -417,10 +417,21 @@ SMART_LOAD_STORE = CloudParamStoreSpec(
 _PARAMETER_RETRY_INTERVAL = timedelta(minutes=2)
 
 
-def _parameter_reads_blocked_at(coordinator: object, now: float) -> bool:
-    """True while an ``apiBlocked`` refusal still suspends parameter reads (#734)."""
-    blocked = getattr(coordinator, "_parameter_reads_blocked", None)
-    return isinstance(blocked, tuple) and now < blocked[1]
+@dataclass(slots=True)
+class ParameterBackoff:
+    """One inverter's failed automatic parameter reads (#734).
+
+    ``cloud`` records which leg the failing reads used.  Cloud reads cost
+    account requests, so their delay doubles up to the parameter refresh
+    interval; local reads keep the flat #282 retry floor.  A read that has
+    since switched legs (HYBRID link loss or recovery) is only held to that
+    floor, so a cloud refusal never suppresses a recovered local read.
+    """
+
+    failures: int
+    cloud: bool
+    attempted_at: float
+    next_due: float
 
 
 # How often a setup wait for the first parameter read rechecks whether the
@@ -1001,8 +1012,8 @@ if TYPE_CHECKING:
         _missing_parameter_active_serials: set[str]
         _missing_parameter_pending_serials: set[str]
         _missing_parameter_pending_data: dict[str, Any] | None
-        _missing_parameter_backoff: dict[str, tuple[int, float]]
-        _parameter_reads_blocked: tuple[int, float] | None
+        _parameter_backoff: dict[str, ParameterBackoff]
+        _parameter_reads_blocked: set[str]
         _cloud_request_limiter: CloudRequestLimiter | None
         _cloud_request_budget: SharedCloudRequestBudget | None
         _cloud_request_budget_released: bool
@@ -4610,8 +4621,17 @@ class DeviceInfoMixin(_MixinBase):
 class ParameterManagementMixin(_MixinBase):
     """Mixin for device parameter refresh operations."""
 
-    async def refresh_all_device_parameters(self) -> bool:
+    async def refresh_all_device_parameters(
+        self,
+        serials: Collection[str] | None = None,
+        *,
+        outcomes: dict[str, bool] | None = None,
+    ) -> bool:
         """Refresh parameters for all inverter devices when any parameter changes.
+
+        ``serials`` limits the refresh to those inverters (the periodic
+        refresh passes the ones outside their #734 failure backoff), and
+        ``outcomes`` receives True for each inverter whose read completed.
 
         Returns:
             True when every inverter's refresh completed; False when any of
@@ -4636,7 +4656,7 @@ class ParameterManagementMixin(_MixinBase):
             inverter_serials = []
             for serial, device_data in self.data["devices"].items():
                 device_type = device_data.get("type", "unknown")
-                if device_type == "inverter":
+                if device_type == "inverter" and (serials is None or serial in serials):
                     inverter_serials.append(serial)
 
             if not inverter_serials:
@@ -4678,6 +4698,8 @@ class ParameterManagementMixin(_MixinBase):
                     )
                     continue
                 success_count += 1
+                if outcomes is not None:
+                    outcomes[serial] = True
 
             # All successful sibling cache mutations are already in place, so
             # publish them together. Under #532 this selects every changed
@@ -4883,8 +4905,15 @@ class ParameterManagementMixin(_MixinBase):
                         observed_keys=parameter_values if read_complete else (),
                     )
                 self.data["parameters"][serial] = parameter_values
-                if read_complete and not api_blocked.blocked:
-                    self._note_parameter_reads_unblocked()
+                if (
+                    read_complete
+                    and api_blocked.cloud_successes
+                    and not api_blocked.blocked
+                ):
+                    # Only this inverter's own successful CLOUD read proves its
+                    # cloud access recovered; a local read or a sibling's
+                    # success does not (#734 review).
+                    self._note_parameter_reads_unblocked(serial)
                 return True
 
             if api_blocked.blocked:
@@ -4915,29 +4944,29 @@ class ParameterManagementMixin(_MixinBase):
         every resulting poll re-schedule this job: Home Assistant's 10 s
         request-refresh cooldown then became the cloud polling rate,
         bypassing the configured interval indefinitely (#734).  A failed
-        inverter instead backs off (see ``_note_missing_parameter_failure``).
+        inverter instead backs off (see ``_note_background_parameter_result``).
         """
         try:
             loaded_any = False
             for serial in inverter_serials:
+                cloud = self._parameter_read_uses_cloud(serial)
                 try:
                     await self._refresh_device_parameters(serial)
                 except Exception as e:
                     _LOGGER.error(
                         "Failed to refresh missing parameters for %s: %s", serial, e
                     )
-                if (
+                loaded = bool(
                     self.data
                     and "parameters" in self.data
                     and serial in self.data["parameters"]
-                ):
+                )
+                if loaded:
                     processed_data["parameters"][serial] = self.data["parameters"][
                         serial
                     ]
-                    self._missing_parameter_backoff.pop(serial, None)
                     loaded_any = True
-                else:
-                    self._note_missing_parameter_failure(serial)
+                self._note_background_parameter_result(serial, ok=loaded, cloud=cloud)
 
             if loaded_any:
                 await self.async_request_refresh()
@@ -4945,7 +4974,7 @@ class ParameterManagementMixin(_MixinBase):
             _LOGGER.error("Error during missing parameter refresh: %s", e)
 
     def _parameter_retry_delay(self, failures: int) -> float:
-        """Seconds before parameter retry number ``failures`` (#734).
+        """Seconds before cloud parameter retry number ``failures`` (#734).
 
         Doubles from ``_PARAMETER_RETRY_INTERVAL`` and is capped at the
         configured parameter refresh interval.
@@ -4954,69 +4983,105 @@ class ParameterManagementMixin(_MixinBase):
         cap = max(base, self._parameter_refresh_interval.total_seconds())
         return float(min(base * 2 ** min(max(failures, 1) - 1, 16), cap))
 
-    def _note_missing_parameter_failure(self, serial: str) -> None:
-        """Back off one inverter's next missing-parameter load (#734)."""
-        failures = self._missing_parameter_backoff.get(serial, (0, 0.0))[0] + 1
-        delay = self._parameter_retry_delay(failures)
-        self._missing_parameter_backoff[serial] = (failures, time.monotonic() + delay)
+    def _parameter_read_uses_cloud(self, serial: str) -> bool:
+        """Whether an automatic parameter read for ``serial`` would go to the cloud.
+
+        Mirrors pylxpweb's ``_fetch_parameters`` routing: no attached local
+        transport, or one whose link is down, means the cloud leg.
+        """
+        inverter = self.get_inverter_object(serial)
+        if inverter is None or getattr(inverter, "transport", None) is None:
+            return True
+        return is_transport_link_down(inverter)
+
+    def _note_background_parameter_result(
+        self, serial: str, *, ok: bool, cloud: bool
+    ) -> None:
+        """Record one automatic parameter read's outcome for ``serial`` (#734).
+
+        Shared by the missing-parameter loader and the periodic refresh so a
+        failing inverter is backed off on both paths together.
+        """
+        backoff = getattr(self, "_parameter_backoff", None)
+        if not isinstance(backoff, dict):
+            return
+        if ok:
+            backoff.pop(serial, None)
+            return
+        now = time.monotonic()
+        previous = backoff.get(serial)
+        failures = (
+            previous.failures + 1
+            if previous is not None and previous.cloud == cloud
+            else 1
+        )
+        delay = (
+            self._parameter_retry_delay(failures)
+            if cloud
+            else _PARAMETER_RETRY_INTERVAL.total_seconds()
+        )
+        backoff[serial] = ParameterBackoff(failures, cloud, now, now + delay)
         _LOGGER.debug(
-            "Parameter load for %s failed (%d in a row); next attempt in %ds",
+            "Automatic %s parameter read for %s failed (%d in a row); next "
+            "attempt in %ds",
+            "cloud" if cloud else "local",
             serial,
             failures,
             int(delay),
         )
 
-    def _missing_parameter_load_due(self, serial: str) -> bool:
-        """True when a missing-parameter load for ``serial`` may run now."""
+    def _background_parameter_read_due(self, serial: str) -> bool:
+        """True when an automatic parameter read for ``serial`` may run now.
+
+        Explicit, manual and post-write reads never consult this gate.
+        """
+        backoff = getattr(self, "_parameter_backoff", None)
+        entry = backoff.get(serial) if isinstance(backoff, dict) else None
+        if not isinstance(entry, ParameterBackoff):
+            return True
         now = time.monotonic()
-        if _parameter_reads_blocked_at(self, now):
-            return False
-        backoff = self._missing_parameter_backoff.get(serial)
-        return backoff is None or now >= backoff[1]
+        if entry.cloud == self._parameter_read_uses_cloud(serial):
+            return now >= entry.next_due
+        # The read switched legs since it failed; hold it only to the floor.
+        return now >= entry.attempted_at + _PARAMETER_RETRY_INTERVAL.total_seconds()
 
     def _note_parameter_reads_blocked(self, serial: str) -> None:
-        """Enter or extend the ``apiBlocked`` state for parameter reads (#734).
+        """Record an ``apiBlocked`` refusal of ``serial``'s cloud parameter read.
 
         The portal refuses the request outright; retrying sooner cannot help
-        and every retry still counts against the account.  The first refusal
-        logs one WARNING; repeats stay at DEBUG until a read succeeds again.
-        Concurrent refusals inside one blocked window extend nothing, so
-        several inverters failing together count as one blocked attempt.
+        and every retry still counts against the account.  Timing is the
+        per-inverter cloud backoff; this state only keeps the log quiet: the
+        first refusal while no inverter of this entry is blocked logs one
+        WARNING, and later refusals stay at DEBUG until every blocked
+        inverter has completed a successful cloud read again.
         """
-        now = time.monotonic()
-        previous = getattr(self, "_parameter_reads_blocked", None)
-        if not isinstance(previous, tuple):
-            previous = None
-        elif now < previous[1]:
+        blocked = getattr(self, "_parameter_reads_blocked", None)
+        if not isinstance(blocked, set):
             return
-        attempts = (previous[0] if previous is not None else 0) + 1
-        delay = self._parameter_retry_delay(attempts)
-        self._parameter_reads_blocked = (attempts, now + delay)
-        if previous is None:
+        first = not blocked
+        blocked.add(serial)
+        if first:
             _LOGGER.warning(
                 "The EG4 cloud refused parameter reads for plant %s "
-                "(apiBlocked, first seen for inverter %s). Parameter-based "
-                "controls stay unavailable; retrying with backoff up to every "
-                "%d minutes. If this persists, check that the cloud account "
-                "used here has owner or installer access to the station",
+                "(apiBlocked, inverter %s). Parameter-based controls stay "
+                "unavailable; retrying with backoff up to every %d minutes. "
+                "If this persists, check that the cloud account used here "
+                "has owner or installer access to the station",
                 self.plant_id,
                 serial,
                 int(self._parameter_refresh_interval.total_seconds() // 60),
             )
         else:
-            _LOGGER.debug(
-                "Cloud parameter reads still blocked (%d in a row); next "
-                "attempt in %ds",
-                attempts,
-                int(delay),
-            )
+            _LOGGER.debug("Cloud parameter read for %s refused (apiBlocked)", serial)
 
-    def _note_parameter_reads_unblocked(self) -> None:
-        """Leave the ``apiBlocked`` state after a complete parameter read."""
-        if not isinstance(getattr(self, "_parameter_reads_blocked", None), tuple):
+    def _note_parameter_reads_unblocked(self, serial: str) -> None:
+        """Clear ``serial``'s refusal after its own successful cloud read."""
+        blocked = getattr(self, "_parameter_reads_blocked", None)
+        if not isinstance(blocked, set) or serial not in blocked:
             return
-        self._parameter_reads_blocked = None
-        _LOGGER.info("Cloud parameter reads for plant %s resumed", self.plant_id)
+        blocked.discard(serial)
+        if not blocked:
+            _LOGGER.info("Cloud parameter reads for plant %s resumed", self.plant_id)
 
     def _schedule_missing_parameter_refresh(
         self, inverter_serials: list[str], processed_data: dict[str, Any]
@@ -5032,7 +5097,7 @@ class ParameterManagementMixin(_MixinBase):
         inverter_serials = [
             serial
             for serial in inverter_serials
-            if self._missing_parameter_load_due(serial)
+            if self._background_parameter_read_due(serial)
         ]
 
         existing = self._missing_parameter_refresh_task
@@ -5144,7 +5209,26 @@ class ParameterManagementMixin(_MixinBase):
         # while this one runs (and after a crash, until the floor elapses).
         self._last_parameter_attempt = dt_util.utcnow()
         try:
-            await self.refresh_all_device_parameters()
+            # Inverters still inside their #734 failure backoff sit this pass
+            # out; their incomplete flag keeps the refresh re-arming on the
+            # #282 floor, so they rejoin as soon as their own delay elapses.
+            due: list[str] = []
+            cloud_legs: dict[str, bool] = {}
+            for serial, device_data in (self.data or {}).get("devices", {}).items():
+                if device_data.get("type") != "inverter":
+                    continue
+                if self._background_parameter_read_due(serial):
+                    due.append(serial)
+                    cloud_legs[serial] = self._parameter_read_uses_cloud(serial)
+            if due:
+                outcomes: dict[str, bool] = {}
+                await self.refresh_all_device_parameters(due, outcomes=outcomes)
+                for serial in due:
+                    self._note_background_parameter_result(
+                        serial,
+                        ok=outcomes.get(serial, False),
+                        cloud=cloud_legs[serial],
+                    )
             self._last_parameter_attempt = dt_util.utcnow()
             if self._all_parameter_fetches_complete():
                 self._last_parameter_refresh = dt_util.utcnow()
@@ -5186,9 +5270,6 @@ class ParameterManagementMixin(_MixinBase):
             # Rate floor between attempts: a failed read re-arms an early
             # retry (the refresh timestamp was not stamped), but never
             # tighter than this (#282).
-            return False
-        if _parameter_reads_blocked_at(self, time.monotonic()):
-            # The portal refused the last read with apiBlocked (#734).
             return False
         if self._last_parameter_refresh is None:
             return True

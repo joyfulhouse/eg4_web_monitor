@@ -28,7 +28,11 @@ _API_BLOCKED_MESSAGE = "apiBlocked"
 
 
 class ApiBlockedObservation:
-    """Records whether a scoped cloud operation was refused with ``apiBlocked``.
+    """Records how a scoped operation's cloud requests fared (#734).
+
+    ``blocked`` is set by any ``apiBlocked`` refusal; ``cloud_successes``
+    counts requests that returned normally, so a caller can tell a
+    successful cloud read from one served entirely by a local transport.
 
     pylxpweb (through at least 0.10.0b15) swallows parameter-read failures and
     logs them at DEBUG, so the integration cannot see *why* a parameter read
@@ -39,10 +43,11 @@ class ApiBlockedObservation:
     (#734).
     """
 
-    __slots__ = ("blocked",)
+    __slots__ = ("blocked", "cloud_successes")
 
     def __init__(self) -> None:
         self.blocked = False
+        self.cloud_successes = 0
 
 
 _API_BLOCKED_OBSERVATION: ContextVar[ApiBlockedObservation | None] = ContextVar(
@@ -242,8 +247,9 @@ class CloudRequestLimiter:
         _retry_count: int = 0,
     ) -> dict[str, Any]:
         """Run one pylxpweb request chain, reporting ``apiBlocked`` refusals."""
+        observation = _API_BLOCKED_OBSERVATION.get()
         try:
-            return await self._request_chain(
+            result = await self._request_chain(
                 method,
                 endpoint,
                 data=data,
@@ -252,10 +258,12 @@ class CloudRequestLimiter:
                 _retry_count=_retry_count,
             )
         except LuxpowerAPIError as err:
-            observation = _API_BLOCKED_OBSERVATION.get()
             if observation is not None and is_api_blocked_error(err):
                 observation.blocked = True
             raise
+        if observation is not None:
+            observation.cloud_successes += 1
+        return result
 
     async def _request_chain(
         self,

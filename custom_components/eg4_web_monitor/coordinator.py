@@ -119,6 +119,7 @@ from .coordinator_mixins import (
     DeviceProcessingMixin,
     DSTSyncMixin,
     FirmwareUpdateMixin,
+    ParameterBackoff,
     ParameterManagementMixin,
     is_transport_link_down as _device_transport_link_down,
 )
@@ -602,12 +603,13 @@ class EG4DataUpdateCoordinator(
         self._missing_parameter_active_serials: set[str] = set()
         self._missing_parameter_pending_serials: set[str] = set()
         self._missing_parameter_pending_data: dict[str, Any] | None = None
-        # Per-inverter backoff after a failed missing-parameter load (#734):
-        # serial -> (consecutive failures, monotonic time the next try is due).
-        self._missing_parameter_backoff: dict[str, tuple[int, float]] = {}
-        # Cloud parameter reads refused with ``apiBlocked`` (#734): consecutive
-        # blocked attempts and the monotonic time background reads may resume.
-        self._parameter_reads_blocked: tuple[int, float] | None = None
+        # Per-inverter backoff shared by the automatic parameter paths (the
+        # missing-parameter loader and the periodic refresh) after failed
+        # reads (#734). Explicit and post-write reads are never gated.
+        self._parameter_backoff: dict[str, ParameterBackoff] = {}
+        # Inverters whose cloud parameter reads the portal refused with
+        # ``apiBlocked``; each clears only on its own successful cloud read.
+        self._parameter_reads_blocked: set[str] = set()
 
         # Firmware progress is an account-wide endpoint even though pylxpweb
         # exposes it on every device. Entries for separate plants on the same

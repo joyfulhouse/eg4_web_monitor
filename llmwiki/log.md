@@ -26,6 +26,19 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-08
 
+### ingest | Correct #734 backoff scope after adversarial review
+
+The 2026-12-08 entry "Back off failed parameter loads and apiBlocked refusals (#734)" described a
+missing-parameter-only backoff and an entry-wide refusal state. Review of PR #736 found three gaps:
+- the periodic refresh ignored that backoff;
+- a sibling's or a local success cleared another inverter's refusal;
+- a cloud refusal suppressed recovered HYBRID local reads.
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) now records one per-inverter backoff shared
+by both automatic paths, keyed to the read's cloud or local leg.
+[Errors](30-portal-api/errors.md) records per-inverter refusal tracking that clears only on that
+inverter's own successful cloud read.
+
 ### ingest | Back off failed parameter loads and apiBlocked refusals (#734)
 
 Recorded the missing-parameter backoff knob and the refresh-only-after-success rule in
