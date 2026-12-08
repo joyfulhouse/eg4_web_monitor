@@ -365,6 +365,7 @@
       "dongle_timeout": "WiFi dongle connection timed out. Please verify the IP address and ensure the dongle is connected to your network.",
       "dongle_connection_failed": "Failed to connect to WiFi dongle. Please check: (1) IP address is correct, (2) port 8000 is not blocked, (3) dongle firmware supports local access (recent updates may block this).",
       "duplicate_serial": "A device with this serial number has already been added to this installation.",
+      "serial_in_other_entry": "This inverter is already configured in another installation, \"{entry_title}\". Remove it from that installation, or delete that entry, before adding it here.",
       "duplicate_transport": "A device at this address and port has already been added. Each local connection must use a unique host:port combination.",
       "serial_mismatch": "The device at this address has a different serial number than expected. This may indicate a device swap or misconfiguration.",
       "serial_timeout": "Serial port connection timed out. Please verify the port path and ensure the USB adapter is connected.",

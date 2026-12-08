@@ -1213,6 +1213,7 @@ class EG4ConfigFlow(
     ) -> ConfigFlowResult:
         """Add Dongle device during reconfigure."""
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {"brand_name": BRAND_NAME}
 
         if user_input is not None:
             # When called from network scan, user_input has host/port only.
@@ -1266,7 +1267,10 @@ class EG4ConfigFlow(
                     self.hass, {device.serial} | self._all_serials, exclude_id
                 )
                 if conflict and device.serial == conflict[0]:
-                    errors["base"] = "duplicate_serial"
+                    # Another entry owns this inverter; name it rather than
+                    # implying a duplicate within this installation (#726).
+                    errors["base"] = "serial_in_other_entry"
+                    placeholders["entry_title"] = conflict[1]
 
             if not errors:
                 self._pending_device = device
@@ -1281,7 +1285,7 @@ class EG4ConfigFlow(
             step_id="reconfigure_add_dongle",
             data_schema=build_dongle_schema(),
             errors=errors,
-            description_placeholders={"brand_name": BRAND_NAME},
+            description_placeholders=placeholders,
         )
 
     async def async_step_reconfigure_add_serial(

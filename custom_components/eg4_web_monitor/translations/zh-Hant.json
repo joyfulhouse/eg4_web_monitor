@@ -365,6 +365,7 @@
       "dongle_timeout": "WiFi Dongle 連線逾時。請驗證 IP 位址並確保 Dongle 已連線到您的網路。",
       "dongle_connection_failed": "無法連線到 WiFi Dongle。請檢查：(1) IP 位址是否正確，(2) 連接埠 8000 是否未被阻擋，(3) Dongle 韌體是否支援本機存取（最近的更新可能會阻擋此功能）。",
       "duplicate_serial": "具有此序號的裝置已新增到此安裝系統。",
+      "serial_in_other_entry": "此逆變器已在另一個安裝系統「{entry_title}」中設定。請先從該安裝系統中移除它或刪除該項目，然後再在此處新增。",
       "duplicate_transport": "此位址和連接埠的裝置已新增。每個本機連線必須使用唯一的 主機:連接埠 組合。",
       "serial_mismatch": "此位址的裝置序號與預期不同。這可能表示裝置已更換或設定錯誤。",
       "serial_timeout": "序列埠連線逾時。請驗證連接埠路徑並確保 USB 轉接器已連線。",
