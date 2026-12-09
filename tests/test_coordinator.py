@@ -63,6 +63,7 @@ from custom_components.eg4_web_monitor.coordinator_mappings import (
     _features_from_family,
     alias_common_voltage_sensors,
     compute_bank_charge_rate,
+    compute_parallel_group_soc,
 )
 from custom_components.eg4_web_monitor.coordinator_mixins import (
     AC_COUPLE_SOC_FETCH_INTERVAL,
@@ -1115,6 +1116,23 @@ class TestParallelGroupAggregation:
         mock_config_entry.add_to_hass(hass)
         coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
         processed = self._two_inverter_processed()
+
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        # Both members report capacity, so SOC is capacity-weighted like the
+        # cloud path (#725): (240 + 140) / (300 + 200) * 100
+        assert sensors["parallel_battery_soc"] == 76.0
+
+    async def test_soc_simple_average_when_a_capacity_is_missing(
+        self, hass, mock_config_entry
+    ):
+        """A member without capacity falls back to the simple SOC average (#725)."""
+        mock_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
+        processed = self._two_inverter_processed()
+        processed["devices"]["INV002"]["sensors"]["battery_bank_max_capacity"] = 0
+        processed["devices"]["INV002"]["sensors"]["battery_bank_current_capacity"] = 0
 
         await coordinator._process_local_parallel_groups(processed)
 
@@ -2710,6 +2728,147 @@ class TestParallelGroupAggregationMath:
 
         sensors = processed["devices"]["parallel_group_a"]["sensors"]
         assert sensors["parallel_battery_soc"] == 75.0  # (85 + 65) / 2
+
+    @pytest.mark.asyncio
+    async def test_battery_soc_capacity_weighted_like_cloud(self, hass, local_entry):
+        """With every capacity known, local SOC is capacity-weighted (#725).
+
+        Same rule as the cloud/hybrid path, so the entity means the same thing
+        in every mode. Values from the #725 reporter's cloud diagnostics.
+        """
+        processed = self._make_processed(
+            {
+                "state_of_charge": 41,
+                "battery_bank_max_capacity": 500.0,
+                "battery_bank_current_capacity": 205.0,
+            },
+            {
+                "state_of_charge": 39,
+                "battery_bank_max_capacity": 400.0,
+                "battery_bank_current_capacity": 156.0,
+            },
+        )
+
+        coordinator = EG4DataUpdateCoordinator(hass, local_entry)
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        assert sensors["parallel_battery_soc"] == 40.1  # (205 + 156) / 900
+
+    @pytest.mark.asyncio
+    async def test_battery_soc_missing_capacity_falls_back_to_average(
+        self, hass, local_entry
+    ):
+        """A member without capacity keeps its SOC in the group value (#725)."""
+        processed = self._make_processed(
+            {
+                "state_of_charge": 93,
+                "battery_bank_max_capacity": 400.0,
+                "battery_bank_current_capacity": 372.0,
+            },
+            {
+                "state_of_charge": 60,
+                "battery_bank_max_capacity": 0,
+                "battery_bank_current_capacity": 0.0,
+            },
+        )
+
+        coordinator = EG4DataUpdateCoordinator(hass, local_entry)
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        assert sensors["parallel_battery_soc"] == 76.5  # (93 + 60) / 2
+
+    @pytest.mark.asyncio
+    async def test_battery_soc_empty_separate_bank_counts(self, hass, local_entry):
+        """An empty independent bank without capacity is not dropped (#725 review)."""
+        processed = self._make_processed(
+            {"state_of_charge": 100},
+            {"state_of_charge": 0},
+        )
+
+        coordinator = EG4DataUpdateCoordinator(hass, local_entry)
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        assert sensors["parallel_battery_soc"] == 50.0
+
+    @pytest.mark.asyncio
+    async def test_battery_soc_sharing_primary_kept_with_partial_settings(
+        self, hass, local_entry
+    ):
+        """Primary with Share Battery known on and no capacity is not dropped.
+
+        The secondary's settings have not loaded. Share Battery is on for
+        primary and secondaries alike, so it does not identify a duplicate;
+        both readings are averaged (#735 review round 2).
+        """
+        processed = self._make_processed(
+            {"state_of_charge": 80, "battery_bank_count": 1},
+            {"state_of_charge": 0},
+        )
+        processed["parameters"] = {"MASTER001": {"FUNC_BAT_SHARED": True}}
+
+        coordinator = EG4DataUpdateCoordinator(hass, local_entry)
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        assert sensors["parallel_battery_soc"] == 40.0
+
+    @pytest.mark.asyncio
+    async def test_battery_soc_three_members_sharing_settings_partial(
+        self, hass, local_entry
+    ):
+        """Three members with partially loaded Share Battery settings: none dropped."""
+        processed = self._make_processed(
+            {"state_of_charge": 90, "battery_bank_count": 1},
+            {"state_of_charge": 60},
+        )
+        processed["devices"]["SLAVE003"] = {
+            "type": "inverter",
+            "parallel_number": 2,
+            "parallel_master_slave": 2,
+            "sensors": {"state_of_charge": 30},
+        }
+        processed["parameters"] = {
+            "MASTER001": {"FUNC_BAT_SHARED": True},
+            "SLAVE002": {"FUNC_BAT_SHARED": True},
+        }
+
+        coordinator = EG4DataUpdateCoordinator(hass, local_entry)
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        assert sensors["parallel_battery_soc"] == 60.0
+
+    @pytest.mark.asyncio
+    async def test_battery_soc_fresh_runtime_with_stale_bank_frame(
+        self, hass, local_entry
+    ):
+        """Accepted runtime SOC wins over a retained (rejected-update) bank frame.
+
+        Each member's sensors are built the way the local path builds them:
+        fresh runtime registers (10 %) merged with the cached battery-bank
+        frame from an earlier 80 % sample, as happens when a new bank frame
+        is rejected and the old one is kept.
+        """
+        stale_bank = _build_battery_bank_sensor_mapping(
+            BatteryBankData(
+                soc=80, max_capacity=400, current_capacity=320, battery_count=4
+            )
+        )
+        members = []
+        for _ in range(2):
+            sensors = _build_runtime_sensor_mapping(InverterRuntimeData(battery_soc=10))
+            sensors.update(stale_bank)
+            members.append(sensors)
+        processed = self._make_processed(*members)
+
+        coordinator = EG4DataUpdateCoordinator(hass, local_entry)
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        assert sensors["parallel_battery_soc"] == 10.0
 
     @pytest.mark.asyncio
     async def test_battery_voltage_averaged(self, hass, local_entry):
@@ -6276,6 +6435,130 @@ class TestStaticParallelGroupDeviceRegistration:
         assert device is not None
         assert device.name == "Parallel Group A"
         assert device.model == "Parallel Group"
+
+
+def _soc_members(*sensors: dict[str, Any]) -> list[dict[str, Any]]:
+    """Member sensor dicts for compute_parallel_group_soc."""
+    return list(sensors)
+
+
+class TestParallelGroupSoc:
+    """compute_parallel_group_soc mirrors pylxpweb ParallelGroup.battery_soc (#725)."""
+
+    def test_all_capacities_known_is_capacity_weighted(self):
+        """Every member reports capacity: SOC weighted by capacity."""
+        members = _soc_members(
+            {"state_of_charge": 41, "battery_bank_max_capacity": 500},
+            {"state_of_charge": 39, "battery_bank_max_capacity": 400},
+        )
+        # (41 * 500 + 39 * 400) / 900 = 40.11
+        assert compute_parallel_group_soc(members) == 40.1
+
+    def test_one_capacity_zero_uses_simple_average(self):
+        """The #725 hybrid shape: 93 % @ 400 Ah and 60 % @ 0 Ah."""
+        members = _soc_members(
+            {"state_of_charge": 93, "battery_bank_max_capacity": 400},
+            {"state_of_charge": 60, "battery_bank_max_capacity": 0},
+        )
+        assert compute_parallel_group_soc(members) == 76.5
+
+    def test_capacity_absent_uses_simple_average(self):
+        """Members with no battery_bank_* capacity keys average their SOC."""
+        members = _soc_members({"state_of_charge": 85}, {"state_of_charge": 65})
+        assert compute_parallel_group_soc(members) == 75.0
+
+    @pytest.mark.parametrize(
+        ("socs", "expected"),
+        [((100, 0), 50.0), ((100, 1), 50.5), ((100, 0, 0), 33.3)],
+    )
+    def test_empty_separate_banks_count(self, socs, expected):
+        """A 0 % independent bank without capacity pulls the group down.
+
+        Dropping it would make the group jump to 100 % as a bank empties.
+        """
+        members = _soc_members(
+            *({"state_of_charge": soc, "battery_bank_max_capacity": 0} for soc in socs)
+        )
+        assert compute_parallel_group_soc(members) == expected
+
+    def test_sharing_primary_without_capacity_is_kept(self):
+        """No member is dropped as a shared duplicate (Share Battery is not role evidence)."""
+        members = _soc_members(
+            {
+                "state_of_charge": 80,
+                "battery_bank_count": 1,
+                "battery_bank_max_capacity": 0,
+            },
+            {"state_of_charge": 0},
+        )
+        assert compute_parallel_group_soc(members) == 40.0
+
+    def test_shared_bank_secondary_reads_low_documented(self):
+        """Documented trade-off: a 0 % secondary without capacity is averaged in."""
+        members = _soc_members(
+            {"state_of_charge": 85, "battery_bank_max_capacity": 600},
+            {"state_of_charge": 0},
+        )
+        assert compute_parallel_group_soc(members) == 42.5
+
+    def test_weighting_uses_soc_not_remaining_capacity(self):
+        """Stale remaining Ah does not override the members' fresh SOC."""
+        members = _soc_members(
+            {
+                "state_of_charge": 10,
+                "battery_bank_max_capacity": 400,
+                "battery_bank_current_capacity": 320,
+            },
+            {
+                "state_of_charge": 10,
+                "battery_bank_max_capacity": 400,
+                "battery_bank_current_capacity": 320,
+            },
+        )
+        assert compute_parallel_group_soc(members) == 10.0
+
+    def test_weighting_not_skewed_by_whole_ah_rounding(self):
+        """Two 280 Ah banks at 21 % read 21.0, not 21.1 from 59 Ah rounding."""
+        members = _soc_members(
+            {
+                "state_of_charge": 21,
+                "battery_bank_max_capacity": 280,
+                "battery_bank_current_capacity": 59,
+            },
+            {
+                "state_of_charge": 21,
+                "battery_bank_max_capacity": 280,
+                "battery_bank_current_capacity": 59,
+            },
+        )
+        assert compute_parallel_group_soc(members) == 21.0
+
+    def test_member_without_soc_does_not_take_part(self):
+        """Capacity readings without an SOC do not join the weighting."""
+        members = _soc_members(
+            {"state_of_charge": 80, "battery_bank_max_capacity": 300},
+            {"state_of_charge": None, "battery_bank_max_capacity": 200},
+        )
+        assert compute_parallel_group_soc(members) == 80.0
+
+    def test_invalid_readings_are_ignored(self):
+        """None, out-of-range and non-numeric SOC readings are skipped."""
+        members = _soc_members(
+            {"state_of_charge": 64},
+            {"state_of_charge": None},
+            {"state_of_charge": 255},
+            {"state_of_charge": "unknown"},
+            {},
+        )
+        assert compute_parallel_group_soc(members) == 64.0
+
+    def test_no_usable_reading_returns_none(self):
+        """No member SOC leaves the group sensor unset."""
+        assert (
+            compute_parallel_group_soc(_soc_members({}, {"state_of_charge": None}))
+            is None
+        )
+        assert compute_parallel_group_soc([]) is None
 
 
 class TestChargeRates:

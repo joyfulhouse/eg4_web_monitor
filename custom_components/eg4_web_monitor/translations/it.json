@@ -365,6 +365,7 @@
       "dongle_timeout": "Connessione al dongle WiFi scaduta. Verifica l'indirizzo IP e assicurati che il dongle sia connesso alla rete.",
       "dongle_connection_failed": "Impossibile connettersi al dongle WiFi. Verifica: (1) l'indirizzo IP sia corretto, (2) la porta 8000 non sia bloccata, (3) il firmware del dongle supporti l'accesso locale (aggiornamenti recenti potrebbero bloccare questa funzionalita).",
       "duplicate_serial": "Un dispositivo con questo numero di serie e gia stato aggiunto a questa installazione.",
+      "serial_in_other_entry": "Questo inverter è già configurato in un'altra installazione: \"{entry_title}\". Rimuovilo da quell'installazione o elimina quella voce prima di aggiungerlo qui.",
       "duplicate_transport": "Un dispositivo a questo indirizzo e porta e gia stato aggiunto. Ogni connessione locale deve usare una combinazione host:porta unica.",
       "serial_mismatch": "Il dispositivo a questo indirizzo ha un numero di serie diverso da quello atteso. Questo potrebbe indicare una sostituzione del dispositivo o una configurazione errata.",
       "serial_timeout": "Connessione alla porta seriale scaduta. Verifica il percorso della porta e assicurati che l'adattatore USB sia collegato.",

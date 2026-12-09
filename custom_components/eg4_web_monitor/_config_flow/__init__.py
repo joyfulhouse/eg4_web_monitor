@@ -1214,6 +1214,7 @@ class EG4ConfigFlow(
     ) -> ConfigFlowResult:
         """Add Dongle device during reconfigure."""
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {"brand_name": BRAND_NAME}
 
         if user_input is not None:
             # When called from network scan, user_input has host/port only.
@@ -1233,6 +1234,26 @@ class EG4ConfigFlow(
 
             if self._has_duplicate_transport(host, port):
                 errors["base"] = "duplicate_transport"
+
+            entry = self.hass.config_entries.async_get_entry(
+                self.context.get("entry_id", "")
+            )
+            exclude_id = entry.entry_id if entry else None
+
+            # Ownership preflight (#726). Dongle discovery reports the entered
+            # inverter serial, so ownership is known before connecting. Check
+            # it first: a loaded owning entry holds the dongle endpoint, and
+            # discovery would fail with a generic endpoint_in_use instead.
+            if not errors and self._has_duplicate_local_serial(inverter_serial):
+                errors["base"] = "duplicate_serial"
+
+            if not errors:
+                conflict = find_serial_conflict(
+                    self.hass, {inverter_serial}, exclude_id
+                )
+                if conflict:
+                    errors["base"] = "serial_in_other_entry"
+                    placeholders["entry_title"] = conflict[1]
 
             if not errors:
                 try:
@@ -1259,15 +1280,15 @@ class EG4ConfigFlow(
                     errors["base"] = "duplicate_serial"
 
             if not errors:
-                entry = self.hass.config_entries.async_get_entry(
-                    self.context.get("entry_id", "")
-                )
-                exclude_id = entry.entry_id if entry else None
+                # Recheck with the discovered serial (normally the entered one).
                 conflict = find_serial_conflict(
                     self.hass, {device.serial} | self._all_serials, exclude_id
                 )
                 if conflict and device.serial == conflict[0]:
-                    errors["base"] = "duplicate_serial"
+                    # Another entry owns this inverter; name it rather than
+                    # implying a duplicate within this installation (#726).
+                    errors["base"] = "serial_in_other_entry"
+                    placeholders["entry_title"] = conflict[1]
 
             if not errors:
                 self._pending_device = device
@@ -1282,7 +1303,7 @@ class EG4ConfigFlow(
             step_id="reconfigure_add_dongle",
             data_schema=build_dongle_schema(),
             errors=errors,
-            description_placeholders={"brand_name": BRAND_NAME},
+            description_placeholders=placeholders,
         )
 
     async def async_step_reconfigure_add_serial(
