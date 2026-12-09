@@ -66,7 +66,13 @@ sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/382
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/612
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/659
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/739
+  - resource: tests/test_issue_739_offgrid_family.py
 verified-against:
+  # Section 2.1.2 describes the issue #739 change set against base
+  # 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62 and pylxpweb v0.10.0b15
+  # (ff3389d0204e471e858771f3856fdbd403a49192); licensed per claim by its
+  # inline issue #739 citation until the change merges.
   # Section 2.1.1 regression verified at e24fc95; consumer code at cb7b6c8;
   # library source at
   # bce390936f2068000b7a53e2e981e9399139753f (released b13). Other sections
@@ -228,6 +234,37 @@ units. Identification and platform setup establish neither new register-write
 evidence nor resolution of #659's consumption discrepancy. The reported models
 and raw codes are `asserted-unverified` hardware observations from the reporters
 in #612 and #659; this regression checks software behavior for those inputs.
+
+### 2.1.2 Config-flow discovery and the stored family (#739)
+
+`verified-against-code` — §2.1.1's "local discovery" is pylxpweb's
+`discover_device_info`. The integration's config flow did not use it:
+`_config_flow/discovery.py` → `_get_model_from_device_type` kept its own
+device-type table (54, 2092, 10284, 12, 44, 50) and stored `EG4_HYBRID` for any
+other code, including 38 (6000XP variant), 2102 and 20. pylxpweb corrects the
+transport register map at runtime, but the static first refresh
+(`_build_static_local_data` → `_features_from_family`, whose
+`InverterFeatures.from_family` ignores a code that contradicts the family),
+platform setup, and the setup-time registry cleanups read the stored family.
+For a code-38 unit stored as `EG4_HYBRID` those cleanups removed
+`eps_apparent_power_l1/l2` and `battery_discharge_power`, and EG4_HYBRID-only
+controls were created.
+
+The #739 change derives the discovered family from pylxpweb's
+`DEVICE_TYPE_CODE_TO_FAMILY`, so the two tables cannot drift. At setup,
+`_async_correct_stored_inverter_families` rewrites only `inverter_family` for a
+stored transport whose stored `device_type_code` pylxpweb maps to a different
+family. It leaves alone entries with no stored code, codes pylxpweb does not map,
+GridBOSS transports, and legacy aliases of the correct family. The call sits
+directly before coordinator construction with no `await` between them, and
+`EG4ConfigFlow._build_entry_data` applies the same correction. Every flow save
+(create, reconfigure, hybrid conversion) goes through that method, so a
+reconfigure flow opened before the correction cannot write the stale family back
+(PR #742 review). Regressions:
+`tests/test_issue_739_offgrid_family.py`. The reporter's 6000XP and type code
+are `asserted-unverified` hardware observations (issue #739). The `EG4-12KXP`
+model name the same units report is a separate HOLD_MODEL decoding question
+(issue #740).
 
 ### 2.2 The gate inventory
 

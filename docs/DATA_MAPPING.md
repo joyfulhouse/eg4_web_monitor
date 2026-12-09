@@ -1625,7 +1625,7 @@ See [Section 6 - Parallel Group Energy](#parallel-group-energy-getinverterenergy
 | `parallel_battery_discharge_power` | Sum of inverter discharge powers |
 | `parallel_battery_power` | `charge - discharge` |
 | `parallel_battery_current` | Sum of inverter `battery_bank_current` |
-| `parallel_battery_soc` | Average SOC |
+| `parallel_battery_soc` | Member SOC weighted by capacity; simple average of valid SOCs when a member lacks capacity (#725) |
 | `parallel_battery_voltage` | Average voltage |
 | `parallel_battery_count` | Sum of battery counts |
 
@@ -2450,7 +2450,11 @@ parallel_battery_charge_power    = Σ inverter.battery_charge_power
 parallel_battery_discharge_power = Σ inverter.battery_discharge_power
 parallel_battery_power           = discharge_sum - charge_sum
                                    (positive = discharging)
-parallel_battery_soc             = average(inverter.state_of_charge)
+parallel_battery_soc             = Σ (state_of_charge × battery_bank_max_capacity)
+                                   / Σ battery_bank_max_capacity
+                                   when every member with a valid SOC reports capacity,
+                                   else average(valid inverter.state_of_charge) (#725);
+                                   no member is excluded as a shared-battery duplicate
 parallel_battery_voltage         = average(inverter.battery_voltage)
 parallel_battery_current         = Σ inverter.battery_bank_current
 parallel_battery_count           = Σ inverter.battery_bank_count

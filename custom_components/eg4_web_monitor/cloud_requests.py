@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Coroutine, TYPE_CHECKING
+
+from pylxpweb import exceptions as pylxpweb_exceptions
+from pylxpweb.exceptions import LuxpowerAPIError
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -20,6 +24,63 @@ _CLOUD_REQUEST_BUDGETS = "eg4_web_monitor_cloud_request_budgets"
 _FIRMWARE_STATUS_FLIGHTS = "eg4_web_monitor_firmware_status_flights"
 _PYLXPWEB_LOGIN_ENDPOINT = "/WManage/api/login"
 _FIRMWARE_FLIGHT_CLOSE_TIMEOUT = 1.0
+_API_BLOCKED_MESSAGE = "apiBlocked"
+# pylxpweb's ``control.read_parameters`` endpoint (holding-register reads).
+_PARAMETER_READ_ENDPOINT = "/WManage/web/maintain/remoteRead/read"
+
+
+class ApiBlockedObservation:
+    """Records how a scoped operation's cloud PARAMETER reads fared (#734).
+
+    Only requests to the parameter-read endpoint count: ``blocked`` is set
+    by an ``apiBlocked`` refusal of one, and ``parameter_successes`` counts
+    those that returned normally.  A scope can also cover other cloud
+    traffic (the Refresh Data button refreshes runtime too), and a runtime
+    success is no evidence that parameter reads are authorized again.
+
+    pylxpweb (through at least 0.10.0b15) swallows parameter-read failures and
+    logs them at DEBUG, so the integration cannot see *why* a parameter read
+    produced nothing.  Every cloud request does pass through the limiter's
+    request boundary, though, and the ContextVar holding this observation is
+    copied into the dependency's ``gather()`` child tasks, so a refusal deep
+    inside a parameter read still reaches the caller that opened the scope
+    (#734).
+    """
+
+    __slots__ = ("blocked", "parameter_successes")
+
+    def __init__(self) -> None:
+        self.blocked = False
+        self.parameter_successes = 0
+
+
+_API_BLOCKED_OBSERVATION: ContextVar[ApiBlockedObservation | None] = ContextVar(
+    "eg4_api_blocked_observation", default=None
+)
+
+
+@contextmanager
+def observe_api_blocked() -> Iterator[ApiBlockedObservation]:
+    """Collect ``apiBlocked`` refusals from cloud requests made in this scope."""
+    observation = ApiBlockedObservation()
+    token = _API_BLOCKED_OBSERVATION.set(observation)
+    try:
+        yield observation
+    finally:
+        _API_BLOCKED_OBSERVATION.reset(token)
+
+
+def is_api_blocked_error(err: BaseException) -> bool:
+    """Return True for a portal ``apiBlocked`` refusal.
+
+    Prefers a dedicated pylxpweb exception type when the installed release
+    provides one, and falls back to the message pylxpweb has always raised
+    (``LuxpowerAPIError("API error (HTTP 200): apiBlocked")``).
+    """
+    blocked_type = getattr(pylxpweb_exceptions, "LuxpowerAPIBlockedError", None)
+    if isinstance(blocked_type, type) and isinstance(err, blocked_type):
+        return True
+    return isinstance(err, LuxpowerAPIError) and _API_BLOCKED_MESSAGE in str(err)
 
 
 class SharedCloudRequestBudget:
@@ -180,6 +241,37 @@ class CloudRequestLimiter:
         )
 
     async def request(
+        self,
+        method: str,
+        endpoint: str,
+        *,
+        data: dict[str, Any] | None = None,
+        cache_key: str | None = None,
+        cache_endpoint: str | None = None,
+        _retry_count: int = 0,
+    ) -> dict[str, Any]:
+        """Run one pylxpweb request chain, reporting ``apiBlocked`` refusals."""
+        observation = _API_BLOCKED_OBSERVATION.get()
+        if endpoint != _PARAMETER_READ_ENDPOINT:
+            observation = None
+        try:
+            result = await self._request_chain(
+                method,
+                endpoint,
+                data=data,
+                cache_key=cache_key,
+                cache_endpoint=cache_endpoint,
+                _retry_count=_retry_count,
+            )
+        except LuxpowerAPIError as err:
+            if observation is not None and is_api_blocked_error(err):
+                observation.blocked = True
+            raise
+        if observation is not None:
+            observation.parameter_successes += 1
+        return result
+
+    async def _request_chain(
         self,
         method: str,
         endpoint: str,

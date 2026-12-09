@@ -15,12 +15,13 @@ sources:
   - resource: memory/architecture-patterns.md
   - resource: memory/feedback_eg4-data-model-and-sensor-noise.md
   - resource: memory/consumption-energy-sources.md
-  - resource: eg4_web_monitor issues #83, #233, #653
+  - resource: eg4_web_monitor issues #83, #233, #653, #734
   - resource: tests/test_local_startup_snapshot.py
   - resource: tests/test_hybrid_startup_registry.py
 verified-against: 9f6d6e2
 # LOCAL static-phase claims below rechecked at f352c23; other sections retain this pin.
 # HYBRID registry-key startup seeding rechecked at f6abc8c.
+# Automatic parameter-read backoff row and its 6.0 relationship verified 2026-12-08 in the PR #736 change set (base 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/736).
 last-verified: 2026-10-20
 see-also:
   - ../00-orientation/repo-map.md
@@ -228,6 +229,7 @@ what**, and the relationships between them.
 | Parameter refresh interval | How often holding parameters are re-read | `const/config_keys.py` → `DEFAULT_PARAMETER_REFRESH_INTERVAL`, `MIN_/MAX_PARAMETER_REFRESH_INTERVAL` |
 | Modbus block size | Registers per read frame (conservative vs fast preset) | `const/config_keys.py` → `BLOCK_SIZE_CONSERVATIVE`, `BLOCK_SIZE_FAST`, `DEFAULT_MODBUS_BLOCK_SIZE` |
 | Parameter retry floor | Minimum spacing between per-device parameter retries | `coordinator_mixins.py` → the parameter-retry floor constant |
+| Automatic parameter-read backoff | Per-inverter delay after a failed automatic parameter read (missing-parameter load or periodic refresh; explicit and post-write reads are never gated). The cloud and local legs keep independent histories, and a read is gated only by the leg it will use: a cloud-bound read doubles from the retry floor up to the parameter refresh interval, a local-bound read keeps the flat retry floor, and a success clears only its own leg, so local link flaps never reset a cloud backoff (#734) | `coordinator_mixins.py` → `ParameterBackoff`, `LegBackoff`, `_note_background_parameter_result`, `_background_parameter_read_due` |
 | Battery carry-forward eviction | Age at which a carried battery is dropped | `coordinator_mixins.py` → `BATTERY_CARRY_FORWARD_MAX_AGE` |
 | HYBRID transport battery freshness | Overlay window for transport-sourced batteries | `coordinator_http.py` → the hybrid transport-freshness constant |
 | Cloud side-fetch timeouts and cadences | Quick charge, firmware, battery backup, event log, PV strings, cloud param stores | `coordinator_mixins.py` → the per-fetch timeout/interval constants |
@@ -248,6 +250,7 @@ Whole table: `verified-against-code` — symbols read at `9f6d6e2`.
 | **One gate key for two transport types** | Modbus TCP and serial normalize to a single gate key, so they share both the interval and the timestamp | `verified-against-code` (`coordinator.py` → `_poll_gate_key`) |
 | **`None`, never `0.0`, is the "never ran" sentinel** | Monotonic time is host uptime; a `0.0` default throttles the first-ever call on a freshly booted host | `verified-against-code` (`coordinator.py` → `_should_poll_transport`, and the initializer comment on the poll stamps) |
 | **HYBRID MID gating is the dongle interval, not the HTTP interval** | And a degraded MID escalates past it | `verified-against-code` (`coordinator_http.py` → `_should_poll_hybrid_local`, `_async_update_hybrid_data`) |
+| **A background parameter load requests a coordinator refresh only when it loaded something** | Each poll re-schedules the load while an inverter has no parameters. When a failed load also requested a refresh, Home Assistant's 10 s request-refresh cooldown replaced the configured interval as the cloud polling rate (#734) | `verified-against-code` in the [PR #736 change set](https://github.com/joyfulhouse/eg4_web_monitor/pull/736) (`coordinator_mixins.py` → `_refresh_missing_parameters`, `_schedule_missing_parameter_refresh`) |
 
 ### 6.1 Two poll-gate rules that have each caused a shipped bug
 
