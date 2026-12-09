@@ -254,7 +254,12 @@ The #739 change derives the discovered family from pylxpweb's
 `_async_correct_stored_inverter_families` rewrites only `inverter_family` for a
 stored transport whose stored `device_type_code` pylxpweb maps to a different
 family. It leaves alone entries with no stored code, codes pylxpweb does not map,
-GridBOSS transports, and legacy aliases of the correct family. Regressions:
+GridBOSS transports, and legacy aliases of the correct family. The call sits
+directly before coordinator construction with no `await` between them, and
+`EG4ConfigFlow._build_entry_data` applies the same correction. Every flow save
+(create, reconfigure, hybrid conversion) goes through that method, so a
+reconfigure flow opened before the correction cannot write the stale family back
+(PR #742 review). Regressions:
 `tests/test_issue_739_offgrid_family.py`. The reporter's 6000XP and type code
 are `asserted-unverified` hardware observations (issue #739). The `EG4-12KXP`
 model name the same units report is a separate HOLD_MODEL decoding question

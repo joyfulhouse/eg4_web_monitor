@@ -1295,7 +1295,10 @@ def _async_correct_stored_inverter_families(
     Only ``inverter_family`` changes. Unique IDs, device identifiers, entity IDs
     and history are untouched. This runs before the update listener is
     registered, so it never triggers a reload, and after one correction the
-    entry is consistent and nothing is logged on later setups.
+    entry is consistent and nothing is logged on later setups. Config-flow
+    saves apply the same correction (``EG4ConfigFlow._build_entry_data``), so a
+    reconfigure flow opened before the upgrade cannot write the stale family
+    back.
     """
     new_data, corrections = correct_stored_inverter_families(entry.data)
     if new_data is None:
@@ -1319,10 +1322,6 @@ async def _async_setup_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> bool
     # A failed constructor must not accidentally clean up stale runtime data
     # retained by a test harness or an interrupted previous setup attempt.
     entry.runtime_data = None  # type: ignore[assignment]
-
-    # Before anything builds transports or static device data from the stored
-    # family: correct a family that contradicts the stored device type code.
-    _async_correct_stored_inverter_families(hass, entry)
 
     await get_endpoint_bus_registry(hass).async_retry_failed_shutdowns(
         _build_entry_transport_configs(entry.data)
@@ -1363,6 +1362,12 @@ async def _async_setup_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> bool
         for domain, identifier in device.identifiers:
             if domain == DOMAIN and identifier.startswith("parallel_group_"):
                 existing_pg_ids.add(identifier)
+
+    # Correct a stored family that contradicts the stored device type code
+    # (#739). Deliberately placed with no await before coordinator
+    # construction: the coordinator snapshots local_transports here, so no
+    # other writer can interleave between the correction and that read.
+    _async_correct_stored_inverter_families(hass, entry)
 
     # Initialize the coordinator
     coordinator = EG4DataUpdateCoordinator(hass, entry)

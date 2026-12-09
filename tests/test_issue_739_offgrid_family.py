@@ -365,3 +365,134 @@ def test_correction_leaves_consistent_or_unprovable_entries_alone(
     )
     assert new_data is None, reason
     assert corrections == []
+
+
+# ---------------------------------------------------------------------------
+# Stale reconfigure flow (PR #742 review M1)
+# ---------------------------------------------------------------------------
+
+
+async def _open_reconfigure_devices(hass: HomeAssistant, entry: MockConfigEntry) -> str:
+    """Open a reconfigure flow (snapshotting transports) at the Devices menu."""
+    from homeassistant import config_entries, data_entry_flow
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": entry.entry_id,
+        },
+    )
+    assert result["step_id"] == "reconfigure_menu"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "reconfigure_devices"}
+    )
+    assert result["type"] == data_entry_flow.FlowResultType.MENU
+    return str(result["flow_id"])
+
+
+async def _save_reconfigure_devices(hass: HomeAssistant, flow_id: str) -> None:
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {"next_step_id": "reconfigure_devices_save"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+
+
+async def test_stale_reconfigure_save_cannot_restore_wrong_family(
+    hass: HomeAssistant,
+) -> None:
+    """A flow opened before the correction saves the corrected family.
+
+    Fails on 71413f5: the flow snapshotted the EG4_HYBRID transports and
+    Devices -> Save wrote them back over the corrected entry.
+    """
+    from custom_components.eg4_web_monitor import (
+        _async_correct_stored_inverter_families,
+    )
+
+    entry = _local_entry()
+    entry.add_to_hass(hass)
+    flow_id = await _open_reconfigure_devices(hass, entry)
+
+    _async_correct_stored_inverter_families(hass, entry)
+    await _save_reconfigure_devices(hass, flow_id)
+
+    stored = {t["serial"]: t for t in entry.data[CONF_LOCAL_TRANSPORTS]}
+    assert stored[PRIMARY] == _stored_transport(PRIMARY, "192.0.2.38", "EG4_OFFGRID")
+    assert stored[SECONDARY] == _stored_transport(
+        SECONDARY, "192.0.2.39", "EG4_OFFGRID"
+    )
+    assert entry.unique_id == "local_issue_739"
+
+
+async def test_reconfigure_save_interleaved_with_setup_keeps_offgrid_sensors(
+    hass: HomeAssistant,
+) -> None:
+    """Review M1 interleaving through the real setup and flow manager.
+
+    A reconfigure flow is open before setup. While setup is suspended in the
+    endpoint shutdown retry, the flow saves its stale snapshot. Fails on
+    71413f5: the coordinator was built from the restored EG4_HYBRID family and
+    the setup cleanups deleted the three genuine off-grid sensors.
+    """
+    entry = _local_entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    sensors = [
+        registry.async_get_or_create(
+            "sensor", DOMAIN, f"{PRIMARY}_{key}", config_entry=entry
+        )
+        for key in (
+            "eps_apparent_power_l1",
+            "eps_apparent_power_l2",
+            "battery_discharge_power",
+        )
+    ]
+    flow_id = await _open_reconfigure_devices(hass, entry)
+
+    async def _retry_shutdowns_with_interleaved_save(*_args: Any) -> None:
+        await _save_reconfigure_devices(hass, flow_id)
+
+    static_families: dict[str, Any] = {}
+
+    def _build_coordinator(hass_arg: HomeAssistant, entry_arg: Any) -> MagicMock:
+        real = EG4DataUpdateCoordinator(hass_arg, entry_arg)
+        static = real._build_static_local_data()
+        for serial, device_data in static["devices"].items():
+            if device_data.get("type") == "inverter":
+                static_families[serial] = device_data["features"].get("inverter_family")
+        coordinator = MagicMock()
+        coordinator.data = static
+        coordinator.entry = entry_arg
+        coordinator.config_entry = entry_arg
+        coordinator._async_load_pv_string_lifetime_state = AsyncMock()
+        coordinator.async_wait_for_missing_parameters = AsyncMock(return_value=True)
+        coordinator.async_config_entry_first_refresh = AsyncMock()
+        return coordinator
+
+    registry_obj = MagicMock()
+    registry_obj.async_retry_failed_shutdowns = AsyncMock(
+        side_effect=_retry_shutdowns_with_interleaved_save
+    )
+    with (
+        patch(
+            "custom_components.eg4_web_monitor.get_endpoint_bus_registry",
+            return_value=registry_obj,
+        ),
+        patch(
+            "custom_components.eg4_web_monitor.EG4DataUpdateCoordinator",
+            side_effect=_build_coordinator,
+        ),
+        patch.object(
+            hass.config_entries, "async_forward_entry_setups", new=AsyncMock()
+        ),
+    ):
+        assert await async_setup_entry(hass, entry)
+
+    registry_obj.async_retry_failed_shutdowns.assert_awaited_once()
+    assert static_families == {PRIMARY: "EG4_OFFGRID", SECONDARY: "EG4_OFFGRID"}
+    assert {t["inverter_family"] for t in entry.data[CONF_LOCAL_TRANSPORTS]} == {
+        "EG4_OFFGRID"
+    }
+    for entity in sensors:
+        assert registry.async_get(entity.entity_id) is not None
