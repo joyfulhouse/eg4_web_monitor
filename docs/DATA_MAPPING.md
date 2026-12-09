@@ -2453,9 +2453,8 @@ parallel_battery_power           = discharge_sum - charge_sum
 parallel_battery_soc             = Σ (state_of_charge × battery_bank_max_capacity)
                                    / Σ battery_bank_max_capacity
                                    when every member with a valid SOC reports capacity,
-                                   else average(valid inverter.state_of_charge); a member
-                                   with Share Battery (FUNC_BAT_SHARED) on and no capacity
-                                   is left out while another member remains (#725)
+                                   else average(valid inverter.state_of_charge) (#725);
+                                   no member is excluded as a shared-battery duplicate
 parallel_battery_voltage         = average(inverter.battery_voltage)
 parallel_battery_current         = Σ inverter.battery_bank_current
 parallel_battery_count           = Σ inverter.battery_bank_count

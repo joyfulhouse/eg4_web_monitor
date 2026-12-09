@@ -64,7 +64,6 @@ from custom_components.eg4_web_monitor.coordinator_mappings import (
     alias_common_voltage_sensors,
     compute_bank_charge_rate,
     compute_parallel_group_soc,
-    shares_battery,
 )
 from custom_components.eg4_web_monitor.coordinator_mixins import (
     AC_COUPLE_SOC_FETCH_INTERVAL,
@@ -2795,25 +2794,52 @@ class TestParallelGroupAggregationMath:
         assert sensors["parallel_battery_soc"] == 50.0
 
     @pytest.mark.asyncio
-    async def test_battery_soc_share_battery_secondary_left_out(
+    async def test_battery_soc_sharing_primary_kept_with_partial_settings(
         self, hass, local_entry
     ):
-        """A secondary with Share Battery on and no bank sensors is left out."""
+        """Primary with Share Battery known on and no capacity is not dropped.
+
+        The secondary's settings have not loaded. Share Battery is on for
+        primary and secondaries alike, so it does not identify a duplicate;
+        both readings are averaged (#735 review round 2).
+        """
         processed = self._make_processed(
-            {"state_of_charge": 85, "battery_bank_max_capacity": 600.0},
+            {"state_of_charge": 80, "battery_bank_count": 1},
             {"state_of_charge": 0},
         )
-        serials = list(processed["devices"])
+        processed["parameters"] = {"MASTER001": {"FUNC_BAT_SHARED": True}}
+
+        coordinator = EG4DataUpdateCoordinator(hass, local_entry)
+        await coordinator._process_local_parallel_groups(processed)
+
+        sensors = processed["devices"]["parallel_group_a"]["sensors"]
+        assert sensors["parallel_battery_soc"] == 40.0
+
+    @pytest.mark.asyncio
+    async def test_battery_soc_three_members_sharing_settings_partial(
+        self, hass, local_entry
+    ):
+        """Three members with partially loaded Share Battery settings: none dropped."""
+        processed = self._make_processed(
+            {"state_of_charge": 90, "battery_bank_count": 1},
+            {"state_of_charge": 60},
+        )
+        processed["devices"]["SLAVE003"] = {
+            "type": "inverter",
+            "parallel_number": 2,
+            "parallel_master_slave": 2,
+            "sensors": {"state_of_charge": 30},
+        }
         processed["parameters"] = {
-            serials[0]: {"FUNC_BAT_SHARED": True},
-            serials[1]: {"FUNC_BAT_SHARED": True},
+            "MASTER001": {"FUNC_BAT_SHARED": True},
+            "SLAVE002": {"FUNC_BAT_SHARED": True},
         }
 
         coordinator = EG4DataUpdateCoordinator(hass, local_entry)
         await coordinator._process_local_parallel_groups(processed)
 
         sensors = processed["devices"]["parallel_group_a"]["sensors"]
-        assert sensors["parallel_battery_soc"] == 85.0
+        assert sensors["parallel_battery_soc"] == 60.0
 
     @pytest.mark.asyncio
     async def test_battery_soc_fresh_runtime_with_stale_bank_frame(
@@ -6411,9 +6437,9 @@ class TestStaticParallelGroupDeviceRegistration:
         assert device.model == "Parallel Group"
 
 
-def _soc_members(*sensors: dict[str, Any], shared: bool = False):
-    """Pair member sensor dicts with a Share Battery flag."""
-    return [(member, shared) for member in sensors]
+def _soc_members(*sensors: dict[str, Any]) -> list[dict[str, Any]]:
+    """Member sensor dicts for compute_parallel_group_soc."""
+    return list(sensors)
 
 
 class TestParallelGroupSoc:
@@ -6455,20 +6481,25 @@ class TestParallelGroupSoc:
         )
         assert compute_parallel_group_soc(members) == expected
 
-    def test_share_battery_secondary_without_capacity_is_left_out(self):
-        """Only the Share Battery setting identifies a duplicating secondary."""
-        members = [
-            ({"state_of_charge": 85, "battery_bank_max_capacity": 600}, True),
-            ({"state_of_charge": 0}, True),
-        ]
-        assert compute_parallel_group_soc(members) == 85.0
-
-    def test_share_battery_members_all_without_capacity_still_report(self):
-        """If every member shares without capacity, they are all averaged."""
+    def test_sharing_primary_without_capacity_is_kept(self):
+        """No member is dropped as a shared duplicate (Share Battery is not role evidence)."""
         members = _soc_members(
-            {"state_of_charge": 62}, {"state_of_charge": 60}, shared=True
+            {
+                "state_of_charge": 80,
+                "battery_bank_count": 1,
+                "battery_bank_max_capacity": 0,
+            },
+            {"state_of_charge": 0},
         )
-        assert compute_parallel_group_soc(members) == 61.0
+        assert compute_parallel_group_soc(members) == 40.0
+
+    def test_shared_bank_secondary_reads_low_documented(self):
+        """Documented trade-off: a 0 % secondary without capacity is averaged in."""
+        members = _soc_members(
+            {"state_of_charge": 85, "battery_bank_max_capacity": 600},
+            {"state_of_charge": 0},
+        )
+        assert compute_parallel_group_soc(members) == 42.5
 
     def test_weighting_uses_soc_not_remaining_capacity(self):
         """Stale remaining Ah does not override the members' fresh SOC."""
@@ -6528,24 +6559,6 @@ class TestParallelGroupSoc:
             is None
         )
         assert compute_parallel_group_soc([]) is None
-
-    @pytest.mark.parametrize(
-        ("value", "expected"),
-        [
-            (True, True),
-            (1, True),
-            ("1", True),
-            ("true", True),
-            (False, False),
-            (0, False),
-            (None, False),
-        ],
-    )
-    def test_shares_battery_reads_func_bat_shared(self, value, expected):
-        """The Share Battery parameter is read as a boolean; unknown is not shared."""
-        assert shares_battery({"FUNC_BAT_SHARED": value}) is expected
-        assert shares_battery(None) is False
-        assert shares_battery({}) is False
 
 
 class TestChargeRates:
