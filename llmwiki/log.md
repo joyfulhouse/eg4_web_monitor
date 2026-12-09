@@ -45,6 +45,45 @@ The release code is identical to 3.5.1-beta.22 (main differs only by #716 produc
 observation records). The pylxpweb 0.10.0b15 pin and the HA 2026.11.0 minimum are
 unchanged; stable users on 3.5.0 had no release carrying the #629 Unused-write guard.
 
+## 2026-12-08
+
+### ingest | Per-leg #734 backoff history and parameter-only refusal evidence
+
+The 2026-12-08 entry "Correct #734 backoff scope after adversarial review" kept one failure history
+per inverter and let a read that had switched legs wait only the retry floor. The second review of
+PR #736 found two problems with that:
+- A flapping HYBRID link (failed local reads between drops) reset the capped cloud backoff to two
+  minutes.
+- Any successful cloud request during Refresh Data, including runtime, cleared a parameter refusal.
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) now records independent cloud and local
+legs. [Errors](30-portal-api/errors.md) now scopes refusal and recovery evidence to the
+parameter-read endpoint.
+
+### ingest | Correct #734 backoff scope after adversarial review
+
+The 2026-12-08 entry "Back off failed parameter loads and apiBlocked refusals (#734)" described a
+missing-parameter-only backoff and an entry-wide refusal state. Review of PR #736 found three gaps:
+- the periodic refresh ignored that backoff;
+- a sibling's or a local success cleared another inverter's refusal;
+- a cloud refusal suppressed recovered HYBRID local reads.
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) now records one per-inverter backoff shared
+by both automatic paths, keyed to the read's cloud or local leg.
+[Errors](30-portal-api/errors.md) records per-inverter refusal tracking that clears only on that
+inverter's own successful cloud read.
+
+### ingest | Back off failed parameter loads and apiBlocked refusals (#734)
+
+Recorded the missing-parameter backoff knob and the refresh-only-after-success rule in
+[data flow by mode](10-integration/data-flow-by-mode.md), and the integration's
+`apiBlocked` handling in [errors](30-portal-api/errors.md). Before this change, a failed
+background parameter load still requested a coordinator refresh. That refresh re-scheduled
+the load, so HA's 10 s cooldown replaced the configured interval while parameter reads
+were refused (about 51k cloud requests/day reported). The pylxpweb typed
+`LuxpowerAPIBlockedError` is unreleased, so the errors page still describes the pinned
+library's untyped error.
+
 ## 2026-11-12
 
 ### ingest | Prepare 3.5.1-beta.22 release cut

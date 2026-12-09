@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Stop polling the cloud every ~10 s when parameter reads fail. A failed background parameter load no longer requests an immediate refresh. Automatic parameter reads (the missing-parameter load and the periodic refresh) now share one per-inverter backoff: a failing cloud read waits 2 minutes, doubling up to the parameter refresh interval, while a failing local read keeps the 2-minute retry floor. Explicit and post-write reads are unaffected. The cloud and local backoffs are tracked separately, so an unstable local connection cannot reset the cloud backoff. An `apiBlocked` refusal of a parameter read logs one warning and is tracked per inverter until that inverter's own cloud parameter read succeeds again; it never delays a read from a recovered local connection. Previously this bypassed the configured polling interval and could reach about 51,000 requests per day (#734).
+
 ## [3.5.1] - 2026-12-09
 
 Stable release consolidating the `3.5.1-beta.1`–`3.5.1-beta.22` cycle. The code is
