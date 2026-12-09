@@ -7,8 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.2-beta.1] - 2026-12-09
+
+**Requires Home Assistant 2026.11.0 or newer.**
+
+**Requires [pylxpweb==0.10.0b16](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b16)**
+
+### Changed
+
+- Update the library dependency to pylxpweb 0.10.0b16: portal `apiBlocked` refusals raise a dedicated error and back the client off, bounded request backoff no longer overflows, parallel-group SOC no longer drops members without reported capacity, and per-setting parameter freshness is available (pylxpweb #414, #415, #416).
+
 ### Fixed
 
+- Store the correct family for inverters reporting device type code 38 (6000XP) and other codes pylxpweb maps, deriving it from pylxpweb instead of a separate table. Existing entries that stored `EG4_HYBRID` for such a code are corrected in place at setup, so off-grid controls and sensors are gated correctly from the first refresh and `battery_discharge_power` / EPS apparent power are no longer deleted at startup (#739).
+- Compute local-mode parallel-group battery SOC the same way as cloud and hybrid: weighted by bank capacity when every member reports it, otherwise a simple average, and counting members at 0 %. A member without reported capacity no longer drops out of the group SOC (#725).
+- When reconfiguring an entry, adding a dongle whose inverter already belongs to a different config entry now names that entry instead of reporting a duplicate in "this installation" (#726).
 - Stop polling the cloud every ~10 s when parameter reads fail. A failed background parameter load no longer requests an immediate refresh. Automatic parameter reads (the missing-parameter load and the periodic refresh) now share one per-inverter backoff: a failing cloud read waits 2 minutes, doubling up to the parameter refresh interval, while a failing local read keeps the 2-minute retry floor. Explicit and post-write reads are unaffected. The cloud and local backoffs are tracked separately, so an unstable local connection cannot reset the cloud backoff. An `apiBlocked` refusal of a parameter read logs one warning and is tracked per inverter until that inverter's own cloud parameter read succeeds again; it never delays a read from a recovered local connection. Previously this bypassed the configured polling interval and could reach about 51,000 requests per day (#734).
 
 ## [3.5.1] - 2026-12-09
