@@ -59,6 +59,7 @@ from .cloud_requests import (
     release_shared_firmware_status,
 )
 from .endpoint_bus import EndpointBusCapability
+from .parameter_settings import freshness_snapshot
 from .energy_evidence import (
     carry_daily_evidence,
     mapped_daily_evidence,
@@ -1073,7 +1074,11 @@ if TYPE_CHECKING:
             read_complete: bool,
             read_generation: int,
             observed_keys: Collection[str] | None = None,
+            freshness: Any = None,
         ) -> dict[str, Any]: ...
+        def note_parameter_freshness(
+            self, serial: str, published: dict[str, Any], freshness: Any
+        ) -> None: ...
         async def _read_midbox_smart_port_options(
             self,
             transport: EndpointBusCapability,
@@ -4854,22 +4859,48 @@ class ParameterManagementMixin(_MixinBase):
                 if "parameters" not in self.data:
                     self.data["parameters"] = {}
 
-                parameter_values = dict(inverter.parameters)
+                freshness = freshness_snapshot(inverter)
                 read_complete = (
                     getattr(inverter, "parameters_complete", True) is not False
                 )
+                if freshness is not None:
+                    # #724: pylxpweb says which keys a newer read superseded
+                    # (a carried alias of a setting re-read under another
+                    # name or format); publish only the current ones, so each
+                    # setting has a single, fresh representation.
+                    superseded = freshness.superseded_keys()
+                    parameter_values = {
+                        key: value
+                        for key, value in inverter.parameters.items()
+                        if key not in superseded
+                    }
+                    observed_keys: Collection[str] = (
+                        parameter_values if read_complete else freshness.last_read.keys
+                    )
+                else:
+                    parameter_values = dict(inverter.parameters)
+                    # pylxpweb merges its own sticky carry-forward on partial
+                    # reads, so none of those keys can be proven freshly read.
+                    observed_keys = parameter_values if read_complete else ()
                 write_seeds = getattr(self, "_parameter_write_seeds", None)
                 if isinstance(write_seeds, dict):
+                    # Freshness is passed only when the library provides it,
+                    # keeping the b15 reconcile call unchanged.
+                    extra: dict[str, Any] = (
+                        {"freshness": freshness} if freshness is not None else {}
+                    )
                     parameter_values = self._reconcile_parameter_read(
                         serial,
                         parameter_values,
                         read_complete=read_complete,
                         read_generation=parameter_read_generation,
-                        # pylxpweb merges its own sticky carry-forward on partial
-                        # reads, so none of those keys can be proven freshly read.
-                        observed_keys=parameter_values if read_complete else (),
+                        observed_keys=observed_keys,
+                        **extra,
                     )
                 self.data["parameters"][serial] = parameter_values
+                note_freshness = getattr(self, "note_parameter_freshness", None)
+                if callable(note_freshness):
+                    note_freshness(serial, parameter_values, freshness)
                 return True
 
             _LOGGER.warning(

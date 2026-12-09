@@ -47,6 +47,11 @@ a #282 partial read can carry a stale packed alias beside fresh cloud fields
 of the same setting, so disagreeing representations now decode as unknown,
 and write seeds are guarded by representation at every merge point
 (`resolve_parameter_seed`) instead of being filtered once when built.
+A third round showed per-name seeds still collide (two boundaries sharing a
+legacy name) and that an absent alias was taken as confirming a seed. Fixed
+at the source: pylxpweb now reports per-setting freshness, and with it the
+coordinator drops superseded aliases and tracks those seeds per register
+(`parameter_settings.py`); the b15 behaviour remains the fallback.
 
 ## 2026-11-12
 

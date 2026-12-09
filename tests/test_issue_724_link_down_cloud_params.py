@@ -69,7 +69,16 @@ from custom_components.eg4_web_monitor.time import (
     schedule_boundary_params,
     decode_schedule_boundary,
 )
+from custom_components.eg4_web_monitor.parameter_settings import _freshness_type
 from custom_components.eg4_web_monitor.utils import async_write_with_cloud_fallback
+
+# pylxpweb with per-setting parameter freshness (the #724 library PR); the
+# pinned 0.10.0b15 has none, and the integration keeps its type-guarded,
+# unavailable-on-disagreement behaviour there.
+HAS_FRESHNESS = _freshness_type() is not None
+needs_freshness = pytest.mark.skipif(
+    not HAS_FRESHNESS, reason="pylxpweb without parameter_freshness"
+)
 
 SERIAL = "1234A56789"
 LINK_DOWN_FAILURES = 3  # pylxpweb TRANSPORT_LINK_DOWN_THRESHOLD
@@ -520,6 +529,7 @@ class TestReviewRound2Sequences:
         coordinator, rig = setup
         rig.link(up=False)
         rig.cloud = {
+            **CLOUD_PARAMS,
             "HOLD_FORCED_CHARGE_START_HOUR": "06",
             "HOLD_FORCED_CHARGE_START_MINUTE": "45",
             "HOLD_P_TO_USER_START_DISCHG": "800",
@@ -530,13 +540,26 @@ class TestReviewRound2Sequences:
 
         params = coordinator.data["parameters"][SERIAL]
         assert rig.inverter.parameters_complete is False
-        assert params["HOLD_FORCED_CHARGE_TIME_0_START"] == _pack(2, 0)  # carried
         assert params["HOLD_FORCED_CHARGE_START_HOUR"] == "06"  # fresh
-        assert _boundary(coordinator, "forced_charge", 1, is_end=False) is None
-        assert StartDischargePowerNumber(coordinator, SERIAL).native_value is None
-        # The retry keeps failing that range: still unknown, never stale.
-        assert await coordinator._refresh_device_parameters(SERIAL) is True
-        assert _boundary(coordinator, "forced_charge", 1, is_end=False) is None
+        if HAS_FRESHNESS:
+            # The library marks the carried local aliases superseded: they
+            # are not published and the fresh cloud values win at once.
+            assert "HOLD_FORCED_CHARGE_TIME_0_START" not in params
+            assert _boundary(coordinator, "forced_charge", 1, is_end=False) == time(
+                6, 45
+            )
+            assert StartDischargePowerNumber(coordinator, SERIAL).native_value == 800
+            assert await coordinator._refresh_device_parameters(SERIAL) is True
+            assert _boundary(coordinator, "forced_charge", 1, is_end=False) == time(
+                6, 45
+            )
+        else:
+            assert params["HOLD_FORCED_CHARGE_TIME_0_START"] == _pack(2, 0)  # carried
+            assert _boundary(coordinator, "forced_charge", 1, is_end=False) is None
+            assert StartDischargePowerNumber(coordinator, SERIAL).native_value is None
+            # The retry keeps failing that range: still unknown, never stale.
+            assert await coordinator._refresh_device_parameters(SERIAL) is True
+            assert _boundary(coordinator, "forced_charge", 1, is_end=False) is None
         # Untouched settings whose two spellings agree stay available.
         assert _boundary(coordinator, "forced_charge", 1, is_end=True) == time(23, 59)
 
@@ -568,6 +591,7 @@ class TestReviewRound2Sequences:
         await _outage_refresh(coordinator, rig)
         rig.link(up=True)
         rig.local = {
+            **LOCAL_PARAMS,
             "HOLD_FORCED_CHARGE_TIME_0_START": _pack(6, 45),
             "HOLD_PTOUSER_START_DISCHARGE": 800,
         }
@@ -575,8 +599,15 @@ class TestReviewRound2Sequences:
 
         assert await coordinator._refresh_device_parameters(SERIAL) is True
 
-        assert _boundary(coordinator, "forced_charge", 1, is_end=False) is None
-        assert StartDischargePowerNumber(coordinator, SERIAL).native_value is None
+        if HAS_FRESHNESS:  # the re-read local values supersede the cloud ones
+            assert _boundary(coordinator, "forced_charge", 1, is_end=False) == time(
+                6, 45
+            )
+            assert StartDischargePowerNumber(coordinator, SERIAL).native_value == 800
+            assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(13, 45)
+        else:
+            assert _boundary(coordinator, "forced_charge", 1, is_end=False) is None
+            assert StartDischargePowerNumber(coordinator, SERIAL).native_value is None
 
     async def test_start_discharge_seed_converges_a_cloud_cache(self, setup):
         """The Start Discharge write seeds both spellings, so a link-down
@@ -602,7 +633,10 @@ class TestReviewRound2Sequences:
 
         params = coordinator.data["parameters"][SERIAL]
         assert params["HOLD_P_TO_USER_START_DISCHG"] == "500"
-        assert params["HOLD_PTOUSER_START_DISCHARGE"] == 500
+        if HAS_FRESHNESS:  # only the cache's current (cloud) spelling
+            assert "HOLD_PTOUSER_START_DISCHARGE" not in params
+        else:
+            assert params["HOLD_PTOUSER_START_DISCHARGE"] == 500
         assert StartDischargePowerNumber(coordinator, SERIAL).native_value == 500
 
     def test_two_meaning_keys_are_derived_from_the_schedule_tables(self):
@@ -622,6 +656,193 @@ class TestReviewRound2Sequences:
             for name in schedule_boundary_params(spec, window, is_end=is_end)[1:]
         }
         assert local_names & cloud_names == PARAMETER_KEYS_WITH_TWO_MEANINGS
+
+
+def _age_seeds(coordinator, seconds: float) -> None:
+    """Move every pending write seed's settle stamp ``seconds`` into the past."""
+    stamps = coordinator._parameter_write_seed_key_stamps
+    for key in stamps:
+        stamps[key] -= seconds
+    serial_stamps = coordinator._parameter_write_seed_stamps
+    for key in serial_stamps:
+        serial_stamps[key] -= seconds
+
+
+async def _write_time(coordinator, schedule, window, *, is_end, value) -> None:
+    entity = _writer(coordinator, schedule, window, is_end=is_end)
+    with (
+        patch.object(coordinator, "has_local_transport", return_value=True),
+        patch.object(entity, "_async_write_cloud", AsyncMock()),
+    ):
+        await entity.async_set_value(value)
+
+
+async def _write_start_discharge(coordinator, watts: int) -> None:
+    entity = StartDischargePowerNumber(coordinator, SERIAL)
+    entity.hass = MagicMock()
+    entity.entity_id = "number.start_discharge"
+    entity.async_write_ha_state = MagicMock()
+    with (
+        patch.object(coordinator, "has_local_transport", return_value=True),
+        patch(
+            "custom_components.eg4_web_monitor.number._write_cloud_named_parameter",
+            AsyncMock(),
+        ),
+        patch.object(
+            entity, "_refresh_related_entities", AsyncMock(return_value=False)
+        ),
+    ):
+        await entity.async_set_native_value(watts)
+
+
+@needs_freshness
+class TestReviewRound3Sequences:
+    """Codex round-3 review of PR #737 (F1, F2), real pylxpweb fetch with
+    per-setting freshness. The fresh or acknowledged value must win — never
+    unavailable after a complete read."""
+
+    async def test_f1_two_boundaries_sharing_a_name_keep_separate_seeds(self, setup):
+        """F1: local cache, link down. ACK window-1 start 02:15, then window-2
+        start 14:00 — their seeds both use HOLD_AC_CHARGE_START_HOUR_1 (reg
+        68's local name, window 2's cloud hour). The link recovers and a
+        complete local read lands inside the settle window with the
+        pre-propagation registers: both acknowledged values are kept."""
+        coordinator, rig = setup
+        rig.link(up=False)
+        coordinator.client = MagicMock()
+        await _write_time(coordinator, "ac_charge", 1, is_end=False, value=time(2, 15))
+        await _write_time(coordinator, "ac_charge", 2, is_end=False, value=time(14, 0))
+
+        rig.link(up=True)
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        coordinator._overlay_parameter_write_seeds(coordinator.data)
+
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(14, 0)
+        assert _boundary(coordinator, "ac_charge", 1, is_end=True) == time(5, 0)
+
+        # The registers catch up: the seeds confirm and later retire.
+        rig.local = {
+            **LOCAL_PARAMS,
+            "HOLD_AC_CHARGE_START_HOUR_1": _pack(2, 15),
+            "HOLD_AC_CHARGE_END_HOUR_1": _pack(14, 0),
+        }
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(14, 0)
+
+    async def test_f1_reverse_order_in_a_cloud_cache(self, setup):
+        """F1 reverse: cloud cache, ACK window 2 then window 1, complete cloud
+        read inside the settle window with pre-propagation values."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        coordinator.client = MagicMock()
+        await _write_time(coordinator, "ac_charge", 2, is_end=False, value=time(14, 0))
+        await _write_time(coordinator, "ac_charge", 1, is_end=False, value=time(2, 15))
+
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        coordinator._overlay_parameter_write_seeds(coordinator.data)
+
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(14, 0)
+
+    async def test_f2_complete_read_after_settle_shows_the_fresh_schedule(self, setup):
+        """F2: cloud cache, link down, ACK window-1 start 02:15. Past the
+        settle window a complete cloud read reports 06:45 (changed
+        elsewhere): 06:45 is shown — no ghost alias makes it unavailable —
+        and stays after the confirmation grace."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        coordinator.client = MagicMock()
+        await _write_time(coordinator, "ac_charge", 1, is_end=False, value=time(2, 15))
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+
+        _age_seeds(coordinator, 31)
+        rig.cloud = {
+            **CLOUD_PARAMS,
+            "HOLD_AC_CHARGE_START_HOUR": "06",
+            "HOLD_AC_CHARGE_START_MINUTE": "45",
+        }
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        coordinator._overlay_parameter_write_seeds(coordinator.data)
+
+        assert rig.inverter.parameters_complete is True
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(6, 45)
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(13, 45)
+
+        with patch(
+            "custom_components.eg4_web_monitor.coordinator.time.monotonic",
+            return_value=10**9,
+        ):
+            coordinator._overlay_parameter_write_seeds(coordinator.data)
+            assert await coordinator._refresh_device_parameters(SERIAL) is True
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(6, 45)
+        assert not coordinator._parameter_write_seeds.get(SERIAL)
+
+    async def test_f2_start_discharge_after_settle_shows_the_fresh_value(self, setup):
+        """F2, Start Discharge: ACK 800 W in a cloud cache; past the settle
+        window a complete cloud read reports "900" — 900 is shown."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        coordinator.client = MagicMock()
+        await _write_start_discharge(coordinator, 800)
+        assert StartDischargePowerNumber(coordinator, SERIAL).native_value == 800
+
+        _age_seeds(coordinator, 31)
+        rig.cloud = {**CLOUD_PARAMS, "HOLD_P_TO_USER_START_DISCHG": "900"}
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        coordinator._overlay_parameter_write_seeds(coordinator.data)
+
+        assert StartDischargePowerNumber(coordinator, SERIAL).native_value == 900
+        assert (
+            "HOLD_PTOUSER_START_DISCHARGE" not in coordinator.data["parameters"][SERIAL]
+        )
+
+    async def test_seed_inside_settle_survives_a_disagreeing_complete_read(self, setup):
+        """The #570 settle contract still holds per register: a complete read
+        with pre-propagation values inside the window keeps the ACK."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        coordinator.client = MagicMock()
+        await _write_start_discharge(coordinator, 800)
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        assert StartDischargePowerNumber(coordinator, SERIAL).native_value == 800
+
+    async def test_seed_crosses_a_format_switch_in_the_right_representation(
+        self, setup
+    ):
+        """ACK in a local cache, then a complete cloud refill inside the
+        settle window: the seed is rewritten in the cloud representation
+        only, and window 2 keeps its own value."""
+        coordinator, rig = setup
+        rig.link(up=False)
+        coordinator.client = MagicMock()
+        await _write_time(coordinator, "ac_charge", 1, is_end=False, value=time(2, 15))
+        await _write_start_discharge(coordinator, 800)
+
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        coordinator._overlay_parameter_write_seeds(coordinator.data)
+
+        params = coordinator.data["parameters"][SERIAL]
+        assert (
+            params["HOLD_AC_CHARGE_START_HOUR"],
+            params["HOLD_AC_CHARGE_START_MINUTE"],
+        ) == ("02", "15")
+        assert params["HOLD_AC_CHARGE_START_HOUR_1"] == "13"
+        assert "HOLD_AC_CHARGE_TIME_0_START" not in params
+        assert params["HOLD_P_TO_USER_START_DISCHG"] == "800"
+        assert "HOLD_PTOUSER_START_DISCHARGE" not in params
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(13, 45)
+        assert StartDischargePowerNumber(coordinator, SERIAL).native_value == 800
+
+    async def test_a_replaced_dict_drops_the_metadata_path(self, setup):
+        coordinator, _rig = setup
+        assert coordinator.parameter_freshness(SERIAL) is not None
+        coordinator.data["parameters"][SERIAL] = dict(
+            coordinator.data["parameters"][SERIAL]
+        )
+        assert coordinator.parameter_freshness(SERIAL) is None
 
 
 # ── Entities on the real coordinator, plain outage ───────────────────
@@ -755,7 +976,14 @@ class TestWritesDuringOutage:
 
         params = coordinator.data["parameters"][SERIAL]
         assert params["HOLD_AC_CHARGE_START_HOUR_1"] == "13"
-        assert params["HOLD_AC_CHARGE_TIME_0_START"] == _pack(2, 15)
+        if HAS_FRESHNESS:  # written in the cache's (cloud) representation only
+            assert (
+                params["HOLD_AC_CHARGE_START_HOUR"],
+                params["HOLD_AC_CHARGE_START_MINUTE"],
+            ) == ("02", "15")
+            assert "HOLD_AC_CHARGE_TIME_0_START" not in params
+        else:
+            assert params["HOLD_AC_CHARGE_TIME_0_START"] == _pack(2, 15)
         assert start1.native_value == time(2, 15)
         window2 = _time_entity(coordinator, "ac_charge", 2, is_end=False)
         assert window2.native_value == time(13, 45)

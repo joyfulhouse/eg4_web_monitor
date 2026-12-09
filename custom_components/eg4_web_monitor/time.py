@@ -63,6 +63,7 @@ from .base_entity import EG4BaseTime
 from .const import SCHEDULE_TIME_TYPES, ScheduleTimeSpec
 from .control_discovery import setup_control_entity_discovery
 from .coordinator import DualFormSeed, EG4DataUpdateCoordinator
+from .parameter_settings import _schedule_window_suffix, schedule_boundary_params
 from .smart_port_options import create_port_option_entities
 from .utils import (
     async_write_with_cloud_fallback,
@@ -85,61 +86,6 @@ MAX_PARALLEL_UPDATES = 3
 # are unaffected.
 _SUPPORTS_WRITE_TIME = hasattr(ControlEndpoints, "write_time_parameter")
 _logged_missing_write_time = False
-
-
-def _schedule_window_suffix(spec: ScheduleTimeSpec, window: int) -> str:
-    """Return the cloud parameter suffix for a schedule window.
-
-    Classic families leave window 1 unsuffixed and suffix windows 2/3
-    ``_1``/``_2``; the writeTime families number ALL windows ``_1..._N``
-    (portal holdParam convention, live register probes). Single source for
-    the scheme, shared by ``schedule_boundary_params`` and the writeTime
-    composite param in ``EG4ScheduleTimeEntity``.
-    """
-    if spec.bare_first_window:
-        return "" if window == 1 else f"_{window - 1}"
-    return f"_{window}"
-
-
-def schedule_boundary_params(
-    spec: ScheduleTimeSpec, window: int, *, is_end: bool
-) -> tuple[int, str, str]:
-    """Return ``(register, cloud hour param, cloud minute param)`` for a boundary.
-
-    Single source for the packed-register arithmetic and cloud param naming
-    (window suffix scheme, Peak Shaving's interleaved LSP reads) shared by the
-    schedule time entities, the schedule-state binary sensors and the
-    clear-schedule buttons (#563).
-
-    Args:
-        spec: The schedule type's declarative table entry.
-        window: User-facing window number (1-N).
-        is_end: False for the window start boundary, True for the end.
-
-    Returns:
-        The holding register address, the cloud hour parameter name and the
-        cloud minute parameter name for the boundary.
-    """
-    register = spec.base_register + (window - 1) * 2 + (1 if is_end else 0)
-
-    # Peak Shaving reports its schedule under the interleaved
-    # LSP_HOLD_DIS_CHG_POWER_TIME_{n} params rather than the
-    # {prefix}_{START|END}_{HOUR|MINUTE} convention.
-    if spec.read_lsp_base is not None:
-        lsp_base = spec.read_lsp_base + (window - 1) * 4 + (2 if is_end else 0)
-        return (
-            register,
-            f"LSP_HOLD_DIS_CHG_POWER_TIME_{lsp_base}",
-            f"LSP_HOLD_DIS_CHG_POWER_TIME_{lsp_base + 1}",
-        )
-
-    boundary = "END" if is_end else "START"
-    suffix = _schedule_window_suffix(spec, window)
-    return (
-        register,
-        f"{spec.cloud_prefix}_{boundary}_HOUR{suffix}",
-        f"{spec.cloud_prefix}_{boundary}_MINUTE{suffix}",
-    )
 
 
 def decode_schedule_boundary(
