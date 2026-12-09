@@ -418,20 +418,27 @@ _PARAMETER_RETRY_INTERVAL = timedelta(minutes=2)
 
 
 @dataclass(slots=True)
-class ParameterBackoff:
-    """One inverter's failed automatic parameter reads (#734).
-
-    ``cloud`` records which leg the failing reads used.  Cloud reads cost
-    account requests, so their delay doubles up to the parameter refresh
-    interval; local reads keep the flat #282 retry floor.  A read that has
-    since switched legs (HYBRID link loss or recovery) is only held to that
-    floor, so a cloud refusal never suppresses a recovered local read.
-    """
+class LegBackoff:
+    """Consecutive failed automatic parameter reads on one leg (#734)."""
 
     failures: int
-    cloud: bool
-    attempted_at: float
     next_due: float
+
+
+@dataclass(slots=True)
+class ParameterBackoff:
+    """One inverter's failed automatic parameter reads, per leg (#734).
+
+    The cloud and local legs keep independent histories.  Cloud reads cost
+    account requests, so their delay doubles up to the parameter refresh
+    interval; local reads keep the flat #282 retry floor.  A read is gated
+    only by the history of the leg it will use, so a cloud refusal never
+    holds back a recovered local read, and a flapping local link (failed or
+    successful local reads) never resets an established cloud backoff.
+    """
+
+    cloud: LegBackoff | None = None
+    local: LegBackoff | None = None
 
 
 # How often a setup wait for the first parameter read rechecks whether the
@@ -4907,12 +4914,13 @@ class ParameterManagementMixin(_MixinBase):
                 self.data["parameters"][serial] = parameter_values
                 if (
                     read_complete
-                    and api_blocked.cloud_successes
+                    and api_blocked.parameter_successes
                     and not api_blocked.blocked
                 ):
-                    # Only this inverter's own successful CLOUD read proves its
-                    # cloud access recovered; a local read or a sibling's
-                    # success does not (#734 review).
+                    # Only this inverter's own successful CLOUD PARAMETER read
+                    # proves its parameter access recovered; a local read, a
+                    # sibling's success or a cloud runtime request (Refresh
+                    # Data) does not (#734 review).
                     self._note_parameter_reads_unblocked(serial)
                 return True
 
@@ -5000,50 +5008,54 @@ class ParameterManagementMixin(_MixinBase):
         """Record one automatic parameter read's outcome for ``serial`` (#734).
 
         Shared by the missing-parameter loader and the periodic refresh so a
-        failing inverter is backed off on both paths together.
+        failing inverter is backed off on both paths together.  Only the
+        history of the leg the read used changes.
         """
         backoff = getattr(self, "_parameter_backoff", None)
         if not isinstance(backoff, dict):
             return
-        if ok:
+        record = backoff.get(serial)
+        if not isinstance(record, ParameterBackoff):
+            record = ParameterBackoff()
+        previous = record.cloud if cloud else record.local
+        leg: LegBackoff | None = None
+        if not ok:
+            failures = previous.failures + 1 if previous is not None else 1
+            delay = (
+                self._parameter_retry_delay(failures)
+                if cloud
+                else _PARAMETER_RETRY_INTERVAL.total_seconds()
+            )
+            leg = LegBackoff(failures, time.monotonic() + delay)
+            _LOGGER.debug(
+                "Automatic %s parameter read for %s failed (%d in a row); next "
+                "attempt in %ds",
+                "cloud" if cloud else "local",
+                serial,
+                failures,
+                int(delay),
+            )
+        if cloud:
+            record.cloud = leg
+        else:
+            record.local = leg
+        if record.cloud is None and record.local is None:
             backoff.pop(serial, None)
-            return
-        now = time.monotonic()
-        previous = backoff.get(serial)
-        failures = (
-            previous.failures + 1
-            if previous is not None and previous.cloud == cloud
-            else 1
-        )
-        delay = (
-            self._parameter_retry_delay(failures)
-            if cloud
-            else _PARAMETER_RETRY_INTERVAL.total_seconds()
-        )
-        backoff[serial] = ParameterBackoff(failures, cloud, now, now + delay)
-        _LOGGER.debug(
-            "Automatic %s parameter read for %s failed (%d in a row); next "
-            "attempt in %ds",
-            "cloud" if cloud else "local",
-            serial,
-            failures,
-            int(delay),
-        )
+        else:
+            backoff[serial] = record
 
     def _background_parameter_read_due(self, serial: str) -> bool:
         """True when an automatic parameter read for ``serial`` may run now.
 
-        Explicit, manual and post-write reads never consult this gate.
+        Gated by the history of the leg the read will use.  Explicit, manual
+        and post-write reads never consult this gate.
         """
         backoff = getattr(self, "_parameter_backoff", None)
-        entry = backoff.get(serial) if isinstance(backoff, dict) else None
-        if not isinstance(entry, ParameterBackoff):
+        record = backoff.get(serial) if isinstance(backoff, dict) else None
+        if not isinstance(record, ParameterBackoff):
             return True
-        now = time.monotonic()
-        if entry.cloud == self._parameter_read_uses_cloud(serial):
-            return now >= entry.next_due
-        # The read switched legs since it failed; hold it only to the floor.
-        return now >= entry.attempted_at + _PARAMETER_RETRY_INTERVAL.total_seconds()
+        leg = record.cloud if self._parameter_read_uses_cloud(serial) else record.local
+        return leg is None or time.monotonic() >= leg.next_due
 
     def _note_parameter_reads_blocked(self, serial: str) -> None:
         """Record an ``apiBlocked`` refusal of ``serial``'s cloud parameter read.

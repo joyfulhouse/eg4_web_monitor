@@ -25,14 +25,18 @@ _FIRMWARE_STATUS_FLIGHTS = "eg4_web_monitor_firmware_status_flights"
 _PYLXPWEB_LOGIN_ENDPOINT = "/WManage/api/login"
 _FIRMWARE_FLIGHT_CLOSE_TIMEOUT = 1.0
 _API_BLOCKED_MESSAGE = "apiBlocked"
+# pylxpweb's ``control.read_parameters`` endpoint (holding-register reads).
+_PARAMETER_READ_ENDPOINT = "/WManage/web/maintain/remoteRead/read"
 
 
 class ApiBlockedObservation:
-    """Records how a scoped operation's cloud requests fared (#734).
+    """Records how a scoped operation's cloud PARAMETER reads fared (#734).
 
-    ``blocked`` is set by any ``apiBlocked`` refusal; ``cloud_successes``
-    counts requests that returned normally, so a caller can tell a
-    successful cloud read from one served entirely by a local transport.
+    Only requests to the parameter-read endpoint count: ``blocked`` is set
+    by an ``apiBlocked`` refusal of one, and ``parameter_successes`` counts
+    those that returned normally.  A scope can also cover other cloud
+    traffic (the Refresh Data button refreshes runtime too), and a runtime
+    success is no evidence that parameter reads are authorized again.
 
     pylxpweb (through at least 0.10.0b15) swallows parameter-read failures and
     logs them at DEBUG, so the integration cannot see *why* a parameter read
@@ -43,11 +47,11 @@ class ApiBlockedObservation:
     (#734).
     """
 
-    __slots__ = ("blocked", "cloud_successes")
+    __slots__ = ("blocked", "parameter_successes")
 
     def __init__(self) -> None:
         self.blocked = False
-        self.cloud_successes = 0
+        self.parameter_successes = 0
 
 
 _API_BLOCKED_OBSERVATION: ContextVar[ApiBlockedObservation | None] = ContextVar(
@@ -248,6 +252,8 @@ class CloudRequestLimiter:
     ) -> dict[str, Any]:
         """Run one pylxpweb request chain, reporting ``apiBlocked`` refusals."""
         observation = _API_BLOCKED_OBSERVATION.get()
+        if endpoint != _PARAMETER_READ_ENDPOINT:
+            observation = None
         try:
             result = await self._request_chain(
                 method,
@@ -262,7 +268,7 @@ class CloudRequestLimiter:
                 observation.blocked = True
             raise
         if observation is not None:
-            observation.cloud_successes += 1
+            observation.parameter_successes += 1
         return result
 
     async def _request_chain(

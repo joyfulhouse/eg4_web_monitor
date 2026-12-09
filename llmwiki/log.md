@@ -26,6 +26,19 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-08
 
+### ingest | Per-leg #734 backoff history and parameter-only refusal evidence
+
+The 2026-12-08 entry "Correct #734 backoff scope after adversarial review" kept one failure history
+per inverter and let a read that had switched legs wait only the retry floor. The second review of
+PR #736 found two problems with that:
+- A flapping HYBRID link (failed local reads between drops) reset the capped cloud backoff to two
+  minutes.
+- Any successful cloud request during Refresh Data, including runtime, cleared a parameter refusal.
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) now records independent cloud and local
+legs. [Errors](30-portal-api/errors.md) now scopes refusal and recovery evidence to the
+parameter-read endpoint.
+
 ### ingest | Correct #734 backoff scope after adversarial review
 
 The 2026-12-08 entry "Back off failed parameter loads and apiBlocked refusals (#734)" described a

@@ -199,7 +199,7 @@ async def test_failed_inverter_backs_off_up_to_the_parameter_interval(hass, cloc
     for _ in range(8):
         assert await _run_cycle(coordinator, SERIAL) is not None
         count = reads.await_count
-        due = coordinator._parameter_backoff[SERIAL].next_due
+        due = coordinator._parameter_backoff[SERIAL].cloud.next_due
         observed_delays.append(due - clock.now)
 
         # Polls at the old 10 s cadence until just before the deadline cost
@@ -261,8 +261,8 @@ async def test_periodic_refresh_honors_the_per_inverter_backoff(hass, clock):
     coordinator._last_parameter_attempt = None
     await coordinator._hourly_parameter_refresh()
     assert reads.await_count == count + 3
-    assert coordinator._parameter_backoff[SERIAL].failures == 8
-    assert coordinator._parameter_backoff[SERIAL].next_due - clock.now == CAP
+    assert coordinator._parameter_backoff[SERIAL].cloud.failures == 8
+    assert coordinator._parameter_backoff[SERIAL].cloud.next_due - clock.now == CAP
 
 
 async def test_periodic_refresh_still_reads_healthy_siblings(hass, clock):
@@ -313,13 +313,13 @@ async def test_api_blocked_through_request_boundary_warns_once(hass, clock, capl
             assert coordinator._parameter_reads_blocked == {SERIAL, OTHER_SERIAL}
             # Inside the backoff neither inverter is retried.
             assert await _run_cycle(coordinator, SERIAL, OTHER_SERIAL) is None
-            clock.now = coordinator._parameter_backoff[SERIAL].next_due
+            clock.now = coordinator._parameter_backoff[SERIAL].cloud.next_due
 
     warnings = _warnings(caplog)
     assert len(warnings) == 1
     assert "apiBlocked" in warnings[0].getMessage()
-    assert coordinator._parameter_backoff[SERIAL].failures == 4
-    assert coordinator._parameter_backoff[OTHER_SERIAL].failures == 4
+    assert coordinator._parameter_backoff[SERIAL].cloud.failures == 4
+    assert coordinator._parameter_backoff[OTHER_SERIAL].cloud.failures == 4
     coordinator.async_request_refresh.assert_not_awaited()
 
 
@@ -330,7 +330,7 @@ async def test_own_cloud_success_clears_the_refusal(hass, clock, caplog):
     )
     coordinator._parameter_reads_blocked.add(SERIAL)
     coordinator._note_background_parameter_result(SERIAL, ok=False, cloud=True)
-    clock.now = coordinator._parameter_backoff[SERIAL].next_due
+    clock.now = coordinator._parameter_backoff[SERIAL].cloud.next_due
 
     with caplog.at_level(logging.INFO, logger=mixins_module.__name__):
         assert await _run_cycle(coordinator, SERIAL) is not None
@@ -369,7 +369,7 @@ async def test_sibling_cloud_success_keeps_the_refusal_and_backoff(hass, clock, 
     assert blocked.api.control.read_parameters.await_count == 12
     assert len(_warnings(caplog)) == 1
     assert coordinator._parameter_reads_blocked == {SERIAL}
-    assert coordinator._parameter_backoff[SERIAL].failures == 4
+    assert coordinator._parameter_backoff[SERIAL].cloud.failures == 4
     assert OTHER_SERIAL not in coordinator._parameter_backoff
 
 
@@ -418,7 +418,10 @@ async def test_recovered_local_link_is_not_held_by_the_cloud_backoff(hass, clock
     assert local_reads.await_count == 2
     assert client.api.control.read_parameters.await_count == cloud_reads
     assert coordinator.data["parameters"][SERIAL]["HOLD_AC_CHARGE_SOC_LIMIT"] == 95
-    assert SERIAL not in coordinator._parameter_backoff
+    # The local success clears only the local leg; cloud history is kept.
+    record = coordinator._parameter_backoff[SERIAL]
+    assert record.local is None
+    assert record.cloud is not None and record.cloud.failures == 5
 
 
 async def test_local_failures_keep_the_flat_retry_floor(hass, clock):
@@ -428,11 +431,96 @@ async def test_local_failures_keep_the_flat_retry_floor(hass, clock):
 
     for _ in range(4):
         coordinator._note_background_parameter_result(SERIAL, ok=False, cloud=False)
-        entry = coordinator._parameter_backoff[SERIAL]
+        entry = coordinator._parameter_backoff[SERIAL].local
         assert entry.next_due - clock.now == FLOOR
         assert coordinator._background_parameter_read_due(SERIAL) is False
         clock.now += FLOOR
         assert coordinator._background_parameter_read_due(SERIAL) is True
+
+
+# --- review round 2: per-leg history and parameter-only evidence ----------
+
+
+async def test_flapping_local_link_keeps_the_cloud_backoff(hass, clock):
+    """Failed local reads between link flaps must not reset a cloud backoff."""
+    client = _limited_client(_blocking_limiter(), None)
+    coordinator = _coordinator(hass, "issue734_flap", {SERIAL: client})
+    inverter = coordinator.get_inverter_object(SERIAL)
+    local_reads = _attach_local_transport(inverter, link_down=True)
+    local_reads.side_effect = OSError("dongle timeout")
+
+    # Establish the capped cloud backoff while the link is down.
+    for delay in SCHEDULE[:7]:
+        coordinator._last_parameter_attempt = None
+        await coordinator._hourly_parameter_refresh()
+        clock.now += delay
+    clock.now -= CAP  # just after the seventh refused cloud attempt
+    cloud_reads = client.api.control.read_parameters.await_count
+    assert cloud_reads == 21
+
+    # 32 minutes of flapping: the link comes up (local parameter reads fail),
+    # then drops again, every two minutes.
+    for step in range(16):
+        clock.now += FLOOR
+        inverter._transport_consecutive_failures = 0 if step % 2 == 0 else 99
+        coordinator._last_parameter_attempt = None
+        await coordinator._hourly_parameter_refresh()
+
+    assert client.api.control.read_parameters.await_count == cloud_reads
+    assert local_reads.await_count > 0
+    record = coordinator._parameter_backoff[SERIAL]
+    assert record.cloud is not None and record.cloud.failures == 7
+    assert record.local is not None
+
+
+async def test_cloud_runtime_success_does_not_clear_a_parameter_refusal(
+    hass, clock, caplog
+):
+    """Refresh Data: a cloud runtime success is no parameter recovery."""
+    limiter = _ok_limiter()
+    coordinator = _coordinator(hass, "issue734_runtime_ok", {SERIAL: MagicMock()})
+    inverter = coordinator.get_inverter_object(SERIAL)
+    coordinator._parameter_reads_blocked.add(SERIAL)
+
+    async def _refresh(**_kwargs: Any) -> None:
+        # Supplemental cloud runtime succeeds; parameters come from local.
+        await limiter.request("POST", "/WManage/api/inverter/getInverterRuntime")
+        inverter.parameters = {"HOLD_AC_CHARGE_SOC_LIMIT": 95}
+        inverter.parameters_complete = True
+
+    inverter.refresh = AsyncMock(side_effect=_refresh)
+
+    with caplog.at_level(logging.INFO, logger=mixins_module.__name__):
+        assert (
+            await coordinator._refresh_device_parameters(
+                SERIAL, include_runtime_data=True
+            )
+            is True
+        )
+
+    assert coordinator._parameter_reads_blocked == {SERIAL}
+    assert not any("resumed" in r.getMessage() for r in caplog.records)
+
+
+async def test_refused_runtime_request_is_not_a_parameter_refusal(hass, clock, caplog):
+    """Refresh Data: an apiBlocked runtime request does not mark parameters."""
+    limiter = _blocking_limiter()
+    coordinator = _coordinator(hass, "issue734_runtime_blocked", {SERIAL: MagicMock()})
+    inverter = coordinator.get_inverter_object(SERIAL)
+
+    async def _refresh(**_kwargs: Any) -> None:
+        with pytest.raises(LuxpowerAPIError):
+            await limiter.request("POST", "/WManage/api/inverter/getInverterRuntime")
+        inverter.parameters = {"HOLD_AC_CHARGE_SOC_LIMIT": 95}
+        inverter.parameters_complete = True
+
+    inverter.refresh = AsyncMock(side_effect=_refresh)
+
+    with caplog.at_level(logging.DEBUG, logger=mixins_module.__name__):
+        await coordinator._refresh_device_parameters(SERIAL, include_runtime_data=True)
+
+    assert _warnings(caplog) == []
+    assert coordinator._parameter_reads_blocked == set()
 
 
 # --- detector unit behaviour -----------------------------------------------
@@ -450,12 +538,12 @@ async def test_blocked_detection_outside_a_scope_is_inert():
         with pytest.raises(LuxpowerAPIError):
             await limiter.request("POST", PARAMETER_READ)
     assert observation.blocked is True
-    assert observation.cloud_successes == 0
+    assert observation.parameter_successes == 0
 
     with observe_api_blocked() as observation:
         await _ok_limiter().request("POST", PARAMETER_READ)
     assert observation.blocked is False
-    assert observation.cloud_successes == 1
+    assert observation.parameter_successes == 1
 
     from custom_components.eg4_web_monitor.cloud_requests import CloudRequestLimiter
 
