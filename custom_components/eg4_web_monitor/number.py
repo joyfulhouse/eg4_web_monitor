@@ -171,6 +171,7 @@ from .utils import (
     is_positively_non_offgrid_family,
     is_supported_control_model,
     supports_grid_sellback,
+    uses_h234_quick_charge,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -744,8 +745,9 @@ def _create_number_entities(
                 # UI preference for the `minute` start parameter. LOCAL/
                 # HYBRID on a positively resolved non-off-grid family: also
                 # written to holding register 234 (the live duration
-                # setpoint). Off-grid/unresolved families never write reg
-                # 234 locally — they store the start preference (#570).
+                # setpoint), as on CCAA off-grid firmware. Other off-grid/
+                # unresolved units never write reg 234 locally — they store
+                # the start preference (#570).
                 if (
                     coordinator.has_http_api()
                     or coordinator.has_configured_local_transport(serial)
@@ -1047,9 +1049,10 @@ class QuickChargeDurationNumber(RestoreNumber, EG4BaseNumberEntity):
     non-off-grid family** the entity mirrors holding register 234 — the
     live remaining-minutes countdown — and setting it writes reg 234 to
     extend/reduce the running charge (e.g. to keep cells balancing). The
-    live-adjust path FAILS CLOSED on the family (#570): EG4_OFFGRID and
-    unresolved/UNKNOWN families never write reg 234 locally — no off-grid
-    write evidence exists for H234, and on off-grid the active check is
+    live-adjust path FAILS CLOSED on the family (#570): apart from CCAA
+    firmware (``uses_h234_quick_charge``), EG4_OFFGRID and
+    unresolved/UNKNOWN families never write reg 234 locally — no write
+    evidence exists for H234 there, and on those units the active check is
     cloud-routed (#296) so no local rejection would gate the write — and
     instead store the start preference, exactly like a CLOUD entry.
 
@@ -1189,6 +1192,11 @@ class QuickChargeDurationNumber(RestoreNumber, EG4BaseNumberEntity):
         address; neither proves anything about writing H234). Off-grid and
         unresolved families therefore take the CLOUD branch: the preference
         is stored and applied at the next cloud start.
+
+        CCAA EXCEPTION: H234 is hardware-tested on CCAA firmware, and its
+        active check reads H234 locally, so those units use the live branch.
+        An idle value must still only be stored there, because on CCAA an idle
+        H234 write starts a charge instead of being rejected.
         """
         if not self._is_valid_duration(value):
             raise HomeAssistantError(
@@ -1203,15 +1211,16 @@ class QuickChargeDurationNumber(RestoreNumber, EG4BaseNumberEntity):
         # (_quick_charge_prefers_cloud, #296), so a cloud-started charge
         # makes it True WITHOUT any local H233 read — nothing local rejects
         # the path (and the H233 rejection is CEAA-scoped anyway; CCAA
-        # implements the address). H234 carries no off-grid write evidence
-        # (ledger grade `portal-correlated`), so off-grid and unresolved
+        # implements the address). H234 carries no write evidence on off-grid
+        # firmware other than CCAA, so other off-grid and unresolved
         # families skip the local live-adjust entirely and store the start
         # preference instead — exactly the shipped CLOUD-mode behavior for
         # the same situation (the preference is applied as the `minute`
         # parameter of the next cloud start).
-        if self.coordinator.has_local_transport(
-            self.serial
-        ) and is_positively_non_offgrid_family(self._device_data):
+        if self.coordinator.has_local_transport(self.serial) and (
+            is_positively_non_offgrid_family(self._device_data)
+            or uses_h234_quick_charge(self._device_data)
+        ):
             active = await self.coordinator.is_quick_charge_active_live(self.serial)
             if active is None:
                 raise HomeAssistantError(

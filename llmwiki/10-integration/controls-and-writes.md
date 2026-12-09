@@ -56,7 +56,8 @@ verified-against:
 # PeakShavingNumber routing claims and direct-library-call examples verified in the PR #707 change set on 2026-11-12.
 # Base: ce50c2509d1cb689a2e90eefc907c1a3a5ae2d7e; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/707.
 # Only those claims use this change-set reference; other claims retain their pins above.
-last-verified: 2026-11-12
+# CCAA quick-charge routing added 2026-12-09; other claims retain their pins.
+last-verified: 2026-12-09
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -153,7 +154,7 @@ as the answer.
 |---|---|---|---|
 | `QuickChargeDurationNumber` | router bypass | `write_named_parameter` | H234 |
 | `StartChargePowerNumber` | router bypass | `write_raw_parameter` (raw) | H117 |
-| `EG4QuickChargeSwitch` | switch action | `enable_quick_charge` / `disable_quick_charge` — transport-first | H233 |
+| `EG4QuickChargeSwitch` | switch action | `enable_quick_charge` / `disable_quick_charge` — transport-first; on CCAA units the router with `write_named_parameter` instead | H233; H234 alone on CCAA |
 | `EG4WorkingModeSwitch` (`FUNC_PV_SELL_TO_GRID_EN`) | router; reaches the switch-action branch only via the legacy version guard (§2.2) | `BaseInverter.enable_pv_sell_to_grid` — client-first **per instance**. The `HybridInverter` transport-first override is never constructed | H179 b3 |
 | `PeakShavingNumber` (six spec rows; `verified-against-code` in the [PR #707 change set](https://github.com/joyfulhouse/eg4_web_monitor/pull/707), `number.py` → `PEAK_SHAVING_NUMBER_SPECS` / `async_set_native_value`, [#707](https://github.com/joyfulhouse/eg4_web_monitor/pull/707)) | **router** — `_write_parameter` with `local_value=` in engineering units, `cloud_write=` the named holdParam writer with readback, `local_write_blocked_reason=_offgrid_cloud_only_reason` | `write_named_parameter` (local, the transport applies ×10 for the DIV_10 rows) / `write_parameter` (cloud). Never `set_grid_peak_shaving_power`, never `_write_voltage_register` | H206/H232 (PS1/2 power), H207/H218 (SOC 1/2), H208/H219 (voltage 1/2) |
 | `EG4OperatingModeSelect` | direct library call | `set_operating_mode` → `set_standby_mode` | — |
@@ -247,7 +248,7 @@ that is what a reader must not assume.
 |---|---|---|
 | Bypass site | `number.py:1004` | `number.py:2279` |
 | Primitive | `coordinator.write_named_parameter` (H234) | `coordinator.write_raw_parameter` (**raw H117**) |
-| Why not the router | There is no cloud equivalent of the live H234 write: on CLOUD the value is stored as a start *preference*, not written. A firmware-rejected lone idle write is guarded by a live enable-bit read first (#251). Since the #570 audit the whole live-adjust branch is additionally gated on `is_positively_non_offgrid_family` — off-grid/unresolved families never reach it (the live check is cloud-routed there per #296, so nothing local would have rejected the write) and store the start preference instead, the CLOUD-branch behavior | LOCAL/HYBRID only by construction — H117 has no cloud parameter name, so there is no `cloud_write` to fall back to |
+| Why not the router | There is no cloud equivalent of the live H234 write: on CLOUD the value is stored as a start *preference*, not written. A firmware-rejected lone idle write is guarded by a live enable-bit read first (#251). Since the #570 audit the whole live-adjust branch is additionally gated on `is_positively_non_offgrid_family` or, for CCAA firmware, `uses_h234_quick_charge` (its active check reads H234 locally) — other off-grid/unresolved units never reach it (the live check is cloud-routed there per #296, so nothing local would have rejected the write) and store the start preference instead, the CLOUD-branch behavior | LOCAL/HYBRID only by construction — H117 has no cloud parameter name, so there is no `cloud_write` to fall back to |
 | **Loses: cloud fallback** | n/a — no cloud write exists | n/a — no cloud write exists |
 | **Loses: link-down short-circuit** | Yes. `has_local_transport()` stays `True` through an outage, so a known-down link is not detected and the write waits out the Modbus timeout | Yes, same |
 | **Loses: `local_values` cache seeding** | Yes — it hand-seeds `quick_charge_status` instead, a different cache | Yes — nothing is seeded |
@@ -426,6 +427,7 @@ Running §2.3 surfaces a write that a coordinator-primitive grep cannot see:
 | Historical (pre-#569): in pure-LOCAL on an `EG4_OFFGRID` family, `EG4QuickChargeSwitch` attempted a **local H233 write** — `_prefers_cloud_control` requires a cloud client, so without one the transport-first `"enable_quick_charge"` method stayed in place | was `verified-against-code` at the pins this page carried before 2026-08-13; superseded |
 | Shipped (PR #569, merged 2026-08-13, "Fixes #558"): the switch **fails closed** — only a positively resolved non-off-grid family keeps the local H233 route; pure-LOCAL off-grid/unresolved entries get an unavailable switch and a forced service call raises before pylxpweb is reached | `verified-against-code` at `e9853eb` — `switch.py` → `_offgrid_without_cloud` / `is_positively_non_offgrid_family`; availability row in [`entities-identity-availability.md`](entities-identity-availability.md) |
 | Extended (#570 audit review round 4, part of the PR #600 change set): with a cloud client, off-grid AND unresolved families go cloud-direct — `_prefers_cloud_control` is now `not is_positively_non_offgrid_family(...) and has_http_api()`, closing the unresolved-family local-first path that was unsafe on CCAA (silently accepted H233 write, unproven bit-0 semantics — no fallback fires on a silent ACK) | part of the PR #600 change set — `switch.py` → `_prefers_cloud_control` (pin in the front matter) |
+| CCAA units with a local transport are routed before both gates: the switch writes H234 alone (minutes to start, 0 to stop) and falls back to the cloud endpoints in HYBRID | `verified-against-code` in the 2026-12-09 change set — `switch.py` → `_uses_local_h234` / `_write_h234`; evidence owned by [H234 on CCAA firmware](../40-hardware/registers.md#h234-on-ccaa-firmware) |
 | The keeper's H233 off-grid access boundary is now lineage-scoped: CEAA rejection `firmware-proven`, CCAA address implemented but bit-0 semantics unproven | grades owned by [`40-hardware/registers.md`](../40-hardware/registers.md#h233-off-grid-access-boundary) — read them there |
 
 **The durable lesson stands unchanged:** this write was invisible to a coordinator-primitive

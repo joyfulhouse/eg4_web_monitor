@@ -284,7 +284,8 @@ parameter sync.
 ### Switches
 
 - **Quick Charge** — start/stop battery quick charging. Works in all modes
-  (local, hybrid, and cloud) since #251.
+  (local, hybrid, and cloud) since #251. On the EG4 Off-Grid family, local control
+  works only on `ccaa` firmware (6000XP); other units need a cloud connection.
 - **Battery Backup (EPS)** — enable/disable emergency power supply mode.
 - **Daylight Saving Time** — enable/disable DST for station time sync.
 - **Charge Last** — flip PV surplus to charge the battery last (register 110
@@ -350,7 +351,9 @@ parameter sync.
   modes; and **Start Charge Power Threshold** (W) — LOCAL/HYBRID only, disabled
   by default (the cloud has no parameter name for it) (#272)
 - Quick Charge Duration (minutes) — mirrors register 234 live in LOCAL/HYBRID;
-  a cloud-only install keeps it as a start-minute preference (#251)
+  a cloud-only install keeps it as a start-minute preference (#251). Changing it
+  adjusts a running charge locally, except on EG4 Off-Grid units without `ccaa`
+  firmware
 - Battery Charge Current
 - Battery Discharge Current
 
