@@ -26,6 +26,26 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-09
 
+### ingest | CCAA quick charge confirmed on a 6000XP through the integration
+
+Extended [H234 on CCAA firmware](40-hardware/registers.md#h234-on-ccaa-firmware) with power flow,
+natural expiry and the full firmware version, which the entry below lists as not captured.
+
+Same 6000XP, firmware `ccaa-1E1515`. This change set ran in Home Assistant 2026.11.1 in LOCAL mode
+over the WiFi dongle, with no cloud connection. Minutes are H234 as the integration read it.
+Battery power is negative when discharging. Sensors lag by up to one poll (about 40 seconds).
+
+| Action | H234 (minutes) | Battery power |
+|---|---|---|
+| Idle, duration set to 5 | stayed 0 for 100 s | -685 W to -673 W |
+| Switch on | 5, 4, 3 | -648 W to +4804 W |
+| Duration set to 10 while charging | 10, 9, 8 | +4849 W to +4620 W |
+| Switch off | 0 | -699 W |
+| 2-minute charge, no stop sent | 2, 1, 0 | +4828 W, then -688 W |
+
+State of charge rose from 63% to 67%. H234 was 0 before and after. HYBRID fallback to the cloud
+was not exercised on hardware.
+
 ### ingest | Local quick charge through H234 on CCAA firmware (6000XP)
 
 Added [H234 on CCAA firmware](40-hardware/registers.md#h234-on-ccaa-firmware) and corrected
@@ -41,7 +61,7 @@ came from a Python client connected directly to the dongle, not from this integr
   it read back 60, and it read 59 a minute later.
 - Local write of H234 = 0: the charge stopped and it read back 0.
 
-Not captured: the full firmware version, power flow during the locally started charge, and
+Not captured in this session: the full firmware version, power flow during the locally started charge, and
 natural expiry. Nothing here covers CEAA firmware, so its cloud route is unchanged.
 
 ## 2026-11-12
