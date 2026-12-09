@@ -36,6 +36,15 @@ registry cleanups, so pylxpweb's runtime correction did not reach them. The
 section records the derive-from-pylxpweb change and the in-place correction of
 stored entries.
 
+### ingest | Prepare 3.5.1 stable release cut
+
+Added a dated 3.5.1 section to [the changelog](../CHANGELOG.md) consolidating the
+3.5.1-beta.1 through beta.22 line, retaining every beta section, and advanced only
+the version in [the manifest](../custom_components/eg4_web_monitor/manifest.json).
+The release code is identical to 3.5.1-beta.22 (main differs only by #716 production
+observation records). The pylxpweb 0.10.0b15 pin and the HA 2026.11.0 minimum are
+unchanged; stable users on 3.5.0 had no release carrying the #629 Unused-write guard.
+
 ## 2026-11-12
 
 ### ingest | Prepare 3.5.1-beta.22 release cut
