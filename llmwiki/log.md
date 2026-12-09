@@ -24,6 +24,26 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-09
+
+### ingest | Local quick charge through H234 on CCAA firmware (6000XP)
+
+Added [H234 on CCAA firmware](40-hardware/registers.md#h234-on-ccaa-firmware) and corrected
+the rows there, in [data semantics](10-integration/data-semantics.md) and in
+[controls and writes](10-integration/controls-and-writes.md) that said no off-grid unit had
+H234 write evidence or a local quick-charge route. Those rows had looked for the route in H233.
+
+Capture supplied by the owner of one 6000XP (H7-H8 = `ccaa`), all values raw. The local writes
+came from a Python client connected directly to the dongle, not from this integration:
+
+- Cloud "Start Quick Charge", diff of H0-H399: H234 0 -> 60, nothing else. H233 unchanged.
+- Local write over the WiFi dongle (TranslatedData, FC06) of H234 = 60: the dongle echoed it,
+  it read back 60, and it read 59 a minute later.
+- Local write of H234 = 0: the charge stopped and it read back 0.
+
+Not captured: the full firmware version, power flow during the locally started charge, and
+natural expiry. Nothing here covers CEAA firmware, so its cloud route is unchanged.
+
 ## 2026-11-12
 
 ### ingest | Prepare 3.5.1-beta.22 release cut

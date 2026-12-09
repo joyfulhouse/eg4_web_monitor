@@ -418,6 +418,18 @@ def is_positively_non_offgrid_family(device_data: dict[str, Any]) -> bool:
     )
 
 
+def uses_h234_quick_charge(device_data: dict[str, Any]) -> bool:
+    """True when holding register 234 alone drives quick charge on this unit.
+
+    On the CCAA firmware lineage (6000XP) writing minutes to H234 starts a
+    charge, the register counts down, and writing 0 stops it. H233 is not
+    involved. This is hardware evidence for CCAA only, so it fails closed: the
+    family must be EG4_OFFGRID and the firmware code must start with ``ccaa``.
+    """
+    firmware = str(device_data.get("firmware_version") or "")
+    return is_offgrid_family(device_data) and firmware.lower().startswith("ccaa")
+
+
 def is_hybrid_family(device_data: dict[str, Any]) -> bool:
     """Return True when a device is positively identified as EG4_HYBRID.
 

@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, cast
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
@@ -93,6 +94,7 @@ from .utils import (
     clean_battery_display_name,
     is_positively_non_offgrid_family,
     normalize_event_row,
+    uses_h234_quick_charge,
 )
 
 from .gridboss_topology import (
@@ -1517,6 +1519,10 @@ class DeviceProcessingMixin(_MixinBase):
         population round 4 protected. Returns False for cloud-only devices
         (whose pylxpweb paths already use the cloud) and LOCAL-only
         installs (no cloud to prefer).
+
+        CCAA units (``uses_h234_quick_charge``) read H234 before this check
+        and come here only when that read fails. Do not return False for
+        them: the next route is pylxpweb's H233 read, which is wrong on CCAA.
         """
         return (
             not is_positively_non_offgrid_family(device_data)
@@ -1527,7 +1533,11 @@ class DeviceProcessingMixin(_MixinBase):
     async def _read_offgrid_quick_charge_minute(
         self, inverter: "BaseInverter"
     ) -> int | None:
-        """Best-effort local read of holding reg 234 (minutes) for offgrid HYBRID.
+        """Best-effort local read of holding reg 234 (minutes) for off-grid units.
+
+        On CCAA firmware (``uses_h234_quick_charge``) this value is the whole
+        quick-charge state. The rest of this docstring covers the other
+        off-grid/unresolved units.
 
         The offgrid cloud-status route (#296) bypasses pylxpweb's reg 233+234
         detail read, so the register read is kept local here to let the Quick
@@ -1539,7 +1549,7 @@ class DeviceProcessingMixin(_MixinBase):
         ``QuickChargeDurationNumber.async_set_native_value``). Do NOT
         "restore" read/write symmetry by pointing the setter back at this
         register — that reopens the ungated off-grid local write the #570
-        review closed (H234 has no off-grid write evidence; the off-grid
+        review closed (H234 has no write evidence outside CCAA; the off-grid
         rejection evidence is CEAA-scoped and never covered H234 anyway).
         Only reg 233 is proven firmware-rejected on the CEAA lineage; if reg
         234 turns out equally unsupported this read fails and returns None,
@@ -1602,6 +1612,24 @@ class DeviceProcessingMixin(_MixinBase):
         """
         quick_charge_minute: int | None = None
         client = self.client
+        h234_only = (
+            uses_h234_quick_charge(device_data)
+            and getattr(inverter, "transport", None) is not None
+        )
+        if h234_only:
+            minutes = await self._read_offgrid_quick_charge_minute(inverter)
+            if minutes is not None:
+                return {
+                    "hasUnclosedQuickChargeTask": minutes > 0,
+                    "remainTimeBeforeQuickChargeStop": minutes * 60,
+                    "unclosedQuickChargeTaskId": None,
+                    "unclosedQuickChargeTaskStatus": None,
+                    "quickChargeMinute": minutes,
+                    "fetched_at": time.monotonic(),
+                }
+            if client is None:
+                # The caller carries the previous status forward.
+                raise HomeAssistantError("Could not read holding register 234")
         if client is not None and self._quick_charge_prefers_cloud(
             inverter, device_data
         ):
@@ -1620,7 +1648,10 @@ class DeviceProcessingMixin(_MixinBase):
             # write reg 234 on off-grid/unresolved families — do not read
             # this comment as write symmetry (see
             # _read_offgrid_quick_charge_minute's warning).
-            quick_charge_minute = await self._read_offgrid_quick_charge_minute(inverter)
+            if not h234_only:  # already tried above
+                quick_charge_minute = await self._read_offgrid_quick_charge_minute(
+                    inverter
+                )
         elif hasattr(inverter, "get_quick_charge_detail"):
             # Prefer the full detail (remaining time + task metadata);
             # version-guard for older pylxpweb exposing only the boolean.
@@ -1680,7 +1711,8 @@ class DeviceProcessingMixin(_MixinBase):
         Transport-aware via pylxpweb: cloud reads getStatusInfo; LOCAL/HYBRID
         reads registers 233 (active) + 234 (remaining minutes) — except the
         EG4_OFFGRID family in HYBRID, which reads the cloud endpoint because
-        register 233 is firmware-rejected there (#296). Shared by the
+        register 233 is firmware-rejected there (#296). CCAA units with a
+        transport read register 234 alone. Shared by the
         HTTP/HYBRID (`_process_inverter_object`) and LOCAL
         (`_process_single_local_device`) paths so the Quick Charge switch and
         remaining sensor work in every mode. Carries the previous value
@@ -2282,6 +2314,14 @@ class DeviceProcessingMixin(_MixinBase):
             device_data: dict[str, Any] = (
                 (self.data or {}).get("devices", {}).get(serial, {})
             )
+            if (
+                uses_h234_quick_charge(device_data)
+                and getattr(inverter, "transport", None) is not None
+            ):
+                # No cloud fallback: on CCAA an H234 write starts a charge, so
+                # acting on a stale cloud "active" could start one by accident.
+                minutes = await self._read_offgrid_quick_charge_minute(inverter)
+                return None if minutes is None else minutes > 0
             if client is not None and self._quick_charge_prefers_cloud(
                 inverter, device_data
             ):

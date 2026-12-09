@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Control Quick Charge locally on 6000XP inverters with `ccaa` firmware. The switch, its state and the duration now use holding register 234 over the local connection, so they work without the cloud; HYBRID falls back to the cloud if the local write fails. In HYBRID, Quick Charge Remaining now updates in whole minutes on these units. `ceaa` firmware (12000XP) and unidentified inverters keep the cloud route.
+
 ## [3.5.1-beta.22] - 2026-11-12
 
 ### Breaking Changes
