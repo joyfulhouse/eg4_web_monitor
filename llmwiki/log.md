@@ -52,6 +52,9 @@ legacy name) and that an absent alias was taken as confirming a seed. Fixed
 at the source: pylxpweb now reports per-setting freshness, and with it the
 coordinator drops superseded aliases and tracks those seeds per register
 (`parameter_settings.py`); the b15 behaviour remains the fallback.
+Round 4: a failed fetch must not be read as the snapshot's last read (the
+coordinator now compares library read generations), and a register seed whose
+metadata was invalidated takes the cache's existing representation or waits.
 
 ## 2026-11-12
 

@@ -845,6 +845,95 @@ class TestReviewRound3Sequences:
         assert coordinator.parameter_freshness(SERIAL) is None
 
 
+@needs_freshness
+class TestReviewRound4Sequences:
+    """Codex round-4 review of PR #737 (E1, E2), real fetch with freshness."""
+
+    @pytest.mark.parametrize("recovered", [False, True])
+    async def test_e1_failed_fetch_is_not_a_new_observation(self, setup, recovered):
+        """E1: cloud cache, link down, ACK window-1 start 02:15 (and an AC
+        charge power plain-key seed). Past the settle window a refresh in
+        which EVERY range fails (cloud, or local after recovery) installs
+        nothing; the previous snapshot must not be taken as this fetch's
+        read and confirm the old values."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        coordinator.client = MagicMock()
+        await _write_time(coordinator, "ac_charge", 1, is_end=False, value=time(2, 15))
+        with patch.object(coordinator, "has_local_transport", return_value=True):
+            await async_write_with_cloud_fallback(
+                coordinator,
+                SERIAL,
+                "AC charge power",
+                local_write=AsyncMock(),
+                cloud_write=AsyncMock(),
+                local_values={"HOLD_AC_CHARGE_POWER_CMD": 80},
+            )
+        _age_seeds(coordinator, 31)
+        generation = rig.inverter.parameter_freshness.generation
+        if recovered:
+            rig.link(up=True)
+            rig.local = TimeoutError("no response")
+        else:
+            rig.cloud = TimeoutError("no response")
+
+        await coordinator._refresh_device_parameters(SERIAL)
+        coordinator._overlay_parameter_write_seeds(coordinator.data)
+
+        assert rig.inverter.parameter_freshness.generation == generation
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+        assert _ac_power(coordinator) == 8.0  # plain-key seed not "observed"
+        assert coordinator.has_active_parameter_write_seed(
+            SERIAL, "HOLD_AC_CHARGE_START_HOUR"
+        )
+
+        # A genuinely new read after the settle window is authoritative.
+        rig.link(up=False)
+        rig.cloud = dict(CLOUD_PARAMS)
+        assert await coordinator._refresh_device_parameters(SERIAL) is True
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(1, 30)
+        assert _ac_power(coordinator) == 7.1
+
+    async def test_e2_invalidated_metadata_keeps_the_seed_representation(self, setup):
+        """E2: cloud cache, ACK window-1 start 02:15 (register seed). The
+        library dict is replaced by an equal copy (metadata invalid) and the
+        next cloud fetch fails. The seed must stay in the cache's cloud form,
+        never a raw alias beside the cloud fields because a transport is
+        attached."""
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        coordinator.client = MagicMock()
+        await _write_time(coordinator, "ac_charge", 1, is_end=False, value=time(2, 15))
+        rig.inverter.parameters = dict(rig.inverter.parameters)
+        assert rig.inverter.parameter_freshness is None
+        rig.cloud = TimeoutError("no response")
+
+        await coordinator._refresh_device_parameters(SERIAL)
+        coordinator._overlay_parameter_write_seeds(coordinator.data)
+
+        params = coordinator.data["parameters"][SERIAL]
+        assert coordinator.parameter_freshness(SERIAL) is None
+        assert (
+            params["HOLD_AC_CHARGE_START_HOUR"],
+            params["HOLD_AC_CHARGE_START_MINUTE"],
+        ) == ("02", "15")
+        assert "HOLD_AC_CHARGE_TIME_0_START" not in params
+        assert "68" not in params
+        assert params["HOLD_AC_CHARGE_START_HOUR_1"] == "13"
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(13, 45)
+
+    async def test_e2_unknown_form_defers_the_seed(self, setup):
+        """With no metadata and neither form readable, the seed is kept
+        pending and nothing is written."""
+        coordinator, _rig = setup
+        params = coordinator.data["parameters"][SERIAL]
+        params.pop("HOLD_AC_CHARGE_START_HOUR_1")
+        assert coordinator._write_setting_seed(params, 68, _pack(2, 15), None) is False
+        assert "HOLD_AC_CHARGE_TIME_0_START" not in params
+        assert "68" not in params
+
+
 # ── Entities on the real coordinator, plain outage ───────────────────
 
 

@@ -192,15 +192,30 @@ def freshness_snapshot(inverter: Any) -> Any:
 
 
 def setting_source(
-    freshness: Any, register: int, *, default: ParameterSourceName
-) -> ParameterSourceName:
-    """Representation the cache holds for ``register`` (newest read's source)."""
-    source = freshness.register_source(register) if freshness is not None else None
+    freshness: Any, values: Mapping[str, Any], setting: ParameterSetting
+) -> ParameterSourceName | None:
+    """Representation the cache holds for ``setting``, or None when unknown.
+
+    The library's record of the newest read of the register decides. Without
+    it (metadata invalidated, register never read) the cache CONTENT decides:
+    a readable cloud form or a readable local form, but not both. Whether a
+    transport is attached says nothing about which form the cache holds, so
+    it is never used; callers defer (keep the seed unwritten) on None.
+    """
+    source = (
+        freshness.register_source(setting.register) if freshness is not None else None
+    )
     if source == "local":
         return "local"
     if source == "cloud":
         return "cloud"
-    return default
+    cloud = read_setting(values, setting, "cloud") is not None
+    local = read_setting(values, setting, "local") is not None
+    if cloud and not local:
+        return "cloud"
+    if local and not cloud:
+        return "local"
+    return None
 
 
 def _means(freshness: Any, key: str, source: str, register: int) -> bool:

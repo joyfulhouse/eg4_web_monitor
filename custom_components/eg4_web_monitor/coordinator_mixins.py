@@ -1075,6 +1075,7 @@ if TYPE_CHECKING:
             read_generation: int,
             observed_keys: Collection[str] | None = None,
             freshness: Any = None,
+            fresh_read: Any = None,
         ) -> dict[str, Any]: ...
         def note_parameter_freshness(
             self, serial: str, published: dict[str, Any], freshness: Any
@@ -4830,6 +4831,17 @@ class ParameterManagementMixin(_MixinBase):
                 _LOGGER.warning("Cannot find inverter object for serial %s", serial)
                 return False
 
+            # #724: the library read generation before this fetch, so a fetch
+            # that installs nothing (every range failed) is not mistaken for
+            # a new observation — the snapshot then still describes the
+            # previous read.
+            previous_freshness = freshness_snapshot(inverter)
+            generation_before = (
+                previous_freshness.generation
+                if previous_freshness is not None
+                else None
+            )
+
             # Snapshot the integration's write generation before the read: the
             # pylxpweb cache generation keeps a raced result stale for its next
             # fetch, but the returned parameter dict can still be pre-write.
@@ -4860,6 +4872,7 @@ class ParameterManagementMixin(_MixinBase):
                     self.data["parameters"] = {}
 
                 freshness = freshness_snapshot(inverter)
+                fresh_read: Any = None
                 read_complete = (
                     getattr(inverter, "parameters_complete", True) is not False
                 )
@@ -4874,8 +4887,15 @@ class ParameterManagementMixin(_MixinBase):
                         for key, value in inverter.parameters.items()
                         if key not in superseded
                     }
+                    new_read = freshness.generation != generation_before
+                    fresh_read = freshness.last_read if new_read else None
+                    read_complete = read_complete and new_read
                     observed_keys: Collection[str] = (
-                        parameter_values if read_complete else freshness.last_read.keys
+                        ()
+                        if fresh_read is None
+                        else parameter_values
+                        if read_complete
+                        else fresh_read.keys
                     )
                 else:
                     parameter_values = dict(inverter.parameters)
@@ -4887,7 +4907,9 @@ class ParameterManagementMixin(_MixinBase):
                     # Freshness is passed only when the library provides it,
                     # keeping the b15 reconcile call unchanged.
                     extra: dict[str, Any] = (
-                        {"freshness": freshness} if freshness is not None else {}
+                        {"freshness": freshness, "fresh_read": fresh_read}
+                        if freshness is not None
+                        else {}
                     )
                     parameter_values = self._reconcile_parameter_read(
                         serial,

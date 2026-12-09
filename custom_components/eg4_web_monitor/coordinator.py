@@ -1352,12 +1352,7 @@ class EG4DataUpdateCoordinator(
         for key, value in values.items():
             register = setting_seed_register(key)
             if register is not None:
-                write_setting(
-                    params,
-                    PARAMETER_SETTINGS[register],
-                    value,
-                    self._setting_source_for(serial, register, freshness),
-                )
+                self._write_setting_seed(params, register, value, freshness)
                 continue
             merged = resolve_parameter_seed(key, value, params.get(key))
             if merged is not _SEED_SKIP:
@@ -1466,14 +1461,24 @@ class EG4DataUpdateCoordinator(
         params = (self.data or {}).get("parameters", {}).get(serial)
         return freshness if params is published else None
 
-    def _setting_source_for(
-        self, serial: str, register: int, freshness: Any
-    ) -> ParameterSourceName:
-        return setting_source(
-            freshness,
-            register,
-            default="local" if self.params_are_local_raw(serial) else "cloud",
-        )
+    def _write_setting_seed(
+        self,
+        values: dict[str, Any],
+        register: int,
+        raw: int,
+        freshness: Any,
+    ) -> bool:
+        """Write a register seed in the cache's form; False when unknown (#724).
+
+        An unknown form defers the write (the seed stays pending) rather than
+        creating an alias in a representation the cache does not hold.
+        """
+        setting = PARAMETER_SETTINGS[register]
+        source: ParameterSourceName | None = setting_source(freshness, values, setting)
+        if source is None:
+            return False
+        write_setting(values, setting, raw, source)
+        return True
 
     def has_active_parameter_write_seed(self, serial: str, key: str) -> bool:
         """True while an acknowledged-write seed overlays ``key`` for ``serial``.
@@ -1507,6 +1512,7 @@ class EG4DataUpdateCoordinator(
         read_generation: int,
         observed_keys: Collection[str] | None = None,
         freshness: Any = None,
+        fresh_read: Any = None,
     ) -> dict[str, Any]:
         """Reconcile a raw read with acknowledged writes around its lifetime.
 
@@ -1516,12 +1522,14 @@ class EG4DataUpdateCoordinator(
         reads keep seeds for ranges they did not observe. ``observed_keys``
         must contain only freshly read keys, never sticky carry-forward keys.
 
-        ``freshness`` is pylxpweb's snapshot for this read (#724). A
-        register-tracked seed (``parameter_settings``) is observed only when
-        the read refreshed its register, in whichever representation the
-        read returned — an alias the read did not return is never taken as
-        confirming the seed — and a retained value is written back in that
-        representation only.
+        ``freshness`` is pylxpweb's snapshot describing ``values`` (#724) and
+        ``fresh_read`` its ``last_read`` ONLY when this fetch installed a new
+        read (None after a failed fetch, whose snapshot still describes the
+        previous read). A register-tracked seed (``parameter_settings``) is
+        observed only when that new read refreshed its register, in whichever
+        representation it returned — an alias the read did not return is
+        never taken as confirming the seed — and a retained value is written
+        back in the cache's representation only (deferred when unknown).
         """
         seeds = self._parameter_write_seeds.get(serial)
         if not seeds:
@@ -1543,6 +1551,7 @@ class EG4DataUpdateCoordinator(
                     remaining,
                     read_generation=read_generation,
                     freshness=freshness,
+                    fresh_read=fresh_read,
                     now=now,
                 )
                 continue
@@ -1627,6 +1636,7 @@ class EG4DataUpdateCoordinator(
         *,
         read_generation: int,
         freshness: Any,
+        fresh_read: Any,
         now: float,
     ) -> None:
         """Reconcile one register-tracked seed against a read (#724).
@@ -1638,20 +1648,17 @@ class EG4DataUpdateCoordinator(
         """
         seed_value, seed_generation = seed
         setting = PARAMETER_SETTINGS[register]
-        source = self._setting_source_for(serial, register, freshness)
         observed: int | None = None
         if (
-            freshness is not None
+            fresh_read is not None
             and seed_generation <= read_generation
-            and register in freshness.last_read.registers
+            and register in fresh_read.registers
         ):
-            observed = read_setting(
-                values, setting, freshness.last_read.source, freshness
-            )
+            observed = read_setting(values, setting, fresh_read.source, freshness)
         if observed is None:
-            # Not re-read (or not in a readable form): keep the acknowledged
-            # value, in the representation the cache holds for the register.
-            write_setting(reconciled, setting, seed_value, source)
+            # Not re-read by a NEW read (or not in a readable form): keep the
+            # acknowledged value, in the representation the cache holds.
+            self._write_setting_seed(reconciled, register, seed_value, freshness)
             remaining[key] = seed
             return
         confirmed_key = (serial, key)
@@ -1664,7 +1671,7 @@ class EG4DataUpdateCoordinator(
                 # Inside the settle window a disagreeing read is
                 # pre-propagation data (#570 r7): keep the seed.
                 self._schedule_seed_settle_recheck(serial, stamp, now)
-                write_setting(reconciled, setting, seed_value, source)
+                self._write_setting_seed(reconciled, register, seed_value, freshness)
                 remaining[key] = seed
                 return
         confirmed_at = self._parameter_seed_confirmed.setdefault(confirmed_key, now)
@@ -1674,7 +1681,7 @@ class EG4DataUpdateCoordinator(
             return
         # Authoritative: hold the OBSERVED value through the grace window so
         # an older in-flight cycle cannot publish its pre-write snapshot.
-        write_setting(reconciled, setting, observed, source)
+        self._write_setting_seed(reconciled, register, observed, freshness)
         remaining[key] = (observed, seed_generation)
 
     def _overlay_parameter_write_seeds(self, data: dict[str, Any]) -> None:
@@ -1731,13 +1738,9 @@ class EG4DataUpdateCoordinator(
             for key, (value, _generation) in seeds.items():
                 register = setting_seed_register(key)
                 if register is not None:
-                    if freshness is not None:
-                        write_setting(
-                            serial_parameters,
-                            PARAMETER_SETTINGS[register],
-                            value,
-                            self._setting_source_for(serial, register, freshness),
-                        )
+                    self._write_setting_seed(
+                        serial_parameters, register, value, freshness
+                    )
                     continue
                 merged = resolve_parameter_seed(key, value, serial_parameters.get(key))
                 if merged is not _SEED_SKIP:
