@@ -24,6 +24,27 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-09
+
+### ingest | Config-flow discovery family for device type code 38 (#739)
+
+Added §2.1.2 to [data semantics](10-integration/data-semantics.md). §2.1.1
+described pylxpweb's discovery as "local discovery", but the config flow kept its
+own device-type table and stored `EG4_HYBRID` for code 38 (and 2102 and 20). The
+stored family drives the static first refresh, platform setup and setup-time
+registry cleanups, so pylxpweb's runtime correction did not reach them. The
+section records the derive-from-pylxpweb change and the in-place correction of
+stored entries.
+
+### ingest | Prepare 3.5.1 stable release cut
+
+Added a dated 3.5.1 section to [the changelog](../CHANGELOG.md) consolidating the
+3.5.1-beta.1 through beta.22 line, retaining every beta section, and advanced only
+the version in [the manifest](../custom_components/eg4_web_monitor/manifest.json).
+The release code is identical to 3.5.1-beta.22 (main differs only by #716 production
+observation records). The pylxpweb 0.10.0b15 pin and the HA 2026.11.0 minimum are
+unchanged; stable users on 3.5.0 had no release carrying the #629 Unused-write guard.
+
 ## 2026-12-08
 
 ### ingest | Per-leg #734 backoff history and parameter-only refusal evidence
