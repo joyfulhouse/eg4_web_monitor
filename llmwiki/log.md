@@ -26,6 +26,15 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-09
 
+### ingest | Prepare 3.5.2-beta.1 release cut
+
+Moved the Unreleased #734 entry into a dated 3.5.2-beta.1 section in
+[the changelog](../CHANGELOG.md), added entries for #739 and #725/#726 (whose PRs
+carried no changelog text), and advanced the version and the pylxpweb pin to the
+published 0.10.0b16 in [the manifest](../custom_components/eg4_web_monitor/manifest.json)
+and `tests/requirements-test.txt`. 0.10.0b16 carries pylxpweb #414/#415/#416, the
+library halves of #734 and #725 and the parameter-freshness seam for #724.
+
 ### ingest | Config-flow discovery family for device type code 38 (#739)
 
 Added §2.1.2 to [data semantics](10-integration/data-semantics.md). §2.1.1
