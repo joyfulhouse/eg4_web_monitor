@@ -26,6 +26,16 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-09
 
+### ingest | Config-flow discovery family for device type code 38 (#739)
+
+Added §2.1.2 to [data semantics](10-integration/data-semantics.md). §2.1.1
+described pylxpweb's discovery as "local discovery", but the config flow kept its
+own device-type table and stored `EG4_HYBRID` for code 38 (and 2102 and 20). The
+stored family drives the static first refresh, platform setup and setup-time
+registry cleanups, so pylxpweb's runtime correction did not reach them. The
+section records the derive-from-pylxpweb change and the in-place correction of
+stored entries.
+
 ### ingest | Prepare 3.5.1 stable release cut
 
 Added a dated 3.5.1 section to [the changelog](../CHANGELOG.md) consolidating the

@@ -48,6 +48,7 @@ from .helpers import (
     build_unique_id,
     cloud_unique_id_from_data,
     config_entry_device_serials,
+    correct_stored_inverter_families,
     find_config_entry_identity_conflicts,
     find_plant_by_id,
     find_serial_conflict,
@@ -1509,9 +1510,22 @@ class EG4ConfigFlow(
         """Build config entry data from current flow state."""
         connection_type = _derive_connection_type(self._has_cloud, self._has_local)
 
+        # Every flow writer (create, reconfigure, hybrid conversion) serializes
+        # local transports here. Apply the setup-time family correction too, so
+        # a flow that snapshotted pre-#739 transports before setup corrected
+        # the entry cannot write the contradicted family back.
+        corrected, _ = correct_stored_inverter_families(
+            {CONF_LOCAL_TRANSPORTS: self._local_transports}
+        )
+        local_transports = (
+            self._local_transports
+            if corrected is None
+            else corrected[CONF_LOCAL_TRANSPORTS]
+        )
+
         data: dict[str, Any] = {
             CONF_CONNECTION_TYPE: connection_type,
-            CONF_LOCAL_TRANSPORTS: self._local_transports,
+            CONF_LOCAL_TRANSPORTS: local_transports,
             CONF_VERIFY_SSL: self._verify_ssl,
             CONF_DST_SYNC: self._dst_sync,
             # CONF_LIBRARY_DEBUG moved to options flow
