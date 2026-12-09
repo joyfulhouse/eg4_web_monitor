@@ -28,6 +28,7 @@ from . import repair_registry as ir
 
 from ._config_flow.helpers import (
     cloud_unique_id_from_data,
+    correct_stored_inverter_families,
     find_config_entry_identity_conflicts,
     migrate_legacy_entry,
 )
@@ -1279,6 +1280,38 @@ async def _async_setup_entry_logged(hass: HomeAssistant, entry: EG4ConfigEntry) 
     return setup_ok
 
 
+@callback
+def _async_correct_stored_inverter_families(
+    hass: HomeAssistant, entry: EG4ConfigEntry
+) -> None:
+    """Rewrite stored local-transport families that contradict their type code.
+
+    Issue #739: local discovery stored ``EG4_HYBRID`` for device type codes the
+    integration's own table lacked (code 38, a 6000XP variant). pylxpweb fixes
+    the register map at runtime, but the static first refresh, platform setup
+    and the family-gated registry cleanups read the stored family, so those
+    inverters got EG4_HYBRID controls and lost genuine off-grid sensors.
+
+    Only ``inverter_family`` changes. Unique IDs, device identifiers, entity IDs
+    and history are untouched. This runs before the update listener is
+    registered, so it never triggers a reload, and after one correction the
+    entry is consistent and nothing is logged on later setups.
+    """
+    new_data, corrections = correct_stored_inverter_families(entry.data)
+    if new_data is None:
+        return
+    for serial, stored, corrected, device_type_code in corrections:
+        _LOGGER.info(
+            "Corrected stored inverter family for %s from %s to %s "
+            "(device type code %s); entities and history are kept (issue #739)",
+            serial,
+            stored,
+            corrected,
+            device_type_code,
+        )
+    hass.config_entries.async_update_entry(entry, data=new_data)
+
+
 async def _async_setup_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> bool:
     """Set up an entry after its shared logging ownership is registered."""
     _LOGGER.debug("Setting up EG4 Web Monitor entry: %s", entry.entry_id)
@@ -1286,6 +1319,10 @@ async def _async_setup_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> bool
     # A failed constructor must not accidentally clean up stale runtime data
     # retained by a test harness or an interrupted previous setup attempt.
     entry.runtime_data = None  # type: ignore[assignment]
+
+    # Before anything builds transports or static device data from the stored
+    # family: correct a family that contradicts the stored device type code.
+    _async_correct_stored_inverter_families(hass, entry)
 
     await get_endpoint_bus_registry(hass).async_retry_failed_shutdowns(
         _build_entry_transport_configs(entry.data)

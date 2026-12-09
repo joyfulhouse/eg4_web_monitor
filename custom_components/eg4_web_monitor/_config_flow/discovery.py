@@ -27,17 +27,20 @@ from ..const import (
     DEFAULT_SERIAL_TIMEOUT,
     GRID_TYPE_SPLIT_PHASE,
     GRID_TYPE_THREE_PHASE,
+    INVERTER_FAMILY_DEFAULT_MODELS,
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_LXP,
 )
 from ..endpoint_bus import EndpointBusCapability, EndpointBusRegistry
+from .helpers import family_from_device_type_code
 
 _LOGGER = logging.getLogger(__name__)
 
 # Device type codes from holding register 19
 DEVICE_TYPE_CODE_GRIDBOSS = 50
 DEVICE_TYPE_CODE_EG4_OFFGRID = 54  # 12000XP, 6000XP
+DEVICE_TYPE_CODE_EG4_OFFGRID_6000XP = 38  # 6000XP variant (issues #222, #739)
 DEVICE_TYPE_CODE_EG4_HYBRID = 2092  # 18kPV, 12kPV
 DEVICE_TYPE_CODE_FLEXBOSS = 10284  # FlexBOSS21, FlexBOSS18
 DEVICE_TYPE_CODE_LXP_EU = 12  # LXP-EU 12K
@@ -139,15 +142,31 @@ def _get_model_from_device_type(device_type_code: int) -> tuple[str, str]:
         Tuple of (model_name, inverter_family).
         For GridBOSS, inverter_family is "MID" (Microgrid Interconnect Device).
     """
-    model_map = {
-        DEVICE_TYPE_CODE_GRIDBOSS: ("GridBOSS", "MID_DEVICE"),
-        DEVICE_TYPE_CODE_EG4_OFFGRID: ("12000XP", INVERTER_FAMILY_EG4_OFFGRID),
-        DEVICE_TYPE_CODE_EG4_HYBRID: ("18kPV", INVERTER_FAMILY_EG4_HYBRID),
-        DEVICE_TYPE_CODE_FLEXBOSS: ("FlexBOSS21", INVERTER_FAMILY_EG4_HYBRID),
-        DEVICE_TYPE_CODE_LXP_EU: ("LXP-EU 12K", INVERTER_FAMILY_LXP),
-        DEVICE_TYPE_CODE_LXP_BR: ("LXP-LB-BR 10K", INVERTER_FAMILY_LXP),
+    if device_type_code == DEVICE_TYPE_CODE_GRIDBOSS:
+        return ("GridBOSS", "MID_DEVICE")
+
+    # The family comes from pylxpweb's own device-type table, the one it uses
+    # to auto-correct the transport register map at runtime, so discovery
+    # cannot store a family the library contradicts (issue #739: code 38 was
+    # absent from a local copy of the table and fell through to EG4_HYBRID).
+    family = family_from_device_type_code(device_type_code)
+    if family is None:
+        # Codes pylxpweb does not map keep the historical default register map.
+        return ("Unknown", INVERTER_FAMILY_EG4_HYBRID)
+
+    # Generic model names only; HOLD_MODEL usually refines them below.
+    model_names = {
+        DEVICE_TYPE_CODE_EG4_OFFGRID: "12000XP",
+        DEVICE_TYPE_CODE_EG4_OFFGRID_6000XP: "6000XP",
+        DEVICE_TYPE_CODE_EG4_HYBRID: "18kPV",
+        DEVICE_TYPE_CODE_FLEXBOSS: "FlexBOSS21",
+        DEVICE_TYPE_CODE_LXP_EU: "LXP-EU 12K",
+        DEVICE_TYPE_CODE_LXP_BR: "LXP-LB-BR 10K",
     }
-    return model_map.get(device_type_code, ("Unknown", INVERTER_FAMILY_EG4_HYBRID))
+    model = model_names.get(device_type_code) or INVERTER_FAMILY_DEFAULT_MODELS.get(
+        family, "Unknown"
+    )
+    return (model, family)
 
 
 async def _read_device_info_from_transport(
