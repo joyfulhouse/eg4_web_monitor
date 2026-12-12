@@ -8,6 +8,8 @@ canonical-for:
   - poll intervals, throttles, cache TTLs
   - LOCAL static first-refresh phase
 sources:
+  - resource: custom_components/eg4_web_monitor/endpoint_bus.py
+  - resource: tests/test_endpoint_bus_owner.py
   - resource: custom_components/eg4_web_monitor/coordinator_http.py
   - resource: custom_components/eg4_web_monitor/coordinator_local.py
   - resource: custom_components/eg4_web_monitor/coordinator.py
@@ -22,7 +24,8 @@ verified-against: 9f6d6e2
 # LOCAL static-phase claims below rechecked at f352c23; other sections retain this pin.
 # HYBRID registry-key startup seeding rechecked at f6abc8c.
 # Automatic parameter-read backoff row and its 6.0 relationship verified 2026-12-08 in the PR #736 change set (base 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/736).
-last-verified: 2026-10-20
+# Endpoint admission only: #738 change set on base 48bb861.
+last-verified: 2026-12-12
 see-also:
   - ../00-orientation/repo-map.md
   - ../40-hardware/registers.md
@@ -91,6 +94,15 @@ onboarding bug #275 (`verified-against-code` — noted in `tests/conftest.py:347
 
 Entry point: `_async_update_local_data` (`coordinator_local.py:1946-2221`). Evidence throughout:
 `verified-against-code`.
+
+**Local bus admission (#738).** `verified-against-code` in the
+[#738](https://github.com/joyfulhouse/eg4_web_monitor/issues/738) change set:
+`endpoint_bus.py` → `_TaskReentrantGate` alternates waiting poll operations
+with direct writes and control transactions, keeping other operations as
+ordering barriers. A poll can renew its admission budget on two completions;
+writes and link probes cannot. This bounds queueing, not time on the wire.
+`tests/test_endpoint_bus_owner.py` exercises cancellation at handoff and
+write priority during a poll. No live latency improvement is inferred.
 
 ### 3.1 The static first refresh — zero Modbus reads, by design
 
