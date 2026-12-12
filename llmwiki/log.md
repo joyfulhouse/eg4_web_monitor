@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Daily restore snapshots during unavailability (#666)
+
+An offline LOCAL group replay showed that a restore dump alone could make
+an unpublished next-day yield pin recovery. The [daily guard](10-integration/data-semantics.md#422-daily-baselines-follow-conservative-per-field-local-provenance-666)
+now previews the restore value without consuming the rollover. This does not
+establish device reset time or production behavior.
+
 ### ingest | Incomplete parallel energy snapshots (#619)
 
 Lost-member blanking did not cover a live member missing one counter or a

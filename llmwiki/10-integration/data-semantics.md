@@ -42,6 +42,8 @@ sources:
   - resource: custom_components/eg4_web_monitor/base_entity.py
   - resource: custom_components/eg4_web_monitor/const/sensors/inverter.py
   - resource: tests/test_energy_guard_restore.py
+  - resource: tests/test_local_daily_sample_provenance.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/666
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/649
   - resource: pylxpweb src/pylxpweb/transports/data.py
   - resource: memory/issue-227-consumption-no-reset-local-clamp.md
@@ -72,6 +74,8 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/739
   - resource: tests/test_issue_739_offgrid_family.py
 verified-against:
+  # Section 4.2.2 restore snapshot replay (#666) verified at
+  # 52113e0a12c06172f798af0f0de8147da8f1889a against f3c01b9.
   # Partial-group energy (#619) verified at 23670be0de73d68191b694ca3aee7b3b6bdb754e.
   # Other sections retain their pins.
   # Section 2.1.2 describes the issue #739 change set against base
@@ -641,8 +645,20 @@ an inverter/group stamp. These adapters do not change the numeric calculations.
 day clears the daily baseline, including after missed low/reset samples. Same-day
 small dips stay guarded; lifetime counters and large-reset behavior are unchanged.
 Undated restored baselines cannot pin the first trusted LOCAL sample. Cache hits,
-failed/rejected reads, availability changes and restore serialization cannot
-redate accepted values.
+failed/rejected reads and availability changes cannot change a sample's
+acquisition time.
+
+**Restore snapshots (#666).** At `f3c01b926a4c3d496098bdc2ece92b1351dada39`, a
+stale GridBOSS could make a LOCAL group unavailable while its inverter yield
+already carried a new day's acquisition. HA collecting restore data called
+`EG4BaseSensor.native_value` and advanced the running guard to that unpublished
+yield. Recovery then depended on whether a restore dump happened during the
+outage. In the #666 change set, `EG4BaseSensor.extra_restore_state_data` previews
+the same guarded daily value without updating the high-water mark or sample
+time. Lifetime and battery restore paths are unchanged. `verified-against-code`
+(`base_entity.py` → `EG4BaseSensor._guarded_value`; offline HA replay in
+`tests/test_local_daily_sample_provenance.py` →
+`test_unavailable_group_restore_does_not_consume_rollover`).
 
 Evidence: `verified-against-code` for `energy_provenance.py`, the coordinator
 call sites and `tests/test_energy_provenance_adoption.py` /

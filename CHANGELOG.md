@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Daily energy: Home Assistant saving restore data while a sensor is unavailable no longer lets an unpublished reading suppress the first reading after a missed midnight reset (#666).
 - Parallel groups now report unknown instead of partial daily or lifetime energy when a known member lacks a reading, or a false zero before the first group energy snapshot. This prevents artificial resets and recovery spikes in new statistics. Changes to group membership remain unresolved (#619).
 - LOCAL: defer battery bank creation for known parallel secondaries until a bank is reported. This avoids creating unavailable bank entities from startup placeholders on shared-battery systems. Previously registered devices are not automatically deleted (#741).
 - Show a specific Modbus TCP setup error when the gateway accepts the connection but the device sends no valid reply for the configured Unit ID. The previous message pointed at the IP address and port. The new one points at the Unit ID, RS485 wiring, and a second Modbus master on the same bus or gateway (#719).
