@@ -452,6 +452,16 @@ does not turn on Smart Load Enable. This also applies when a port was
 configured as Unused in the portal: check its enable flag before expecting it
 to deliver power.
 
+On **cloud-only** entries, each Smart Port device offers a read-only **Smart
+Load Enable** binary sensor. It is disabled by default; enable it on the port
+device to use it in automations. One cloud read per GridBOSS checks all four
+flags on the parameter refresh interval, not on every power update. The flag
+can therefore lag a portal change by a full interval. A failed read, missing
+or invalid flag, or lost cloud runtime makes the affected sensor unavailable,
+not off. After a failed request, the next poll at least two minutes later can
+retry. Monitor unavailability separately. An enabled flag alone does not
+mean the port is in Smart Load mode or delivering power.
+
 **Recovery after an earlier Unused/Smart Load round trip:** check **Smart Load
 Enable** for the affected port: the port device's switch with a local
 connection, otherwise the EG4 portal. If that load should be running, turn it

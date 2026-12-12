@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Cloud-only GridBOSS entries now offer a read-only **Smart Load Enable** binary sensor on each Smart Port device. Enable it in the entity registry to monitor the portal flag independently of mode or power. Missing or invalid flags are unavailable, not off (#729).
 - Change a local WiFi dongle or Modbus TCP device's IP address from Reconfigure without removing the device. The new address must return the same device serial before the change is saved (#733).
 
 ### Fixed
