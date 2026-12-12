@@ -608,6 +608,7 @@ class EG4DataUpdateCoordinator(
         # poll already in flight. Raw reads capture this generation at start;
         # newer seeds remain authoritative until a later read observes them.
         self._parameter_write_generation: int = 0
+        self._verify_on_link_recovery: set[str] = set()
         self._parameter_refresh_locks: dict[str, asyncio.Lock] = {}
         self._parameter_write_seeds: dict[str, dict[str, tuple[Any, int]]] = {}
         # #724: pylxpweb's per-setting freshness snapshot for each serial's

@@ -1145,6 +1145,167 @@ class TestWritesDuringOutage:
 
 
 class TestRecoveryRearm:
+    @pytest.mark.parametrize(
+        ("first_read_fails", "verification_fails"),
+        [(True, False), (True, True), (False, False)],
+    )
+    async def test_recovery_verifies_edits_after_queued_failure(
+        self, setup, first_read_fails, verification_fails
+    ):
+        """A failed verification can leave a raw, entirely local-looking cache."""
+        coordinator, rig = setup
+        coordinator.station = SimpleNamespace(
+            all_inverters=[rig.inverter], all_mid_devices=[]
+        )
+        coordinator.client = rig.inverter._client
+        control = coordinator.client.api.control
+        control.write_parameter = AsyncMock(return_value=SimpleNamespace(success=True))
+        coordinator._last_parameter_refresh = dt_util.utcnow()
+        rig.link(up=False)
+        coordinator._sync_transport_link_state(None)
+        started = asyncio.Event()
+        resume = asyncio.Event()
+
+        async def hold_first_read():
+            started.set()
+            await resume.wait()
+
+        async def fail_queued_read():
+            rig.cloud = TimeoutError("verification unavailable")
+
+        rig.cloud_hook = hold_first_read
+        rig.cloud_fail = {127}
+        if first_read_fails:
+            rig.cloud = TimeoutError("initial read unavailable")
+        first = asyncio.create_task(coordinator.async_refresh_device_parameters(SERIAL))
+        await asyncio.wait_for(started.wait(), timeout=5)
+        try:
+            for window, value in ((1, time(2, 15)), (2, time(14, 35))):
+                entity = _writer(coordinator, "ac_charge", window, is_end=False)
+                await entity.async_set_value(value)
+            power = ACChargePowerNumber(coordinator, SERIAL)
+            power.hass = MagicMock()
+            power.entity_id = "number.ac_charge_power"
+            power.async_write_ha_state = MagicMock()
+            rig.cloud_hook = fail_queued_read
+            write = asyncio.create_task(power.async_set_native_value(4.2))
+            await _yield()
+            assert not write.done()
+            assert control.write_parameter.await_count == 5
+            _age_seeds(coordinator, 330)
+        finally:
+            resume.set()
+        assert await first is False
+        await write
+        assert control.read_parameters.await_count == 6
+        assert not coordinator._parameter_seed_confirmed
+        assert not coordinator._parameter_seed_recheck_at
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+        assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(14, 35)
+        assert _ac_power(coordinator) == 4.2
+        assert not coordinator._should_refresh_parameters()
+
+        rig.link(up=True)
+        coordinator._last_parameter_attempt = dt_util.utcnow()
+        coordinator._sync_transport_link_state(None)
+        assert not coordinator._should_refresh_parameters()
+        coordinator._last_parameter_attempt -= timedelta(minutes=3)
+        assert coordinator._should_refresh_parameters()
+        rig.local = {
+            **LOCAL_PARAMS,
+            "HOLD_AC_CHARGE_START_HOUR_1": _pack(3, 20),
+            "HOLD_AC_CHARGE_END_HOUR_1": _pack(15, 30),
+            "HOLD_AC_CHARGE_POWER_CMD": 7,
+        }
+        if verification_fails:
+            rig.local = TimeoutError("recovered transport still cannot read parameters")
+        rig.transport.read_named_parameters.reset_mock()
+        await coordinator._hourly_parameter_refresh()
+        assert rig.transport.read_named_parameters.await_count == 2
+        assert control.read_parameters.await_count == 6
+        if verification_fails:
+            assert not coordinator._parameter_seed_confirmed
+            assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+            assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(14, 35)
+            assert _ac_power(coordinator) == 4.2
+        else:
+            assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(3, 20)
+            assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(15, 30)
+            assert _ac_power(coordinator) == 0.7
+        assert _boundary(coordinator, "ac_charge", 1, is_end=True) == time(5, 0)
+        assert _boundary(coordinator, "ac_charge", 2, is_end=True) == time(16, 0)
+        coordinator._last_parameter_attempt -= timedelta(minutes=3)
+        coordinator._parameter_backoff.clear()
+        coordinator._sync_transport_link_state(None)
+        assert not coordinator._should_refresh_parameters()
+
+    @pytest.mark.parametrize("verification_fails", [True, False])
+    async def test_link_recovers_before_ack(self, setup, verification_fails):
+        """Recovery during a write must not lose the one verification attempt."""
+        coordinator, rig = setup
+        coordinator.station = SimpleNamespace(
+            all_inverters=[rig.inverter], all_mid_devices=[]
+        )
+        coordinator.client = rig.inverter._client
+        stamp = coordinator._last_parameter_refresh = dt_util.utcnow()
+        sibling = "9876543210"
+        coordinator.data["devices"][sibling] = {"type": "inverter"}
+        coordinator._inverter_cache[sibling] = HybridInverter(
+            coordinator.client, sibling, "FlexBOSS21"
+        )
+        rig.link(up=False)
+        coordinator._sync_transport_link_state(None)
+
+        async def acknowledge(*args):
+            rig.link(up=True)
+            coordinator._sync_transport_link_state(None)
+            return SimpleNamespace(success=True)
+
+        control = coordinator.client.api.control
+        control.write_parameter = AsyncMock(side_effect=acknowledge)
+        rig.local = TimeoutError("read failed after recovery")
+        entity = _writer(coordinator, "ac_charge", 2, is_end=True)
+        await entity.async_set_value(time(19, 55))
+        assert control.write_parameter.await_count == 2
+        assert not coordinator._parameter_seed_confirmed
+        _age_seeds(coordinator, 330)
+        coordinator._sync_transport_link_state(None)
+        assert coordinator._should_refresh_parameters()
+        if not verification_fails:
+            rig.local = {**LOCAL_PARAMS, "HOLD_AC_CHARGE_END_MINUTE_1": _pack(18, 5)}
+        rig.transport.read_named_parameters.reset_mock()
+        await coordinator._hourly_parameter_refresh()
+        assert rig.transport.read_named_parameters.await_count == 2
+        control.read_parameters.assert_not_awaited()
+        assert coordinator._last_parameter_refresh == stamp
+        assert _boundary(coordinator, "ac_charge", 2, is_end=True) == (
+            time(19, 55) if verification_fails else time(18, 5)
+        )
+        if verification_fails:
+            assert not coordinator._parameter_seed_confirmed
+        coordinator._last_parameter_attempt -= timedelta(minutes=3)
+        coordinator._parameter_backoff.clear()
+        coordinator._sync_transport_link_state(None)
+        assert not coordinator._should_refresh_parameters()
+
+    async def test_skipped_read_survives_seed_expiry_until_recovery(self, setup):
+        """No number write, cloud refill or active seed is required for recovery."""
+        coordinator, rig = setup
+        coordinator.client = MagicMock()
+        coordinator._last_parameter_refresh = dt_util.utcnow()
+        rig.link(up=False)
+        await _write_time(coordinator, "ac_charge", 2, is_end=True, value=time(18, 5))
+        _age_seeds(coordinator, 1801)
+        coordinator._overlay_parameter_write_seeds(coordinator.data)
+        assert not coordinator._parameter_write_seeds
+        coordinator._sync_transport_link_state(None)
+        assert not coordinator._should_refresh_parameters()
+        rig.link(up=True)
+        coordinator._sync_transport_link_state(None)
+        assert coordinator._should_refresh_parameters()
+        await coordinator._hourly_parameter_refresh()
+        assert _boundary(coordinator, "ac_charge", 2, is_end=True) == time(16, 0)
+
     async def test_link_recovery_with_cloud_cache_rearms_refresh(self, setup):
         coordinator, rig = setup
         await _outage_refresh(coordinator, rig)
@@ -1159,10 +1320,24 @@ class TestRecoveryRearm:
         assert coordinator._last_parameter_refresh is None
 
     async def test_healthy_link_with_local_cache_does_not_rearm(self, setup):
-        coordinator, _rig = setup
+        coordinator, rig = setup
         stamp = dt_util.utcnow()
         coordinator._last_parameter_refresh = stamp
+        coordinator.station = SimpleNamespace(
+            all_inverters=[rig.inverter], all_mid_devices=[]
+        )
+        coordinator.client = rig.inverter._client
+        await async_write_with_cloud_fallback(
+            coordinator,
+            SERIAL,
+            "AC charge power",
+            local_write=AsyncMock(),
+            cloud_write=AsyncMock(),
+            local_values={"HOLD_AC_CHARGE_POWER_CMD": 42},
+            local_write_blocked_reason="cloud-only setting",
+        )
 
         coordinator._sync_transport_link_state(None)
 
         assert coordinator._last_parameter_refresh == stamp
+        assert not coordinator._should_refresh_parameters()
