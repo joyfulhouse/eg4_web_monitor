@@ -24,6 +24,137 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-12
+
+### ingest | Fair local endpoint admission (#738)
+
+Concurrent runtime, energy and battery reads shared a single FIFO deadline
+even when the bus progressed. Record the bounded poll renewals and alternating
+write turns in [data flow](10-integration/data-flow-by-mode.md). No changes
+to wire cancellation, automatic parameter retry or the library pin.
+
+### ingest | Concurrent parameter refresh and mixed aliases (#724)
+
+The generation check in the December 8 entry could count a different fetch
+while queued on the library lock. Serialize generation capture with the fetch
+per inverter. If metadata is invalidated after a partial refill, overlay both
+readable representations of an acknowledged setting, not neither: the two
+pre-write copies can agree and still be stale. See the E1 and E2 regressions in
+[the real-fetch tests](../tests/test_issue_724_link_down_cloud_params.py).
+
+## 2026-12-09
+
+### ingest | Prepare 3.5.2-beta.1 release cut
+
+Moved the Unreleased #734 entry into a dated 3.5.2-beta.1 section in
+[the changelog](../CHANGELOG.md), added entries for #739 and #725/#726 (whose PRs
+carried no changelog text), and advanced the version and the pylxpweb pin to the
+published 0.10.0b16 in [the manifest](../custom_components/eg4_web_monitor/manifest.json)
+and `tests/requirements-test.txt`. 0.10.0b16 carries pylxpweb #414/#415/#416, the
+library halves of #734 and #725 and the parameter-freshness seam for #724.
+
+### ingest | Config-flow discovery family for device type code 38 (#739)
+
+Added §2.1.2 to [data semantics](10-integration/data-semantics.md). §2.1.1
+described pylxpweb's discovery as "local discovery", but the config flow kept its
+own device-type table and stored `EG4_HYBRID` for code 38 (and 2102 and 20). The
+stored family drives the static first refresh, platform setup and setup-time
+registry cleanups, so pylxpweb's runtime correction did not reach them. The
+section records the derive-from-pylxpweb change and the in-place correction of
+stored entries.
+
+### ingest | Prepare 3.5.1 stable release cut
+
+Added a dated 3.5.1 section to [the changelog](../CHANGELOG.md) consolidating the
+3.5.1-beta.1 through beta.22 line, retaining every beta section, and advanced only
+the version in [the manifest](../custom_components/eg4_web_monitor/manifest.json).
+The release code is identical to 3.5.1-beta.22 (main differs only by #716 production
+observation records). The pylxpweb 0.10.0b15 pin and the HA 2026.11.0 minimum are
+unchanged; stable users on 3.5.0 had no release carrying the #629 Unused-write guard.
+
+## 2026-12-08
+
+### ingest | Per-leg #734 backoff history and parameter-only refusal evidence
+
+The 2026-12-08 entry "Correct #734 backoff scope after adversarial review" kept one failure history
+per inverter and let a read that had switched legs wait only the retry floor. The second review of
+PR #736 found two problems with that:
+- A flapping HYBRID link (failed local reads between drops) reset the capped cloud backoff to two
+  minutes.
+- Any successful cloud request during Refresh Data, including runtime, cleared a parameter refusal.
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) now records independent cloud and local
+legs. [Errors](30-portal-api/errors.md) now scopes refusal and recovery evidence to the
+parameter-read endpoint.
+
+### ingest | Correct #734 backoff scope after adversarial review
+
+The 2026-12-08 entry "Back off failed parameter loads and apiBlocked refusals (#734)" described a
+missing-parameter-only backoff and an entry-wide refusal state. Review of PR #736 found three gaps:
+- the periodic refresh ignored that backoff;
+- a sibling's or a local success cleared another inverter's refusal;
+- a cloud refusal suppressed recovered HYBRID local reads.
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) now records one per-inverter backoff shared
+by both automatic paths, keyed to the read's cloud or local leg.
+[Errors](30-portal-api/errors.md) records per-inverter refusal tracking that clears only on that
+inverter's own successful cloud read.
+
+### ingest | Back off failed parameter loads and apiBlocked refusals (#734)
+
+Recorded the missing-parameter backoff knob and the refresh-only-after-success rule in
+[data flow by mode](10-integration/data-flow-by-mode.md), and the integration's
+`apiBlocked` handling in [errors](30-portal-api/errors.md). Before this change, a failed
+background parameter load still requested a coordinator refresh. That refresh re-scheduled
+the load, so HA's 10 s cooldown replaced the configured interval while parameter reads
+were refused (about 51k cloud requests/day reported). The pylxpweb typed
+`LuxpowerAPIBlockedError` is unreleased, so the errors page still describes the pinned
+library's untyped error.
+
+### ingest | #724 — link-down cloud parameter refill decoded as raw
+
+HYBRID schedule times went unavailable or showed another window's values, and
+AC Charge / Forced Charge / Forced Discharge / Grid Sell Back power showed a
+tenth of their value, whenever the local link dropped
+([#724](https://github.com/joyfulhouse/eg4_web_monitor/issues/724)). The rule
+"attached transport ⇒ raw cache" was wrong: pylxpweb keeps the transport
+attached on a down link and refills the cache from the cloud. Recorded the
+per-value decoding rule as landmine 4a in
+[controls-and-writes.md](10-integration/controls-and-writes.md). A first
+design inferred each cache's provenance from link-state timing; review of
+PR #737 reproduced contended-fetch, queued-waiter, rollback and startup
+sequences that published wrong units, so decoding follows each value's type
+instead (cloud strings vs local ints). Register 68's local name colliding with
+the cloud's window-2 start hour is resolved the same way, not by dropping the
+name: pylxpweb 0.10.0b15 still emits it for the local read.
+A second review round showed type identifies representation, not freshness:
+a #282 partial read can carry a stale packed alias beside fresh cloud fields
+of the same setting, so disagreeing representations now decode as unknown,
+and write seeds are guarded by representation at every merge point
+(`resolve_parameter_seed`) instead of being filtered once when built.
+A third round showed per-name seeds still collide (two boundaries sharing a
+legacy name) and that an absent alias was taken as confirming a seed. Fixed
+at the source: pylxpweb now reports per-setting freshness, and with it the
+coordinator drops superseded aliases and tracks those seeds per register
+(`parameter_settings.py`); the b15 behaviour remains the fallback.
+Round 4: a failed fetch must not be read as the snapshot's last read (the
+coordinator now compares library read generations), and a register seed whose
+metadata was invalidated takes the cache's existing representation or waits.
+
+## 2026-11-13
+
+### ingest | Historical import PV yield source (#706)
+
+A user follow-up on #706 showed imported PV yield below Monitor Center on every
+day checked while the other five series matched (2026-09-16: 41.6 vs 61.7 kWh).
+`history_import.py` read `eInvDay` (inverter output) for the yield series, with PV
+strings only as a fallback. Its comment claimed `eInvDay` matched the live
+`todayYielding` sensor, but [the data mapping](../docs/DATA_MAPPING.md) already
+records `todayYielding` as PV yield, not Einv_day. The user's own numbers balance
+only with PV energy (61.7 + 12.5 + 15.6 − 6.2 − 36.4 = 47.2 against 46.9 kWh
+consumption). Yield now imports `pv_kwh` only, and the fallback was removed so
+inverter output can never be imported under the PV yield label.
+
 ## 2026-11-12
 
 ### ingest | Prepare 3.5.1-beta.22 release cut

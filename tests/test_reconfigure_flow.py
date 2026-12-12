@@ -1727,6 +1727,222 @@ class TestReconfigureDeviceManagement:
             assert result["step_id"] == "reconfigure_add_modbus"
             assert result["errors"] == {"base": "duplicate_transport"}
 
+    @staticmethod
+    def _hybrid_entry_with_one_dongle(hass: HomeAssistant) -> MockConfigEntry:
+        """Cloud plant with two inverters; only the first has a local dongle."""
+        entry = MockConfigEntry(
+            version=2,
+            domain=DOMAIN,
+            title="EG4 Electronics - Test Plant",
+            data={
+                CONF_CONNECTION_TYPE: "hybrid",
+                CONF_USERNAME: "test@example.com",
+                CONF_PASSWORD: "testpassword",
+                CONF_BASE_URL: DEFAULT_BASE_URL,
+                CONF_VERIFY_SSL: True,
+                CONF_DST_SYNC: True,
+                CONF_PLANT_ID: "123",
+                CONF_PLANT_NAME: "Test Plant",
+                CONF_LOCAL_TRANSPORTS: [
+                    {
+                        "transport_type": "wifi_dongle",
+                        "serial": "1111111111",
+                        "dongle_serial": "SYNTH10001",
+                        "model": "EG4-15KXP",
+                        "inverter_family": "EG4_OFFGRID",
+                        "host": "192.168.1.100",
+                        "port": 8000,
+                    }
+                ],
+            },
+            source=config_entries.SOURCE_USER,
+            unique_id="test@example.com_123",
+        )
+        entry.add_to_hass(hass)
+        return entry
+
+    async def _submit_dongle(
+        self, hass: HomeAssistant, entry: MockConfigEntry, device
+    ) -> data_entry_flow.FlowResult:
+        """Walk reconfigure -> devices -> add -> dongle and submit the form."""
+        with patch(
+            "custom_components.eg4_web_monitor._config_flow.discover_dongle_device",
+            new=AsyncMock(return_value=device),
+        ):
+            result = await _init_reconfigure(hass, entry)
+            for step in (
+                "reconfigure_devices",
+                "reconfigure_device_add",
+                "reconfigure_add_dongle",
+            ):
+                result = await hass.config_entries.flow.async_configure(
+                    result["flow_id"], {"next_step_id": step}
+                )
+            return await hass.config_entries.flow.async_configure(
+                result["flow_id"],
+                {
+                    "dongle_host": "192.168.1.101",
+                    "dongle_port": 8000,
+                    "dongle_serial": "SYNTH10002",
+                    "inverter_serial": device.serial,
+                },
+            )
+
+    async def test_add_dongle_owned_by_other_entry_names_that_entry(
+        self, hass: HomeAssistant
+    ):
+        """A dongle refused for another entry's inverter names that entry (#726).
+
+        The second inverter of a cloud plant was already added to a separate
+        local-only entry. The refusal must point at that entry instead of
+        saying the serial is already in this installation.
+        """
+        entry = self._hybrid_entry_with_one_dongle(hass)
+        other = MockConfigEntry(
+            version=2,
+            domain=DOMAIN,
+            title="EG4 Electronics - EG4-15KXP 2222222222",
+            data={
+                CONF_CONNECTION_TYPE: "local",
+                CONF_LOCAL_TRANSPORTS: [
+                    {
+                        "transport_type": "wifi_dongle",
+                        "serial": "2222222222",
+                        "dongle_serial": "SYNTH10002",
+                        "model": "EG4-15KXP",
+                        "host": "192.168.1.101",
+                        "port": 8000,
+                    }
+                ],
+                CONF_VERIFY_SSL: True,
+                CONF_DST_SYNC: True,
+            },
+            source=config_entries.SOURCE_USER,
+            unique_id="local_eg4_15kxp_2222222222",
+        )
+        other.add_to_hass(hass)
+
+        device = _make_discovered_device(
+            serial="2222222222", model="EG4-15KXP", family="EG4_OFFGRID"
+        )
+        result = await self._submit_dongle(hass, entry, device)
+
+        assert result["type"] == data_entry_flow.FlowResultType.FORM
+        assert result["step_id"] == "reconfigure_add_dongle"
+        assert result["errors"] == {"base": "serial_in_other_entry"}
+        assert result["description_placeholders"]["entry_title"] == other.title
+        assert "brand_name" in result["description_placeholders"]
+        assert len(entry.data[CONF_LOCAL_TRANSPORTS]) == 1
+
+    async def test_add_dongle_owned_by_loaded_entry_holding_endpoint(
+        self, hass: HomeAssistant
+    ):
+        """A running owner holding the dongle endpoint still gets the named error.
+
+        Uses the real endpoint-bus registry and the real discovery function:
+        the other entry's capability owns the dongle endpoint, as it does while
+        that entry is loaded and polling. Without the ownership preflight,
+        discovery fails first with the generic endpoint_in_use (#726 review).
+        """
+        from pylxpweb.transports.config import TransportConfig, TransportType
+
+        from custom_components.eg4_web_monitor.endpoint_bus import (
+            get_endpoint_bus_registry,
+        )
+
+        entry = self._hybrid_entry_with_one_dongle(hass)
+        other = MockConfigEntry(
+            version=2,
+            domain=DOMAIN,
+            title="EG4 Electronics - EG4-15KXP 2222222222",
+            data={
+                CONF_CONNECTION_TYPE: "local",
+                CONF_LOCAL_TRANSPORTS: [
+                    {
+                        "transport_type": "wifi_dongle",
+                        "serial": "2222222222",
+                        "dongle_serial": "SYNTH10002",
+                        "model": "EG4-15KXP",
+                        "host": "192.168.1.101",
+                        "port": 8000,
+                    }
+                ],
+                CONF_VERIFY_SSL: True,
+                CONF_DST_SYNC: True,
+            },
+            source=config_entries.SOURCE_USER,
+            unique_id="local_eg4_15kxp_2222222222",
+        )
+        other.add_to_hass(hass)
+
+        registry = get_endpoint_bus_registry(hass)
+        owner = registry.create_capability(
+            TransportConfig(
+                host="192.168.1.101",
+                port=8000,
+                serial="2222222222",
+                transport_type=TransportType.WIFI_DONGLE,
+                dongle_serial="SYNTH10002",
+            )
+        )
+        try:
+            result = await _init_reconfigure(hass, entry)
+            for step in (
+                "reconfigure_devices",
+                "reconfigure_device_add",
+                "reconfigure_add_dongle",
+            ):
+                result = await hass.config_entries.flow.async_configure(
+                    result["flow_id"], {"next_step_id": step}
+                )
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"],
+                {
+                    "dongle_host": "192.168.1.101",
+                    "dongle_port": 8000,
+                    "dongle_serial": "SYNTH10002",
+                    "inverter_serial": "2222222222",
+                },
+            )
+        finally:
+            await registry.async_shutdown_capabilities((owner,))
+
+        assert result["type"] == data_entry_flow.FlowResultType.FORM
+        assert result["step_id"] == "reconfigure_add_dongle"
+        assert result["errors"] == {"base": "serial_in_other_entry"}
+        assert result["description_placeholders"]["entry_title"] == other.title
+        assert len(entry.data[CONF_LOCAL_TRANSPORTS]) == 1
+
+    async def test_add_dongle_already_in_this_entry_keeps_duplicate_serial(
+        self, hass: HomeAssistant
+    ):
+        """An inverter already in this entry still reports duplicate_serial."""
+        entry = self._hybrid_entry_with_one_dongle(hass)
+
+        device = _make_discovered_device(
+            serial="1111111111", model="EG4-15KXP", family="EG4_OFFGRID"
+        )
+        result = await self._submit_dongle(hass, entry, device)
+
+        assert result["type"] == data_entry_flow.FlowResultType.FORM
+        assert result["errors"] == {"base": "duplicate_serial"}
+        assert "entry_title" not in result["description_placeholders"]
+
+    async def test_add_dongle_for_second_cloud_inverter_to_hybrid_entry(
+        self, hass: HomeAssistant
+    ):
+        """With no other owner, the second inverter's dongle is accepted (#726)."""
+        entry = self._hybrid_entry_with_one_dongle(hass)
+
+        device = _make_discovered_device(
+            serial="2222222222", model="EG4-15KXP", family="EG4_OFFGRID"
+        )
+        result = await self._submit_dongle(hass, entry, device)
+
+        assert result["type"] == data_entry_flow.FlowResultType.FORM
+        assert result["step_id"] == "local_device_confirmed"
+        assert not result.get("errors")
+
 
 # =====================================================
 # RECONFIGURE: Legacy migration

@@ -366,6 +366,7 @@
       "dongle_timeout": "WiFi Dongle 连接超时。请验证 IP 地址并确保 Dongle 已连接到您的网络。",
       "dongle_connection_failed": "无法连接到 WiFi Dongle。请检查：(1) IP 地址是否正确，(2) 端口 8000 是否未被阻止，(3) Dongle 固件是否支持本地访问（最近的更新可能会阻止此功能）。",
       "duplicate_serial": "具有此序列号的设备已添加到此安装系统。",
+      "serial_in_other_entry": "此逆变器已在另一个安装系统“{entry_title}”中配置。请先从该安装系统中移除它或删除该条目，然后再在此处添加。",
       "duplicate_transport": "此地址和端口的设备已添加。每个本地连接必须使用唯一的 主机:端口 组合。",
       "serial_mismatch": "此地址的设备序列号与预期不同。这可能表示设备已更换或配置错误。",
       "serial_timeout": "串口连接超时。请验证端口路径并确保 USB 适配器已连接。",

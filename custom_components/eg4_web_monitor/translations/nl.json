@@ -366,6 +366,7 @@
       "dongle_timeout": "WiFi-dongle-verbinding is verlopen. Controleer het IP-adres en zorg ervoor dat de dongle is verbonden met uw netwerk.",
       "dongle_connection_failed": "Kan geen verbinding maken met WiFi-dongle. Controleer: (1) IP-adres is correct, (2) poort 8000 is niet geblokkeerd, (3) dongle-firmware ondersteunt lokale toegang (recente updates kunnen dit blokkeren).",
       "duplicate_serial": "Een apparaat met dit serienummer is al toegevoegd aan deze installatie.",
+      "serial_in_other_entry": "Deze omvormer is al geconfigureerd in een andere installatie: \"{entry_title}\". Verwijder hem daar of verwijder die vermelding voordat u hem hier toevoegt.",
       "duplicate_transport": "Een apparaat op dit adres en deze poort is al toegevoegd. Elke lokale verbinding moet een unieke host:poort-combinatie gebruiken.",
       "serial_mismatch": "Het apparaat op dit adres heeft een ander serienummer dan verwacht. Dit kan duiden op een apparaatwisseling of verkeerde configuratie.",
       "serial_timeout": "Seriële poortverbinding is verlopen. Controleer het poortpad en zorg ervoor dat de USB-adapter is aangesloten.",

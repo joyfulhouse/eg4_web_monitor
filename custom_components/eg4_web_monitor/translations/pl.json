@@ -366,6 +366,7 @@
       "dongle_timeout": "Przekroczono limit czasu polaczenia z dongle WiFi. Sprawdz adres IP i upewnij sie, ze dongle jest podlaczony do sieci.",
       "dongle_connection_failed": "Nie udalo sie polaczyc z dongle WiFi. Sprawdz: (1) czy adres IP jest poprawny, (2) czy port 8000 nie jest zablokowany, (3) czy oprogramowanie dongle obsluguje lokalny dostep (ostatnie aktualizacje moga go blokowac).",
       "duplicate_serial": "Urzadzenie o tym numerze seryjnym zostalo juz dodane do tej instalacji.",
+      "serial_in_other_entry": "Ten falownik jest już skonfigurowany w innej instalacji: \"{entry_title}\". Usuń go z tej instalacji lub usuń ten wpis, zanim dodasz go tutaj.",
       "duplicate_transport": "Urzadzenie pod tym adresem i portem zostalo juz dodane. Kazde polaczenie lokalne musi uzywac unikalnej kombinacji host:port.",
       "serial_mismatch": "Urzadzenie pod tym adresem ma inny numer seryjny niz oczekiwano. Moze to wskazywac na zamiane urzadzenia lub blad konfiguracji.",
       "serial_timeout": "Przekroczono limit czasu polaczenia portu szeregowego. Sprawdz sciezke portu i upewnij sie, ze adapter USB jest podlaczony.",
