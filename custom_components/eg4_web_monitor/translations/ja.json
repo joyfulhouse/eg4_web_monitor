@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "クラウド認証情報を更新",
           "reconfigure_cloud_remove": "クラウド接続を削除",
           "reconfigure_cloud_add": "クラウド認証情報を追加",
+          "reconfigure_address": "デバイスのIPアドレスを変更",
           "reconfigure_devices": "ローカルデバイスを管理"
         }
       },
@@ -246,6 +247,13 @@
         "title": "クラウド接続を削除",
         "description": "この操作により、設定からクラウド認証情報が削除されます。ローカルデバイスは引き続き動作します。\n\nクラウドが必要で無効になる機能：\n- クイックチャージスイッチ\n- ファームウェア更新通知\n\nその他のすべてのコントロール（バッテリーバックアップ、AC充電、SOC制限など）はModbusレジスタ経由でローカルで動作します。",
         "submit": "クラウド接続を削除"
+      },
+      "reconfigure_address": {
+        "title": "デバイスのIPアドレスを変更",
+        "data": {
+          "device": "デバイス",
+          "host": "新しいIPアドレス"
+        }
       },
       "reconfigure_devices": {
         "title": "ローカルデバイスを管理",
@@ -368,6 +376,7 @@
       "duplicate_serial": "このシリアル番号のデバイスはすでにこの設備に追加されています。",
       "serial_in_other_entry": "このインバーターは別の設備「{entry_title}」で既に設定されています。ここに追加する前に、その設備から削除するか、そのエントリを削除してください。",
       "duplicate_transport": "このアドレスとポートのデバイスはすでに追加されています。各ローカル接続は一意のホスト:ポートの組み合わせを使用する必要があります。",
+      "invalid_ip_address": "デバイスの有効なIPアドレスを入力してください。",
       "serial_mismatch": "このアドレスのデバイスは予期されたものとは異なるシリアル番号を持っています。デバイスの交換または設定ミスの可能性があります。",
       "serial_timeout": "シリアルポート接続がタイムアウトしました。ポートパスを確認し、USBアダプターが接続されていることを確認してください。",
       "serial_permission_denied": "シリアルポートへのアクセス許可が拒否されました。Linuxでは、ユーザーが「dialout」グループに属していることを確認してください。macOSでは、Home AssistantにUSBデバイスへのアクセスを許可してください。",

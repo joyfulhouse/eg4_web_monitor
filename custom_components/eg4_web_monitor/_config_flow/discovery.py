@@ -273,6 +273,31 @@ async def _read_device_info_from_transport(
     )
 
 
+async def read_serial_at_address(
+    device: dict[str, Any], host: str, registry: EndpointBusRegistry
+) -> str:
+    """Verify a replacement address using the device's actual serial registers."""
+    dongle = device["transport_type"] == "wifi_dongle"
+    config = TransportConfig(
+        host=host,
+        port=device.get("port", DEFAULT_DONGLE_PORT if dongle else DEFAULT_MODBUS_PORT),
+        transport_type=TransportType.WIFI_DONGLE
+        if dongle
+        else TransportType.MODBUS_TCP,
+        serial=device["serial"] if dongle else "discovery",
+        dongle_serial=device.get("dongle_serial"),
+        unit_id=device.get("unit_id", DEFAULT_MODBUS_UNIT_ID),
+        timeout=DEFAULT_DONGLE_TIMEOUT if dongle else DEFAULT_MODBUS_TIMEOUT,
+    )
+    await registry.async_retry_failed_shutdowns((config,))
+    transport = registry.create_discovery_capability(config)
+    try:
+        await transport.async_ensure_connected()
+        return await transport.read_serial_number()
+    finally:
+        await registry.async_shutdown_capabilities((transport,))
+
+
 async def discover_modbus_device(
     host: str,
     port: int = DEFAULT_MODBUS_PORT,

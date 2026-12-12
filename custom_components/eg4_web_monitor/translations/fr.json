@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "Mettre a jour les identifiants cloud",
           "reconfigure_cloud_remove": "Supprimer la connexion cloud",
           "reconfigure_cloud_add": "Ajouter les identifiants cloud",
+          "reconfigure_address": "Modifier l’adresse IP de l’appareil",
           "reconfigure_devices": "Gerer les appareils locaux"
         }
       },
@@ -246,6 +247,13 @@
         "title": "Supprimer la connexion cloud",
         "description": "Cela supprimera les identifiants cloud de votre configuration. Vos appareils locaux continueront de fonctionner.\n\nFonctionnalites necessitant le cloud qui seront desactivees :\n- Interrupteur Quick Charge\n- Notifications de mise a jour du firmware\n\nToutes les autres commandes (Battery Backup, AC Charge, limites SOC, etc.) fonctionnent localement via les registres Modbus.",
         "submit": "Supprimer la connexion cloud"
+      },
+      "reconfigure_address": {
+        "title": "Modifier l’adresse IP de l’appareil",
+        "data": {
+          "device": "Appareil",
+          "host": "Nouvelle adresse IP"
+        }
       },
       "reconfigure_devices": {
         "title": "Gerer les appareils locaux",
@@ -368,6 +376,7 @@
       "duplicate_serial": "Un appareil avec ce numero de serie a deja ete ajoute a cette installation.",
       "serial_in_other_entry": "Cet onduleur est déjà configuré dans une autre installation : \"{entry_title}\". Retirez-le de cette installation ou supprimez cette entrée avant de l'ajouter ici.",
       "duplicate_transport": "Un appareil a cette adresse et ce port a deja ete ajoute. Chaque connexion locale doit utiliser une combinaison hote:port unique.",
+      "invalid_ip_address": "Saisissez une adresse IP valide pour l’appareil.",
       "serial_mismatch": "L'appareil a cette adresse a un numero de serie different de celui attendu. Cela peut indiquer un echange d'appareil ou une mauvaise configuration.",
       "serial_timeout": "Delai de connexion au port serie depasse. Veuillez verifier le chemin du port et vous assurer que l'adaptateur USB est connecte.",
       "serial_permission_denied": "Permission refusee pour acceder au port serie. Sous Linux, assurez-vous que votre utilisateur est dans le groupe 'dialout'. Sous macOS, accordez a Home Assistant l'acces au peripherique USB.",

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Change a local WiFi dongle or Modbus TCP device's IP address from Reconfigure without removing the device. The new address must return the same device serial before the change is saved (#733).
+
 ### Fixed
 
 - LOCAL: defer battery bank creation for known parallel secondaries until a bank is reported. This avoids creating unavailable bank entities from startup placeholders on shared-battery systems. Previously registered devices are not automatically deleted (#741).

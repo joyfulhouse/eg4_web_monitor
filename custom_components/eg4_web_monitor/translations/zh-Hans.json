@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "更新云凭据",
           "reconfigure_cloud_remove": "移除云连接",
           "reconfigure_cloud_add": "添加云凭据",
+          "reconfigure_address": "更改设备 IP 地址",
           "reconfigure_devices": "管理本地设备"
         }
       },
@@ -246,6 +247,13 @@
         "title": "移除云连接",
         "description": "这将从您的配置中移除云凭据。您的本地设备将继续工作。\n\n需要云端且将被禁用的功能：\n- 快速充电开关\n- 固件更新通知\n\n所有其他控制（电池备份、交流充电、SOC 限制等）通过 Modbus 寄存器在本地工作。",
         "submit": "移除云连接"
+      },
+      "reconfigure_address": {
+        "title": "更改设备 IP 地址",
+        "data": {
+          "device": "设备",
+          "host": "新 IP 地址"
+        }
       },
       "reconfigure_devices": {
         "title": "管理本地设备",
@@ -368,6 +376,7 @@
       "duplicate_serial": "具有此序列号的设备已添加到此安装系统。",
       "serial_in_other_entry": "此逆变器已在另一个安装系统“{entry_title}”中配置。请先从该安装系统中移除它或删除该条目，然后再在此处添加。",
       "duplicate_transport": "此地址和端口的设备已添加。每个本地连接必须使用唯一的 主机:端口 组合。",
+      "invalid_ip_address": "请输入有效的设备 IP 地址。",
       "serial_mismatch": "此地址的设备序列号与预期不同。这可能表示设备已更换或配置错误。",
       "serial_timeout": "串口连接超时。请验证端口路径并确保 USB 适配器已连接。",
       "serial_permission_denied": "访问串口被拒绝。在 Linux 上，请确保您的用户属于 'dialout' 组。在 macOS 上，请授予 Home Assistant 访问 USB 设备的权限。",

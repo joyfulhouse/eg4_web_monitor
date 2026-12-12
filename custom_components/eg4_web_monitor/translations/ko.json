@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "클라우드 자격 증명 업데이트",
           "reconfigure_cloud_remove": "클라우드 연결 제거",
           "reconfigure_cloud_add": "클라우드 자격 증명 추가",
+          "reconfigure_address": "기기 IP 주소 변경",
           "reconfigure_devices": "로컬 장치 관리"
         }
       },
@@ -246,6 +247,13 @@
         "title": "클라우드 연결 제거",
         "description": "구성에서 클라우드 자격 증명이 제거됩니다. 로컬 장치는 계속 작동합니다.\n\n클라우드가 필요하며 비활성화되는 기능:\n- 빠른 충전 스위치\n- 펌웨어 업데이트 알림\n\n다른 모든 제어 (배터리 백업, AC 충전, SOC 제한 등)는 Modbus 레지스터를 통해 로컬에서 작동합니다.",
         "submit": "클라우드 연결 제거"
+      },
+      "reconfigure_address": {
+        "title": "기기 IP 주소 변경",
+        "data": {
+          "device": "장치",
+          "host": "새 IP 주소"
+        }
       },
       "reconfigure_devices": {
         "title": "로컬 장치 관리",
@@ -368,6 +376,7 @@
       "duplicate_serial": "이 시리얼 번호를 가진 장치가 이미 이 설치에 추가되었습니다.",
       "serial_in_other_entry": "이 인버터는 이미 다른 설치 \"{entry_title}\"에 구성되어 있습니다. 여기에 추가하기 전에 해당 설치에서 제거하거나 해당 항목을 삭제하세요.",
       "duplicate_transport": "이 주소와 포트의 장치가 이미 추가되었습니다. 각 로컬 연결은 고유한 호스트:포트 조합을 사용해야 합니다.",
+      "invalid_ip_address": "유효한 기기 IP 주소를 입력하세요.",
       "serial_mismatch": "이 주소의 장치는 예상과 다른 시리얼 번호를 가지고 있습니다. 장치 교체 또는 구성 오류일 수 있습니다.",
       "serial_timeout": "시리얼 포트 연결 시간이 초과되었습니다. 포트 경로를 확인하고 USB 어댑터가 연결되어 있는지 확인하세요.",
       "serial_permission_denied": "시리얼 포트 액세스 권한이 거부되었습니다. Linux에서는 사용자가 'dialout' 그룹에 있는지 확인하세요. macOS에서는 Home Assistant에 USB 장치 액세스 권한을 부여하세요.",

@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "Atualizar Credenciais da Nuvem",
           "reconfigure_cloud_remove": "Remover Conexão na Nuvem",
           "reconfigure_cloud_add": "Adicionar Credenciais da Nuvem",
+          "reconfigure_address": "Alterar endereço IP do dispositivo",
           "reconfigure_devices": "Gerenciar Dispositivos Locais"
         }
       },
@@ -246,6 +247,13 @@
         "title": "Remover Conexão na Nuvem",
         "description": "Isso removerá as credenciais da nuvem da sua configuração. Seus dispositivos locais continuarão funcionando.\n\nRecursos que requerem nuvem e serão desabilitados:\n- Interruptor de Carga Rápida\n- Notificações de atualização de firmware\n\nTodos os outros controles (Backup de Bateria, Carga AC, limites de SOC, etc.) funcionam localmente via registradores Modbus.",
         "submit": "Remover Conexão na Nuvem"
+      },
+      "reconfigure_address": {
+        "title": "Alterar endereço IP do dispositivo",
+        "data": {
+          "device": "Dispositivo",
+          "host": "Novo endereço IP"
+        }
       },
       "reconfigure_devices": {
         "title": "Gerenciar Dispositivos Locais",
@@ -368,6 +376,7 @@
       "duplicate_serial": "Um dispositivo com este número de série já foi adicionado a esta instalação.",
       "serial_in_other_entry": "Este inversor já está configurado em outra instalação: \"{entry_title}\". Remova-o dessa instalação ou exclua essa entrada antes de adicioná-lo aqui.",
       "duplicate_transport": "Um dispositivo neste endereço e porta já foi adicionado. Cada conexão local deve usar uma combinação única de host:porta.",
+      "invalid_ip_address": "Insira um endereço IP válido para o dispositivo.",
       "serial_mismatch": "O dispositivo neste endereço tem um número de série diferente do esperado. Isso pode indicar uma troca de dispositivo ou configuração incorreta.",
       "serial_timeout": "A conexão da porta serial expirou. Por favor, verifique o caminho da porta e certifique-se de que o adaptador USB está conectado.",
       "serial_permission_denied": "Permissão negada ao acessar a porta serial. No Linux, certifique-se de que seu usuário está no grupo 'dialout'. No macOS, conceda ao Home Assistant acesso ao dispositivo USB.",

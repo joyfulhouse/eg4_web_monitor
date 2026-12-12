@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "Zaktualizuj dane chmury",
           "reconfigure_cloud_remove": "Usun polaczenie z chmura",
           "reconfigure_cloud_add": "Dodaj dane chmury",
+          "reconfigure_address": "Zmień adres IP urządzenia",
           "reconfigure_devices": "Zarzadzaj urzadzeniami lokalnymi"
         }
       },
@@ -246,6 +247,13 @@
         "title": "Usun polaczenie z chmura",
         "description": "Spowoduje to usuniecie danych chmury z konfiguracji. Urzadzenia lokalne beda nadal dzialac.\n\nFunkcje wymagajace chmury, ktore zostana wylaczone:\n- Przelacznik szybkiego ladowania\n- Powiadomienia o aktualizacjach oprogramowania\n\nWszystkie inne funkcje sterowania (Backup baterii, Ladowanie AC, limity SOC itp.) dzialaja lokalnie przez rejestry Modbus.",
         "submit": "Usun polaczenie z chmura"
+      },
+      "reconfigure_address": {
+        "title": "Zmień adres IP urządzenia",
+        "data": {
+          "device": "Urzadzenie",
+          "host": "Nowy adres IP"
+        }
       },
       "reconfigure_devices": {
         "title": "Zarzadzaj urzadzeniami lokalnymi",
@@ -368,6 +376,7 @@
       "duplicate_serial": "Urzadzenie o tym numerze seryjnym zostalo juz dodane do tej instalacji.",
       "serial_in_other_entry": "Ten falownik jest już skonfigurowany w innej instalacji: \"{entry_title}\". Usuń go z tej instalacji lub usuń ten wpis, zanim dodasz go tutaj.",
       "duplicate_transport": "Urzadzenie pod tym adresem i portem zostalo juz dodane. Kazde polaczenie lokalne musi uzywac unikalnej kombinacji host:port.",
+      "invalid_ip_address": "Wprowadź prawidłowy adres IP urządzenia.",
       "serial_mismatch": "Urzadzenie pod tym adresem ma inny numer seryjny niz oczekiwano. Moze to wskazywac na zamiane urzadzenia lub blad konfiguracji.",
       "serial_timeout": "Przekroczono limit czasu polaczenia portu szeregowego. Sprawdz sciezke portu i upewnij sie, ze adapter USB jest podlaczony.",
       "serial_permission_denied": "Odmowa dostepu do portu szeregowego. W systemie Linux upewnij sie, ze uzytkownik jest w grupie 'dialout'. W systemie macOS przyznaj Home Assistant dostep do urzadzenia USB.",
