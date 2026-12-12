@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- LOCAL: defer battery bank creation for known parallel secondaries until a bank is reported. This avoids creating unavailable bank entities from startup placeholders on shared-battery systems. Previously registered devices are not automatically deleted (#741).
 - Show a specific Modbus TCP setup error when the gateway accepts the connection but the device sends no valid reply for the configured Unit ID. The previous message pointed at the IP address and port. The new one points at the Unit ID, RS485 wiring, and a second Modbus master on the same bus or gateway (#719).
 - Local polling no longer makes queued writes wait behind a whole batch of reads. Writes and reads alternate under contention. A poll waiting behind other operations can renew its admission deadline twice as the bus makes progress; writes and link probes retain the original deadline (#738).
 - HYBRID: decode cloud schedule times and power settings correctly while the local link is down. The coordinator previously treated cloud values as raw registers, mixing up schedule windows and showing a tenth of the actual power. When per-setting freshness is available, partial reads now prefer the newer representation, and acknowledged schedule and Start Discharge Power changes are tracked by register. A failed refresh no longer confirms another refresh's stale values. Local parameter reads resume soon after recovery (#724).

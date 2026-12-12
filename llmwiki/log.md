@@ -26,6 +26,14 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Defer LOCAL secondary banks (#741)
+
+Static bank placeholders registered a device before the first battery count
+could suppress it. The [LOCAL startup path](10-integration/data-flow-by-mode.md)
+now defers known secondary banks and discovers real banks before their children.
+An absent read cannot prove an existing bank is a phantom, so this is not a
+registry deletion policy.
+
 ### ingest | Warn before uploading diagnostics (#722)
 
 Rechecked the [wrapper](10-integration/diagnostics-repairs.md) against HA
