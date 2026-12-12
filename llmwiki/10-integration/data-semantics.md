@@ -5,6 +5,7 @@ description: "What values mean and the traps in interpreting them."
 canonical-for:
   - staleness, carry-forward and eviction rules
   - daily-energy diagnostic lineage and eligibility evidence
+  - per-inverter consumption source comparisons and receipt evidence
   - direct battery projection, cell-voltage presentation and consumer acceptance boundaries
   - capability gating by inverter_family (never by model-name substring)
   - INVERTER_FAMILY_UNKNOWN as a truthy string
@@ -14,6 +15,10 @@ canonical-for:
   - parameter cache seeding after writes
   - the time.monotonic() fresh-boot throttle trap
 sources:
+  - resource: tests/test_consumption_evidence.py
+  - resource: docs/DATA_MAPPING.md
+  - resource: pylxpweb src/pylxpweb/devices/inverters/base.py
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/419
   - resource: tests/test_parallel_group_energy_continuity.py
   - resource: custom_components/eg4_web_monitor/coordinator_mappings.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/619
@@ -74,6 +79,9 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/739
   - resource: tests/test_issue_739_offgrid_family.py
 verified-against:
+  # Sections 4.2.4 and 4.3: #659/#702 comparisons and regression tests at
+  # 9fa893ea770f542d688eb04b5b45181ba61526b9, pylxpweb b16 at
+  # 79be983fe809db3c58c20027841fde64c70c33d8. Older claims retain their pins.
   # Section 4.2.2 restore snapshot replay (#666) verified at
   # 52113e0a12c06172f798af0f0de8147da8f1889a against f3c01b9.
   # Partial-group energy (#619) verified at 23670be0de73d68191b694ca3aee7b3b6bdb754e.
@@ -776,9 +784,18 @@ slots while using shared validation clocks. `_on_transport_link_down` clears
 local energy; HTTP rejection/failure leaves the older cloud snapshot selected
 by public properties. The real-library regression reproduces 16.6 -> 2.6 kWh
 with a 52-second delta window before the integration gate, and the HA state
-sequence 16.6 -> unknown -> 16.7 afterward. Grade: `verified-against-code`
+sequence 16.6 -> unknown -> 16.7 in the original regression. Grade: `verified-against-code`
 (library `devices/inverters/base.py`, `devices/base.py` at the front-matter
 library pin; integration `tests/test_hybrid_energy_fallback.py`).
+
+With b16, both separate and combined local read paths still reproduce the
+rejected HTTP update. The extended `test_real_library_outage_never_publishes_cloud_energy`
+in `tests/test_hybrid_energy_fallback.py` uses real local fetch methods on
+recovery. HA's statistics compiler (mocked storage) sees 16.6 -> unknown ->
+16.9 and adds 0.3 kWh, not 16.9. Grade: `verified-against-code` for this
+offline replay. This verifies the integration gate independently of the
+upstream [source-history change](https://github.com/joyfulhouse/pylxpweb/pull/419);
+it does not establish reporter acceptance or change the installed dependency.
 
 This is an explicit continuity tradeoff: even a valid cloud energy response is
 withheld during the configured local gap. Library validation/recovery clocks,
@@ -790,7 +807,7 @@ observations and production acceptance belong to the
 
 | Concept | CLOUD | LOCAL / HYBRID | Authoritative when GridBOSS CT consumption is available |
 |---|---|---|---|
-| `consumption` / `consumption_lifetime` | cloud `todayUsage` (server-computed) | `_energy_balance()` = yield + discharge + grid_import − charge − grid_export | the **parallel-GROUP** value via the GridBOSS CT overlay |
+| `consumption` / `consumption_lifetime` | inverter `todayUsage` / `totalUsage` | locally attached inverter: `_energy_balance()` = yield + discharge + grid_import − charge − grid_export | the **parallel-GROUP** value via the GridBOSS CT overlay |
 | `load_power` | — | reg 170, Modbus-only | — |
 | `total_load_power` | — | Modbus-only | — |
 
@@ -803,7 +820,26 @@ Evidence: `asserted-unverified` for the per-mode source mapping
 |---|---|
 | A divergence of roughly 7 % between a computed value and a counter value is **expected, not a bug** | `asserted-unverified` — `memory/consumption-energy-sources.md` |
 | `hybridPower` has **no Modbus register** — it is cloud-computed and must be derived locally | `portal-correlated` — `memory/consumption-energy-sources.md`; register absence is owned by [../40-hardware/registers.md](../40-hardware/registers.md) |
-| Per-inverter consumption is computed from `energy_balance`, not from the Eload register and not from cloud `totalUsage` | `verified-against-code` (`coordinator_mixins.py` → the consumption computation) for what the code does; `asserted-unverified` for whether that is the right source |
+| LOCAL and locally attached HYBRID inverters use the balance. Cloud-only inverters use the usage properties. | `verified-against-code` (`coordinator_mixins.py` → `_process_inverter_object`, `coordinator_mappings.py` → `_build_energy_sensor_mapping`) for selection, not physical equivalence |
+
+**12000XP comparison (#659).** The [report](https://github.com/joyfulhouse/eg4_web_monitor/issues/659)
+provides the five operands for a 3.3 kWh daily and 4,868 kWh lifetime balance.
+The portal screenshot shows 2.5 kWh and 4.37 MWh, not the two raw inverter
+usage fields. PV also differs (4.3 vs 4.2 kWh); the captures do not establish
+a common acquisition. Neither zero local load nor 2,679.8 kWh EPS establishes a replacement
+meter. Grade: `asserted-unverified` for the hardware comparison;
+`verified-against-code` for arithmetic and selection in
+`tests/test_consumption_evidence.py` (synthetic HTTP values).
+
+`energy_evidence.py` → `consumption_evidence` copies only the accepted
+inverter HTTP cache's two usage counters (raw tenths of a kWh) and a fixed
+set of transport fields (kWh). The property path alone hides the former
+while transport energy exists. No poll, full response, identifier, history,
+or guard input is added. Each field keeps its own receipt; derived PV has
+at most six direct component receipts. Older or missing receipts are not
+evidence of concurrent reads, and even equal receipts do not date device
+measurements. Grade: `verified-against-code` (`tests/test_consumption_evidence.py`
+→ `test_hybrid_preserves_distinct_cached_usage_and_transport_receipts`).
 
 #### 4.3.1 GridBOSS per-inverter consumption is not a resetting meter (#648)
 

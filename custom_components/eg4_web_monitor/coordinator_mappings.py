@@ -1250,8 +1250,8 @@ def _build_energy_sensor_mapping(energy_data: "InverterEnergyData") -> dict[str,
     "Consumption vs Load Energy"):
 
     * ``load_energy``/``load_energy_lifetime`` — the inverter-served load
-      (Eload, regs 171/172).  Raw register, equals the cloud's per-inverter
-      ``todayUsage``/``totalUsage`` exactly.  In a parallel group a master can
+      (Eload, regs 171/172).  Do not assume equality with cloud per-inverter
+      ``todayUsage``/``totalUsage``.  In a parallel group a master can
       read 0 while the home draws power (grid-direct loads bypass it).
     * ``consumption``/``consumption_lifetime`` — whole-home consumption, derived
       from the energy balance because Eload does NOT include grid-direct loads.

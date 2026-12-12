@@ -65,6 +65,7 @@ from .endpoint_bus import EndpointBusCapability
 from .parameter_settings import freshness_snapshot
 from .energy_evidence import (
     carry_daily_evidence,
+    consumption_evidence,
     mapped_daily_evidence,
     overlay_gridboss_evidence,
     reconcile_daily_evidence,
@@ -2901,6 +2902,7 @@ class DeviceProcessingMixin(_MixinBase):
 
         # Capture source eligibility with the values, before supplemental awaits.
         local_energy_gap = self._inverter_local_energy_gap(inverter)
+        transport_energy = inverter.transport_energy
 
         processed: dict[str, Any] = {
             "serial": inverter.serial_number,
@@ -2908,6 +2910,11 @@ class DeviceProcessingMixin(_MixinBase):
             "model": model,
             "firmware_version": firmware_version,
             "firmware_update_info": firmware_update_info,
+            "consumption_evidence": consumption_evidence(
+                transport_energy,
+                http_cache=getattr(inverter, "_energy", None),
+                serial=inverter.serial_number,
+            ),
             "features": features,  # Device capabilities for sensor filtering
             "sensors": {},
             "binary_sensors": {},
@@ -2990,9 +2997,8 @@ class DeviceProcessingMixin(_MixinBase):
         # Load Energy (Eload, regs 171/172) — the inverter-served load.  This is
         # a SEPARATE meter from whole-home `consumption` (overridden below).
         # energy_today_usage/energy_lifetime_usage return the transport register
-        # (LOCAL/HYBRID) or the cloud todayUsage/totalUsage (CLOUD) uniformly —
-        # and both equal Eload per inverter.  getattr keeps this consistent with
-        # _map_device_properties' defensive access.  See docs/DATA_MAPPING.md.
+        # (LOCAL/HYBRID) or cloud todayUsage/totalUsage (CLOUD). These sources
+        # need not agree; retain their separate receipts for diagnostics (#659).
         processed["sensors"]["load_energy"] = getattr(
             inverter, "energy_today_usage", None
         )
@@ -3117,8 +3123,6 @@ class DeviceProcessingMixin(_MixinBase):
                 {"energy_today_usage": "load_energy"},
             )
         )
-        transport_energy = inverter.transport_energy
-
         # Fetch any PV1-3 tier not already supplied by local transport. The
         # overlay below remains authoritative (higher resolution, no cloud lag).
         await self._fetch_pv_string_energy(

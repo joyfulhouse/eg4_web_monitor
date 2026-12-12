@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Inverter consumption comparisons and recorder replay (#659, #702)
+
+Transport selection hid cached HTTP usage in diagnostics. The [meter comparison](10-integration/data-semantics.md#43-consumption-and-load-are-two-distinct-meters)
+keeps receipts separate rather than treating a portal screenshot as a paired
+sample. The [outage replay](10-integration/data-semantics.md#424-locally-configured-hybrid-inverter-energy-during-gaps-702)
+now checks HA's sum on recovery, not just the displayed state.
+
 ### ingest | Daily restore snapshots during unavailability (#666)
 
 An offline LOCAL group replay showed that a restore dump alone could make

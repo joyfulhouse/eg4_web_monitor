@@ -1,15 +1,81 @@
-"""Detached daily-energy lineage for diagnostics, never a guard-policy input."""
+"""Detached energy evidence for diagnostics, never a guard-policy input."""
 
 from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from datetime import datetime
+import math
 from typing import Any, cast
 
 from homeassistant.util import dt as dt_util
+from pylxpweb.models import EnergyInfo
 from pylxpweb.provenance import EnergyProvenance
+from pylxpweb.transports.data import InverterEnergyData
 
 from .const import SENSOR_TYPES
 from .energy_provenance import BALANCE_KEYS, _INVERTER_FIELDS
+
+
+def _receipt(record: EnergyProvenance | None) -> dict[str, Any]:
+    """Allow only a source category and its own receipt, never identifiers."""
+    if isinstance(record, EnergyProvenance) and record.source in ("http", "local"):
+        return {"source": record.source, "acquired_at": record.acquired_at}
+    return {"source": "unknown", "acquired_at": None}
+
+
+def consumption_evidence(
+    transport: InverterEnergyData | None,
+    *,
+    http_cache: object = None,
+    serial: str | None = None,
+) -> dict[str, Any]:
+    """Copy only the two cached usage counters and relevant transport fields (#659).
+
+    The cache may predate the transport sample. Never infer acquisition from
+    the poll time, a snapshot construction timestamp, or another field.
+    """
+    result: dict[str, Any] = {"http_cache": None, "transport": None}
+    if (
+        isinstance(http_cache, EnergyInfo)
+        and http_cache.success
+        and http_cache.serialNum in (None, serial)
+    ):
+        usage = {}
+        for key in ("todayUsage", "totalUsage"):
+            raw = getattr(http_cache, key, None)
+            receipt = _receipt(http_cache.provenance.get(key))
+            usage[key] = {
+                "raw_tenths_kwh": raw if type(raw) is int else None,
+                "acquired_at": receipt["acquired_at"]
+                if type(raw) is int and receipt["source"] == "http"
+                else None,
+            }
+        result["http_cache"] = usage
+
+    if isinstance(transport, InverterEnergyData):
+        counters: dict[str, Any] = {}
+        for name in (*BALANCE_KEYS, "load_energy", "eps_energy", "ac_charge_energy"):
+            daily = _INVERTER_FIELDS[name]
+            for field in (daily, daily.removesuffix("_today") + "_total"):
+                value = getattr(transport, field, None)
+                if type(value) is not int and not (
+                    type(value) is float and math.isfinite(value)
+                ):
+                    counters[field] = None
+                    continue
+                record = transport.provenance.get(field)
+                counters[field] = {"kwh": value, **_receipt(record)}
+                if (
+                    name == "yield"
+                    and isinstance(record, EnergyProvenance)
+                    and record.source == "derived"
+                    and 1 <= len(record.components) <= 6
+                ):
+                    counters[field].update(
+                        source="derived",
+                        components=[_receipt(part) for part in record.components],
+                    )
+        result["transport"] = counters
+    return result
 
 
 def _daily(key: str) -> bool:
