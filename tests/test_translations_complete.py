@@ -63,6 +63,19 @@ EXPECTED_LOCALES = {
 }
 
 
+@pytest.mark.parametrize(
+    "source", [COMPONENT / "strings.json", *_locales()], ids=lambda path: path.stem
+)
+def test_service_translations_need_no_runtime_values(source: Path) -> None:
+    """The HA action picker supplies no config-flow interpolation values (#731)."""
+    unresolved = {
+        key: value
+        for key, value in _load(source).items()
+        if key.startswith("services.") and _PLACEHOLDER.search(value)
+    }
+    assert not unresolved
+
+
 def test_locale_inventory_is_exact() -> None:
     """The translations/ directory must contain exactly the pinned locales.
 

@@ -1031,17 +1031,17 @@
   "services": {
     "refresh_data": {
       "name": "Aggiorna Dati",
-      "description": "Forza un aggiornamento immediato dei dati del dispositivo dall'API {brand_name}, bypassando l'intervallo di polling normale.",
+      "description": "Forza un aggiornamento immediato dei dati del dispositivo dall'API EG4, bypassando l'intervallo di polling normale.",
       "fields": {
         "entry_id": {
           "name": "ID Voce Configurazione",
-          "description": "L'ID della voce di configurazione da aggiornare. Se non fornito, tutte le integrazioni {brand_name} Web Monitor verranno aggiornate."
+          "description": "L'ID della voce di configurazione da aggiornare. Se non fornito, tutte le integrazioni EG4 Web Monitor verranno aggiornate."
         }
       }
     },
     "reconcile_history": {
       "name": "Riconcilia cronologia energetica",
-      "description": "Colmare le statistiche energetiche mancanti dall'API cloud {brand_name}. Questo servizio recupera i dati energetici storici e li importa nel database delle statistiche di Home Assistant per eventuali lacune nella cronologia dei sensori energetici. Richiede credenziali cloud (modalità di connessione HTTP o ibrida).",
+      "description": "Colmare le statistiche energetiche mancanti dall'API cloud EG4. Questo servizio recupera i dati energetici storici e li importa nel database delle statistiche di Home Assistant per eventuali lacune nella cronologia dei sensori energetici. Richiede credenziali cloud (modalità di connessione HTTP o ibrida).",
       "fields": {
         "lookback_hours": {
           "name": "Ore di retrospettiva",
@@ -1057,17 +1057,17 @@
         },
         "entry_id": {
           "name": "ID voce di configurazione",
-          "description": "L'ID della voce di configurazione da riconciliare. Se non fornito, verranno riconciliate tutte le integrazioni {brand_name} Web Monitor con credenziali cloud."
+          "description": "L'ID della voce di configurazione da riconciliare. Se non fornito, verranno riconciliate tutte le integrazioni EG4 Web Monitor con credenziali cloud."
         }
       }
     },
     "import_historical_data": {
       "name": "Importa dati storici",
-      "description": "Importa lo storico energetico giornaliero a livello di impianto (produzione FV, consumo, import/export di rete, carica/scarica batteria) dal cloud {brand_name} nelle statistiche a lungo termine di Home Assistant. I dati vengono scritti come statistiche esterne separate selezionabili nella dashboard Energia; lo storico dei sensori esistenti non viene mai modificato. Rieseguire intervalli uguali o sovrapposti è sicuro.",
+      "description": "Importa lo storico energetico giornaliero a livello di impianto (produzione FV, consumo, import/export di rete, carica/scarica batteria) dal cloud EG4 nelle statistiche a lungo termine di Home Assistant. I dati vengono scritti come statistiche esterne separate selezionabili nella dashboard Energia; lo storico dei sensori esistenti non viene mai modificato. Rieseguire intervalli uguali o sovrapposti è sicuro.",
       "fields": {
         "config_entry": {
           "name": "Voce di configurazione",
-          "description": "La voce di configurazione {brand_name} Web Monitor (impianto) di cui importare lo storico."
+          "description": "La voce di configurazione EG4 Web Monitor (impianto) di cui importare lo storico."
         },
         "dry_run": {
           "name": "Prova",
@@ -1089,7 +1089,7 @@
       "fields": {
         "config_entry": {
           "name": "Voce di configurazione",
-          "description": "La voce di configurazione (impianto) di {brand_name} Web Monitor per cui recuperare gli eventi."
+          "description": "La voce di configurazione (impianto) di EG4 Web Monitor per cui recuperare gli eventi."
         },
         "serial": {
           "name": "Numero di serie del dispositivo",

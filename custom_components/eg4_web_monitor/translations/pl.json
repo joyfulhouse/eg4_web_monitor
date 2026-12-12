@@ -1031,17 +1031,17 @@
   "services": {
     "refresh_data": {
       "name": "Odswiez dane",
-      "description": "Wymus natychmiastowe odswiezenie danych urzadzenia z API {brand_name}, pomijajac normalny interwal odpytywania.",
+      "description": "Wymus natychmiastowe odswiezenie danych urzadzenia z API EG4, pomijajac normalny interwal odpytywania.",
       "fields": {
         "entry_id": {
           "name": "ID wpisu konfiguracji",
-          "description": "ID wpisu konfiguracji do odswiezenia. Jesli nie podano, wszystkie integracje {brand_name} Web Monitor zostana odswiezone."
+          "description": "ID wpisu konfiguracji do odswiezenia. Jesli nie podano, wszystkie integracje EG4 Web Monitor zostana odswiezone."
         }
       }
     },
     "reconcile_history": {
       "name": "Uzgodnij historię energii",
-      "description": "Uzupełnij brakujące statystyki energii z API chmury {brand_name}. Ta usługa pobiera historyczne dane energetyczne i importuje je do bazy danych statystyk Home Assistant dla wszelkich luk w historii czujników energii. Wymaga poświadczeń chmury (tryb połączenia HTTP lub hybrydowy).",
+      "description": "Uzupełnij brakujące statystyki energii z API chmury EG4. Ta usługa pobiera historyczne dane energetyczne i importuje je do bazy danych statystyk Home Assistant dla wszelkich luk w historii czujników energii. Wymaga poświadczeń chmury (tryb połączenia HTTP lub hybrydowy).",
       "fields": {
         "lookback_hours": {
           "name": "Godziny wstecz",
@@ -1057,17 +1057,17 @@
         },
         "entry_id": {
           "name": "ID wpisu konfiguracji",
-          "description": "ID wpisu konfiguracji do uzgodnienia. Jeśli nie podano, zostaną uzgodnione wszystkie integracje {brand_name} Web Monitor z poświadczeniami chmury."
+          "description": "ID wpisu konfiguracji do uzgodnienia. Jeśli nie podano, zostaną uzgodnione wszystkie integracje EG4 Web Monitor z poświadczeniami chmury."
         }
       }
     },
     "import_historical_data": {
       "name": "Importuj dane historyczne",
-      "description": "Importuje dzienną historię energii na poziomie instalacji (produkcja PV, zużycie, import/eksport z sieci, ładowanie/rozładowanie baterii) z chmury {brand_name} do statystyk długoterminowych Home Assistant. Dane są zapisywane jako osobne statystyki zewnętrzne, które można wybrać na pulpicie Energia; istniejąca historia czujników nigdy nie jest modyfikowana. Ponowne uruchamianie tych samych lub nakładających się zakresów jest bezpieczne.",
+      "description": "Importuje dzienną historię energii na poziomie instalacji (produkcja PV, zużycie, import/eksport z sieci, ładowanie/rozładowanie baterii) z chmury EG4 do statystyk długoterminowych Home Assistant. Dane są zapisywane jako osobne statystyki zewnętrzne, które można wybrać na pulpicie Energia; istniejąca historia czujników nigdy nie jest modyfikowana. Ponowne uruchamianie tych samych lub nakładających się zakresów jest bezpieczne.",
       "fields": {
         "config_entry": {
           "name": "Wpis konfiguracji",
-          "description": "Wpis konfiguracji {brand_name} Web Monitor (instalacja), dla którego ma zostać zaimportowana historia."
+          "description": "Wpis konfiguracji EG4 Web Monitor (instalacja), dla którego ma zostać zaimportowana historia."
         },
         "dry_run": {
           "name": "Próba",
@@ -1089,7 +1089,7 @@
       "fields": {
         "config_entry": {
           "name": "Wpis konfiguracji",
-          "description": "Wpis konfiguracji (instalacja) {brand_name} Web Monitor, dla którego pobierane są zdarzenia."
+          "description": "Wpis konfiguracji (instalacja) EG4 Web Monitor, dla którego pobierane są zdarzenia."
         },
         "serial": {
           "name": "Numer seryjny urządzenia",

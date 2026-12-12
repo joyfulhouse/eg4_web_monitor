@@ -1031,17 +1031,17 @@
   "services": {
     "refresh_data": {
       "name": "刷新数据",
-      "description": "强制立即从 {brand_name} API 刷新设备数据，绕过正常轮询间隔。",
+      "description": "强制立即从 EG4 API 刷新设备数据，绕过正常轮询间隔。",
       "fields": {
         "entry_id": {
           "name": "配置条目 ID",
-          "description": "要刷新的配置条目 ID。如果未提供，将刷新所有 {brand_name} Web Monitor 集成。"
+          "description": "要刷新的配置条目 ID。如果未提供，将刷新所有 EG4 Web Monitor 集成。"
         }
       }
     },
     "reconcile_history": {
       "name": "核对能源历史",
-      "description": "从{brand_name}云端API补充缺失的能源统计数据。此服务获取历史能源数据并将其导入Home Assistant的统计数据库，以填补能源传感器历史中的空白。需要云端凭据（HTTP或混合连接模式）。",
+      "description": "从EG4云端API补充缺失的能源统计数据。此服务获取历史能源数据并将其导入Home Assistant的统计数据库，以填补能源传感器历史中的空白。需要云端凭据（HTTP或混合连接模式）。",
       "fields": {
         "lookback_hours": {
           "name": "回溯小时数",
@@ -1057,17 +1057,17 @@
         },
         "entry_id": {
           "name": "配置条目ID",
-          "description": "要核对的配置条目ID。如果未提供，将核对所有具有云端凭据的{brand_name} Web Monitor集成。"
+          "description": "要核对的配置条目ID。如果未提供，将核对所有具有云端凭据的EG4 Web Monitor集成。"
         }
       }
     },
     "import_historical_data": {
       "name": "导入历史数据",
-      "description": "将电站级每日能源历史（光伏发电、用电量、电网买电/卖电、电池充电/放电）从 {brand_name} 云端导入 Home Assistant 长期统计。数据以独立的外部统计形式写入，可在能源仪表板中选择；现有传感器历史绝不会被修改。重复运行相同或重叠的范围是安全的。",
+      "description": "将电站级每日能源历史（光伏发电、用电量、电网买电/卖电、电池充电/放电）从 EG4 云端导入 Home Assistant 长期统计。数据以独立的外部统计形式写入，可在能源仪表板中选择；现有传感器历史绝不会被修改。重复运行相同或重叠的范围是安全的。",
       "fields": {
         "config_entry": {
           "name": "配置条目",
-          "description": "要导入历史数据的 {brand_name} Web Monitor 配置条目（电站）。"
+          "description": "要导入历史数据的 EG4 Web Monitor 配置条目（电站）。"
         },
         "dry_run": {
           "name": "试运行",
@@ -1089,7 +1089,7 @@
       "fields": {
         "config_entry": {
           "name": "配置条目",
-          "description": "要获取事件的 {brand_name} Web Monitor 配置条目（电站）。"
+          "description": "要获取事件的 EG4 Web Monitor 配置条目（电站）。"
         },
         "serial": {
           "name": "设备序列号",
