@@ -20,8 +20,9 @@ from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinat
 
 
 @pytest.mark.parametrize("complete_read", [True, False], ids=["snapshot", "hung-read"])
+@pytest.mark.parametrize("secondary", [False, True], ids=["standalone", "secondary"])
 async def test_local_first_refresh_creates_sensors_before_measurements(
-    hass, complete_read
+    hass, complete_read, secondary
 ):
     """Real HA first refresh/platform forwarding also works if a read never ends."""
     serial = "1234567890"
@@ -38,6 +39,7 @@ async def test_local_first_refresh_creates_sensors_before_measurements(
                     "transport_type": "modbus_tcp",
                     "inverter_family": "EG4_HYBRID",
                     "model": "FlexBOSS21",
+                    "parallel_master_slave": 2 if secondary else 0,
                 }
             ],
         },
@@ -60,6 +62,7 @@ async def test_local_first_refresh_creates_sensors_before_measurements(
         device = deepcopy(coordinator.data["devices"][serial])
         device["sensors"]["pv1_voltage"] = 320.5
         device["sensors"]["battery_bank_soc"] = 62
+        device["sensors"]["battery_bank_count"] = 1
         processed["devices"][serial] = device
         availability[serial] = True
 
@@ -78,6 +81,17 @@ async def test_local_first_refresh_creates_sensors_before_measurements(
             async with asyncio.timeout(30):
                 assert await hass.config_entries.async_setup(entry.entry_id)
             registry = er.async_get(hass)
+            if secondary:
+                assert not any(
+                    entity.unique_id.startswith(f"{serial}_battery_bank_")
+                    for entity in registry.entities.values()
+                )
+                assert (
+                    dr.async_get(hass).async_get_device_by_identifier(
+                        (DOMAIN, f"{serial}_battery_bank"), entry.entry_id
+                    )
+                    is None
+                )
             entities = {
                 key: next(
                     e
@@ -85,6 +99,7 @@ async def test_local_first_refresh_creates_sensors_before_measurements(
                     if e.config_entry_id == entry.entry_id and e.unique_id.endswith(key)
                 )
                 for key in ("pv1_voltage", "battery_bank_soc")
+                if not secondary or key != "battery_bank_soc"
             }
             for entity in entities.values():
                 assert hass.states.get(entity.entity_id).state == STATE_UNKNOWN
@@ -100,6 +115,13 @@ async def test_local_first_refresh_creates_sensors_before_measurements(
                 release_read.set()
                 async with asyncio.timeout(30):
                     await refresh
+                if secondary:
+                    await hass.async_block_till_done()
+                    entities["battery_bank_soc"] = next(
+                        entity
+                        for entity in registry.entities.values()
+                        if entity.unique_id == f"{serial}_battery_bank_battery_bank_soc"
+                    )
                 assert (
                     hass.states.get(entities["pv1_voltage"].entity_id).state == "320.5"
                 )

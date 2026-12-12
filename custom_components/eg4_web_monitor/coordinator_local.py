@@ -44,6 +44,7 @@ from .coordinator_mixins import (
 from .bus_eligibility import evaluate_bus_owner_eligibility
 from .coordinator_mappings import (
     ALL_INVERTER_SENSOR_KEYS,
+    BATTERY_BANK_CORE_KEYS,
     GRIDBOSS_STATIC_ENTITY_KEYS,
     PARALLEL_GROUP_GRIDBOSS_KEYS,
     PARALLEL_GROUP_SENSOR_KEYS,
@@ -1945,6 +1946,10 @@ class LocalTransportMixin(_MixinBase):
                 device_type = "gridboss"
             else:
                 sensor_keys = ALL_INVERTER_SENSOR_KEYS
+                if config.get("parallel_master_slave") == 2:
+                    # A secondary may share the primary's bank. Let the first
+                    # positive battery count trigger late discovery (#741).
+                    sensor_keys = sensor_keys - BATTERY_BANK_CORE_KEYS
                 device_type = "inverter"
 
             # Pre-populate sensors: keys present (for entity creation), values None

@@ -2846,33 +2846,27 @@ class TestSharedBatterySecondary:
         entry.add_to_hass(hass)
         return entry
 
-    async def test_static_phase_includes_battery_bank_keys_for_all_inverters(
-        self, hass, parallel_config_entry
+    @pytest.mark.parametrize("primary_role", [1, 3])
+    async def test_static_phase_defers_secondary_battery_bank(
+        self, hass, parallel_config_entry, primary_role
     ):
-        """Static phase includes core battery_bank keys for all inverters.
-
-        We cannot know at static-phase time whether a secondary truly
-        lacks batteries (shared CAN bus) or has its own bank.  Suppression
-        happens at runtime when we have actual battery_count data.
-        """
+        """Only runtime data can distinguish shared and independent secondary banks."""
         from custom_components.eg4_web_monitor.coordinator_mappings import (
             BATTERY_BANK_CORE_KEYS,
         )
 
         coordinator = EG4DataUpdateCoordinator(hass, parallel_config_entry)
+        coordinator._local_transport_configs[0]["parallel_master_slave"] = primary_role
         result = coordinator._build_static_local_data()
 
         primary_sensors = result["devices"]["SYNTH10023"]["sensors"]
         secondary_sensors = result["devices"]["SECONDARY01"]["sensors"]
 
-        # Both primary and secondary should have core battery bank keys
         assert any(k in primary_sensors for k in BATTERY_BANK_CORE_KEYS), (
             "Primary should have battery bank keys in static phase"
         )
-
-        assert any(k in secondary_sensors for k in BATTERY_BANK_CORE_KEYS), (
-            "Secondary should have battery bank keys in static phase"
-        )
+        assert not any(key.startswith("battery_bank_") for key in secondary_sensors)
+        assert "battery_voltage" in secondary_sensors
 
     async def test_static_fallback_creates_repair_issue(self, hass, local_config_entry):
         """Legacy UNKNOWN-family entry pruned by model fallback raises Repairs.

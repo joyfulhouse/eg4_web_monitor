@@ -25,6 +25,7 @@ verified-against: 9f6d6e2
 # HYBRID registry-key startup seeding rechecked at f6abc8c.
 # Automatic parameter-read backoff row and its 6.0 relationship verified 2026-12-08 in the PR #736 change set (base 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/736).
 # Endpoint admission only: #738 change set on base 48bb861.
+# Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
 last-verified: 2026-12-12
 see-also:
   - ../00-orientation/repo-map.md
@@ -108,7 +109,7 @@ write priority during a poll. No live latency improvement is inferred.
 
 | Fact | Evidence |
 |---|---|
-| On the first refresh only, `_build_static_local_data()` emits **every key in `ALL_INVERTER_SENSOR_KEYS`** (or `GRIDBOSS_STATIC_ENTITY_KEYS` for a GridBOSS) with value `None`, derived purely from config-entry metadata — **zero Modbus reads**. The set is those two constants, not an open-ended "all sensors": per-device filtering happens later, at `sensor.py` → `_should_create_sensor` | `verified-against-code` — `coordinator_local.py:1969-1985`; builder at `:1774-1871`, key selection at `:1797-1800` |
+| On the first refresh only, `_build_static_local_data()` seeds placeholders from `ALL_INVERTER_SENSOR_KEYS` or `GRIDBOSS_STATIC_ENTITY_KEYS`, with **zero Modbus reads**. For configured secondary role 2 (not three-phase master role 3), subtract `BATTERY_BANK_CORE_KEYS`: the first real bank data triggers late registration before individual batteries. This does not delete registered devices or assume a secondary has no bank. | `verified-against-code` — [#741](https://github.com/joyfulhouse/eg4_web_monitor/issues/741) change set: `coordinator_local.py` → `_build_static_local_data`, `sensor.py` → `_async_discover_battery_bank_sensors`, `tests/test_local_startup_snapshot.py` |
 | Purpose: entities get created inside HA's setup timeout | `verified-against-code` — comment at `:1969-1971` |
 | The phase is one-shot, gated by `_local_static_phase_done` | `verified-against-code` — `coordinator_local.py:1971` |
 | It schedules an immediate follow-up `async_request_refresh()` as a tracked background task; Phase 2 populates real data | `verified-against-code` — `coordinator_local.py:1978-1985` |

@@ -515,7 +515,7 @@ def detect_grid_type(device: DiscoveredDevice) -> str:
         returns GRID_TYPE_SINGLE_PHASE since auto-detection cannot distinguish
         Brazilian single-phase from US split-phase; users select it manually.
     """
-    # Three-phase parallel configuration (role=3 means three-phase slave)
+    # Three-phase parallel configuration (role=3 means three-phase master)
     if device.parallel_master_slave == 3:
         return GRID_TYPE_THREE_PHASE
 
