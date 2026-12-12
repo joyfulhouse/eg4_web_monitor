@@ -576,6 +576,7 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
         raw_value = self._get_raw_value()
         sample_at = self._daily_sample_time(raw_value)
         baseline = self._last_reported_value
+        expired_baseline = None
         if sample_at is not None and (
             self._last_energy_sample_at is None
             or dt_util.as_local(sample_at).date()
@@ -584,17 +585,53 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
             # A restored baseline without acquisition provenance cannot pin a
             # known LOCAL sample. Cached reads keep their original timestamp,
             # so property access/availability changes cannot expire the guard.
-            baseline = None
+            expired_baseline, baseline = baseline, None
+        state_class = getattr(
+            self, "state_class", getattr(self, "_attr_state_class", None)
+        )
         value, baseline = _guard_total_increasing(
-            getattr(self, "state_class", getattr(self, "_attr_state_class", None)),
+            state_class,
             raw_value,
             baseline,
         )
         if update_baseline:
             self._last_reported_value = baseline
             if sample_at is not None and value == raw_value:
+                if (
+                    expired_baseline is not None
+                    and state_class == SensorStateClass.TOTAL_INCREASING
+                ):
+                    self._record_daily_expiration(
+                        expired_baseline, sample_at, raw_value
+                    )
                 self._last_energy_sample_at = sample_at
         return value
+
+    def _record_daily_expiration(
+        self, previous_value: float, sample_at: datetime, sample_value: float
+    ) -> None:
+        """Keep the guard's decision separate from later coordinator snapshots."""
+        previous = self._last_energy_sample_at
+        self.coordinator.daily_guard_expirations.append(
+            (
+                self._serial,
+                {
+                    "sensor_key": self._sensor_key,
+                    "reason": "day_advance"
+                    if previous is not None
+                    else "undated_baseline",
+                    "previous_guard_sample_at": dt_util.as_local(previous)
+                    if previous is not None
+                    else None,
+                    "sample_at": dt_util.as_local(sample_at),
+                    "expired_at": dt_util.utcnow(),
+                    "previous_value": previous_value
+                    if math.isfinite(previous_value)
+                    else None,
+                    "sample_value": float(sample_value),
+                },
+            )
+        )
 
     def _daily_sample_time(self, raw_value: Any) -> datetime | None:
         """Return trusted per-field LOCAL acquisition time, when available."""

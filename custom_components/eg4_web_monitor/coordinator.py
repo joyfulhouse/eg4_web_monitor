@@ -1,6 +1,7 @@
 """Data update coordinator for EG4 Web Monitor integration using pylxpweb device objects."""
 
 import asyncio
+from collections import deque
 from copy import deepcopy
 from dataclasses import dataclass
 import logging
@@ -430,6 +431,9 @@ class EG4DataUpdateCoordinator(
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize the coordinator."""
         self.entry = entry
+        self.daily_guard_expirations: deque[tuple[str, dict[str, Any]]] = deque(
+            maxlen=128
+        )
 
         # Determine connection type (default to HTTP for backwards compatibility)
         self.connection_type: str = entry.data.get(
