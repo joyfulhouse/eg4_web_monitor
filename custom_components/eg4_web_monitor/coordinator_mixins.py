@@ -77,6 +77,7 @@ from .coordinator_mappings import (
     _apply_grid_type_override,
     _apply_model_family_fallback,
     _build_battery_bank_sensor_mapping,
+    _build_energy_sensor_mapping,
     _build_readonly_runtime_diagnostic_mapping,
     _energy_balance,
     _features_dict_from_inverter_features,
@@ -85,6 +86,7 @@ from .coordinator_mappings import (
     _write_charge_rate,
     alias_common_voltage_sensors,
     blank_constant_zero_temperatures,
+    blank_incomplete_group_energy,
     blank_lost_inverter_measurements,
     build_battery_bank_sensors,
     compute_bank_charge_rate,
@@ -3743,15 +3745,9 @@ class DeviceProcessingMixin(_MixinBase):
         )
         processed["sensors"] = _map_device_properties(group, property_map)
         processed["sensors"]["parallel_group_last_polled"] = dt_util.utcnow()
-        processed["energy_sample_times"] = mapped_daily_sample_times(
-            processed["sensors"],
-            group.energy_provenance,
-            property_map,
-            balance=any(
-                inv.transport_energy is not None
-                for inv in getattr(group, "inverters", [])
-            ),
-        )
+        provenance = group.energy_provenance
+        snapshots = [inv.transport_energy for inv in group.inverters]
+        has_transport_energy = any(snapshot is not None for snapshot in snapshots)
 
         # Override consumption with energy balance when inverters have local
         # transport.  pylxpweb's _compute_energy_from_inverters() historically
@@ -3759,9 +3755,7 @@ class DeviceProcessingMixin(_MixinBase):
         # of household consumption.  Energy balance is the correct formula.
         # This mirrors the individual inverter override at line ~507.
         # See: eg4_web_monitor issue #163
-        if any(
-            inv.transport_energy is not None for inv in getattr(group, "inverters", [])
-        ):
+        if has_transport_energy:
             sensors = processed["sensors"]
             sensors["consumption"] = _energy_balance(
                 sensors.get("yield"),
@@ -3778,14 +3772,26 @@ class DeviceProcessingMixin(_MixinBase):
                 sensors.get("grid_export_lifetime"),
             )
 
+        # An empty public provenance map means no group snapshot: pylxpweb's
+        # numeric properties return placeholder zeros. Derived sums skip None.
+        if local_energy_gap or not provenance:
+            _blank_energy_measurements(processed)
+        elif any(record.source == "derived" for record in provenance.values()):
+            blank_incomplete_group_energy(
+                processed["sensors"],
+                [
+                    _build_energy_sensor_mapping(snapshot)
+                    if snapshot is not None
+                    else {}
+                    for snapshot in snapshots
+                ],
+            )
+
+        processed["energy_sample_times"] = mapped_daily_sample_times(
+            processed["sensors"], provenance, property_map, balance=has_transport_energy
+        )
         processed["energy_evidence"] = mapped_daily_evidence(
-            processed["sensors"],
-            group.energy_provenance,
-            property_map,
-            balance=any(
-                inv.transport_energy is not None
-                for inv in getattr(group, "inverters", [])
-            ),
+            processed["sensors"], provenance, property_map, balance=has_transport_energy
         )
 
         # Runtime measurements can describe the online subset, but cumulative
@@ -3810,10 +3816,6 @@ class DeviceProcessingMixin(_MixinBase):
                 }
                 sensors.update(_map_device_properties(live_group, runtime_map))
 
-        # A partial local aggregate or the group's old HTTP snapshot can both
-        # fabricate a counter reset. Independent GridBOSS CT overlays run later.
-        if local_energy_gap:
-            _blank_energy_measurements(processed)
         reconcile_daily_evidence(processed)
         return processed
 

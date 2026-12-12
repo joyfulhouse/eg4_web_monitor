@@ -14,6 +14,9 @@ canonical-for:
   - parameter cache seeding after writes
   - the time.monotonic() fresh-boot throttle trap
 sources:
+  - resource: tests/test_parallel_group_energy_continuity.py
+  - resource: custom_components/eg4_web_monitor/coordinator_mappings.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/619
   - resource: tests/test_hybrid_energy_fallback.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/702
   - resource: https://github.com/joyfulhouse/pylxpweb/issues/396
@@ -71,8 +74,10 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/739
   - resource: tests/test_issue_739_offgrid_family.py
 verified-against:
-  # Section 4.2.2 restore snapshot replay only: #666 change set against
-  # f3c01b926a4c3d496098bdc2ece92b1351dada39. Other sections retain their pins.
+  # Section 4.2.2 restore snapshot replay (#666) verified at
+  # 52113e0a12c06172f798af0f0de8147da8f1889a against f3c01b9.
+  # Partial-group energy (#619) verified at 23670be0de73d68191b694ca3aee7b3b6bdb754e.
+  # Other sections retain their pins.
   # Section 2.1.2 describes the issue #739 change set against base
   # 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62 and pylxpweb v0.10.0b15
   # (ff3389d0204e471e858771f3856fdbd403a49192); licensed per claim by its
@@ -134,14 +139,26 @@ At `e5fa860`, `_process_parallel_group_object` computes runtime measurements
 from members whose cloud `is_lost` flag is false, using a shallow group copy.
 The original membership remains intact for discovery and controls. The result
 includes `has_lost_member` and `available_member_count`; a member lost before
-its first runtime payload still counts as missing. Grade: `verified-against-code`
+its first runtime payload still counts as missing. A cloud-lost member blanks
+the group's inverter-derived daily and lifetime energy even when the portal
+returns a numeric aggregate. Grade: `verified-against-code`
 (`coordinator_mixins.py`, `tests/test_issue_479_cloud_lost_blanking.py`).
 
-Daily and lifetime energy remain unknown while any member is missing: summing
-a changing online subset would introduce counter drops and recovery spikes.
-GridBOSS CT overlays retain their independent source authority. This improves
-the runtime portion of [#619](https://github.com/joyfulhouse/eg4_web_monitor/issues/619);
-cumulative-energy continuity is still unresolved.
+For a **known member set**, a missing numeric contribution invalidates that
+LOCAL or locally derived HYBRID counter and its dependent consumption balance
+for the affected period. Zero is a reading. A cloud group without an accepted
+energy snapshot reports unknown, not placeholder zeros. Complete independent
+GridBOSS CT overlays still run afterward. Grade: `verified-against-code`
+(`coordinator_mappings.py` → `blank_incomplete_group_energy`,
+`coordinator_local.py` → `_process_local_parallel_groups`,
+`coordinator_mixins.py` → `_process_parallel_group_object`;
+`tests/test_parallel_group_energy_continuity.py` →
+`test_incomplete_group_after_restart_does_not_reset_recorder`).
+
+Reordering known members is not removal. If discovery omits a serial entirely
+or substitutes another, a complete sum for the new set need not be comparable
+to the previous meter. [#619](https://github.com/joyfulhouse/eg4_web_monitor/issues/619)
+remains open for that continuity policy; no unobserved energy is reconstructed.
 
 ### 1.1 The rules
 
@@ -628,8 +645,8 @@ an inverter/group stamp. These adapters do not change the numeric calculations.
 day clears the daily baseline, including after missed low/reset samples. Same-day
 small dips stay guarded; lifetime counters and large-reset behavior are unchanged.
 Undated restored baselines cannot pin the first trusted LOCAL sample. Cache hits,
-failed/rejected reads, availability changes and restore serialization cannot
-redate accepted values.
+failed/rejected reads and availability changes cannot change a sample's
+acquisition time.
 
 **Restore snapshots (#666).** At `f3c01b926a4c3d496098bdc2ece92b1351dada39`, a
 stale GridBOSS could make a LOCAL group unavailable while its inverter yield
