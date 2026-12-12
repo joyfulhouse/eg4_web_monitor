@@ -14,6 +14,9 @@ canonical-for:
   - parameter cache seeding after writes
   - the time.monotonic() fresh-boot throttle trap
 sources:
+  - resource: tests/test_parallel_group_energy_continuity.py
+  - resource: custom_components/eg4_web_monitor/coordinator_mappings.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/619
   - resource: tests/test_hybrid_energy_fallback.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/702
   - resource: https://github.com/joyfulhouse/pylxpweb/issues/396
@@ -69,6 +72,8 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/739
   - resource: tests/test_issue_739_offgrid_family.py
 verified-against:
+  # Partial-group energy (#619) verified at 23670be0de73d68191b694ca3aee7b3b6bdb754e.
+  # Other sections retain their pins.
   # Section 2.1.2 describes the issue #739 change set against base
   # 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62 and pylxpweb v0.10.0b15
   # (ff3389d0204e471e858771f3856fdbd403a49192); licensed per claim by its
@@ -104,7 +109,7 @@ verified-against:
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
-last-verified: 2026-10-28
+last-verified: 2026-12-12
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -130,14 +135,26 @@ At `e5fa860`, `_process_parallel_group_object` computes runtime measurements
 from members whose cloud `is_lost` flag is false, using a shallow group copy.
 The original membership remains intact for discovery and controls. The result
 includes `has_lost_member` and `available_member_count`; a member lost before
-its first runtime payload still counts as missing. Grade: `verified-against-code`
+its first runtime payload still counts as missing. A cloud-lost member blanks
+the group's inverter-derived daily and lifetime energy even when the portal
+returns a numeric aggregate. Grade: `verified-against-code`
 (`coordinator_mixins.py`, `tests/test_issue_479_cloud_lost_blanking.py`).
 
-Daily and lifetime energy remain unknown while any member is missing: summing
-a changing online subset would introduce counter drops and recovery spikes.
-GridBOSS CT overlays retain their independent source authority. This improves
-the runtime portion of [#619](https://github.com/joyfulhouse/eg4_web_monitor/issues/619);
-cumulative-energy continuity is still unresolved.
+For a **known member set**, a missing numeric contribution invalidates that
+LOCAL or locally derived HYBRID counter and its dependent consumption balance
+for the affected period. Zero is a reading. A cloud group without an accepted
+energy snapshot reports unknown, not placeholder zeros. Complete independent
+GridBOSS CT overlays still run afterward. Grade: `verified-against-code`
+(`coordinator_mappings.py` → `blank_incomplete_group_energy`,
+`coordinator_local.py` → `_process_local_parallel_groups`,
+`coordinator_mixins.py` → `_process_parallel_group_object`;
+`tests/test_parallel_group_energy_continuity.py` →
+`test_incomplete_group_after_restart_does_not_reset_recorder`).
+
+Reordering known members is not removal. If discovery omits a serial entirely
+or substitutes another, a complete sum for the new set need not be comparable
+to the previous meter. [#619](https://github.com/joyfulhouse/eg4_web_monitor/issues/619)
+remains open for that continuity policy; no unobserved energy is reconstructed.
 
 ### 1.1 The rules
 
