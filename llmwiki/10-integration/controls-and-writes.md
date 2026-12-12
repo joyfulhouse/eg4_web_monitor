@@ -11,6 +11,8 @@ canonical-for:
   - post-write refresh judged by data-object identity
   - control write error surfacing
 sources:
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/737
+  - resource: tests/test_issue_724_link_down_cloud_params.py
   - resource: custom_components/eg4_web_monitor/utils.py
   - resource: custom_components/eg4_web_monitor/base_entity.py
   - resource: custom_components/eg4_web_monitor/coordinator.py
@@ -28,6 +30,8 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/569
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/570
 verified-against:
+  # Landmine 4a and the local_values row: PR #737 on base 77820dc,
+  # pylxpweb 79be983 (0.10.0b16). Other scopes retain their pins below.
   # Mainline SHAs, re-pinned at the 2026-08-12 release cut from the #559
   # PR-branch heads (eg4 PR #562 branch 0e2366f → merged as e146d91;
   # pylxpweb PR #270 branch aafc4e3 → merged as 9c10a07, contained in the
@@ -56,7 +60,7 @@ verified-against:
 # PeakShavingNumber routing claims and direct-library-call examples verified in the PR #707 change set on 2026-11-12.
 # Base: ce50c2509d1cb689a2e90eefc907c1a3a5ae2d7e; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/707.
 # Only those claims use this change-set reference; other claims retain their pins above.
-last-verified: 2026-11-12
+last-verified: 2026-12-12
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -201,7 +205,7 @@ after a cloud write while a local transport is attached:
 |---|---|
 | `local_write` | Coroutine factory performing the local register write |
 | `cloud_write` | Coroutine factory for the equivalent cloud write, or `None` when the action has no cloud path (raw-register-only controls) — then local errors propagate unchanged |
-| `local_values` | The written parameters **in the LOCAL-RAW representation** the attached-transport cache uses. Merged into the parameter cache when the write landed via cloud |
+| `local_values` | The written parameters **in the LOCAL-RAW representation** the attached-transport cache uses. Merged into the parameter cache when the write landed via cloud. The cache may then hold cloud strings from a link-down refill beside these ints; decoders read each value by its type ([#724](https://github.com/joyfulhouse/eg4_web_monitor/issues/724)). A setting whose cloud form has another name may also carry that form as a `str` (schedule hour/minute, Start Discharge Power) or a `DualFormSeed` (AC Charge reg 71, whose local name is also window 2's cloud end minute). Every merge point — the acknowledgement, read reconciliation and the publish overlay — applies `coordinator.resolve_parameter_seed`: a `str` seed only over a cloud `str`, an int seed on a `PARAMETER_KEYS_WITH_TWO_MEANINGS` name only over an int, so a refill during or after the write cannot turn a window-1 seed into window 2's hour |
 | `local_write_blocked_reason` | When not `None`, routes the write CLOUD-ONLY (tree above). Supplied by `number.py` → `_offgrid_cloud_only_reason` and (r5) an equivalent inline check in `time.py`, both of which **fail closed**: EG4_OFFGRID, a missing family and UNKNOWN all block the local path; only `is_positively_non_offgrid_family` permits it. The #570 evidence sweep applies it to every scalar register the number platform can write on a possibly-off-grid unit — the off-grid-created set (66, 158–161, 74, 101, 102, 105, 125, 202, 227, 228, 169, 100, 22) plus (r5) the fail-open-created grid-tied scalars reachable before family resolution (67, 82, 83, 103, 116; raw 117 is refused outright, having no cloud path) and, since [#592](https://github.com/joyfulhouse/eg4_web_monitor/issues/592), the daily peak-shaving scalars created in the same fail-open branch (206, 207, 208, 218, 219, 232; H206 added by [#707](https://github.com/joyfulhouse/eg4_web_monitor/pull/707), `verified-against-code` in the [PR #707 change set](https://github.com/joyfulhouse/eg4_web_monitor/pull/707), `number.py` → `PeakShavingNumber.async_set_native_value`) — and (r5) to the schedule time entities' packed `write_register` path. Derivation and blind spots live in `_offgrid_cloud_only_reason`'s docstring; per-register evidence grades are the keeper's ([`40-hardware/registers.md`](../40-hardware/registers.md)). It is a hand-maintained list: no mechanism consults ledger grades, and bit-level switch/select writes and direct library calls remain outside it. The Quick Charge Duration live reg-234 adjust is also outside this router but carries its own fail-closed `is_positively_non_offgrid_family` gate at the entity (#570 adversarial round 1 — on off-grid the live-active check is cloud-routed, so no local H233 rejection gated it) |
 
 ### 1.1 Why a known-down link skips local entirely
@@ -646,6 +650,7 @@ Platform route signatures: `number.py` → `_number_route_signature`,
 | 2 | `FUNC_SMART_LOAD_ENABLE` has **no pinned bit** (179 bit 13 is a placeholder) → Smart Load stays cloud-only. `FUNC_ON_GRID_ALWAYS_ON` is **pinned** at H179 b15 (`hardware-toggle-proven` 2026-08-12 on FlexBOSS21 SYNTH00003 — portal toggle flipped local raw 0x1048→0x9048, XOR exactly 0x8000, clean restore verified cloud+local; see [registers.md](../40-hardware/registers.md) H179 safe bit map for the scope and the `app-write-path-proven` lineage that carries the family-wide extension) and is writable locally on the shipped pylxpweb floor (≥0.9.39b11 carries the mapping) | `verified-against-code` — Smart Load gate `switch.py` setup; Grid Always On `_WORKING_MODE_PARAMETERS` + `_local_params_can_carry()`; GH #559 |
 | 3 | `_local_params_can_carry()` probes pylxpweb's `REGISTER_TO_PARAM_KEYS` and doubles as a **version guard**: a param absent from that map can never appear in a local-raw cache, so the switch would report a permanent lying OFF | `verified-against-code` — `switch.py:144-159`, used at `:352-360` |
 | 4 | `params_are_local_raw()` must **not** treat the deprecated global-transport fallback as raw. Legacy flat HYBRID entries populate the cache from the cloud (already scaled); treating them as raw shows 12 kW as 1.2 | `verified-against-code` — `coordinator.py:1079-1108` |
+| 4a | **An attached transport does not make the cache raw** ([#724](https://github.com/joyfulhouse/eg4_web_monitor/issues/724)). While the link is down, pylxpweb can refill parameters from the cloud. Decode the affected fields by representation (cloud strings vs local ints), not by link timing. Type does not establish freshness: b16's `BaseInverter.parameter_freshness` lets targeted and hourly reads drop superseded aliases and track schedule and Start Discharge Power seeds by register. HYBRID fetches serialize generation capture with the fetch per inverter; a failed queued read cannot confirm its predecessor's values. If metadata is invalidated, an existing register seed overlays each readable representation (both if both exist), deferring only if neither is readable. New writes without metadata still use per-name seeds; a name shared by two windows can collide. A cloud JSON number rather than a string could decode as raw. | `verified-against-code` in [PR #737](https://github.com/joyfulhouse/eg4_web_monitor/pull/737): `coordinator_mixins.py` → `_refresh_device_parameters`, `coordinator.py` → `_write_setting_seed`, `time.py` → `decode_schedule_boundary`, `tests/test_issue_724_link_down_cloud_params.py`; cloud types `portal-correlated` from pylxpweb `docs/inverters/*.json` |
 | 5 | Voltage scaling is **magnitude-normalised**, not blindly ÷10 — local is decivolts, cloud is already-scaled volts | `verified-against-code` — `number.py` → the voltage normalisation helper. See [data-semantics.md](data-semantics.md#3-value-scaling-cloud-vs-local-divergence) |
 | 6 | Cloud-only param stores must **never** be seeded into the parameter cache: with a local transport attached, pylxpweb rebuilds `inverter.parameters` from register reads and wipes anything cloud-seeded. Hence the separate `CloudParamStoreSpec` stores with write-seed registries living **outside** `self.data` | `verified-against-code` — `coordinator_mixins.py:303-337`, `coordinator.py:1273-1347` |
 | 7 | **Per-field** seed timestamps: a later write to one store key must not renew an older key's seed, or an in-flight read of a legitimate portal change gets clobbered | `verified-against-code` — `coordinator.py:1304-1310` |

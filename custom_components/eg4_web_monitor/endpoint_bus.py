@@ -172,43 +172,90 @@ def _endpoint_key(config: TransportConfig) -> _PhysicalEndpointKey:
     return _PhysicalEndpointKey("network", connection, int(config.port))
 
 
+_POLL_OPERATIONS = frozenset(
+    {
+        "read_runtime",
+        "read_energy",
+        "read_battery",
+        "read_midbox_runtime",
+        "read_parameters",
+        "read_named_parameters",
+    }
+)
+
+
+@dataclass(slots=True, eq=False)
+class _Admission:
+    ready: asyncio.Future[None]
+    priority: bool
+    poll: bool
+    timeout: asyncio.Timeout
+    renewals: int = 0
+
+
 class _TaskReentrantGate:
-    """Task-reentrant endpoint gate that can outlive a cancelled waiter."""
+    """Serialize wire access and alternate queued writes with ordinary work."""
 
     def __init__(self) -> None:
-        self._lock = asyncio.Lock()
         self._owner: asyncio.Task[Any] | None = None
         self._depth = 0
         self._wire_holds = 0
-        self._waiters = 0
+        self._waiters: list[_Admission] = []
+        self._reserved = False
+        self._last_priority = False
 
-    async def acquire(self, *, deadline: bool = True) -> None:
-        """Acquire or re-enter from the current task."""
+    async def acquire(
+        self, *, deadline: bool = True, priority: bool = False, poll: bool = False
+    ) -> None:
+        """Reserve a turn; a stalled operation never gets a longer deadline."""
         task = asyncio.current_task()
         if task is not None and task is self._owner and self._depth > 0:
             self._depth += 1
             return
-        if self._lock.locked():
-            if deadline and self._waiters >= MAX_ENDPOINT_WAITERS:
+        if self._owner is not None or self._reserved:
+            if deadline and len(self._waiters) >= MAX_ENDPOINT_WAITERS:
                 raise EndpointAdmissionError("Endpoint admission limit reached")
-            self._waiters += 1
+            timeout = asyncio.timeout(
+                ENDPOINT_ACQUIRE_TIMEOUT_SECONDS if deadline else None
+            )
+            waiter = _Admission(
+                asyncio.get_running_loop().create_future(), priority, poll, timeout
+            )
+            self._waiters.append(waiter)
+            admitted = False
             try:
-                if deadline:
-                    try:
-                        async with asyncio.timeout(ENDPOINT_ACQUIRE_TIMEOUT_SECONDS):
-                            await self._lock.acquire()
-                    except TimeoutError as err:
-                        raise EndpointAdmissionError(
-                            "Endpoint admission deadline exceeded"
-                        ) from err
-                else:
-                    await self._lock.acquire()
+                async with timeout:
+                    await waiter.ready
+                admitted = True
+            except TimeoutError as err:
+                raise EndpointAdmissionError(
+                    "Endpoint admission deadline exceeded"
+                ) from err
             finally:
-                self._waiters -= 1
-        else:
-            await self._lock.acquire()
+                if waiter in self._waiters:
+                    self._waiters.remove(waiter)
+                elif not admitted:
+                    self._grant_next()
+        self._reserved = False
         self._owner = task
         self._depth = 1
+        self._last_priority = priority
+
+    def _grant_next(self) -> None:
+        """Reserve the handoff before waking a task so new arrivals cannot barge."""
+        pending = [waiter for waiter in self._waiters if not waiter.ready.done()]
+        self._reserved = bool(pending)
+        if not pending:
+            return
+        selected = pending[0]
+        for waiter in pending:
+            if not (waiter.priority or waiter.poll):
+                break
+            if waiter.priority != self._last_priority:
+                selected = waiter
+                break
+        self._waiters.remove(selected)
+        selected.ready.set_result(None)
 
     def release(self) -> None:
         """Release one task nesting level."""
@@ -222,7 +269,7 @@ class _TaskReentrantGate:
 
     def hold_if_locked(self) -> bool:
         """Keep an active gate held across its token's terminal interrupt."""
-        if not self._lock.locked():
+        if self._owner is None:
             return False
         self._wire_holds += 1
         return True
@@ -239,9 +286,16 @@ class _TaskReentrantGate:
         self._release_if_idle()
 
     def _release_if_idle(self) -> None:
-        if self._depth == 0 and self._wire_holds == 0 and self._lock.locked():
+        if self._depth == 0 and self._wire_holds == 0 and self._owner is not None:
             self._owner = None
-            self._lock.release()
+            self._grant_next()
+            # Runtime, energy and battery fan out together. Let two completed
+            # siblings renew a poll's budget, but never renew a write or probe.
+            now = asyncio.get_running_loop().time()
+            for waiter in self._waiters:
+                if waiter.poll and waiter.renewals < 2 and not waiter.ready.done():
+                    waiter.timeout.reschedule(now + ENDPOINT_ACQUIRE_TIMEOUT_SECONDS)
+                    waiter.renewals += 1
 
 
 @dataclass(slots=True)
@@ -731,7 +785,10 @@ class _EndpointBusOwner:
     ) -> Any:
         """Serialize one operation and detach post-wire cancellation."""
         self._open_record(token)
-        await self._gate.acquire()
+        await self._gate.acquire(
+            priority=method in {"write_parameters", "write_named_parameters"},
+            poll=method in _POLL_OPERATIONS,
+        )
         try:
             record = self._open_record(token)
             operation = cast(
@@ -777,7 +834,7 @@ class _EndpointBusOwner:
     async def transaction(self, token: int) -> AsyncIterator[None]:
         """Keep nested capability operations in one indivisible transaction."""
         self._open_record(token)
-        await self._gate.acquire()
+        await self._gate.acquire(priority=True)
         try:
             self._open_record(token)
             yield

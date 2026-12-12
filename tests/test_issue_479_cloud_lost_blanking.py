@@ -687,6 +687,30 @@ class TestLostRecoveryStateful:
 class TestGroupResurrectionPaths:
     """Post-blanking pipeline steps must not resurrect group values (#479 r2)."""
 
+    @pytest.mark.parametrize(
+        ("include", "mode", "expected"),
+        [
+            (True, "ac_couple", None),
+            (False, "ac_couple", 500),
+            (True, "smart_load", 500),
+        ],
+    )
+    def test_lost_mid_pv_depends_on_included_ports(self, include, mode, expected):
+        from custom_components.eg4_web_monitor.coordinator_mixins import (
+            apply_gridboss_to_parallel_group,
+        )
+
+        sensors = {"pv_total_power": 500}
+        apply_gridboss_to_parallel_group(
+            sensors,
+            {"smart_port4_status": mode, "ac_couple4_power_l1": None},
+            "g1",
+            include_ac_couple=include,
+            recompute_consumption=False,
+            gridboss_lost=True,
+        )
+        assert sensors["pv_total_power"] == expected
+
     def test_ac_couple_adjustment_skips_blanked_pv(self) -> None:
         """A blanked (None) pv_total_power must stay None — writing only the
         AC-couple contribution would publish an understated real value."""

@@ -255,6 +255,13 @@ AC_CHARGE_SCHEDULE_BASE_REGISTER = 68
 # fallbacks for a future pylxpweb that renames the registers to their
 # canonical packed names or drops the mapping (unmapped registers surface as
 # the plain address string). First present key wins.
+#
+# Collision (#724): regs 68-71's primary names ("HOLD_AC_CHARGE_START_HOUR_1",
+# ..._START_MINUTE_1, ..._END_HOUR_1, ..._END_MINUTE_1) are ALSO the cloud's
+# window-2 hour/minute params. They stay first because the pinned pylxpweb
+# still emits exactly these names for the local read. The two meanings are
+# told apart by value type — local packed ints vs cloud strings — in
+# time.decode_schedule_boundary.
 LOCAL_AC_CHARGE_TIME_PARAM_KEYS: dict[int, tuple[str, ...]] = {
     68: ("HOLD_AC_CHARGE_START_HOUR_1", "HOLD_AC_CHARGE_TIME_0_START", "68"),
     69: ("HOLD_AC_CHARGE_START_MINUTE_1", "HOLD_AC_CHARGE_TIME_0_END", "69"),
@@ -263,6 +270,17 @@ LOCAL_AC_CHARGE_TIME_PARAM_KEYS: dict[int, tuple[str, ...]] = {
     72: ("HOLD_AC_CHARGE_ENABLE_1", "HOLD_AC_CHARGE_TIME_2_START", "72"),
     73: ("HOLD_AC_CHARGE_ENABLE_2", "HOLD_AC_CHARGE_TIME_2_END", "73"),
 }
+
+# The reg 68-71 primary names above carry two meanings (#724): a packed
+# register as an int from the local read, an AC Charge window-2 hour/minute
+# as a string from the cloud. A parameter write seed must never carry one
+# meaning over a value of the other, so the coordinator merges a raw (int)
+# seed into these keys only over an existing int
+# (coordinator.resolve_parameter_seed). A test derives this set from the
+# schedule tables.
+PARAMETER_KEYS_WITH_TWO_MEANINGS: frozenset[str] = frozenset(
+    LOCAL_AC_CHARGE_TIME_PARAM_KEYS[register][0] for register in range(68, 72)
+)
 
 
 # =============================================================================

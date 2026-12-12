@@ -596,6 +596,7 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
         cloud_write: Callable[[], Awaitable[Any]] | None = None,
         label: str,
         local_write_blocked_reason: str | None = None,
+        cloud_seed_values: dict[str, str] | None = None,
     ) -> None:
         """Write parameter via local transport or cloud API with optimistic context.
 
@@ -611,6 +612,12 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
         :func:`~.utils.async_write_with_cloud_fallback`), and without a cloud
         client the given reason is raised as a ``HomeAssistantError`` instead
         of an unverified local register write (#558).
+
+        ``cloud_seed_values`` adds the acknowledged value in its cloud
+        representation (str) under the cloud key, for settings whose two
+        formats live under different names (#724): the coordinator merges a
+        str seed only over an existing cloud str, so a link-down cloud cache
+        converges instead of holding two disagreeing spellings.
         """
         _LOGGER.info("Setting %s for %s", label, self.serial)
         self._warn_if_ineffective()
@@ -641,7 +648,7 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
                 local_write=_local_write,
                 cloud_write=cloud_write
                 or (_cloud_via_method if cloud_method else None),
-                local_values={local_param: write_val},
+                local_values={local_param: write_val, **(cloud_seed_values or {})},
                 local_write_blocked_reason=local_write_blocked_reason,
             )
             write.refresh_ok = await self._refresh_related_entities()
@@ -1327,7 +1334,7 @@ class ACChargePowerNumber(EG4BaseNumberEntity):
                 value_min=0,
                 value_max=max_kw,
                 as_float=True,
-                param_transform=lambda v: float(v) / 10.0,
+                param_transform=_kw_from_raw_or_cloud,
             )
         return self._read_param_value(
             param_key=PARAM_HOLD_AC_CHARGE_POWER,
@@ -1389,7 +1396,7 @@ class PVChargePowerNumber(EG4BaseNumberEntity):
                 param_key=PARAM_HOLD_FORCED_CHG_POWER,
                 value_min=0,
                 value_max=15,
-                param_transform=lambda v: float(v) / 10.0,
+                param_transform=_kw_from_raw_or_cloud,
             )
         return self._read_param_value(
             param_key=PARAM_HOLD_FORCED_CHG_POWER,
@@ -2602,7 +2609,7 @@ class GridSellBackPowerNumber(EG4BaseNumberEntity):
                 value_min=GRID_SELL_BACK_POWER_MIN,
                 value_max=GRID_SELL_BACK_POWER_MAX,
                 as_float=True,
-                param_transform=lambda v: float(v) / 10.0,
+                param_transform=_kw_from_raw_or_cloud,
             )
         return self._read_param_value(
             param_key=PARAM_HOLD_FEED_IN_GRID_POWER_PERCENT,
@@ -2668,6 +2675,24 @@ class GridSellBackPowerNumber(EG4BaseNumberEntity):
             write.refresh_ok = await self._refresh_related_entities()
 
 
+def _kw_from_raw_or_cloud(value: Any) -> float:
+    """Decode a 100 W-unit power parameter from either cache format (#724).
+
+    The parameter cache of an inverter with an attached local transport is
+    normally the raw local read — an int in 100 W units (71 = 7.1 kW). While
+    pylxpweb declares the link down it refills the same cache from the cloud,
+    with the transport still attached, and the cloud returns the value as a
+    kW STRING ("7.1"). The value's own type says which format it is in, so
+    no cache-wide provenance is needed: a str is already kW, anything else
+    is raw. (pylxpweb's local read never yields a str for these registers.)
+    """
+    if isinstance(value, bool):
+        raise TypeError("a bit-field value is not a power setting")
+    if isinstance(value, str):
+        return float(value)
+    return float(value) / 10.0
+
+
 def _signed_from_register(raw: Any) -> float:
     """Decode a signed 16-bit register value (two's complement)."""
     value = float(raw)
@@ -2721,11 +2746,25 @@ class StartDischargePowerNumber(EG4BaseNumberEntity):
         key. No scaling on either path.
         """
         if self._params_are_local_raw():
-            return self._read_param_value(
+            local = self._read_param_value(
                 param_key=PARAM_HOLD_PTOUSER_START_DISCHARGE,
                 value_min=self.native_min_value,
                 value_max=START_DISCHARGE_POWER_MAX,
             )
+            # A link-down cloud refill (#724) carries the same watts under
+            # the cloud's name; read it from the parameter cache only (the
+            # pylxpweb dict may hold raw local values).
+            cloud = self._read_param_value(
+                param_key=PARAM_HOLD_P_TO_USER_START_DISCHG,
+                value_min=self.native_min_value,
+                value_max=START_DISCHARGE_POWER_MAX,
+            )
+            if local is not None and cloud is not None and local != cloud:
+                # Both spellings survive a #282 partial-read carry-forward
+                # across a format switch, and nothing says which one was
+                # just read: unknown, not a guess (#724 review round 2).
+                return None
+            return local if local is not None else cloud
         return self._read_param_value(
             param_key=PARAM_HOLD_P_TO_USER_START_DISCHG,
             value_min=self.native_min_value,
@@ -2770,6 +2809,7 @@ class StartDischargePowerNumber(EG4BaseNumberEntity):
                 f"Failed to set start discharge power threshold to {int_value} W",
             ),
             label=f"start discharge power threshold to {int_value} W",
+            cloud_seed_values={PARAM_HOLD_P_TO_USER_START_DISCHG: str(int_value)},
         )
 
 
@@ -2908,7 +2948,7 @@ class ForcedDischargePowerNumber(EG4BaseNumberEntity):
                 value_min=0,
                 value_max=25.5,
                 as_float=True,
-                param_transform=lambda v: float(v) / 10.0,
+                param_transform=_kw_from_raw_or_cloud,
             )
         return self._read_param_value(
             param_key=PARAM_HOLD_FORCED_DISCHG_POWER,

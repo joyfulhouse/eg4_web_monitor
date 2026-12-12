@@ -60,6 +60,7 @@ from .coordinator_mappings import (
     alias_common_voltage_sensors,
     compute_bank_charge_rate,
     compute_parallel_group_charge_rate,
+    compute_parallel_group_soc,
 )
 from .energy_evidence import (
     local_daily_evidence,
@@ -143,6 +144,21 @@ def _stale_parallel_member_error(
     else:
         reason = "Stale local data"
     return f"{reason} for member(s): {', '.join(serials)}"
+
+
+def parameters_hold_cloud_values(params: Any) -> bool:
+    """Whether a parameter cache contains values from a cloud read (#724).
+
+    The cloud returns HOLD_* value parameters as strings; pylxpweb's local
+    read returns ints for them (its only string values are the deci-scaled
+    ``_12K_HOLD_*`` peak-shaving keys, which do not start with ``HOLD_``).
+    """
+    if not isinstance(params, dict):
+        return False
+    return any(
+        isinstance(value, str) and key.startswith("HOLD_")
+        for key, value in params.items()
+    )
 
 
 class LocalTransportMixin(_MixinBase):
@@ -1844,7 +1860,10 @@ class LocalTransportMixin(_MixinBase):
                 try:
                     # force=False: reuse cached runtime/energy/battery from
                     # the poll cycle, only fetch parameters (holding registers)
-                    await inverter.refresh(force=False, include_parameters=True)
+                    async with self._parameter_refresh_locks.setdefault(
+                        serial, asyncio.Lock()
+                    ):
+                        await inverter.refresh(force=False, include_parameters=True)
                     if hasattr(inverter, "detect_features"):
                         await inverter.detect_features()
                     loaded += 1
@@ -2466,9 +2485,7 @@ class LocalTransportMixin(_MixinBase):
                 "consumption_lifetime",
             ]
 
-            # Battery sensors - need weighted average for SOC
-            total_soc = 0.0
-            soc_count = 0
+            # Battery voltage is averaged; SOC uses compute_parallel_group_soc
             total_battery_voltage = 0.0
             voltage_count = 0
 
@@ -2491,12 +2508,6 @@ class LocalTransportMixin(_MixinBase):
                         group_sensors[sensor_key] = group_sensors.get(
                             sensor_key, 0.0
                         ) + float(value)
-
-                # Collect SOC for averaging
-                soc = device_sensors.get("state_of_charge")
-                if soc is not None:
-                    total_soc += float(soc)
-                    soc_count += 1
 
                 # Collect voltage for averaging
                 voltage = device_sensors.get("battery_voltage")
@@ -2527,8 +2538,14 @@ class LocalTransportMixin(_MixinBase):
                 net_power,
             )
 
-            if soc_count > 0:
-                group_sensors["parallel_battery_soc"] = round(total_soc / soc_count, 1)
+            # Same rule as the cloud/hybrid path (pylxpweb ParallelGroup.battery_soc):
+            # SOC weighted by capacity when every member reports capacity,
+            # otherwise a simple average of valid member SOC readings (#725).
+            group_soc = compute_parallel_group_soc(
+                data.get("sensors", {}) for _, data in group_devices
+            )
+            if group_soc is not None:
+                group_sensors["parallel_battery_soc"] = group_soc
 
             if voltage_count > 0:
                 group_sensors["parallel_battery_voltage"] = round(
@@ -3183,6 +3200,22 @@ class LocalTransportMixin(_MixinBase):
                 ir.async_delete_issue(
                     self.hass, DOMAIN, f"transport_link_down_{serial}"
                 )
+                if getattr(self, "_last_parameter_refresh", None) is not None and (
+                    parameters_hold_cloud_values(
+                        (self.data or {}).get("parameters", {}).get(serial)
+                    )
+                ):
+                    # The link is up but the published parameters still
+                    # include an outage's cloud refill (#724). Make the
+                    # parameter refresh due so they are re-read locally on the
+                    # next cycle (still floored by _PARAMETER_RETRY_INTERVAL)
+                    # rather than at the next hourly poll.
+                    self._last_parameter_refresh = None
+                    _LOGGER.debug(
+                        "Local link up for %s with cloud-sourced parameters "
+                        "cached; re-arming a local parameter refresh",
+                        serial,
+                    )
 
         available_serials = {
             serial

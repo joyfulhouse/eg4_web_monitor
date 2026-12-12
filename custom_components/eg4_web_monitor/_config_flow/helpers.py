@@ -28,7 +28,9 @@ from ..const import (
     CONF_MODBUS_UNIT_ID,
     CONF_PLANT_ID,
     CONNECTION_TYPE_LOCAL,
+    DEFAULT_INVERTER_FAMILY,
     DOMAIN,
+    LEGACY_FAMILY_MAP,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -242,3 +244,96 @@ def migrate_legacy_entry(data: dict[str, Any]) -> dict[str, Any]:
         serial,
     )
     return migrated
+
+
+def family_from_device_type_code(device_type_code: Any) -> str | None:
+    """Return pylxpweb's inverter family for a raw device type code.
+
+    The device type code (holding register 19) is classified by pylxpweb's
+    ``DEVICE_TYPE_CODE_TO_FAMILY`` — the same table pylxpweb uses at runtime
+    to auto-correct a transport's register map. Deriving the family here,
+    instead of keeping a second hard-coded list, keeps local discovery and the
+    stored config entry in step with the library (issue #739: code 38, a
+    6000XP variant, was missing from the integration's own table).
+
+    Args:
+        device_type_code: Raw HOLD_DEVICE_TYPE_CODE value.
+
+    Returns:
+        Family string (e.g. ``"EG4_OFFGRID"``), or None when the code is not
+        an int or pylxpweb does not map it (GridBOSS, unknown variants).
+    """
+    if isinstance(device_type_code, bool) or not isinstance(device_type_code, int):
+        return None
+
+    from pylxpweb.devices.inverters import DEVICE_TYPE_CODE_TO_FAMILY
+
+    family = DEVICE_TYPE_CODE_TO_FAMILY.get(device_type_code)
+    return None if family is None else str(family.value)
+
+
+def correct_stored_inverter_families(
+    data: Mapping[str, Any],
+) -> tuple[dict[str, Any] | None, list[tuple[str, str, str, int]]]:
+    """Correct stored local-transport families that contradict their type code.
+
+    Entries discovered before issue #739 was fixed stored ``EG4_HYBRID`` (the
+    discovery default for unrecognized codes) for devices pylxpweb classifies
+    differently, e.g. a 6000XP reporting device type code 38. pylxpweb fixes
+    the register map at runtime, but the integration's static first refresh,
+    entity creation and registry cleanups read the stored family.
+
+    Only the ``inverter_family`` value of a transport whose stored
+    ``device_type_code`` pylxpweb positively maps is rewritten. Serials,
+    models, unique IDs and every other key are left untouched, so devices,
+    entities and history are preserved. Codes pylxpweb does not map, GridBOSS
+    transports, and transports without a stored code are never changed. A
+    legacy alias of the correct family (``SNA`` for ``EG4_OFFGRID``) is not a
+    contradiction and is left as stored.
+
+    Args:
+        data: Config entry data.
+
+    Returns:
+        ``(new_data, corrections)`` where ``new_data`` is None when nothing
+        needs to change and ``corrections`` lists
+        ``(serial, stored_family, corrected_family, device_type_code)``.
+    """
+    transports = data.get(CONF_LOCAL_TRANSPORTS)
+    if not isinstance(transports, list):
+        return None, []
+
+    corrections: list[tuple[str, str, str, int]] = []
+    new_transports: list[Any] = []
+    for transport in transports:
+        if not isinstance(transport, Mapping) or transport.get("is_gridboss"):
+            new_transports.append(transport)
+            continue
+        device_type_code = transport.get("device_type_code")
+        expected = family_from_device_type_code(device_type_code)
+        stored = str(transport.get(CONF_INVERTER_FAMILY) or DEFAULT_INVERTER_FAMILY)
+        if (
+            expected is None
+            or not isinstance(device_type_code, int)
+            or LEGACY_FAMILY_MAP.get(stored, stored) == expected
+        ):
+            new_transports.append(transport)
+            continue
+        corrected = dict(transport)
+        corrected[CONF_INVERTER_FAMILY] = expected
+        new_transports.append(corrected)
+        corrections.append(
+            (
+                str(transport.get("serial", "")),
+                stored,
+                expected,
+                device_type_code,
+            )
+        )
+
+    if not corrections:
+        return None, []
+
+    new_data = dict(data)
+    new_data[CONF_LOCAL_TRANSPORTS] = new_transports
+    return new_data, corrections
