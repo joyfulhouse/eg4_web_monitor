@@ -26,6 +26,12 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Reconfigure a local device IP address (#733)
+
+The dongle discovery result repeats a supplied serial, so comparing that
+result would not verify a changed address. The new [address flow](10-integration/config-flow.md)
+reads the serial from the new endpoint and preserves the existing device record.
+
 ### ingest | Defer LOCAL secondary banks (#741)
 
 Static bank placeholders registered a device before the first battery count

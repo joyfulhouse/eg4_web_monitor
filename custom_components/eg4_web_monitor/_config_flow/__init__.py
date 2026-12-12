@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 from copy import deepcopy
+from ipaddress import ip_address
 from typing import TYPE_CHECKING, Any
 
 import probatio
@@ -47,6 +48,7 @@ from .discovery import (
     discover_dongle_device,
     discover_modbus_device,
     discover_serial_device,
+    read_serial_at_address,
 )
 from .helpers import (
     build_unique_id,
@@ -960,6 +962,8 @@ class EG4ConfigFlow(
             menu_options.append("reconfigure_cloud_add")
 
         menu_options.append("reconfigure_devices")
+        if self._address_options():
+            menu_options.append("reconfigure_address")
 
         return self.async_show_menu(
             step_id="reconfigure_menu",
@@ -1075,6 +1079,100 @@ class EG4ConfigFlow(
     # =========================================================================
     # RECONFIGURE: Device management
     # =========================================================================
+
+    def _address_options(self) -> dict[str, str]:
+        """Offer only network devices with the identifiers needed to reconnect."""
+        return {
+            device["serial"]: f"{device['serial']} - {device['host']}"
+            for device in self._local_transports
+            if device.get("serial")
+            and device.get("host")
+            and (
+                device.get("transport_type") == "modbus_tcp"
+                or (
+                    device.get("transport_type") == "wifi_dongle"
+                    and device.get("dongle_serial")
+                )
+            )
+        }
+
+    def _address_form(self, errors: dict[str, str] | None = None) -> ConfigFlowResult:
+        return self.async_show_form(
+            step_id="reconfigure_address",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required("device"): probatio.In(self._address_options()),
+                    probatio.Required("host"): str,
+                }
+            ),
+            errors=errors or {},
+        )
+
+    async def async_step_reconfigure_address(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change only the IP of an existing network device after serial verification."""
+        if user_input is None:
+            return self._address_form()
+        serial = user_input["device"]
+        device = next(
+            item for item in self._local_transports if item.get("serial") == serial
+        )
+        dongle = device["transport_type"] == "wifi_dongle"
+        port = device.get(
+            "port", DEFAULT_DONGLE_PORT if dongle else DEFAULT_MODBUS_PORT
+        )
+        try:
+            address = ip_address(user_input["host"].strip())
+        except ValueError:
+            return self._address_form({"host": "invalid_ip_address"})
+        if address.is_unspecified or address.is_multicast or address.is_loopback:
+            return self._address_form({"host": "invalid_ip_address"})
+        host = str(address)
+        if self._has_duplicate_transport(host, port):
+            return self._address_form({"base": "duplicate_transport"})
+        try:
+            actual = await read_serial_at_address(
+                device, host, get_endpoint_bus_registry(self.hass)
+            )
+        except EndpointOwnerInUseError:
+            return self._address_form({"base": "endpoint_in_use"})
+        except (TimeoutError, TransportTimeoutError):
+            return self._address_form(
+                {"base": "dongle_timeout" if dongle else "modbus_timeout"}
+            )
+        except (OSError, TransportError):
+            return self._address_form(
+                {
+                    "base": "dongle_connection_failed"
+                    if dongle
+                    else "modbus_connection_failed"
+                }
+            )
+        except Exception:
+            _LOGGER.exception("Unexpected error verifying replacement address")
+            return self._address_form({"base": "unknown"})
+        if actual != serial:
+            return self._address_form({"base": "serial_mismatch"})
+
+        entry = self.hass.config_entries.async_get_entry(
+            self.context.get("entry_id", "")
+        )
+        if entry is None:
+            return self.async_abort(reason="entry_not_found")
+        if entry.data.get(CONF_LOCAL_TRANSPORTS) != self._local_transports:
+            return await self.async_step_reconfigure()
+        updated = [
+            {**item, "host": host} if item is device else item
+            for item in self._local_transports
+        ]
+        self.hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_LOCAL_TRANSPORTS: updated}
+        )
+        return self.async_abort(
+            reason="reconfigure_successful",
+            description_placeholders={"brand_name": BRAND_NAME},
+        )
 
     async def async_step_reconfigure_devices(
         self, user_input: dict[str, Any] | None = None

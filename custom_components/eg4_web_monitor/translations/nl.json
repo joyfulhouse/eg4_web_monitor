@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "Cloudinloggegevens bijwerken",
           "reconfigure_cloud_remove": "Cloudverbinding verwijderen",
           "reconfigure_cloud_add": "Cloudinloggegevens toevoegen",
+          "reconfigure_address": "IP-adres van apparaat wijzigen",
           "reconfigure_devices": "Lokale apparaten beheren"
         }
       },
@@ -246,6 +247,13 @@
         "title": "Cloudverbinding verwijderen",
         "description": "Dit verwijdert de cloudinloggegevens uit uw configuratie. Uw lokale apparaten blijven werken.\n\nFuncties die cloud vereisen en worden uitgeschakeld:\n- Snel Laden-schakelaar\n- Firmware-updatemeldingen\n\nAlle andere bedieningselementen (Batterij-backup, AC-laden, SOC-limieten, enz.) werken lokaal via Modbus-registers.",
         "submit": "Cloudverbinding verwijderen"
+      },
+      "reconfigure_address": {
+        "title": "IP-adres van apparaat wijzigen",
+        "data": {
+          "device": "Apparaat",
+          "host": "Nieuw IP-adres"
+        }
       },
       "reconfigure_devices": {
         "title": "Lokale apparaten beheren",
@@ -368,6 +376,7 @@
       "duplicate_serial": "Een apparaat met dit serienummer is al toegevoegd aan deze installatie.",
       "serial_in_other_entry": "Deze omvormer is al geconfigureerd in een andere installatie: \"{entry_title}\". Verwijder hem daar of verwijder die vermelding voordat u hem hier toevoegt.",
       "duplicate_transport": "Een apparaat op dit adres en deze poort is al toegevoegd. Elke lokale verbinding moet een unieke host:poort-combinatie gebruiken.",
+      "invalid_ip_address": "Voer een geldig IP-adres van het apparaat in.",
       "serial_mismatch": "Het apparaat op dit adres heeft een ander serienummer dan verwacht. Dit kan duiden op een apparaatwisseling of verkeerde configuratie.",
       "serial_timeout": "Seriële poortverbinding is verlopen. Controleer het poortpad en zorg ervoor dat de USB-adapter is aangesloten.",
       "serial_permission_denied": "Toegang tot de seriële poort geweigerd. Zorg er op Linux voor dat uw gebruiker in de 'dialout'-groep zit. Geef op macOS Home Assistant toegang tot het USB-apparaat.",

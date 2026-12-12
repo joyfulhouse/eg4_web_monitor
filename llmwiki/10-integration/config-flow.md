@@ -22,10 +22,11 @@ sources:
   - resource: eg4_web_monitor issue #275
   - resource: eg4_web_monitor issue #574
 verified-against: c411499
+# Address-only reconfiguration in section 6 verified in the #733 change set.
 # Physical-device conversion subsection reverified at 9ea6c83.
 # Direct battery sections verified against 7bbb0b2 on 2026-10-20.
 # Schema API row and paragraph verified against 9ae5cde on 2026-10-20.
-last-verified: 2026-10-20
+last-verified: 2026-12-12
 see-also:
   - architecture.md
   - ../00-orientation/repo-map.md
@@ -225,6 +226,7 @@ options are **built conditionally**:
 | `_has_cloud` | `reconfigure_cloud_update`; plus `reconfigure_cloud_remove` only when `_has_local` too | `:894-899` |
 | not `_has_cloud` | `reconfigure_cloud_add` | `:900-901` |
 | always | `reconfigure_devices` | `:903` |
+| Modbus TCP or WiFi dongle with stored serials and host | `reconfigure_address` | [#733](https://github.com/joyfulhouse/eg4_web_monitor/issues/733) change set, `_address_options` |
 
 `verified-against-code`. Note the guard: cloud can only be *detached* when local transports exist —
 otherwise the entry would have no data source at all.
@@ -240,6 +242,7 @@ otherwise the entry would have no data source at all.
 | `async_step_reconfigure_cloud_station` | `:969` |
 | `async_step_reconfigure_cloud_remove` (detach cloud) | `:996` |
 | `async_step_reconfigure_devices` | `:1020` |
+| `async_step_reconfigure_address` | #733 change set; `discovery.py` → `read_serial_at_address` reads registers through a temporary endpoint capability before the host-only update. `tests/test_reconfigure_flow.py` → `test_move_network_device` |
 | `async_step_reconfigure_device_remove` | `:1055` |
 | `async_step_reconfigure_devices_save` | `:1080` |
 | `async_step_reconfigure_device_add` | `:1086` |

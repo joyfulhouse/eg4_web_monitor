@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "Aggiorna Credenziali Cloud",
           "reconfigure_cloud_remove": "Rimuovi Connessione Cloud",
           "reconfigure_cloud_add": "Aggiungi Credenziali Cloud",
+          "reconfigure_address": "Modifica indirizzo IP del dispositivo",
           "reconfigure_devices": "Gestisci Dispositivi Locali"
         }
       },
@@ -246,6 +247,13 @@
         "title": "Rimuovi Connessione Cloud",
         "description": "Questo rimuovera le credenziali cloud dalla tua configurazione. I tuoi dispositivi locali continueranno a funzionare.\n\nFunzionalita che richiedono il cloud e saranno disabilitate:\n- Interruttore Ricarica Rapida\n- Notifiche aggiornamenti firmware\n\nTutti gli altri controlli (Backup Batteria, Carica AC, limiti SOC, ecc.) funzionano localmente via registri Modbus.",
         "submit": "Rimuovi Connessione Cloud"
+      },
+      "reconfigure_address": {
+        "title": "Modifica indirizzo IP del dispositivo",
+        "data": {
+          "device": "Dispositivo",
+          "host": "Nuovo indirizzo IP"
+        }
       },
       "reconfigure_devices": {
         "title": "Gestisci Dispositivi Locali",
@@ -368,6 +376,7 @@
       "duplicate_serial": "Un dispositivo con questo numero di serie e gia stato aggiunto a questa installazione.",
       "serial_in_other_entry": "Questo inverter è già configurato in un'altra installazione: \"{entry_title}\". Rimuovilo da quell'installazione o elimina quella voce prima di aggiungerlo qui.",
       "duplicate_transport": "Un dispositivo a questo indirizzo e porta e gia stato aggiunto. Ogni connessione locale deve usare una combinazione host:porta unica.",
+      "invalid_ip_address": "Inserisci un indirizzo IP valido per il dispositivo.",
       "serial_mismatch": "Il dispositivo a questo indirizzo ha un numero di serie diverso da quello atteso. Questo potrebbe indicare una sostituzione del dispositivo o una configurazione errata.",
       "serial_timeout": "Connessione alla porta seriale scaduta. Verifica il percorso della porta e assicurati che l'adattatore USB sia collegato.",
       "serial_permission_denied": "Permesso negato per l'accesso alla porta seriale. Su Linux, assicurati che il tuo utente sia nel gruppo 'dialout'. Su macOS, concedi a Home Assistant l'accesso al dispositivo USB.",
