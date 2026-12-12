@@ -200,7 +200,7 @@ def setting_source(
     it (metadata invalidated, register never read) the cache CONTENT decides:
     a readable cloud form or a readable local form, but not both. Whether a
     transport is attached says nothing about which form the cache holds, so
-    it is never used; callers defer (keep the seed unwritten) on None.
+    it is never used. None can mean either both forms or neither.
     """
     source = (
         freshness.register_source(setting.register) if freshness is not None else None

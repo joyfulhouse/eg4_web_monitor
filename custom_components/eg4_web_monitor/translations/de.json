@@ -365,6 +365,7 @@
       "dongle_timeout": "WiFi-Dongle-Verbindung hat das Zeitlimit überschritten. Bitte überprüfen Sie die IP-Adresse und stellen Sie sicher, dass der Dongle mit Ihrem Netzwerk verbunden ist.",
       "dongle_connection_failed": "Verbindung zum WiFi-Dongle fehlgeschlagen. Bitte überprüfen Sie: (1) IP-Adresse ist korrekt, (2) Port 8000 ist nicht blockiert, (3) Dongle-Firmware unterstützt lokalen Zugriff (neuere Updates können dies blockieren).",
       "duplicate_serial": "Ein Gerät mit dieser Seriennummer wurde bereits zu dieser Installation hinzugefügt.",
+      "serial_in_other_entry": "Dieser Wechselrichter ist bereits in einer anderen Installation konfiguriert: \"{entry_title}\". Entfernen Sie ihn dort oder löschen Sie diesen Eintrag, bevor Sie ihn hier hinzufügen.",
       "duplicate_transport": "Ein Gerät an dieser Adresse und diesem Port wurde bereits hinzugefügt. Jede lokale Verbindung muss eine eindeutige Host:Port-Kombination verwenden.",
       "serial_mismatch": "Das Gerät an dieser Adresse hat eine andere Seriennummer als erwartet. Dies kann auf einen Gerätewechsel oder eine Fehlkonfiguration hinweisen.",
       "serial_timeout": "Serielle Port-Verbindung hat das Zeitlimit überschritten. Bitte überprüfen Sie den Port-Pfad und stellen Sie sicher, dass der USB-Adapter angeschlossen ist.",

@@ -132,6 +132,7 @@ from .coordinator_mixins import (
     DeviceProcessingMixin,
     DSTSyncMixin,
     FirmwareUpdateMixin,
+    ParameterBackoff,
     ParameterManagementMixin,
     is_transport_link_down as _device_transport_link_down,
 )
@@ -603,6 +604,7 @@ class EG4DataUpdateCoordinator(
         # poll already in flight. Raw reads capture this generation at start;
         # newer seeds remain authoritative until a later read observes them.
         self._parameter_write_generation: int = 0
+        self._parameter_refresh_locks: dict[str, asyncio.Lock] = {}
         self._parameter_write_seeds: dict[str, dict[str, tuple[Any, int]]] = {}
         # #724: pylxpweb's per-setting freshness snapshot for each serial's
         # PUBLISHED parameter dict, paired with that dict object. Only used
@@ -676,6 +678,13 @@ class EG4DataUpdateCoordinator(
         self._missing_parameter_active_serials: set[str] = set()
         self._missing_parameter_pending_serials: set[str] = set()
         self._missing_parameter_pending_data: dict[str, Any] | None = None
+        # Per-inverter backoff shared by the automatic parameter paths (the
+        # missing-parameter loader and the periodic refresh) after failed
+        # reads (#734). Explicit and post-write reads are never gated.
+        self._parameter_backoff: dict[str, ParameterBackoff] = {}
+        # Inverters whose cloud parameter reads the portal refused with
+        # ``apiBlocked``; each clears only on its own successful cloud read.
+        self._parameter_reads_blocked: set[str] = set()
 
         # Firmware progress is an account-wide endpoint even though pylxpweb
         # exposes it on every device. Entries for separate plants on the same
@@ -1270,7 +1279,8 @@ class EG4DataUpdateCoordinator(
         """
         inverter = self.get_inverter_object(serial)
         if inverter and not self.is_transport_link_down(serial):
-            await inverter._fetch_parameters()
+            async with self._parameter_refresh_locks.setdefault(serial, asyncio.Lock()):
+                await inverter._fetch_parameters()
 
     def params_are_local_raw(
         self, serial: str, *, include_configured: bool = False
@@ -1470,13 +1480,19 @@ class EG4DataUpdateCoordinator(
     ) -> bool:
         """Write a register seed in the cache's form; False when unknown (#724).
 
-        An unknown form defers the write (the seed stays pending) rather than
-        creating an alias in a representation the cache does not hold.
+        With invalidated metadata, overlay both forms if both already exist.
+        If neither is readable, defer rather than inventing a new alias.
         """
         setting = PARAMETER_SETTINGS[register]
         source: ParameterSourceName | None = setting_source(freshness, values, setting)
         if source is None:
-            return False
+            if (
+                read_setting(values, setting, "local") is None
+                or read_setting(values, setting, "cloud") is None
+            ):
+                return False
+            write_setting(values, setting, raw, "local")
+            source = "cloud"
         write_setting(values, setting, raw, source)
         return True
 

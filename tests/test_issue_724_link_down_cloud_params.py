@@ -72,9 +72,7 @@ from custom_components.eg4_web_monitor.time import (
 from custom_components.eg4_web_monitor.parameter_settings import _freshness_type
 from custom_components.eg4_web_monitor.utils import async_write_with_cloud_fallback
 
-# pylxpweb with per-setting parameter freshness (the #724 library PR); the
-# pinned 0.10.0b15 has none, and the integration keeps its type-guarded,
-# unavailable-on-disagreement behaviour there.
+# The pin includes per-setting parameter freshness (pylxpweb #416).
 HAS_FRESHNESS = _freshness_type() is not None
 needs_freshness = pytest.mark.skipif(
     not HAS_FRESHNESS, reason="pylxpweb without parameter_freshness"
@@ -922,6 +920,56 @@ class TestReviewRound4Sequences:
         assert params["HOLD_AC_CHARGE_START_HOUR_1"] == "13"
         assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
         assert _boundary(coordinator, "ac_charge", 2, is_end=False) == time(13, 45)
+
+    async def test_e1_failed_queued_refresh_does_not_confirm_older_read(self, setup):
+        coordinator, rig = setup
+        await _outage_refresh(coordinator, rig)
+        coordinator.client = MagicMock()
+        started = asyncio.Event()
+        resume = asyncio.Event()
+
+        async def hold_first_read():
+            started.set()
+            await resume.wait()
+
+        async def fail_next_read():
+            rig.cloud = TimeoutError("no response")
+
+        rig.cloud_hook = hold_first_read
+        first = asyncio.create_task(coordinator._refresh_device_parameters(SERIAL))
+        await asyncio.wait_for(started.wait(), timeout=5)
+        try:
+            await _write_time(
+                coordinator, "ac_charge", 1, is_end=False, value=time(2, 15)
+            )
+            _age_seeds(coordinator, 31)
+            rig.cloud_hook = fail_next_read
+            second = asyncio.create_task(coordinator._refresh_device_parameters(SERIAL))
+            await _yield()
+        finally:
+            resume.set()
+            await first
+        await second
+        assert rig.inverter.parameters_complete is False
+        assert _boundary(coordinator, "ac_charge", 1, is_end=False) == time(2, 15)
+
+    async def test_e2_invalidated_mixed_cache_retains_acknowledged_value(self, setup):
+        coordinator, rig = setup
+        coordinator.client = MagicMock()
+        rig.link(up=False)
+        rig.cloud_fail = {127}
+        await coordinator._refresh_device_parameters(SERIAL)
+        await _write_start_discharge(coordinator, 800)
+        entity = StartDischargePowerNumber(coordinator, SERIAL)
+        assert entity.native_value == 800
+        rig.inverter.parameters = dict(rig.inverter.parameters)
+        assert rig.inverter.parameter_freshness is None
+        rig.cloud = TimeoutError("no response")
+        await coordinator._refresh_device_parameters(SERIAL)
+        coordinator._overlay_parameter_write_seeds(coordinator.data)
+        assert entity.native_value == 800
+        assert rig.inverter.parameters["HOLD_PTOUSER_START_DISCHARGE"] == 300
+        assert rig.inverter.parameters["HOLD_P_TO_USER_START_DISCHG"] == "300"
 
     async def test_e2_unknown_form_defers_the_seed(self, setup):
         """With no metadata and neither form readable, the seed is kept
