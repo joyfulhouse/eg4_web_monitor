@@ -34,6 +34,13 @@ made HA count a reset and charge the old baseline again on recovery. The
 [group rule](10-integration/data-semantics.md#partial-parallel-group-outages-619)
 now distinguishes missing readings from membership changes, which remain open.
 
+### ingest | Warn about existing overlapping entries (#730)
+
+Setup checks could prevent new overlaps but missed installations already
+claiming the same inverter. Shared registry rows can outlive a configuration
+and parallel-group names are not physical identities. The [Repairs warning](10-integration/diagnostics-repairs.md)
+therefore compares local configuration with confirmed station membership.
+
 ### ingest | Cloud-only Smart Load enable visibility (#729)
 
 A port can report Smart Load mode with its enable flag cleared. The pinned

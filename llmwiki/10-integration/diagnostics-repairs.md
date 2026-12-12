@@ -12,6 +12,9 @@ sources:
   - resource: https://github.com/home-assistant/core/blob/2026.11.1/homeassistant/components/diagnostics/__init__.py
   - resource: custom_components/eg4_web_monitor/diagnostics.py
   - resource: custom_components/eg4_web_monitor/repair_registry.py
+  - resource: custom_components/eg4_web_monitor/entry_overlap.py
+  - resource: tests/test_entry_overlap.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/730
   - resource: custom_components/eg4_web_monitor/device_removal.py
   - resource: custom_components/eg4_web_monitor/utils.py
   - resource: custom_components/eg4_web_monitor/coordinator_local.py
@@ -28,14 +31,15 @@ sources:
   - resource: tests/test_repair_registry.py
   - resource: tests/test_init.py
 verified-against:
-  eg4_web_monitor: 0b7cbb6b15efb5fce05f598bc89cf1f7304e308a
+  eg4_web_monitor: 9ba73a84cc2ca03a6484244670eedeff94a7a618
   core: 2026.11.1
 # Metadata executor/redaction-order subsection re-verified at bf8bfe6 on 2026-10-23.
 # Other sections retain their original pin and date scope.
 # Acquisition-time subsection and output pipeline retain ca2bbf0.
 # Link-down address selection is rechecked at the current pin.
 # The historical limitation retains 77e6c86; the privacy fix retains c006150.
-# Only the #722 wrapper subsection rechecked on 2026-12-12.
+# The #722 wrapper retains 0b7cbb6; only the Repairs key list and overlap
+# lifecycle were rechecked at 9ba73a8 on 2026-12-12.
 last-verified: 2026-12-12
 see-also:
   - ../50-operations/issue-pipeline.md
@@ -274,8 +278,7 @@ them), independently of the substring aliasing — that is a code change, out of
 
 ## 4. Repairs issues
 
-Eleven issue keys are declared under `issues` in `strings.json` (`verified-against-code` —
-enumerated from the file):
+Derive the issue keys from `issues` in `strings.json` (`verified-against-code`).
 
 | Issue key | Raised by |
 |---|---|
@@ -283,13 +286,29 @@ enumerated from the file):
 | `offgrid_battery_backup_removed` | `flag_offgrid_control_suppression` |
 | `offgrid_ac_charge_soc_limit_removed` | `flag_offgrid_control_suppression` |
 | `offgrid_forced_charge_times_removed` | `flag_offgrid_control_suppression` |
-| `offgrid_generator_sensors_removed` | Setup-time generator-sensor purge, `__init__.py:939-951` |
+| `offgrid_generator_sensors_removed` | `__init__.py` → `_async_cleanup_family_excluded_entities` |
 | `dongle_validation_disabled` | Options/validation state |
 | `unknown_family_fallback` | Family resolution fallback |
 | `serial_attach_failed` | Local transport attach (per-serial) |
 | `transport_attach_failed` | Local transport attach (whole transport) |
 | `transport_link_down` | `_sync_transport_link_state` |
-| `duplicate_cloud_entry` | Refused v2→v3 migration, `__init__.py:541-553` |
+| `duplicate_cloud_entry` | Refused cloud identity migration, `__init__.py` → `async_migrate_entry` |
+| `hybrid_eps_apparent_power_sensors_removed` | `_async_cleanup_family_excluded_entities` |
+| `offgrid_ac_charge_switch_removed` | `_async_cleanup_family_excluded_entities` |
+| `overlapping_entries` | `entry_overlap.py` → `async_watch_entry_overlap`, installed by `async_setup` |
+
+For #730, a single non-fixable warning lists conflicts by physical serial,
+not by registry association or parallel-group name. Local transport rows
+and supported legacy flat keys count as configuration evidence. Cloud
+membership comes from a loaded station's inverters and MID devices, not a
+potentially stale setup snapshot. Until that first load, cloud-only claims
+are unknown. Confirmed membership survives a reload of the same plant.
+Each enabled, non-ignored entry counts once per serial, including HYBRID.
+Entry changes refresh the list and clear resolved overlaps without choosing
+an owner. A dismissal applies to the combined warning, including updates.
+`verified-against-code` — `entry_overlap.py` → `_local_claims`,
+`_station_claims`, `async_watch_entry_overlap`; `tests/test_entry_overlap.py`
+→ `test_legacy_cloud_and_two_local_entries`, `test_real_entry_setup_and_station_reload`.
 
 ### 4.1 `flag_offgrid_control_suppression`
 
