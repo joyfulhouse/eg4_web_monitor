@@ -1031,17 +1031,17 @@
   "services": {
     "refresh_data": {
       "name": "重新整理資料",
-      "description": "強制立即從 {brand_name} API 重新整理裝置資料，略過正常輪詢間隔。",
+      "description": "強制立即從 EG4 API 重新整理裝置資料，略過正常輪詢間隔。",
       "fields": {
         "entry_id": {
           "name": "設定項目 ID",
-          "description": "要重新整理的設定項目 ID。如果未提供，將重新整理所有 {brand_name} Web Monitor 整合。"
+          "description": "要重新整理的設定項目 ID。如果未提供，將重新整理所有 EG4 Web Monitor 整合。"
         }
       }
     },
     "reconcile_history": {
       "name": "核對能源歷史",
-      "description": "從{brand_name}雲端API補充缺失的能源統計資料。此服務擷取歷史能源資料並將其匯入Home Assistant的統計資料庫，以填補能源感測器歷史中的空白。需要雲端憑據（HTTP或混合連線模式）。",
+      "description": "從EG4雲端API補充缺失的能源統計資料。此服務擷取歷史能源資料並將其匯入Home Assistant的統計資料庫，以填補能源感測器歷史中的空白。需要雲端憑據（HTTP或混合連線模式）。",
       "fields": {
         "lookback_hours": {
           "name": "回溯小時數",
@@ -1057,17 +1057,17 @@
         },
         "entry_id": {
           "name": "設定項目ID",
-          "description": "要核對的設定項目ID。如果未提供，將核對所有具有雲端憑據的{brand_name} Web Monitor整合。"
+          "description": "要核對的設定項目ID。如果未提供，將核對所有具有雲端憑據的EG4 Web Monitor整合。"
         }
       }
     },
     "import_historical_data": {
       "name": "匯入歷史資料",
-      "description": "將電站層級的每日能源歷史（太陽能發電、用電量、電網買電/賣電、電池充電/放電）從 {brand_name} 雲端匯入 Home Assistant 長期統計。資料會寫入為可在能源儀表板中選取的獨立外部統計；現有感測器歷史絕不會被修改。重複執行相同或重疊的範圍是安全的。",
+      "description": "將電站層級的每日能源歷史（太陽能發電、用電量、電網買電/賣電、電池充電/放電）從 EG4 雲端匯入 Home Assistant 長期統計。資料會寫入為可在能源儀表板中選取的獨立外部統計；現有感測器歷史絕不會被修改。重複執行相同或重疊的範圍是安全的。",
       "fields": {
         "config_entry": {
           "name": "設定項目",
-          "description": "要匯入歷史資料的 {brand_name} Web Monitor 設定項目（電站）。"
+          "description": "要匯入歷史資料的 EG4 Web Monitor 設定項目（電站）。"
         },
         "dry_run": {
           "name": "試執行",
@@ -1089,7 +1089,7 @@
       "fields": {
         "config_entry": {
           "name": "設定項目",
-          "description": "要取得事件的 {brand_name} Web Monitor 設定項目（電站）。"
+          "description": "要取得事件的 EG4 Web Monitor 設定項目（電站）。"
         },
         "serial": {
           "name": "裝置序號",

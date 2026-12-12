@@ -1031,17 +1031,17 @@
   "services": {
     "refresh_data": {
       "name": "データ更新",
-      "description": "通常のポーリング間隔をバイパスして、{brand_name} APIからデバイスデータの即時更新を強制します。",
+      "description": "通常のポーリング間隔をバイパスして、EG4 APIからデバイスデータの即時更新を強制します。",
       "fields": {
         "entry_id": {
           "name": "設定エントリID",
-          "description": "更新する設定エントリID。指定しない場合、すべての{brand_name} Web Monitorインテグレーションが更新されます。"
+          "description": "更新する設定エントリID。指定しない場合、すべてのEG4 Web Monitorインテグレーションが更新されます。"
         }
       }
     },
     "reconcile_history": {
       "name": "エネルギー履歴の照合",
-      "description": "{brand_name}クラウドAPIから欠落しているエネルギー統計を補完します。このサービスは過去のエネルギーデータを取得し、エネルギーセンサー履歴のギャップに対してHome Assistantの統計データベースにインポートします。クラウド認証情報が必要です（HTTPまたはハイブリッド接続モード）。",
+      "description": "EG4クラウドAPIから欠落しているエネルギー統計を補完します。このサービスは過去のエネルギーデータを取得し、エネルギーセンサー履歴のギャップに対してHome Assistantの統計データベースにインポートします。クラウド認証情報が必要です（HTTPまたはハイブリッド接続モード）。",
       "fields": {
         "lookback_hours": {
           "name": "遡及時間数",
@@ -1057,17 +1057,17 @@
         },
         "entry_id": {
           "name": "設定エントリID",
-          "description": "照合する設定エントリID。指定しない場合、クラウド認証情報を持つすべての{brand_name} Web Monitorインテグレーションが照合されます。"
+          "description": "照合する設定エントリID。指定しない場合、クラウド認証情報を持つすべてのEG4 Web Monitorインテグレーションが照合されます。"
         }
       }
     },
     "import_historical_data": {
       "name": "履歴データのインポート",
-      "description": "プラント単位の日次エネルギー履歴（PV 発電量、消費量、系統の買電/売電、バッテリーの充電/放電）を {brand_name} クラウドから Home Assistant の長期統計にインポートします。データはエネルギーダッシュボードで選択できる独立した外部統計として書き込まれ、既存のセンサー履歴は一切変更されません。同じ期間や重複する期間の再実行も安全です。",
+      "description": "プラント単位の日次エネルギー履歴（PV 発電量、消費量、系統の買電/売電、バッテリーの充電/放電）を EG4 クラウドから Home Assistant の長期統計にインポートします。データはエネルギーダッシュボードで選択できる独立した外部統計として書き込まれ、既存のセンサー履歴は一切変更されません。同じ期間や重複する期間の再実行も安全です。",
       "fields": {
         "config_entry": {
           "name": "構成エントリ",
-          "description": "履歴をインポートする {brand_name} Web Monitor の構成エントリ（プラント）。"
+          "description": "履歴をインポートする EG4 Web Monitor の構成エントリ（プラント）。"
         },
         "dry_run": {
           "name": "ドライラン",
@@ -1089,7 +1089,7 @@
       "fields": {
         "config_entry": {
           "name": "構成エントリ",
-          "description": "イベントを取得する {brand_name} Web Monitor の構成エントリ（プラント）。"
+          "description": "イベントを取得する EG4 Web Monitor の構成エントリ（プラント）。"
         },
         "serial": {
           "name": "デバイスのシリアル番号",

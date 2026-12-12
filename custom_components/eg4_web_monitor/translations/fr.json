@@ -1031,17 +1031,17 @@
   "services": {
     "refresh_data": {
       "name": "Actualiser les donnees",
-      "description": "Force une actualisation immediate des donnees des appareils depuis l'API {brand_name}, en contournant l'intervalle d'interrogation normal.",
+      "description": "Force une actualisation immediate des donnees des appareils depuis l'API EG4, en contournant l'intervalle d'interrogation normal.",
       "fields": {
         "entry_id": {
           "name": "ID de l'entree de configuration",
-          "description": "L'ID de l'entree de configuration a actualiser. Si non fourni, toutes les integrations {brand_name} Web Monitor seront actualisees."
+          "description": "L'ID de l'entree de configuration a actualiser. Si non fourni, toutes les integrations EG4 Web Monitor seront actualisees."
         }
       }
     },
     "reconcile_history": {
       "name": "Réconcilier l'historique énergétique",
-      "description": "Combler les statistiques d'énergie manquantes depuis l'API cloud {brand_name}. Ce service récupère les données énergétiques historiques et les importe dans la base de données statistiques de Home Assistant pour toute lacune dans l'historique de vos capteurs d'énergie. Nécessite des identifiants cloud (mode de connexion HTTP ou hybride).",
+      "description": "Combler les statistiques d'énergie manquantes depuis l'API cloud EG4. Ce service récupère les données énergétiques historiques et les importe dans la base de données statistiques de Home Assistant pour toute lacune dans l'historique de vos capteurs d'énergie. Nécessite des identifiants cloud (mode de connexion HTTP ou hybride).",
       "fields": {
         "lookback_hours": {
           "name": "Heures de rétrospective",
@@ -1057,17 +1057,17 @@
         },
         "entry_id": {
           "name": "ID d'entrée de configuration",
-          "description": "L'ID d'entrée de configuration à réconcilier. Si non fourni, toutes les intégrations {brand_name} Web Monitor avec des identifiants cloud seront réconciliées."
+          "description": "L'ID d'entrée de configuration à réconcilier. Si non fourni, toutes les intégrations EG4 Web Monitor avec des identifiants cloud seront réconciliées."
         }
       }
     },
     "import_historical_data": {
       "name": "Importer les données historiques",
-      "description": "Importe l'historique énergétique quotidien au niveau de la centrale (production PV, consommation, import/export réseau, charge/décharge batterie) depuis le cloud {brand_name} vers les statistiques à long terme de Home Assistant. Les données sont écrites comme statistiques externes distinctes, sélectionnables dans le tableau de bord Énergie ; l'historique des capteurs existants n'est jamais modifié. Relancer des plages identiques ou chevauchantes est sans risque.",
+      "description": "Importe l'historique énergétique quotidien au niveau de la centrale (production PV, consommation, import/export réseau, charge/décharge batterie) depuis le cloud EG4 vers les statistiques à long terme de Home Assistant. Les données sont écrites comme statistiques externes distinctes, sélectionnables dans le tableau de bord Énergie ; l'historique des capteurs existants n'est jamais modifié. Relancer des plages identiques ou chevauchantes est sans risque.",
       "fields": {
         "config_entry": {
           "name": "Entrée de configuration",
-          "description": "L'entrée de configuration {brand_name} Web Monitor (centrale) dont importer l'historique."
+          "description": "L'entrée de configuration EG4 Web Monitor (centrale) dont importer l'historique."
         },
         "dry_run": {
           "name": "Simulation",
@@ -1089,7 +1089,7 @@
       "fields": {
         "config_entry": {
           "name": "Entrée de configuration",
-          "description": "L'entrée de configuration (centrale) {brand_name} Web Monitor pour laquelle récupérer les événements."
+          "description": "L'entrée de configuration (centrale) EG4 Web Monitor pour laquelle récupérer les événements."
         },
         "serial": {
           "name": "Numéro de série de l'appareil",

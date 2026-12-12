@@ -1031,17 +1031,17 @@
   "services": {
     "refresh_data": {
       "name": "데이터 새로 고침",
-      "description": "일반 폴링 간격을 무시하고 {brand_name} API에서 장치 데이터를 즉시 새로 고칩니다.",
+      "description": "일반 폴링 간격을 무시하고 EG4 API에서 장치 데이터를 즉시 새로 고칩니다.",
       "fields": {
         "entry_id": {
           "name": "구성 항목 ID",
-          "description": "새로 고칠 구성 항목 ID입니다. 제공되지 않으면 모든 {brand_name} 웹 모니터 통합이 새로 고쳐집니다."
+          "description": "새로 고칠 구성 항목 ID입니다. 제공되지 않으면 모든 EG4 웹 모니터 통합이 새로 고쳐집니다."
         }
       }
     },
     "reconcile_history": {
       "name": "에너지 이력 조정",
-      "description": "{brand_name} 클라우드 API에서 누락된 에너지 통계를 보충합니다. 이 서비스는 과거 에너지 데이터를 가져와 에너지 센서 이력의 공백에 대해 Home Assistant의 통계 데이터베이스로 가져옵니다. 클라우드 자격 증명이 필요합니다 (HTTP 또는 하이브리드 연결 모드).",
+      "description": "EG4 클라우드 API에서 누락된 에너지 통계를 보충합니다. 이 서비스는 과거 에너지 데이터를 가져와 에너지 센서 이력의 공백에 대해 Home Assistant의 통계 데이터베이스로 가져옵니다. 클라우드 자격 증명이 필요합니다 (HTTP 또는 하이브리드 연결 모드).",
       "fields": {
         "lookback_hours": {
           "name": "조회 시간",
@@ -1057,17 +1057,17 @@
         },
         "entry_id": {
           "name": "구성 항목 ID",
-          "description": "조정할 구성 항목 ID. 제공하지 않으면 클라우드 자격 증명이 있는 모든 {brand_name} Web Monitor 통합이 조정됩니다."
+          "description": "조정할 구성 항목 ID. 제공하지 않으면 클라우드 자격 증명이 있는 모든 EG4 Web Monitor 통합이 조정됩니다."
         }
       }
     },
     "import_historical_data": {
       "name": "과거 데이터 가져오기",
-      "description": "플랜트 수준의 일별 에너지 기록(PV 발전량, 소비량, 그리드 수입/수출, 배터리 충전/방전)을 {brand_name} 클라우드에서 Home Assistant 장기 통계로 가져옵니다. 데이터는 에너지 대시보드에서 선택할 수 있는 별도의 외부 통계로 기록되며, 기존 센서 기록은 절대 수정되지 않습니다. 동일하거나 겹치는 기간을 다시 실행해도 안전합니다.",
+      "description": "플랜트 수준의 일별 에너지 기록(PV 발전량, 소비량, 그리드 수입/수출, 배터리 충전/방전)을 EG4 클라우드에서 Home Assistant 장기 통계로 가져옵니다. 데이터는 에너지 대시보드에서 선택할 수 있는 별도의 외부 통계로 기록되며, 기존 센서 기록은 절대 수정되지 않습니다. 동일하거나 겹치는 기간을 다시 실행해도 안전합니다.",
       "fields": {
         "config_entry": {
           "name": "구성 항목",
-          "description": "기록을 가져올 {brand_name} Web Monitor 구성 항목(플랜트)입니다."
+          "description": "기록을 가져올 EG4 Web Monitor 구성 항목(플랜트)입니다."
         },
         "dry_run": {
           "name": "시험 실행",
@@ -1089,7 +1089,7 @@
       "fields": {
         "config_entry": {
           "name": "구성 항목",
-          "description": "이벤트를 가져올 {brand_name} Web Monitor 구성 항목(플랜트)입니다."
+          "description": "이벤트를 가져올 EG4 Web Monitor 구성 항목(플랜트)입니다."
         },
         "serial": {
           "name": "장치 일련번호",

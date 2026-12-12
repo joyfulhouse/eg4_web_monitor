@@ -1031,17 +1031,17 @@
   "services": {
     "refresh_data": {
       "name": "Refresh Data",
-      "description": "Force an immediate refresh of device data from the {brand_name} API, bypassing the normal polling interval.",
+      "description": "Force an immediate refresh of device data from the EG4 API, bypassing the normal polling interval.",
       "fields": {
         "entry_id": {
           "name": "Configuration Entry ID",
-          "description": "The configuration entry ID to refresh. If not provided, all {brand_name} Web Monitor integrations will be refreshed."
+          "description": "The configuration entry ID to refresh. If not provided, all EG4 Web Monitor integrations will be refreshed."
         }
       }
     },
     "reconcile_history": {
       "name": "Reconcile Energy History",
-      "description": "Backfill missing energy statistics from the {brand_name} cloud API. This service fetches historical energy data and imports it into Home Assistant's statistics database for any gaps in your energy sensor history. Requires cloud credentials (HTTP or Hybrid connection mode).",
+      "description": "Backfill missing energy statistics from the EG4 cloud API. This service fetches historical energy data and imports it into Home Assistant's statistics database for any gaps in your energy sensor history. Requires cloud credentials (HTTP or Hybrid connection mode).",
       "fields": {
         "lookback_hours": {
           "name": "Lookback Hours",
@@ -1057,17 +1057,17 @@
         },
         "entry_id": {
           "name": "Configuration Entry ID",
-          "description": "The configuration entry ID to reconcile. If not provided, all {brand_name} Web Monitor integrations with cloud credentials will be reconciled."
+          "description": "The configuration entry ID to reconcile. If not provided, all EG4 Web Monitor integrations with cloud credentials will be reconciled."
         }
       }
     },
     "import_historical_data": {
       "name": "Import Historical Data",
-      "description": "Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the {brand_name} cloud into Home Assistant long-term statistics. Data is written as separate external statistics that can be selected in the Energy dashboard; existing sensor history is never modified. Re-running the same or overlapping ranges is safe.",
+      "description": "Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 cloud into Home Assistant long-term statistics. Data is written as separate external statistics that can be selected in the Energy dashboard; existing sensor history is never modified. Re-running the same or overlapping ranges is safe.",
       "fields": {
         "config_entry": {
           "name": "Config Entry",
-          "description": "The {brand_name} Web Monitor configuration entry (plant) to import history for."
+          "description": "The EG4 Web Monitor configuration entry (plant) to import history for."
         },
         "start_date": {
           "name": "Start Date",
@@ -1089,7 +1089,7 @@
       "fields": {
         "config_entry": {
           "name": "Config Entry",
-          "description": "The {brand_name} Web Monitor configuration entry (plant) to fetch events for."
+          "description": "The EG4 Web Monitor configuration entry (plant) to fetch events for."
         },
         "serial": {
           "name": "Device Serial",

@@ -1031,17 +1031,17 @@
   "services": {
     "refresh_data": {
       "name": "Daten aktualisieren",
-      "description": "Erzwingt eine sofortige Aktualisierung der Gerätedaten von der {brand_name} API unter Umgehung des normalen Abfrageintervalls.",
+      "description": "Erzwingt eine sofortige Aktualisierung der Gerätedaten von der EG4 API unter Umgehung des normalen Abfrageintervalls.",
       "fields": {
         "entry_id": {
           "name": "Konfigurationseintrags-ID",
-          "description": "Die Konfigurationseintrags-ID zum Aktualisieren. Wenn nicht angegeben, werden alle {brand_name} Web Monitor Integrationen aktualisiert."
+          "description": "Die Konfigurationseintrags-ID zum Aktualisieren. Wenn nicht angegeben, werden alle EG4 Web Monitor Integrationen aktualisiert."
         }
       }
     },
     "reconcile_history": {
       "name": "Energieverlauf abgleichen",
-      "description": "Fehlende Energiestatistiken aus der {brand_name} Cloud-API nachfüllen. Dieser Dienst ruft historische Energiedaten ab und importiert sie in die Statistikdatenbank von Home Assistant für Lücken in Ihrem Energiesensor-Verlauf. Erfordert Cloud-Anmeldedaten (HTTP- oder Hybrid-Verbindungsmodus).",
+      "description": "Fehlende Energiestatistiken aus der EG4 Cloud-API nachfüllen. Dieser Dienst ruft historische Energiedaten ab und importiert sie in die Statistikdatenbank von Home Assistant für Lücken in Ihrem Energiesensor-Verlauf. Erfordert Cloud-Anmeldedaten (HTTP- oder Hybrid-Verbindungsmodus).",
       "fields": {
         "lookback_hours": {
           "name": "Rückblick (Stunden)",
@@ -1057,17 +1057,17 @@
         },
         "entry_id": {
           "name": "Konfigurationseintrags-ID",
-          "description": "Die Konfigurationseintrags-ID zum Abgleichen. Wenn nicht angegeben, werden alle {brand_name} Web Monitor Integrationen mit Cloud-Anmeldedaten abgeglichen."
+          "description": "Die Konfigurationseintrags-ID zum Abgleichen. Wenn nicht angegeben, werden alle EG4 Web Monitor Integrationen mit Cloud-Anmeldedaten abgeglichen."
         }
       }
     },
     "import_historical_data": {
       "name": "Historische Daten importieren",
-      "description": "Importiert die tägliche Energiehistorie auf Anlagenebene (PV-Ertrag, Verbrauch, Netzbezug/-einspeisung, Batterie-Ladung/-Entladung) aus der {brand_name}-Cloud in die Langzeitstatistiken von Home Assistant. Die Daten werden als separate externe Statistiken geschrieben, die im Energie-Dashboard ausgewählt werden können; vorhandene Sensorhistorie wird nie verändert. Das erneute Ausführen gleicher oder überlappender Zeiträume ist sicher.",
+      "description": "Importiert die tägliche Energiehistorie auf Anlagenebene (PV-Ertrag, Verbrauch, Netzbezug/-einspeisung, Batterie-Ladung/-Entladung) aus der EG4-Cloud in die Langzeitstatistiken von Home Assistant. Die Daten werden als separate externe Statistiken geschrieben, die im Energie-Dashboard ausgewählt werden können; vorhandene Sensorhistorie wird nie verändert. Das erneute Ausführen gleicher oder überlappender Zeiträume ist sicher.",
       "fields": {
         "config_entry": {
           "name": "Konfigurationseintrag",
-          "description": "Der {brand_name} Web Monitor-Konfigurationseintrag (Anlage), für den die Historie importiert werden soll."
+          "description": "Der EG4 Web Monitor-Konfigurationseintrag (Anlage), für den die Historie importiert werden soll."
         },
         "dry_run": {
           "name": "Testlauf",
@@ -1089,7 +1089,7 @@
       "fields": {
         "config_entry": {
           "name": "Konfigurationseintrag",
-          "description": "Der {brand_name} Web Monitor-Konfigurationseintrag (Anlage), für den Ereignisse abgerufen werden."
+          "description": "Der EG4 Web Monitor-Konfigurationseintrag (Anlage), für den Ereignisse abgerufen werden."
         },
         "serial": {
           "name": "Geräteseriennummer",

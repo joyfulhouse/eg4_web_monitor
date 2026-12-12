@@ -1031,17 +1031,17 @@
   "services": {
     "refresh_data": {
       "name": "Gegevens vernieuwen",
-      "description": "Forceer een onmiddellijke vernieuwing van apparaatgegevens van de {brand_name} API, waarbij het normale polling-interval wordt overgeslagen.",
+      "description": "Forceer een onmiddellijke vernieuwing van apparaatgegevens van de EG4 API, waarbij het normale polling-interval wordt overgeslagen.",
       "fields": {
         "entry_id": {
           "name": "Configuratie-invoer-ID",
-          "description": "De configuratie-invoer-ID om te vernieuwen. Indien niet opgegeven, worden alle {brand_name} Web Monitor-integraties vernieuwd."
+          "description": "De configuratie-invoer-ID om te vernieuwen. Indien niet opgegeven, worden alle EG4 Web Monitor-integraties vernieuwd."
         }
       }
     },
     "reconcile_history": {
       "name": "Energiegeschiedenis afstemmen",
-      "description": "Ontbrekende energiestatistieken aanvullen vanuit de {brand_name} cloud-API. Deze service haalt historische energiegegevens op en importeert ze in de statistiekendatabase van Home Assistant voor eventuele hiaten in uw energiesensorgeschiedenis. Vereist cloud-inloggegevens (HTTP- of hybride verbindingsmodus).",
+      "description": "Ontbrekende energiestatistieken aanvullen vanuit de EG4 cloud-API. Deze service haalt historische energiegegevens op en importeert ze in de statistiekendatabase van Home Assistant voor eventuele hiaten in uw energiesensorgeschiedenis. Vereist cloud-inloggegevens (HTTP- of hybride verbindingsmodus).",
       "fields": {
         "lookback_hours": {
           "name": "Terugkijkuren",
@@ -1057,17 +1057,17 @@
         },
         "entry_id": {
           "name": "Configuratie-invoer-ID",
-          "description": "De configuratie-invoer-ID om af te stemmen. Indien niet opgegeven worden alle {brand_name} Web Monitor-integraties met cloud-inloggegevens afgestemd."
+          "description": "De configuratie-invoer-ID om af te stemmen. Indien niet opgegeven worden alle EG4 Web Monitor-integraties met cloud-inloggegevens afgestemd."
         }
       }
     },
     "import_historical_data": {
       "name": "Historische gegevens importeren",
-      "description": "Importeert de dagelijkse energiegeschiedenis op installatieniveau (PV-opbrengst, verbruik, netimport/-export, batterijladen/-ontladen) uit de {brand_name}-cloud naar de langetermijnstatistieken van Home Assistant. De gegevens worden weggeschreven als afzonderlijke externe statistieken die in het Energiedashboard te selecteren zijn; bestaande sensorgeschiedenis wordt nooit gewijzigd. Dezelfde of overlappende periodes opnieuw uitvoeren is veilig.",
+      "description": "Importeert de dagelijkse energiegeschiedenis op installatieniveau (PV-opbrengst, verbruik, netimport/-export, batterijladen/-ontladen) uit de EG4-cloud naar de langetermijnstatistieken van Home Assistant. De gegevens worden weggeschreven als afzonderlijke externe statistieken die in het Energiedashboard te selecteren zijn; bestaande sensorgeschiedenis wordt nooit gewijzigd. Dezelfde of overlappende periodes opnieuw uitvoeren is veilig.",
       "fields": {
         "config_entry": {
           "name": "Configuratie-item",
-          "description": "Het {brand_name} Web Monitor-configuratie-item (installatie) waarvoor de geschiedenis wordt geïmporteerd."
+          "description": "Het EG4 Web Monitor-configuratie-item (installatie) waarvoor de geschiedenis wordt geïmporteerd."
         },
         "dry_run": {
           "name": "Proefrun",
@@ -1089,7 +1089,7 @@
       "fields": {
         "config_entry": {
           "name": "Configuratie-item",
-          "description": "Het {brand_name} Web Monitor-configuratie-item (installatie) waarvoor gebeurtenissen worden opgehaald."
+          "description": "Het EG4 Web Monitor-configuratie-item (installatie) waarvoor gebeurtenissen worden opgehaald."
         },
         "serial": {
           "name": "Serienummer van apparaat",
