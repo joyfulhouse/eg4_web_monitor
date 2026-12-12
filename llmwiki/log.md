@@ -24,6 +24,17 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-12
+
+### ingest | Concurrent parameter refresh and mixed aliases (#724)
+
+The generation check in the December 8 entry could count a different fetch
+while queued on the library lock. Serialize generation capture with the fetch
+per inverter. If metadata is invalidated after a partial refill, overlay both
+readable representations of an acknowledged setting, not neither: the two
+pre-write copies can agree and still be stale. See the E1 and E2 regressions in
+[the real-fetch tests](../tests/test_issue_724_link_down_cloud_params.py).
+
 ## 2026-12-09
 
 ### ingest | Prepare 3.5.2-beta.1 release cut
@@ -92,6 +103,36 @@ the load, so HA's 10 s cooldown replaced the configured interval while parameter
 were refused (about 51k cloud requests/day reported). The pylxpweb typed
 `LuxpowerAPIBlockedError` is unreleased, so the errors page still describes the pinned
 library's untyped error.
+
+### ingest | #724 — link-down cloud parameter refill decoded as raw
+
+HYBRID schedule times went unavailable or showed another window's values, and
+AC Charge / Forced Charge / Forced Discharge / Grid Sell Back power showed a
+tenth of their value, whenever the local link dropped
+([#724](https://github.com/joyfulhouse/eg4_web_monitor/issues/724)). The rule
+"attached transport ⇒ raw cache" was wrong: pylxpweb keeps the transport
+attached on a down link and refills the cache from the cloud. Recorded the
+per-value decoding rule as landmine 4a in
+[controls-and-writes.md](10-integration/controls-and-writes.md). A first
+design inferred each cache's provenance from link-state timing; review of
+PR #737 reproduced contended-fetch, queued-waiter, rollback and startup
+sequences that published wrong units, so decoding follows each value's type
+instead (cloud strings vs local ints). Register 68's local name colliding with
+the cloud's window-2 start hour is resolved the same way, not by dropping the
+name: pylxpweb 0.10.0b15 still emits it for the local read.
+A second review round showed type identifies representation, not freshness:
+a #282 partial read can carry a stale packed alias beside fresh cloud fields
+of the same setting, so disagreeing representations now decode as unknown,
+and write seeds are guarded by representation at every merge point
+(`resolve_parameter_seed`) instead of being filtered once when built.
+A third round showed per-name seeds still collide (two boundaries sharing a
+legacy name) and that an absent alias was taken as confirming a seed. Fixed
+at the source: pylxpweb now reports per-setting freshness, and with it the
+coordinator drops superseded aliases and tracks those seeds per register
+(`parameter_settings.py`); the b15 behaviour remains the fallback.
+Round 4: a failed fetch must not be read as the snapshot's last read (the
+coordinator now compares library read generations), and a register seed whose
+metadata was invalidated takes the cache's existing representation or waits.
 
 ## 2026-11-13
 

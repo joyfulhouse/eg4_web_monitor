@@ -4782,6 +4782,7 @@ class TestKnownStateWorkingModeParity:
         while genuinely no longer reporting the function.
         """
         coordinator = EG4DataUpdateCoordinator.__new__(EG4DataUpdateCoordinator)
+        coordinator._parameter_refresh_locks = {}
         coordinator.data = {
             "devices": {"1234567890": {"type": "inverter", "model": "FlexBOSS21"}},
             "parameters": {

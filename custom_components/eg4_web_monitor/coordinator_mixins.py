@@ -60,6 +60,7 @@ from .cloud_requests import (
     release_shared_firmware_status,
 )
 from .endpoint_bus import EndpointBusCapability
+from .parameter_settings import freshness_snapshot
 from .energy_evidence import (
     carry_daily_evidence,
     mapped_daily_evidence,
@@ -1055,6 +1056,7 @@ if TYPE_CHECKING:
         _param_attempted_this_cycle: bool
         _parameter_refresh_interval: timedelta
         _parameter_write_generation: int
+        _parameter_refresh_locks: dict[str, asyncio.Lock]
         _midbox_option_next_read: dict[str, float]
         _midbox_option_failures: dict[str, int]
         _parameter_write_seeds: dict[str, dict[str, tuple[Any, int]]]
@@ -1101,7 +1103,12 @@ if TYPE_CHECKING:
             read_complete: bool,
             read_generation: int,
             observed_keys: Collection[str] | None = None,
+            freshness: Any = None,
+            fresh_read: Any = None,
         ) -> dict[str, Any]: ...
+        def note_parameter_freshness(
+            self, serial: str, published: dict[str, Any], freshness: Any
+        ) -> None: ...
         async def _read_midbox_smart_port_options(
             self,
             transport: EndpointBusCapability,
@@ -4864,28 +4871,41 @@ class ParameterManagementMixin(_MixinBase):
                 _LOGGER.warning("Cannot find inverter object for serial %s", serial)
                 return False
 
-            # Snapshot the integration's write generation before the read: the
-            # pylxpweb cache generation keeps a raced result stale for its next
-            # fetch, but the returned parameter dict can still be pre-write.
-            current_generation = getattr(self, "_parameter_write_generation", 0)
-            parameter_read_generation = (
-                current_generation if isinstance(current_generation, int) else 0
-            )
+            # Include generation capture: a queued failed read must not claim its predecessor.
+            async with self._parameter_refresh_locks.setdefault(serial, asyncio.Lock()):
+                # #724: the library read generation before this fetch, so a fetch
+                # that installs nothing (every range failed) is not mistaken for
+                # a new observation — the snapshot then still describes the
+                # previous read.
+                previous_freshness = freshness_snapshot(inverter)
+                generation_before = (
+                    previous_freshness.generation
+                    if previous_freshness is not None
+                    else None
+                )
 
-            with observe_api_blocked() as api_blocked:
-                if include_runtime_data:
-                    # The explicit device Refresh button promises a full refresh;
-                    # preserve that user-facing behavior while routine parameter
-                    # jobs and post-write verification use the narrow default.
-                    await inverter.refresh(force=True, include_parameters=True)
-                else:
-                    # Fetch only holding parameters. ``refresh(force=True,
-                    # include_parameters=True)`` also expires and concurrently
-                    # fetches runtime, energy, and battery data in pylxpweb, turning
-                    # one post-write verification into roughly six cloud calls.
-                    # This is the dependency's same locked parameter implementation,
-                    # invoked directly so its runtime caches are untouched.
-                    await inverter._fetch_parameters()
+                # Snapshot the integration's write generation before the read: the
+                # pylxpweb cache generation keeps a raced result stale for its next
+                # fetch, but the returned parameter dict can still be pre-write.
+                current_generation = getattr(self, "_parameter_write_generation", 0)
+                parameter_read_generation = (
+                    current_generation if isinstance(current_generation, int) else 0
+                )
+
+                with observe_api_blocked() as api_blocked:
+                    if include_runtime_data:
+                        # The explicit device Refresh button promises a full refresh;
+                        # preserve that user-facing behavior while routine parameter
+                        # jobs and post-write verification use the narrow default.
+                        await inverter.refresh(force=True, include_parameters=True)
+                    else:
+                        # Fetch only holding parameters. ``refresh(force=True,
+                        # include_parameters=True)`` also expires and concurrently
+                        # fetches runtime, energy, and battery data in pylxpweb, turning
+                        # one post-write verification into roughly six cloud calls.
+                        # This is the dependency's same locked parameter implementation,
+                        # invoked directly so its runtime caches are untouched.
+                        await inverter._fetch_parameters()
             if api_blocked.blocked:
                 self._note_parameter_reads_blocked(serial)
 
@@ -4896,22 +4916,58 @@ class ParameterManagementMixin(_MixinBase):
                 if "parameters" not in self.data:
                     self.data["parameters"] = {}
 
-                parameter_values = dict(inverter.parameters)
+                freshness = freshness_snapshot(inverter)
+                fresh_read: Any = None
                 read_complete = (
                     getattr(inverter, "parameters_complete", True) is not False
                 )
+                if freshness is not None:
+                    # #724: pylxpweb says which keys a newer read superseded
+                    # (a carried alias of a setting re-read under another
+                    # name or format); publish only the current ones, so each
+                    # setting has a single, fresh representation.
+                    superseded = freshness.superseded_keys()
+                    parameter_values = {
+                        key: value
+                        for key, value in inverter.parameters.items()
+                        if key not in superseded
+                    }
+                    new_read = freshness.generation != generation_before
+                    fresh_read = freshness.last_read if new_read else None
+                    read_complete = read_complete and new_read
+                    observed_keys: Collection[str] = (
+                        ()
+                        if fresh_read is None
+                        else parameter_values
+                        if read_complete
+                        else fresh_read.keys
+                    )
+                else:
+                    parameter_values = dict(inverter.parameters)
+                    # pylxpweb merges its own sticky carry-forward on partial
+                    # reads, so none of those keys can be proven freshly read.
+                    observed_keys = parameter_values if read_complete else ()
                 write_seeds = getattr(self, "_parameter_write_seeds", None)
                 if isinstance(write_seeds, dict):
+                    # Freshness is passed only when the library provides it,
+                    # keeping the b15 reconcile call unchanged.
+                    extra: dict[str, Any] = (
+                        {"freshness": freshness, "fresh_read": fresh_read}
+                        if freshness is not None
+                        else {}
+                    )
                     parameter_values = self._reconcile_parameter_read(
                         serial,
                         parameter_values,
                         read_complete=read_complete,
                         read_generation=parameter_read_generation,
-                        # pylxpweb merges its own sticky carry-forward on partial
-                        # reads, so none of those keys can be proven freshly read.
-                        observed_keys=parameter_values if read_complete else (),
+                        observed_keys=observed_keys,
+                        **extra,
                     )
                 self.data["parameters"][serial] = parameter_values
+                note_freshness = getattr(self, "note_parameter_freshness", None)
+                if callable(note_freshness):
+                    note_freshness(serial, parameter_values, freshness)
                 if (
                     read_complete
                     and api_blocked.parameter_successes

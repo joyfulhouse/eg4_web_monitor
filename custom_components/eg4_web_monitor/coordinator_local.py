@@ -146,6 +146,21 @@ def _stale_parallel_member_error(
     return f"{reason} for member(s): {', '.join(serials)}"
 
 
+def parameters_hold_cloud_values(params: Any) -> bool:
+    """Whether a parameter cache contains values from a cloud read (#724).
+
+    The cloud returns HOLD_* value parameters as strings; pylxpweb's local
+    read returns ints for them (its only string values are the deci-scaled
+    ``_12K_HOLD_*`` peak-shaving keys, which do not start with ``HOLD_``).
+    """
+    if not isinstance(params, dict):
+        return False
+    return any(
+        isinstance(value, str) and key.startswith("HOLD_")
+        for key, value in params.items()
+    )
+
+
 class LocalTransportMixin(_MixinBase):
     """Mixin handling local transport operations for the coordinator."""
 
@@ -1845,7 +1860,10 @@ class LocalTransportMixin(_MixinBase):
                 try:
                     # force=False: reuse cached runtime/energy/battery from
                     # the poll cycle, only fetch parameters (holding registers)
-                    await inverter.refresh(force=False, include_parameters=True)
+                    async with self._parameter_refresh_locks.setdefault(
+                        serial, asyncio.Lock()
+                    ):
+                        await inverter.refresh(force=False, include_parameters=True)
                     if hasattr(inverter, "detect_features"):
                         await inverter.detect_features()
                     loaded += 1
@@ -3182,6 +3200,22 @@ class LocalTransportMixin(_MixinBase):
                 ir.async_delete_issue(
                     self.hass, DOMAIN, f"transport_link_down_{serial}"
                 )
+                if getattr(self, "_last_parameter_refresh", None) is not None and (
+                    parameters_hold_cloud_values(
+                        (self.data or {}).get("parameters", {}).get(serial)
+                    )
+                ):
+                    # The link is up but the published parameters still
+                    # include an outage's cloud refill (#724). Make the
+                    # parameter refresh due so they are re-read locally on the
+                    # next cycle (still floored by _PARAMETER_RETRY_INTERVAL)
+                    # rather than at the next hourly poll.
+                    self._last_parameter_refresh = None
+                    _LOGGER.debug(
+                        "Local link up for %s with cloud-sourced parameters "
+                        "cached; re-arming a local parameter refresh",
+                        serial,
+                    )
 
         available_serials = {
             serial

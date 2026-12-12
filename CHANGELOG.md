@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- HYBRID: decode cloud schedule times and power settings correctly while the local link is down. The coordinator previously treated cloud values as raw registers, mixing up schedule windows and showing a tenth of the actual power. When per-setting freshness is available, partial reads now prefer the newer representation, and acknowledged schedule and Start Discharge Power changes are tracked by register. A failed refresh no longer confirms another refresh's stale values. Local parameter reads resume soon after recovery (#724).
 - Import historical PV yield from PV string energy (`ePvDay` / `ePv1Day`..`ePv3Day`), matching EG4 Monitor Center and the live `yield` sensor. The importer previously preferred inverter output energy (`eInvDay`), which under-reported PV yield on days with heavy battery charging. Re-import affected date ranges, using `dry_run` first (#706).
 
 ## [3.5.2-beta.1] - 2026-12-09
