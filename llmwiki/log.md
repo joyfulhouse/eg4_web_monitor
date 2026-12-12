@@ -26,6 +26,12 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Warn before uploading diagnostics (#722)
+
+Rechecked the [wrapper](10-integration/diagnostics-repairs.md) against HA
+2026.11.1. The timing map covers the integration domain, not just the selected
+entry, so the bug form and troubleshooting guide now warn about multiple IDs.
+
 ### ingest | Fair local endpoint admission (#738)
 
 Concurrent runtime, energy and battery reads shared a single FIFO deadline
@@ -140,6 +146,16 @@ coordinator drops superseded aliases and tracks those seeds per register
 Round 4: a failed fetch must not be read as the snapshot's last read (the
 coordinator now compares library read generations), and a register seed whose
 metadata was invalidated takes the cache's existing representation or waits.
+
+## 2026-11-14
+
+### ingest | Config entry ID in diagnostics `setup_times` (#722)
+
+Traced HA 2026.11.0's diagnostics wrapper and recorded that `setup_times` keys
+are config entry IDs written outside the integration's `data`, so the
+integration cannot redact them. Decision: accepted limitation with reporter
+guidance; upstream report drafted, not filed. No code changed. See
+[the diagnostics owner](10-integration/diagnostics-repairs.md).
 
 ## 2026-11-13
 

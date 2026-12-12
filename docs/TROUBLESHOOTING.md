@@ -223,6 +223,18 @@ logger:
 
 Then check **Settings → System → Logs**.
 
+## Sharing Diagnostics Publicly
+
+Downloaded diagnostics redact hosts, serials, credentials and repair IDs inside
+the integration's `data` section. Home Assistant itself writes the outer
+wrapper, which the integration cannot redact. In particular `setup_times` is
+keyed by config entry IDs, potentially including other entries of this integration.
+These are stable identifiers, not credentials. The wrapper also lists installed custom components and
+Home Assistant environment details. The downloaded file name contains the entry
+ID too. Before attaching a file to a public issue, open it, look through the
+wrapper sections, and replace any entry ID keys under `setup_times` with distinct
+aliases. Rename the file too if you do not want the entry ID published.
+
 ## Getting Help
 
 If you are still stuck, open an issue at

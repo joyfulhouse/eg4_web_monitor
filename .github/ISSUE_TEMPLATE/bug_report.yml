@@ -30,7 +30,9 @@ body:
         **Diagnostics download** (credentials, hosts and the plant name are redacted;
         serial numbers are replaced with aliases)
         1. Same page: **⋮ (three dots) → Download diagnostics**
-        2. Attach the JSON file to this issue (drag & drop into any text field)
+        2. Review the file before sharing. Home Assistant includes config entry IDs
+           under `setup_times` and in the filename. Replace those keys and rename
+           the file if you prefer not to publish them, then attach the JSON here.
         3. On versions **before v3.5.1-beta.6** the menu item does not exist yet — just
            write "not available on my version" in the diagnostics field below
 
@@ -139,7 +141,9 @@ body:
       description: |
         Attach the diagnostics JSON (Settings → Devices & Services → EG4 Web Monitor →
         ⋮ → Download diagnostics). Credentials, hosts and the plant name are redacted
-        and serial numbers are aliased automatically. Drag & drop the file here.
+        and serial numbers are aliased automatically. Review Home Assistant's wrapper
+        before uploading: config entry IDs remain in `setup_times` and the filename.
+        See **Sharing Diagnostics Publicly** in `docs/TROUBLESHOOTING.md`.
         If your version predates v3.5.1-beta.6, write "not available on my version";
         if the problem happens during initial setup (before a config entry exists),
         write "N/A — issue occurs during onboarding".
