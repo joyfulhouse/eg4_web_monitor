@@ -16,6 +16,9 @@ from pytest_homeassistant.common import (
 
 from custom_components.eg4_web_monitor.const import DOMAIN
 from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
+from custom_components.eg4_web_monitor.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
 from custom_components.eg4_web_monitor.energy_provenance import local_daily_sample_times
 from custom_components.eg4_web_monitor.sensor import EG4InverterSensor
 
@@ -102,6 +105,11 @@ async def test_daily_expiration_requires_a_new_local_day_sample(
     assert daily.native_value == 13.5
     sample(tomorrow + timedelta(minutes=2), 0.0)
     assert daily.native_value == 0.0
+    entry.runtime_data = coordinator
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    (event,) = diagnostics["coordinator"]["daily_guard_expirations"]
+    assert event["sensor_key"] == "consumption"
+    assert event["sample_value"] == 13.5
     await coordinator.async_shutdown()
 
 
@@ -158,10 +166,17 @@ async def test_unavailable_group_restore_does_not_consume_rollover(
             item for item in states if item.state.entity_id == entity.entity_id
         )
         assert stored.extra_data.native_value == 13.6
+    entry.runtime_data = coordinator
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["coordinator"]["daily_guard_expirations"] == []
     await publish(after + timedelta(minutes=1), 13.5)
     assert hass.states.get(entity.entity_id).state == "13.5"
     await publish(after + timedelta(minutes=2), 13.4)
     assert hass.states.get(entity.entity_id).state == "13.5"
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    (event,) = diagnostics["coordinator"]["daily_guard_expirations"]
+    assert event["sample_value"] == 13.5
+    assert event["previous_value"] == 14.3
     await coordinator.async_shutdown()
 
 
@@ -285,6 +300,12 @@ async def test_local_read_does_not_inherit_undated_restored_daily_baseline(hass)
     platform.config_entry = entry
     await platform.async_add_entities([sensor])
     assert hass.states.get(sensor.entity_id).state == "13.5"
+    entry.runtime_data = coordinator
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    (event,) = diagnostics["coordinator"]["daily_guard_expirations"]
+    assert event["reason"] == "undated_baseline"
+    assert event["previous_guard_sample_at"] is None
+    assert event["previous_value"] == 14.3
     await coordinator.async_shutdown()
 
 

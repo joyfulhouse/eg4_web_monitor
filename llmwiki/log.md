@@ -26,6 +26,15 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Distinguish daily guard decisions from eligibility (#666, #694)
+
+A qualified sample in a coordinator snapshot could not show whether an
+entity cleared a baseline. The [daily evidence](10-integration/data-semantics.md#423-daily-energy-diagnostic-evidence-666)
+now separates actual clears from initialization and restore previews. The
+[download shape](10-integration/diagnostics-repairs.md#1-diagnostics-output-shape)
+documents how the device is aliased even as inventory changes.
+This is offline software evidence, not a natural midnight observation.
+
 ### ingest | Inverter consumption comparisons and recorder replay (#659, #702)
 
 Transport selection hid cached HTTP usage in diagnostics. The [meter comparison](10-integration/data-semantics.md#43-consumption-and-load-are-two-distinct-meters)

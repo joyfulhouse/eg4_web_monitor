@@ -28,6 +28,9 @@ from custom_components.eg4_web_monitor.coordinator_mappings import (
 from custom_components.eg4_web_monitor.coordinator_mixins import (
     apply_gridboss_to_parallel_group,
 )
+from custom_components.eg4_web_monitor.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
 from custom_components.eg4_web_monitor.energy_provenance import (
     aggregate_daily_sample_times,
     local_daily_sample_times,
@@ -149,6 +152,24 @@ async def test_released_lineage_through_entity_lifecycle(hass, freezer, zone, ca
     expected = 13.5 if case in ("local", "aggregate") else 14.3
     assert float(hass.states.get(entity.entity_id).state) == expected
     assert entity.extra_restore_state_data.native_value == expected
+    entry.runtime_data = coord
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    expirations = diagnostics["coordinator"]["daily_guard_expirations"]
+    if case in ("local", "aggregate"):
+        assert expirations == [
+            {
+                "device": "SN_1",
+                "sensor_key": "yield",
+                "reason": "day_advance",
+                "previous_guard_sample_at": before.astimezone(tz).isoformat(),
+                "sample_at": after.astimezone(tz).isoformat(),
+                "expired_at": after.isoformat(),
+                "previous_value": 14.3,
+                "sample_value": 13.5,
+            }
+        ]
+    else:
+        assert expirations == []
     if case == "aggregate":
         assert coord.data["devices"]["serial"]["energy_sample_times"]["yield"] == after
     await coord.async_shutdown()
