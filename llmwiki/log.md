@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Cloud-only Smart Load enable visibility (#729)
+
+A port can report Smart Load mode with its enable flag cleared. The pinned
+GridBOSS cloud probe returns separate booleans, so the new [port binary
+sensors](10-integration/entities-identity-availability.md) use those fields
+without inferring an off state from silence or exposing the local write path.
+
 ### ingest | Reconfigure a local device IP address (#733)
 
 The dongle discovery result repeats a supplied serial, so comparing that

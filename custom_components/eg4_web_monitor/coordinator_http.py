@@ -452,8 +452,8 @@ class HTTPUpdateMixin(_MixinBase):
 
         HYBRID only in practice: the read rides each MID device's attached
         local transport. Pure-cloud MID devices have no transport and are
-        skipped — the option entities exist only for a GridBOSS with a
-        local transport, and the cloud has no settings getter for them. A
+        skipped here. Their read-only Smart Load flags are fetched separately
+        by ``_process_mid_device_object``, never into the writable store. A
         down link is skipped the same way; the previous cycle's values are
         already carried in ``processed["parameters"]`` (#282 semantics),
         and a failed read inside the helper carries forward too.
