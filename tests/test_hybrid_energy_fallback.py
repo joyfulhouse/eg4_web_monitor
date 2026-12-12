@@ -21,6 +21,7 @@ from custom_components.eg4_web_monitor.coordinator_mixins import (
 )
 from custom_components.eg4_web_monitor.sensor import EG4InverterSensor
 from tests.conftest import make_real_inverter, make_transport_spec
+from tests.test_parallel_group_energy_continuity import _recorded_delta
 
 SERIAL = "SYNTH00001"
 AT = datetime(2026, 10, 28, 12, tzinfo=UTC)
@@ -159,16 +160,34 @@ async def test_real_library_outage_never_publishes_cloud_energy(
     assert data["sensors"]["yield"] is None
     assert data["sensors"]["yield_lifetime"] is None
     assert data["sensors"]["consumption"] is None
+    assert data["consumption_evidence"]["transport"] is None
+    assert data["consumption_evidence"]["http_cache"]["todayUsage"] == {
+        "raw_tenths_kwh": 56,
+        "acquired_at": None,
+    }
     assert "yield" not in data["energy_sample_times"]
     assert data["energy_evidence"]["yield"]["value"] is None
     coord.async_set_updated_data({"devices": {SERIAL: data}})
     entity.async_write_ha_state()
     assert hass.states.get(entity.entity_id).state == "unknown"
-    inv._transport_energy = local(16.7)
+    gap = hass.states.get(entity.entity_id)
+    with patch("pylxpweb.devices.base.time.monotonic", return_value=15390):
+        if read_path == "combined":
+            inv._transport.read_all_input_data.return_value = (
+                inv.transport_runtime,
+                local(16.9),
+                None,
+            )
+            await inv._fetch_combined_input_data()
+        else:
+            inv._transport.read_energy.return_value = local(16.9)
+            await inv._fetch_energy()
     data = await coord._process_inverter_object(inv)
     coord.async_set_updated_data({"devices": {SERIAL: data}})
     entity.async_write_ha_state()
-    assert hass.states.get(entity.entity_id).state == "16.7"
+    recovered = hass.states.get(entity.entity_id)
+    assert recovered.state == "16.9"
+    assert await _recorded_delta(hass, [gap, recovered], 16.6) == pytest.approx(0.3)
     await coord.async_shutdown()
 
 

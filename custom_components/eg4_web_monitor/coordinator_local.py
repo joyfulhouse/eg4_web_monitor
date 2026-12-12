@@ -65,6 +65,7 @@ from .coordinator_mappings import (
     compute_parallel_group_soc,
 )
 from .energy_evidence import (
+    consumption_evidence,
     local_daily_evidence,
     mapped_daily_evidence,
     aggregate_daily_evidence,
@@ -927,6 +928,7 @@ class LocalTransportMixin(_MixinBase):
         }
 
         if energy_data := inverter.transport_energy:
+            device_data["consumption_evidence"] = consumption_evidence(energy_data)
             energy_sensors = _build_energy_sensor_mapping(energy_data)
             device_data["sensors"].update(energy_sensors)
             device_data["energy_sample_times"] = local_daily_sample_times(
@@ -1539,6 +1541,9 @@ class LocalTransportMixin(_MixinBase):
                 }
 
                 if energy_data:
+                    device_data["consumption_evidence"] = consumption_evidence(
+                        energy_data
+                    )
                     energy_sensors = _build_energy_sensor_mapping(energy_data)
                     device_data["sensors"].update(energy_sensors)
                     device_data["energy_sample_times"] = local_daily_sample_times(
