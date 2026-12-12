@@ -44,6 +44,7 @@ if TYPE_CHECKING:
 
 from .const import (
     CONF_LOCAL_TRANSPORTS,
+    CONNECTION_TYPE_HTTP,
     CONNECTION_TYPE_HYBRID,
     DOMAIN,
     INVERTER_FAMILY_EG4_OFFGRID,
@@ -51,6 +52,7 @@ from .const import (
     SENSOR_TYPES,
     operating_state_slug,
 )
+from .const.midbox import MIDBOX_REG_SMART_PORT_FUNCTIONS, SMART_PORT_NUMBERS
 from .cloud_requests import (
     CloudRequestLimiter,
     SharedCloudRequestBudget,
@@ -1067,6 +1069,7 @@ if TYPE_CHECKING:
         _parameter_write_generation: int
         _parameter_refresh_locks: dict[str, asyncio.Lock]
         _midbox_option_next_read: dict[str, float]
+        _cloud_smart_load_cache: dict[str, tuple[float, dict[int, bool]]]
         _midbox_option_failures: dict[str, int]
         _parameter_write_seeds: dict[str, dict[str, tuple[Any, int]]]
         _last_dst_sync: datetime | None
@@ -3853,6 +3856,45 @@ class DeviceProcessingMixin(_MixinBase):
             "battery_count": "parallel_battery_count",
         }
 
+    async def _cloud_smart_load_enables(self, serial: str) -> dict[int, bool]:
+        """Read all four portal flags together, independently of writable settings."""
+        client = self.client
+        if client is None:
+            return {}
+        now = time.monotonic()
+        cached = self._cloud_smart_load_cache.get(serial)
+        if cached is not None and now < cached[0]:
+            return cached[1]
+
+        self._cloud_smart_load_cache[serial] = (now + CLOUD_PARAM_STORE_RETRY_FLOOR, {})
+        try:
+            response = await self._breakered_cloud_call(
+                lambda: client.api.control.read_parameters(
+                    serial, MIDBOX_REG_SMART_PORT_FUNCTIONS, 1
+                ),
+                timeout=CLOUD_PARAM_STORE_FETCH_TIMEOUT,
+            )
+            if (
+                response.success is not True
+                or response.inverterSn != serial
+                or response.startRegister != MIDBOX_REG_SMART_PORT_FUNCTIONS
+                or response.pointNumber != 1
+            ):
+                _LOGGER.debug("Ignoring unmatched Smart Load enable response")
+                return {}
+            params = response.parameters
+            flags = {
+                port: value
+                for port in SMART_PORT_NUMBERS
+                if isinstance(value := params.get(f"FUNC_SMART_LOAD_EN_{port}"), bool)
+            }
+        except Exception as err:
+            _LOGGER.debug("Cloud Smart Load enable read failed: %s", err)
+            return {}
+        deadline = now + self._parameter_refresh_interval.total_seconds()
+        self._cloud_smart_load_cache[serial] = (deadline, flags)
+        return flags
+
     async def _process_mid_device_object(
         self, mid_device: "MIDDevice"
     ) -> dict[str, Any]:
@@ -3941,6 +3983,14 @@ class DeviceProcessingMixin(_MixinBase):
                 property_map,
             )
             processed["sensors"]["midbox_last_polled"] = dt_util.utcnow()
+            if (
+                not cloud_lost
+                and self.connection_type == CONNECTION_TYPE_HTTP
+                and getattr(mid_device, "transport", None) is None
+            ):
+                processed[
+                    "cloud_smart_load_enables"
+                ] = await self._cloud_smart_load_enables(mid_device.serial_number)
         else:
             _LOGGER.warning("MID device %s has no data", mid_device.serial_number)
 
