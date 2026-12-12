@@ -14,7 +14,11 @@ import math
 import time
 from typing import TYPE_CHECKING, Any, Generator, cast
 
-from homeassistant.components.sensor import RestoreSensor, SensorStateClass
+from homeassistant.components.sensor import (
+    RestoreSensor,
+    SensorExtraStoredData,
+    SensorStateClass,
+)
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -520,6 +524,7 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
         sensor_config = _apply_sensor_config(
             self, sensor_key, diagnostic_keys=DIAGNOSTIC_DEVICE_SENSOR_KEYS
         )
+        self._resets_daily = sensor_config.get("reset_period") == "daily"
 
         # Generate unique ID
         self._attr_unique_id = f"{serial}_{sensor_key}"
@@ -555,8 +560,22 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
         resets for daily totals) pass through, matching HA recorder's reset
         threshold.
         """
+        return self._guarded_value(update_baseline=True)
+
+    @property
+    def extra_restore_state_data(self) -> SensorExtraStoredData:
+        """Preview daily values without consuming a rollover while unavailable."""
+        if not self._resets_daily:
+            return super().extra_restore_state_data
+        return SensorExtraStoredData(
+            self._guarded_value(update_baseline=False), self.native_unit_of_measurement
+        )
+
+    def _guarded_value(self, *, update_baseline: bool) -> Any:
+        """Apply the same dip policy for live publication and restore snapshots."""
         raw_value = self._get_raw_value()
         sample_at = self._daily_sample_time(raw_value)
+        baseline = self._last_reported_value
         if sample_at is not None and (
             self._last_energy_sample_at is None
             or dt_util.as_local(sample_at).date()
@@ -565,22 +584,21 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
             # A restored baseline without acquisition provenance cannot pin a
             # known LOCAL sample. Cached reads keep their original timestamp,
             # so property access/availability changes cannot expire the guard.
-            self._last_reported_value = None
-        value, self._last_reported_value = _guard_total_increasing(
+            baseline = None
+        value, baseline = _guard_total_increasing(
             getattr(self, "state_class", getattr(self, "_attr_state_class", None)),
             raw_value,
-            self._last_reported_value,
+            baseline,
         )
-        if sample_at is not None and value == raw_value:
-            self._last_energy_sample_at = sample_at
+        if update_baseline:
+            self._last_reported_value = baseline
+            if sample_at is not None and value == raw_value:
+                self._last_energy_sample_at = sample_at
         return value
 
     def _daily_sample_time(self, raw_value: Any) -> datetime | None:
         """Return trusted per-field LOCAL acquisition time, when available."""
-        config = cast("dict[str, Any]", SENSOR_TYPES.get(self._sensor_key, {}))
-        if config.get("reset_period") != "daily" or not isinstance(
-            raw_value, (int, float)
-        ):
+        if not self._resets_daily or not isinstance(raw_value, (int, float)):
             return None
         if isinstance(raw_value, bool) or not math.isfinite(raw_value):
             return None
