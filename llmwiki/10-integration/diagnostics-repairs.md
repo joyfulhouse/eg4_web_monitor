@@ -31,6 +31,8 @@ sources:
   - resource: tests/test_repair_registry.py
   - resource: tests/test_init.py
 verified-against:
+  # Section 1 output shape and daily guard redaction only: verified at
+  # 138a380ef54de040c722a4f37d8a38da232d89d1 on 2026-12-12.
   eg4_web_monitor: 9ba73a84cc2ca03a6484244670eedeff94a7a618
   core: 2026.11.1
 # Metadata executor/redaction-order subsection re-verified at bf8bfe6 on 2026-10-23.
@@ -60,19 +62,20 @@ front-matter pin. Symbol names are the durable anchor.
   "versions": {"pylxpweb": "<version>" | "unknown"},
   "coordinator": {
      "connection_type", "last_update_success", "update_interval",
-     "device_count", "serial_aliases", "data"
+     "device_count", "serial_aliases", "daily_guard_expirations", "bus_owner", "data"
   } | None
 }
 ```
 
 This example shows the inverter/station coordinator shape; the direct-battery
 branch has its own coordinator metadata. Evidence: `verified-against-code` —
-`diagnostics.py` -> `async_get_config_entry_diagnostics` at the front-matter pin.
+`diagnostics.py` -> `async_get_config_entry_diagnostics` at `138a380`.
 
 | Behavior | Detail | Cite |
 |---|---|---|
 | **Works on a failed-setup or unloaded entry.** `runtime_data` is only assigned after the first successful refresh, so the dump degrades to a config-only snapshot (`"coordinator": None`) instead of raising | The reporter whose setup fails is exactly the reporter who most needs to attach evidence | `diagnostics.py:201-216`, `:254-256` |
 | Per-value pipeline | `_jsonable(preserve_datetimes=True)` → `async_redact_data(TO_REDACT)` → `_alias_serials()` → `_jsonable()` | `diagnostics.py` -> `async_get_config_entry_diagnostics`, `_jsonable`, `_alias_serials` at the front-matter pin |
+| [Daily guard events](data-semantics.md#423-daily-energy-diagnostic-evidence-666) | The event payload uses the per-value pipeline. Its separate `device` field is the current download alias or null, never the raw key. Aliases can change with inventory. | `diagnostics.py` -> `async_get_config_entry_diagnostics`; `tests/test_diagnostics_acquisition_times.py` -> `test_expirations_are_bounded_detached_and_aliased` at `138a380` |
 | `pylxpweb` version resolution | `importlib.metadata.version("pylxpweb")`, falling back to `"unknown"` on `PackageNotFoundError` | `diagnostics.py:232-236` |
 
 All rows: `verified-against-code`.

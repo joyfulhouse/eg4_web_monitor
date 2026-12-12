@@ -4,7 +4,7 @@ title: "Data semantics — the rules behind this project's repeated regressions"
 description: "What values mean and the traps in interpreting them."
 canonical-for:
   - staleness, carry-forward and eviction rules
-  - daily-energy diagnostic lineage and eligibility evidence
+  - daily-energy diagnostic lineage, eligibility and guard expirations
   - per-inverter consumption source comparisons and receipt evidence
   - direct battery projection, cell-voltage presentation and consumer acceptance boundaries
   - capability gating by inverter_family (never by model-name substring)
@@ -48,6 +48,10 @@ sources:
   - resource: custom_components/eg4_web_monitor/const/sensors/inverter.py
   - resource: tests/test_energy_guard_restore.py
   - resource: tests/test_local_daily_sample_provenance.py
+  - resource: tests/test_diagnostics_acquisition_times.py
+  - resource: tests/test_energy_provenance_adoption.py
+  - resource: custom_components/eg4_web_monitor/diagnostics.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/694
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/666
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/649
   - resource: pylxpweb src/pylxpweb/transports/data.py
@@ -79,6 +83,8 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/739
   - resource: tests/test_issue_739_offgrid_family.py
 verified-against:
+  # Section 4.2.3 guard events only: #666/#694 verified at
+  # 138a380ef54de040c722a4f37d8a38da232d89d1 on 2026-12-12.
   # Sections 4.2.4 and 4.3: #659/#702 comparisons and regression tests at
   # 9fa893ea770f542d688eb04b5b45181ba61526b9, pylxpweb b16 at
   # 79be983fe809db3c58c20027841fde64c70c33d8. Older claims retain their pins.
@@ -713,6 +719,34 @@ the policy inputs; this diagnostic projection does not change their timestamps,
 energy formulas, polling or lifetime behavior. Grade: `verified-against-code`
 (`energy_evidence.py` -> `_evidence`; `energy_provenance.py` ->
 `daily_sample_times`).
+
+**Actual guard expirations (#666, #694).** At `138a380`,
+`coordinator.daily_guard_expirations` in downloaded diagnostics lists the last
+128 clears of an existing daily `total_increasing` baseline, oldest first,
+across the entry. The list lives outside poll data and starts empty on each
+coordinator creation. It is not a complete history. Match `device` and
+`sensor_key` [within one download](diagnostics-repairs.md#1-diagnostics-output-shape).
+
+`day_advance` means `sample_at` was on a later HA-local day than
+`previous_guard_sample_at`. Both retain their local offsets at the decision.
+The previous time is the guard's last trusted reference, not necessarily the
+acquisition of `previous_value`: an intervening undated value can change the
+baseline without moving the reference. `undated_baseline` means no reference
+existed, including after restoration. It does not prove a day change. Compare
+`sample_value` with `previous_value` to inspect a missed small dip. `expired_at`
+is the UTC guard decision time, not acquisition, HA publication or device reset
+time. The event does not snapshot the full contributor tree; a later poll's
+lineage must not be attributed to an earlier event.
+
+Initialization without a baseline, same-day cached reads, rejected lineage,
+restore previews and downloads do not log expirations. Equal values on different
+days can still produce an event. A same-day large drop can pass through without
+one. An event proves a guard decision on a native value read, not that HA
+published the state. Grade: `verified-against-code`
+(`base_entity.py` -> `EG4BaseSensor._guarded_value`, `_record_daily_expiration`;
+`diagnostics.py` -> `async_get_config_entry_diagnostics`;
+`tests/test_energy_provenance_adoption.py` -> `test_released_lineage_through_entity_lifecycle`;
+`tests/test_diagnostics_acquisition_times.py` -> `test_expirations_are_bounded_detached_and_aliased`).
 
 Evidence is projected when numeric values are mapped or overlaid, before later
 asynchronous work can replace a device snapshot. LOCAL group aggregation reads
