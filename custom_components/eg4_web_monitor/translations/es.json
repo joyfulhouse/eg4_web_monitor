@@ -365,6 +365,7 @@
       "dongle_timeout": "La conexion del WiFi dongle ha expirado. Por favor verifique la direccion IP y asegurese de que el dongle esta conectado a su red.",
       "dongle_connection_failed": "Fallo la conexion al WiFi dongle. Por favor verifique: (1) la direccion IP es correcta, (2) el puerto 8000 no esta bloqueado, (3) el firmware del dongle soporta acceso local (actualizaciones recientes pueden bloquear esto).",
       "duplicate_serial": "Un dispositivo con este numero de serie ya ha sido agregado a esta instalacion.",
+      "serial_in_other_entry": "Este inversor ya está configurado en otra instalación: \"{entry_title}\". Quítelo de esa instalación o elimine esa entrada antes de agregarlo aquí.",
       "duplicate_transport": "Un dispositivo en esta direccion y puerto ya ha sido agregado. Cada conexion local debe usar una combinacion unica de host:puerto.",
       "serial_mismatch": "El dispositivo en esta direccion tiene un numero de serie diferente al esperado. Esto puede indicar un cambio de dispositivo o mala configuracion.",
       "serial_timeout": "La conexion del puerto serial ha expirado. Por favor verifique la ruta del puerto y asegurese de que el adaptador USB esta conectado.",
