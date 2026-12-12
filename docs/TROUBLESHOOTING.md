@@ -44,6 +44,32 @@ restart HA or disable validation to address a transport outage.
 
 ## Common Issues
 
+### Multiple EG4 entries claim the same device
+
+If two enabled entries cover the same inverter or GridBOSS, Home Assistant
+may ignore duplicate entities. A parallel group from a single dongle can
+show just that inverter's readings. This warning does not prove a fault in
+the SOC calculation or a dongle connection failure.
+
+1. Back up Home Assistant. In **Settings > System > Repairs**, note the
+   affected serials, entry titles and final six characters of each entry ID.
+2. In **Settings > Devices & services > EG4 Web Monitor**, compare the
+   entries and their devices. Check which entity IDs your dashboards and
+   automations use before changing anything. Do not edit the registry.
+3. Aim for one entry per station. For cloud and local access together, use
+   **Reconfigure > Manage Local Devices** on the cloud entry once the local
+   devices are no longer claimed elsewhere. Use **Save & Close**, then
+   verify both the device list and the affected readings. If another entry
+   still owns a serial or you are unsure how to preserve history, stop and
+   ask for help with redacted diagnostics rather than deleting entries.
+
+The warning does not move devices or select an owner. Disabling an entry
+excludes it from this warning but does not release its serial for adding
+to another entry. Cloud membership is checked when the station loads, not
+inferred from old registry associations. This is one installation-wide
+warning: ignoring it also hides updates to the list of conflicts while the
+warning remains dismissed. Resolve all conflicts to clear it.
+
 ### "Cannot connect to EG4 Web Monitor"
 
 **Possible causes:** internet down, EG4 servers temporarily unavailable, or a

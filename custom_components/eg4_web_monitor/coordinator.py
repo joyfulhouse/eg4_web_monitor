@@ -747,6 +747,7 @@ class EG4DataUpdateCoordinator(
         # of consecutive failed full reads (retry backoff).
         self._midbox_option_next_read: dict[str, float] = {}
         self._midbox_option_failures: dict[str, int] = {}
+        self._cloud_smart_load_cache: dict[str, tuple[float, dict[int, bool]]] = {}
 
         # Round-robin battery cache for LOCAL/HYBRID Modbus.
         # Some inverter firmware rotates which physical batteries appear in the

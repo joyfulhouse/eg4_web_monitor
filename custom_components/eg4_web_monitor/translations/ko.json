@@ -1171,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "여러 EG4 항목에서 같은 기기를 사용합니다",
+      "description": "중복 엔티티가 무시되고 병렬 그룹의 측정값이 불완전할 수 있습니다.\n\n{conflicts}\n\nHome Assistant를 백업하세요. **설정 > 기기 및 서비스 > EG4 Web Monitor**에서 일련번호별로 항목을 비교하세요. 발전소당 하나의 항목을 권장합니다. 클라우드와 로컬을 함께 사용하려면 다른 항목과의 연결이 해제된 후 클라우드 항목의 **재구성**에서 로컬 기기를 추가하세요. 변경하기 전에 엔티티 ID와 자동화를 확인하세요. 자동으로 변경된 내용은 없습니다. 항목을 비활성화해도 일련번호는 해제되지 않습니다."
+    },
     "offgrid_grid_controls_removed": {
       "title": "{model} {serial}에서 계통 연계 제어 제거됨",
       "description": "**Peak Shaving** 및 **Forced Discharge** 제어(모드 스위치와 Grid Peak Shaving Power, Forced Discharge Power, Forced Discharge SOC Limit 설정)가 **{serial}**({model})에서 제거되었습니다.\n\n이 기능들은 계통 병렬 수출/수입 블렌딩에 작용하지만 EG4 오프그리드 모델(12000XP/6000XP)은 이를 지원하지 않습니다. 레지스터는 존재하지만 이 하드웨어에서는 동작하지 않습니다.\n\n이 엔티티를 참조하는 자동화나 대시보드가 있다면 해당 참조를 제거하세요. 장치가 실제로 이 기능을 지원한다고 생각되면 통합의 GitHub 이슈에 보고해 주세요."

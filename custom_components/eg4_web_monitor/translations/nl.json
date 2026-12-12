@@ -1171,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "Meerdere EG4-configuraties gebruiken hetzelfde apparaat",
+      "description": "Dubbele entiteiten kunnen worden genegeerd en meetwaarden van parallelle groepen kunnen onvolledig zijn.\n\n{conflicts}\n\nMaak een back-up van Home Assistant. Vergelijk in **Instellingen > Apparaten en diensten > EG4 Web Monitor** de configuraties per serienummer. Gebruik bij voorkeur één configuratie per installatie. Kies voor zowel lokale als cloudtoegang **Opnieuw configureren** bij de cloudconfiguratie en voeg lokale apparaten toe zodra ze niet meer aan een andere configuratie zijn gekoppeld. Controleer vooraf de entiteits-ID’s en automatiseringen. Er is niets automatisch gewijzigd. Een configuratie uitschakelen geeft de serienummers niet vrij."
+    },
     "offgrid_grid_controls_removed": {
       "title": "Netgekoppelde bedieningen verwijderd van {model} {serial}",
       "description": "De bedieningen **Peak Shaving** en **Forced Discharge** (de modusschakelaars plus de instellingen Grid Peak Shaving Power, Forced Discharge Power en Forced Discharge SOC Limit) zijn verwijderd van **{serial}** ({model}).\n\nDeze functies werken op netparallelle export/import-menging, wat EG4 off-grid modellen (12000XP/6000XP) niet ondersteunen — de registers bestaan, maar de functies zijn inert op deze hardware.\n\nAls een automatisering of dashboard naar deze entiteiten verwees, verwijder die verwijzingen. Als u denkt dat uw apparaat deze functies wél ondersteunt, meld dit dan in de GitHub-issues van de integratie."

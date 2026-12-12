@@ -1171,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "Plusieurs entrées EG4 utilisent le même appareil",
+      "description": "Les entités en double peuvent être ignorées et les mesures des groupes en parallèle peuvent être incomplètes.\n\n{conflicts}\n\nSauvegardez Home Assistant. Dans **Paramètres > Appareils et services > EG4 Web Monitor**, comparez les entrées par numéro de série. Privilégiez une entrée par installation. Pour combiner accès local et cloud, choisissez **Reconfigurer** sur l’entrée cloud et ajoutez les appareils locaux lorsqu’ils ne sont plus associés à une autre entrée. Vérifiez les identifiants des entités et les automatisations avant toute modification. Aucun changement automatique n’a été effectué. Désactiver une entrée ne libère pas ses numéros de série."
+    },
     "offgrid_grid_controls_removed": {
       "title": "Commandes réseau retirées de {model} {serial}",
       "description": "Les commandes **Peak Shaving** et **Forced Discharge** (les commutateurs de mode ainsi que les réglages Grid Peak Shaving Power, Forced Discharge Power et Forced Discharge SOC Limit) ont été retirées de **{serial}** ({model}).\n\nCes fonctions agissent sur le mélange export/import en parallèle réseau, que les modèles hors réseau EG4 (12000XP/6000XP) ne prennent pas en charge — les registres existent mais les fonctions sont inertes sur ce matériel.\n\nSi une automatisation ou un tableau de bord référençait ces entités, supprimez ces références. Si vous pensez que votre appareil prend réellement en charge ces fonctions, signalez-le dans les issues GitHub de l'intégration."

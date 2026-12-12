@@ -33,6 +33,20 @@ an unpublished next-day yield pin recovery. The [daily guard](10-integration/dat
 now previews the restore value without consuming the rollover. This does not
 establish device reset time or production behavior.
 
+### ingest | Warn about existing overlapping entries (#730)
+
+Setup checks could prevent new overlaps but missed installations already
+claiming the same inverter. Shared registry rows can outlive a configuration
+and parallel-group names are not physical identities. The [Repairs warning](10-integration/diagnostics-repairs.md)
+therefore compares local configuration with confirmed station membership.
+
+### ingest | Cloud-only Smart Load enable visibility (#729)
+
+A port can report Smart Load mode with its enable flag cleared. The pinned
+GridBOSS cloud probe returns separate booleans, so the new [port binary
+sensors](10-integration/entities-identity-availability.md) use those fields
+without inferring an off state from silence or exposing the local write path.
+
 ### ingest | Reconfigure a local device IP address (#733)
 
 The dongle discovery result repeats a supplied serial, so comparing that

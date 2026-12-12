@@ -1171,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "多個 EG4 設定項目使用同一裝置",
+      "description": "重複的實體可能會被忽略，並聯群組的讀值可能不完整。\n\n{conflicts}\n\n請先備份 Home Assistant。在**設定 > 裝置與服務 > EG4 Web Monitor** 中依序號比較各項目。建議每個電站只使用一個項目。如需同時使用雲端及本機存取，請在本機裝置不再關聯其他項目後，透過雲端項目的**重新設定**新增本機裝置。變更前請檢查實體 ID 和自動化。系統未自動變更任何設定。停用項目不會解除序號的關聯。"
+    },
     "offgrid_grid_controls_removed": {
       "title": "已從 {model} {serial} 移除併網控制",
       "description": "**Peak Shaving**(削峰)與 **Forced Discharge**(強制放電)控制(模式開關以及 Grid Peak Shaving Power、Forced Discharge Power 和 Forced Discharge SOC Limit 設定)已從 **{serial}**({model})移除。\n\n這些功能作用於併網的輸出/輸入混合控制,EG4 離網型號(12000XP/6000XP)不支援此能力——暫存器雖然存在,但功能在該硬體上無效。\n\n如有自動化或儀表板引用了這些實體,請移除相關引用。如果您認為您的裝置確實支援這些功能,請在整合的 GitHub Issues 中回報。"

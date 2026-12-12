@@ -1171,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "Várias entradas EG4 usam o mesmo dispositivo",
+      "description": "Entidades duplicadas podem ser ignoradas e as leituras dos grupos em paralelo podem ficar incompletas.\n\n{conflicts}\n\nFaça uma cópia de segurança do Home Assistant. Em **Definições > Dispositivos e serviços > EG4 Web Monitor**, compare as entradas por número de série. Prefira uma entrada por instalação. Para combinar acesso local e na nuvem, use **Reconfigurar** na entrada da nuvem para adicionar dispositivos locais quando já não estiverem associados a outra entrada. Verifique os IDs das entidades e as automatizações antes de fazer alterações. Nada foi alterado automaticamente. Desativar uma entrada não liberta os seus números de série."
+    },
     "offgrid_grid_controls_removed": {
       "title": "Controles de rede removidos de {model} {serial}",
       "description": "Os controles **Peak Shaving** e **Forced Discharge** (os interruptores de modo e as configurações Grid Peak Shaving Power, Forced Discharge Power e Forced Discharge SOC Limit) foram removidos de **{serial}** ({model}).\n\nEssas funções atuam na mistura de exportação/importação em paralelo com a rede, que os modelos off-grid da EG4 (12000XP/6000XP) não suportam — os registradores existem, mas as funções são inertes neste hardware.\n\nSe alguma automação ou painel referenciava essas entidades, remova as referências. Se você acredita que seu dispositivo realmente suporta essas funções, informe nos issues do GitHub da integração."

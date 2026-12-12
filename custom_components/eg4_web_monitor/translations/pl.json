@@ -1171,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "Kilka wpisów EG4 korzysta z tego samego urządzenia",
+      "description": "Duplikaty encji mogą zostać pominięte, a odczyty grup równoległych mogą być niepełne.\n\n{conflicts}\n\nWykonaj kopię zapasową Home Assistant. W **Ustawienia > Urządzenia i usługi > EG4 Web Monitor** porównaj wpisy według numeru seryjnego. Zalecany jest jeden wpis na instalację. Aby połączyć dostęp lokalny i chmurowy, użyj opcji **Skonfiguruj ponownie** we wpisie chmurowym i dodaj urządzenia lokalne, gdy nie są już powiązane z innymi wpisami. Przed zmianami sprawdź identyfikatory encji i automatyzacje. Niczego nie zmieniono automatycznie. Wyłączenie wpisu nie zwalnia jego numerów seryjnych."
+    },
     "offgrid_grid_controls_removed": {
       "title": "Usunięto sterowanie sieciowe z {model} {serial}",
       "description": "Sterowania **Peak Shaving** i **Forced Discharge** (przełączniki trybów oraz ustawienia Grid Peak Shaving Power, Forced Discharge Power i Forced Discharge SOC Limit) zostały usunięte z **{serial}** ({model}).\n\nFunkcje te działają na równoległe z siecią mieszanie eksportu/importu, którego modele off-grid EG4 (12000XP/6000XP) nie obsługują — rejestry istnieją, ale funkcje są nieaktywne na tym sprzęcie.\n\nJeśli jakaś automatyzacja lub pulpit odwoływały się do tych encji, usuń te odwołania. Jeśli uważasz, że Twoje urządzenie rzeczywiście obsługuje te funkcje, zgłoś to w GitHub Issues integracji."
