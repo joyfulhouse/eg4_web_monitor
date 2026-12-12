@@ -26,6 +26,14 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Incomplete parallel energy snapshots (#619)
+
+Lost-member blanking did not cover a live member missing one counter or a
+cloud group without its first snapshot. A partial sum or placeholder zero
+made HA count a reset and charge the old baseline again on recovery. The
+[group rule](10-integration/data-semantics.md#partial-parallel-group-outages-619)
+now distinguishes missing readings from membership changes, which remain open.
+
 ### ingest | Warn about existing overlapping entries (#730)
 
 Setup checks could prevent new overlaps but missed installations already

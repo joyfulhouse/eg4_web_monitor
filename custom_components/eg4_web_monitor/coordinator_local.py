@@ -59,6 +59,7 @@ from .coordinator_mappings import (
     _get_transport_label,
     _supports_three_phase_context,
     alias_common_voltage_sensors,
+    blank_incomplete_group_energy,
     compute_bank_charge_rate,
     compute_parallel_group_charge_rate,
     compute_parallel_group_soc,
@@ -2601,6 +2602,9 @@ class LocalTransportMixin(_MixinBase):
             # Compute parallel group charge/discharge C-rates (%/h)
             compute_parallel_group_charge_rate(group_sensors)
 
+            blank_incomplete_group_energy(
+                group_sensors, [data.get("sensors", {}) for _, data in group_devices]
+            )
             group_sample_times = aggregate_daily_sample_times(
                 group_sensors, (data for _, data in group_devices)
             )

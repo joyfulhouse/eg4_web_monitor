@@ -29,6 +29,7 @@ from .const import (
     MODEL_NAME_FAMILY_FALLBACK,
     operating_state_slug,
 )
+from .energy_provenance import BALANCE_KEYS
 
 if TYPE_CHECKING:
     from pylxpweb.devices import Battery, BatteryBank, MIDDevice
@@ -1222,6 +1223,21 @@ def _energy_balance(
         - float(grid_export or 0)
     )
     return max(0.0, result)
+
+
+def blank_incomplete_group_energy(
+    sensors: dict[str, Any], members: list[Mapping[str, Any]]
+) -> None:
+    """Reject partial inverter sums and dependent balances before CT overlays."""
+    for suffix in ("", "_lifetime"):
+        consumption = f"consumption{suffix}"
+        for name in (*BALANCE_KEYS, "consumption"):
+            key = f"{name}{suffix}"
+            if key not in sensors and not any(key in member for member in members):
+                continue
+            if any(member.get(key) is None for member in members):
+                sensors[key] = None
+                sensors[consumption] = None
 
 
 def _build_energy_sensor_mapping(energy_data: "InverterEnergyData") -> dict[str, Any]:
