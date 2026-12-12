@@ -28,9 +28,9 @@ from .coordinator import (
     EG4DataUpdateCoordinator,
     listener_changed_device_items,
 )
+from .parameter_settings import schedule_boundary_params
 from .time import (
     offgrid_schedule_devices,
-    schedule_boundary_params,
     schedule_register_locks,
 )
 from .utils import (

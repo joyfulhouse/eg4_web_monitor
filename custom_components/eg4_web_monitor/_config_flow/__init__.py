@@ -33,7 +33,11 @@ from pylxpweb.exceptions import (
     LuxpowerAuthError,
     LuxpowerConnectionError,
 )
-from pylxpweb.transports import TransportError, TransportTimeoutError
+from pylxpweb.transports import (
+    TransportError,
+    TransportReadError,
+    TransportTimeoutError,
+)
 
 from .discovery import (
     DiscoveredDevice,
@@ -48,6 +52,7 @@ from .helpers import (
     build_unique_id,
     cloud_unique_id_from_data,
     config_entry_device_serials,
+    correct_stored_inverter_families,
     find_config_entry_identity_conflicts,
     find_plant_by_id,
     find_serial_conflict,
@@ -533,6 +538,18 @@ class EG4ConfigFlow(
                     errors["base"] = "modbus_timeout"
                 except EndpointOwnerInUseError:
                     errors["base"] = "endpoint_in_use"
+                except TransportReadError as err:
+                    # The gateway accepted TCP but no valid reply came back for
+                    # this unit ID; IP/port advice would be misleading (#719).
+                    _LOGGER.warning(
+                        "Modbus gateway %s:%s connected but unit ID %s returned no "
+                        "valid response: %s",
+                        host,
+                        port,
+                        unit_id,
+                        err,
+                    )
+                    errors["base"] = "modbus_no_response"
                 except (OSError, TransportError) as err:
                     _LOGGER.warning("Modbus discovery failed: %s", err)
                     errors["base"] = "modbus_connection_failed"
@@ -1170,6 +1187,18 @@ class EG4ConfigFlow(
                     errors["base"] = "modbus_timeout"
                 except EndpointOwnerInUseError:
                     errors["base"] = "endpoint_in_use"
+                except TransportReadError as err:
+                    # The gateway accepted TCP but no valid reply came back for
+                    # this unit ID; IP/port advice would be misleading (#719).
+                    _LOGGER.warning(
+                        "Modbus gateway %s:%s connected but unit ID %s returned no "
+                        "valid response: %s",
+                        host,
+                        port,
+                        unit_id,
+                        err,
+                    )
+                    errors["base"] = "modbus_no_response"
                 except (OSError, TransportError) as err:
                     _LOGGER.warning("Modbus discovery failed: %s", err)
                     errors["base"] = "modbus_connection_failed"
@@ -1213,6 +1242,7 @@ class EG4ConfigFlow(
     ) -> ConfigFlowResult:
         """Add Dongle device during reconfigure."""
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {"brand_name": BRAND_NAME}
 
         if user_input is not None:
             # When called from network scan, user_input has host/port only.
@@ -1232,6 +1262,26 @@ class EG4ConfigFlow(
 
             if self._has_duplicate_transport(host, port):
                 errors["base"] = "duplicate_transport"
+
+            entry = self.hass.config_entries.async_get_entry(
+                self.context.get("entry_id", "")
+            )
+            exclude_id = entry.entry_id if entry else None
+
+            # Ownership preflight (#726). Dongle discovery reports the entered
+            # inverter serial, so ownership is known before connecting. Check
+            # it first: a loaded owning entry holds the dongle endpoint, and
+            # discovery would fail with a generic endpoint_in_use instead.
+            if not errors and self._has_duplicate_local_serial(inverter_serial):
+                errors["base"] = "duplicate_serial"
+
+            if not errors:
+                conflict = find_serial_conflict(
+                    self.hass, {inverter_serial}, exclude_id
+                )
+                if conflict:
+                    errors["base"] = "serial_in_other_entry"
+                    placeholders["entry_title"] = conflict[1]
 
             if not errors:
                 try:
@@ -1258,15 +1308,15 @@ class EG4ConfigFlow(
                     errors["base"] = "duplicate_serial"
 
             if not errors:
-                entry = self.hass.config_entries.async_get_entry(
-                    self.context.get("entry_id", "")
-                )
-                exclude_id = entry.entry_id if entry else None
+                # Recheck with the discovered serial (normally the entered one).
                 conflict = find_serial_conflict(
                     self.hass, {device.serial} | self._all_serials, exclude_id
                 )
                 if conflict and device.serial == conflict[0]:
-                    errors["base"] = "duplicate_serial"
+                    # Another entry owns this inverter; name it rather than
+                    # implying a duplicate within this installation (#726).
+                    errors["base"] = "serial_in_other_entry"
+                    placeholders["entry_title"] = conflict[1]
 
             if not errors:
                 self._pending_device = device
@@ -1281,7 +1331,7 @@ class EG4ConfigFlow(
             step_id="reconfigure_add_dongle",
             data_schema=build_dongle_schema(),
             errors=errors,
-            description_placeholders={"brand_name": BRAND_NAME},
+            description_placeholders=placeholders,
         )
 
     async def async_step_reconfigure_add_serial(
@@ -1509,9 +1559,22 @@ class EG4ConfigFlow(
         """Build config entry data from current flow state."""
         connection_type = _derive_connection_type(self._has_cloud, self._has_local)
 
+        # Every flow writer (create, reconfigure, hybrid conversion) serializes
+        # local transports here. Apply the setup-time family correction too, so
+        # a flow that snapshotted pre-#739 transports before setup corrected
+        # the entry cannot write the contradicted family back.
+        corrected, _ = correct_stored_inverter_families(
+            {CONF_LOCAL_TRANSPORTS: self._local_transports}
+        )
+        local_transports = (
+            self._local_transports
+            if corrected is None
+            else corrected[CONF_LOCAL_TRANSPORTS]
+        )
+
         data: dict[str, Any] = {
             CONF_CONNECTION_TYPE: connection_type,
-            CONF_LOCAL_TRANSPORTS: self._local_transports,
+            CONF_LOCAL_TRANSPORTS: local_transports,
             CONF_VERIFY_SSL: self._verify_ssl,
             CONF_DST_SYNC: self._dst_sync,
             # CONF_LIBRARY_DEBUG moved to options flow

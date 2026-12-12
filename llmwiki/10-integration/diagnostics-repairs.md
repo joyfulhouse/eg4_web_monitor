@@ -8,6 +8,8 @@ canonical-for:
   - repairs issue keys and who raises them
   - device-removal observation ledger
 sources:
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/723
+  - resource: https://github.com/home-assistant/core/blob/2026.11.1/homeassistant/components/diagnostics/__init__.py
   - resource: custom_components/eg4_web_monitor/diagnostics.py
   - resource: custom_components/eg4_web_monitor/repair_registry.py
   - resource: custom_components/eg4_web_monitor/device_removal.py
@@ -25,13 +27,16 @@ sources:
   - resource: tests/test_diagnostics.py
   - resource: tests/test_repair_registry.py
   - resource: tests/test_init.py
-verified-against: 0b7cbb6b15efb5fce05f598bc89cf1f7304e308a
+verified-against:
+  eg4_web_monitor: 0b7cbb6b15efb5fce05f598bc89cf1f7304e308a
+  core: 2026.11.1
 # Metadata executor/redaction-order subsection re-verified at bf8bfe6 on 2026-10-23.
 # Other sections retain their original pin and date scope.
 # Acquisition-time subsection and output pipeline retain ca2bbf0.
 # Link-down address selection is rechecked at the current pin.
 # The historical limitation retains 77e6c86; the privacy fix retains c006150.
-last-verified: 2026-10-28
+# Only the #722 wrapper subsection rechecked on 2026-12-12.
+last-verified: 2026-12-12
 see-also:
   - ../50-operations/issue-pipeline.md
 ---
@@ -148,7 +153,7 @@ aliasing as coverage of the outer wrapper.
 
 ### Wrapper `setup_times` carries the config entry ID (#722)
 
-HA 2026.11.0 (the supported minimum) builds the download wrapper in
+HA 2026.11.1 builds the download wrapper in
 `homeassistant/components/diagnostics/__init__.py`: `setup_times` is
 `async_get_domain_setup_times(hass, domain)` (line 221) and the integration's
 return value becomes only `payload["data"]` (line 222). The mapping's keys are
@@ -156,22 +161,20 @@ config entry IDs, because `config_entries.py` starts setup timing with
 `group=self.entry_id` and `setup.py` stores phases under that group. The
 mapping is domain-wide, so it can include other entries of this domain. Nothing
 in the integration's diagnostics callback can redact, rename or suppress it,
-and `async_redact_data` only walks the object it is given. At the checked
-upstream `dev` the wrapper is unchanged. Grade: `verified-against-code` (HA
-core source at tag 2026.11.0; the key derivation was traced by a read-only
-exploration, the wrapper lines re-checked against the tag).
+and `async_redact_data` only walks the object it is given. Grade:
+`verified-against-code` (HA core 2026.11.1, `config_entries.py:1021`,
+`setup.py:825`, `components/diagnostics/__init__.py:221` and `:287`).
 
 Other wrapper fields outside `data`: `home_assistant`, `custom_components`
 (the whole custom-component inventory), `integration_manifest` and `issues`.
 Only `issues` is integration-influenced, and the integration already
 pseudonymises its IDs (see below). The download filename also embeds the entry
-ID. Upstream added no redaction pass and no existing report was found; PR
-#117766 introduced `setup_times` deliberately.
+ID for config-entry downloads.
 
 **Decision (accepted limitation).** The entry ID is a random, stable,
 installation-unique identifier, not a host, serial or credential. No integration-side
 mitigation exists short of replacing HA's diagnostics platform, which is out of
-scope. The remedy is reporter guidance in `docs/TROUBLESHOOTING.md`; an upstream
+scope. The remedy is reporter guidance in `docs/TROUBLESHOOTING.md` and the bug form; an upstream
 HA report is drafted for the owner and not filed. Grade of the sensitivity
 judgement: `asserted-unverified`.
 
