@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Fair local endpoint admission (#738)
+
+Concurrent runtime, energy and battery reads shared a single FIFO deadline
+even when the bus progressed. Record the bounded poll renewals and alternating
+write turns in [data flow](10-integration/data-flow-by-mode.md). No changes
+to wire cancellation, automatic parameter retry or the library pin.
+
 ### ingest | Concurrent parameter refresh and mixed aliases (#724)
 
 The generation check in the December 8 entry could count a different fetch
