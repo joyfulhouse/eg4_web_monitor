@@ -1171,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "Più voci EG4 usano lo stesso dispositivo",
+      "description": "Le entità duplicate potrebbero essere ignorate e le letture dei gruppi in parallelo potrebbero essere incomplete.\n\n{conflicts}\n\nEsegui il backup di Home Assistant. In **Impostazioni > Dispositivi e servizi > EG4 Web Monitor**, confronta le voci per numero di serie. Usa possibilmente una voce per impianto. Per combinare accesso locale e cloud, usa **Riconfigura** sulla voce cloud per aggiungere i dispositivi locali quando non sono più associati ad altre voci. Controlla gli ID delle entità e le automazioni prima di apportare modifiche. Non sono state effettuate modifiche automatiche. Disabilitare una voce non libera i suoi numeri di serie."
+    },
     "offgrid_grid_controls_removed": {
       "title": "Controlli di rete rimossi da {model} {serial}",
       "description": "I controlli **Peak Shaving** e **Forced Discharge** (gli interruttori di modalità e le impostazioni Grid Peak Shaving Power, Forced Discharge Power e Forced Discharge SOC Limit) sono stati rimossi da **{serial}** ({model}).\n\nQueste funzioni agiscono sulla miscelazione di esportazione/importazione in parallelo alla rete, non supportata dai modelli off-grid EG4 (12000XP/6000XP): i registri esistono ma le funzioni sono inerti su questo hardware.\n\nSe automazioni o dashboard facevano riferimento a queste entità, rimuovere i riferimenti. Se si ritiene che il dispositivo supporti davvero queste funzioni, segnalarlo nelle issue GitHub dell'integrazione."

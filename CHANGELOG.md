@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Repairs now lists enabled EG4 entries claiming the same inverter or GridBOSS and clears the warning when the overlap is resolved. This is guidance only: no entries, devices or entity IDs are changed (#730).
 - Change a local WiFi dongle or Modbus TCP device's IP address from Reconfigure without removing the device. The new address must return the same device serial before the change is saved (#733).
 
 ### Fixed

@@ -1171,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "Mehrere EG4-Einträge beanspruchen dasselbe Gerät",
+      "description": "Doppelte Entitäten können ignoriert werden und Messwerte von Parallelgruppen unvollständig sein.\n\n{conflicts}\n\nSichern Sie Home Assistant. Vergleichen Sie unter **Einstellungen > Geräte & Dienste > EG4 Web Monitor** die Einträge je Seriennummer. Verwenden Sie möglichst einen Eintrag pro Anlage. Für Cloud- und lokalen Zugriff fügen Sie lokale Geräte über **Neu konfigurieren** beim Cloud-Eintrag hinzu, sobald sie keinem anderen Eintrag mehr zugeordnet sind. Prüfen Sie vorher Entitäts-IDs und Automatisierungen. Es wurde nichts automatisch geändert. Das Deaktivieren eines Eintrags gibt seine Seriennummern nicht frei."
+    },
     "offgrid_grid_controls_removed": {
       "title": "Netzgekoppelte Steuerungen von {model} {serial} entfernt",
       "description": "Die Steuerungen **Peak Shaving** und **Forced Discharge** (die Modus-Schalter sowie die Einstellungen Grid Peak Shaving Power, Forced Discharge Power und Forced Discharge SOC Limit) wurden von **{serial}** ({model}) entfernt.\n\nDiese Funktionen wirken auf netzparallelen Export/Import, den EG4 Off-Grid-Modelle (12000XP/6000XP) nicht unterstützen — die Register existieren, aber die Funktionen sind auf dieser Hardware wirkungslos.\n\nFalls Automationen oder Dashboards diese Entitäten referenzieren, entfernen Sie die Verweise. Wenn Ihr Gerät diese Funktionen tatsächlich unterstützt, melden Sie dies bitte in den GitHub-Issues der Integration."
