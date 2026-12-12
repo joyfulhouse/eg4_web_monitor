@@ -286,13 +286,13 @@ Derive the issue keys from `issues` in `strings.json` (`verified-against-code`).
 | `offgrid_battery_backup_removed` | `flag_offgrid_control_suppression` |
 | `offgrid_ac_charge_soc_limit_removed` | `flag_offgrid_control_suppression` |
 | `offgrid_forced_charge_times_removed` | `flag_offgrid_control_suppression` |
-| `offgrid_generator_sensors_removed` | Setup-time generator-sensor purge, `__init__.py:939-951` |
+| `offgrid_generator_sensors_removed` | `__init__.py` → `_async_cleanup_family_excluded_entities` |
 | `dongle_validation_disabled` | Options/validation state |
 | `unknown_family_fallback` | Family resolution fallback |
 | `serial_attach_failed` | Local transport attach (per-serial) |
 | `transport_attach_failed` | Local transport attach (whole transport) |
 | `transport_link_down` | `_sync_transport_link_state` |
-| `duplicate_cloud_entry` | Refused v2→v3 migration, `__init__.py:541-553` |
+| `duplicate_cloud_entry` | Refused cloud identity migration, `__init__.py` → `async_migrate_entry` |
 | `hybrid_eps_apparent_power_sensors_removed` | `_async_cleanup_family_excluded_entities` |
 | `offgrid_ac_charge_switch_removed` | `_async_cleanup_family_excluded_entities` |
 | `overlapping_entries` | `entry_overlap.py` → `async_watch_entry_overlap`, installed by `async_setup` |
