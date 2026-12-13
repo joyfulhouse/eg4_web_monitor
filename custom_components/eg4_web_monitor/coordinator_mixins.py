@@ -1070,6 +1070,7 @@ if TYPE_CHECKING:
         _param_attempted_this_cycle: bool
         _parameter_refresh_interval: timedelta
         _parameter_write_generation: int
+        _verify_on_link_recovery: set[str]
         _parameter_refresh_locks: dict[str, asyncio.Lock]
         _midbox_option_next_read: dict[str, float]
         _cloud_smart_load_cache: dict[str, tuple[float, dict[int, bool]]]
@@ -4812,6 +4813,14 @@ class ParameterManagementMixin(_MixinBase):
             _LOGGER.error("Error during all-device parameter refresh: %s", e)
             return False
 
+    def note_outage_parameter_write(self, serial: str) -> None:
+        """Coalesce HYBRID cloud acknowledgements even if no cloud refill landed."""
+        if (
+            self.connection_type == CONNECTION_TYPE_HYBRID
+            and self.get_inverter_object(serial) is not None
+        ):
+            self._verify_on_link_recovery.add(serial)
+
     def note_parameter_verification_pending(self, serial: str) -> None:
         """Re-arm a floored parameter re-read after a failed verification (#472).
 
@@ -5340,7 +5349,11 @@ class ParameterManagementMixin(_MixinBase):
                 self._schedule_missing_parameter_refresh([], pending_data)
 
     async def _hourly_parameter_refresh(self) -> None:
-        """Perform hourly parameter refresh for all inverters.
+        """Refresh all inverters when due, or just recovered outage writers.
+
+        Recovery-only attempts consume their request before I/O and leave the
+        periodic stamp alone. A failed verification must not create a retry
+        loop or delay the next regular read for unrelated inverters (#724).
 
         The throttle timestamp is stamped only when every inverter's last
         parameter fetch was COMPLETE (#282): a misrouted dongle response used
@@ -5357,6 +5370,11 @@ class ParameterManagementMixin(_MixinBase):
         # while this one runs (and after a crash, until the floor elapses).
         self._last_parameter_attempt = dt_util.utcnow()
         try:
+            verification_only = bool(self._verify_on_link_recovery) and (
+                self._last_parameter_refresh is not None
+                and self._last_parameter_attempt - self._last_parameter_refresh
+                < self._parameter_refresh_interval
+            )
             # Inverters still inside their #734 failure backoff sit this pass
             # out; their incomplete flag keeps the refresh re-arming on the
             # #282 floor, so they rejoin as soon as their own delay elapses.
@@ -5366,8 +5384,15 @@ class ParameterManagementMixin(_MixinBase):
                 if device_data.get("type") != "inverter":
                     continue
                 if self._background_parameter_read_due(serial):
+                    cloud = self._parameter_read_uses_cloud(serial)
+                    if verification_only and (
+                        cloud or serial not in self._verify_on_link_recovery
+                    ):
+                        continue
+                    if not cloud:
+                        self._verify_on_link_recovery.discard(serial)
                     due.append(serial)
-                    cloud_legs[serial] = self._parameter_read_uses_cloud(serial)
+                    cloud_legs[serial] = cloud
             if due:
                 outcomes: dict[str, bool] = {}
                 await self.refresh_all_device_parameters(due, outcomes=outcomes)
@@ -5378,6 +5403,8 @@ class ParameterManagementMixin(_MixinBase):
                         cloud=cloud_legs[serial],
                     )
             self._last_parameter_attempt = dt_util.utcnow()
+            if verification_only:
+                return
             if self._all_parameter_fetches_complete():
                 self._last_parameter_refresh = dt_util.utcnow()
             else:
@@ -5423,7 +5450,15 @@ class ParameterManagementMixin(_MixinBase):
             return True
 
         time_since_refresh = dt_util.utcnow() - self._last_parameter_refresh
-        return bool(time_since_refresh >= self._parameter_refresh_interval)
+        if time_since_refresh >= self._parameter_refresh_interval:
+            return True
+        return any(
+            (self.data or {}).get("devices", {}).get(serial, {}).get("type")
+            == "inverter"
+            and not self._parameter_read_uses_cloud(serial)
+            and self._background_parameter_read_due(serial)
+            for serial in self._verify_on_link_recovery
+        )
 
 
 class DSTSyncMixin(_MixinBase):

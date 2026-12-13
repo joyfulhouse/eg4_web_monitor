@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Verify HYBRID edits after a failed cloud refill (#724)
+
+An outage write can leave only packed local values in the cache. Looking
+for cloud strings missed that case and delayed verification until the
+normal interval. The [recovery check](10-integration/controls-and-writes.md)
+now remembers the acknowledgement separately from the displayed values.
+
 ### ingest | Distinguish daily guard decisions from eligibility (#666, #694)
 
 A qualified sample in a coordinator snapshot could not show whether an
