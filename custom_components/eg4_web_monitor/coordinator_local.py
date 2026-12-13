@@ -82,7 +82,7 @@ from .const.midbox import (
     decode_midbox_options,
 )
 from .gridboss_topology import group_consumption_source
-from .endpoint_bus import EndpointBusCapability
+from .endpoint_bus import EndpointBusCapability, physical_endpoint_key
 from .smart_port_devices import serials_awaiting_port_mode
 from .utils import (
     battery_row_is_absent,
@@ -2235,13 +2235,18 @@ class LocalTransportMixin(_MixinBase):
         # Group transports by connection endpoint so that devices sharing
         # the same physical connection are polled sequentially, while
         # independent endpoints are polled concurrently.
-        endpoint_groups: dict[str, list[dict[str, Any]]] = {}
+        endpoint_groups: dict[object, list[dict[str, Any]]] = {}
         for config in configs_to_poll:
-            transport_type = config.get("transport_type", "modbus_tcp")
-            if transport_type == "modbus_serial":
-                key = config.get("serial_port", "")
-            else:
-                key = f"{config.get('host', '')}:{config.get('port', DEFAULT_MODBUS_PORT)}"
+            try:
+                key = physical_endpoint_key(
+                    config.get("transport_type", "modbus_tcp"),
+                    host=config.get("host"),
+                    port=config.get("port", DEFAULT_MODBUS_PORT),
+                    serial_port=config.get("serial_port"),
+                )
+            except (TypeError, ValueError, OverflowError):
+                # Leave bad records to the per-device failure path, not the whole poll.
+                key = None
             endpoint_groups.setdefault(key, []).append(config)
 
         # Process groups concurrently — devices within each group sequentially

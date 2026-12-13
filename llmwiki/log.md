@@ -26,6 +26,14 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-12
 
+### ingest | Match LOCAL polling groups to endpoint owners (#738)
+
+The registry normalized gateway names while the LOCAL scheduler grouped raw
+strings. Two differently cased names could therefore launch competing batches
+on one owner. [Data flow](10-integration/data-flow-by-mode.md#32-phase-2-steady-state)
+records the shared grouping rule. The reporter's redacted hosts cannot show
+whether this particular mismatch occurred there.
+
 ### ingest | Verify HYBRID edits after a failed cloud refill (#724)
 
 An outage write can leave only packed local values in the cache. Looking
