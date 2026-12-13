@@ -16,6 +16,7 @@ sources:
   - resource: custom_components/eg4_web_monitor/utils.py
   - resource: custom_components/eg4_web_monitor/base_entity.py
   - resource: custom_components/eg4_web_monitor/coordinator.py
+  - resource: custom_components/eg4_web_monitor/coordinator_mixins.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/707
   - resource: custom_components/eg4_web_monitor/number.py
   - resource: custom_components/eg4_web_monitor/switch.py
@@ -30,6 +31,7 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/569
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/570
 verified-against:
+  # Section 5.4: bb1de170da5c4204fca56f034af6358384e8d7ab, pylxpweb 0.10.0b16.
   # Landmine 4a and the local_values row: PR #737 on base 77820dc,
   # pylxpweb 79be983 (0.10.0b16). Other scopes retain their pins below.
   # Mainline SHAs, re-pinned at the 2026-08-12 release cut from the #559
@@ -561,6 +563,21 @@ would display as applied forever.
 | Quick charge overrides it to also mask `_pending_state` (#296) | The canonical example of "every other held command" | `base_entity.py:1388-1408` |
 
 All rows: `verified-against-code`.
+
+### 5.4 HYBRID verification after a link outage (#724)
+
+Cloud edits can leave only raw values in the cache if verification is
+skipped or all reads fail. For inverter writes through the fallback helper
+with an attached transport and `local_values`, a down link at cloud dispatch
+or acknowledgement queues one verification per serial after success. This
+does not cover separate switch seeds or partial battery-mode writes outside
+that path. Once local reads are possible, the normal attempt floor and
+local backoff apply. A recovery-only attempt does not move the periodic
+success stamp or requeue itself on failure. Recovery itself is not
+confirmation. `verified-against-code` at `bb1de17`:
+`utils.py` → `async_write_with_cloud_fallback`,
+`coordinator_mixins.py` → `note_outage_parameter_write`, `_hourly_parameter_refresh`,
+`tests/test_issue_724_link_down_cloud_params.py` → `TestRecoveryRearm`.
 
 ## 6. Per-platform write specifics
 
