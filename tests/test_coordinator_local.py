@@ -2610,6 +2610,68 @@ class TestLogTransportError:
 class TestAsyncUpdateLocalDataEdgeCases:
     """Edge cases for _async_update_local_data not covered by test_coordinator.py."""
 
+    async def test_poll_groups_match_endpoint_owners(self, hass, local_config_entry):
+        """Group units by owner, not by the spelling of their gateway (#738)."""
+        local_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator._local_static_phase_done = True
+        coordinator._local_parameters_loaded = True
+        first = {
+            "transport_type": "modbus_tcp",
+            "serial": "SYNTH00001",
+            "host": "Gateway.example.invalid",
+            "port": 502,
+            "unit_id": 1,
+        }
+        serial = {"transport_type": "modbus_serial", "serial_port": "/dev/ttyUSB0"}
+        coordinator._local_transport_configs = [
+            first,
+            {
+                **first,
+                "serial": "SYNTH00002",
+                "host": "gateway.example.invalid",
+                "unit_id": 2,
+            },
+            {**first, "serial": "SYNTH00003", "port": 1502},
+            {**first, "serial": "SYNTH00004", "host": "other.example.invalid"},
+            {
+                **first,
+                "serial": "SYNTH00005",
+                "transport_type": "wifi_dongle",
+                "port": 8000,
+                "dongle_serial": "SYNTH00009",
+            },
+            {**serial, "serial": "SYNTH00006", "unit_id": 1},
+            {**serial, "serial": "SYNTH00007", "unit_id": 2},
+            {**serial, "serial": "SYNTH00008", "serial_port": "/dev/ttyusb0"},
+            {**first, "serial": "SYNTH00010", "port": "invalid"},
+        ]
+        polls_by_task = {}
+
+        async def poll(config, processed, availability):
+            polls_by_task.setdefault(asyncio.current_task(), []).append(
+                config["serial"]
+            )
+            availability[config["serial"]] = config.get("port") != "invalid"
+
+        with (
+            patch.object(coordinator, "_should_poll_transport", return_value=True),
+            patch.object(coordinator, "_process_single_local_device", side_effect=poll),
+            patch.object(coordinator, "_process_local_parallel_groups", AsyncMock()),
+            patch.object(coordinator, "_sync_transport_link_state"),
+        ):
+            await coordinator._async_update_local_data()
+
+        assert sorted(polls_by_task.values()) == [
+            ["SYNTH00001", "SYNTH00002"],
+            ["SYNTH00003"],
+            ["SYNTH00004"],
+            ["SYNTH00005"],
+            ["SYNTH00006", "SYNTH00007"],
+            ["SYNTH00008"],
+            ["SYNTH00010"],
+        ]
+
     async def test_no_transports_configured_raises(self, hass):
         """No local transports → UpdateFailed."""
         entry = MockConfigEntry(

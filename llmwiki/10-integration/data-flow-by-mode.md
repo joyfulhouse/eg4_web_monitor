@@ -10,6 +10,7 @@ canonical-for:
 sources:
   - resource: custom_components/eg4_web_monitor/endpoint_bus.py
   - resource: tests/test_endpoint_bus_owner.py
+  - resource: tests/test_coordinator_local.py
   - resource: custom_components/eg4_web_monitor/coordinator_http.py
   - resource: custom_components/eg4_web_monitor/coordinator_local.py
   - resource: custom_components/eg4_web_monitor/coordinator.py
@@ -25,6 +26,7 @@ verified-against: 9f6d6e2
 # HYBRID registry-key startup seeding rechecked at f6abc8c.
 # Automatic parameter-read backoff row and its 6.0 relationship verified 2026-12-08 in the PR #736 change set (base 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/736).
 # Endpoint admission only: #738 change set on base 48bb861.
+# LOCAL endpoint grouping only: #738 follow-up on base a2c8ea6.
 # Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
 last-verified: 2026-12-12
 see-also:
@@ -150,7 +152,7 @@ it does not accelerate the first poll or create never-observed transport keys.
 | Pre-populate | `processed` is seeded from `self.data` so interval-skipped transports retain values | `:1998-2002` |
 | Poll decisions | Per-gate poll decisions computed **once per tick** | `:2013-2024` |
 | Parameters | Inclusion/retry decided for the whole cycle | `:2029-2051` |
-| Grouping | Configs grouped by physical endpoint; groups polled concurrently, members **sequentially** | `:2075-2115` |
+| Grouping | Within one LOCAL entry, groups poll concurrently and members sequentially. Poll grouping and the bus registry use the same key: trimmed, case-folded network host plus port, or trimmed case-sensitive serial path. Unit IDs do not split groups. This does not resolve DNS aliases. | `verified-against-code` in the #738 follow-up: `coordinator_local.py` → `_async_update_local_data`, `endpoint_bus.py` → `physical_endpoint_key`, `tests/test_coordinator_local.py` → `test_poll_groups_match_endpoint_owners` |
 | Link state | `_sync_transport_link_state(processed)` marks link-down devices with `error` and syncs Repairs **before** the all-failed check | `:2120` |
 | All failed | Error-mark carried-forward parallel groups, then raise `UpdateFailed` | `:2139-2140` |
 | Parameter bookkeeping | A due cycle stamps the hourly throttle **regardless of per-device outcome**, and queues any inverter that did not complete into `_param_retry_pending` | `:2174-2202` |

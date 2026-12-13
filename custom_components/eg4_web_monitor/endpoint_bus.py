@@ -160,16 +160,28 @@ def _default_raw_transport_factory(config: TransportConfig) -> _RawLocalTranspor
 
 def _endpoint_key(config: TransportConfig) -> _PhysicalEndpointKey:
     """Normalize one public pylxpweb transport configuration."""
-    if config.transport_type is TransportType.MODBUS_SERIAL:
-        connection = str(config.serial_port or "").strip()
+    return physical_endpoint_key(
+        config.transport_type,
+        host=config.host,
+        port=config.port,
+        serial_port=config.serial_port,
+    )
+
+
+def physical_endpoint_key(
+    transport_type: str, *, host: str | None, port: int, serial_port: str | None
+) -> _PhysicalEndpointKey:
+    """Use the same adapter identity for poll grouping and bus ownership."""
+    if transport_type == TransportType.MODBUS_SERIAL:
+        connection = str(serial_port or "").strip()
         if not connection:
             raise ValueError("Serial endpoint is ambiguous")
         return _PhysicalEndpointKey("serial", connection, 0)
 
-    connection = str(config.host or "").strip().casefold()
+    connection = str(host or "").strip().casefold()
     if not connection:
         raise ValueError("Network endpoint is ambiguous")
-    return _PhysicalEndpointKey("network", connection, int(config.port))
+    return _PhysicalEndpointKey("network", connection, int(port))
 
 
 _POLL_OPERATIONS = frozenset(
