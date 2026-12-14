@@ -1126,6 +1126,7 @@ if TYPE_CHECKING:
             self, inverter: BaseInverter, target: dict[str, Any]
         ) -> None: ...
         async def is_quick_charge_active_live(self, serial: str) -> bool | None: ...
+        async def read_h234_quick_charge_minutes(self, serial: str) -> int | None: ...
         async def _process_inverter_object(
             self, inverter: BaseInverter
         ) -> dict[str, Any]: ...
@@ -2315,18 +2316,33 @@ class DeviceProcessingMixin(_MixinBase):
         target["last_event_detail"] = event
         _LOGGER.debug("Last event for %s: %s", serial, event)
 
+    async def read_h234_quick_charge_minutes(self, serial: str) -> int | None:
+        """Read the live H234 countdown (CCAA units), or None if unknown.
+
+        Local only, with no cloud fallback: on CCAA an H234 write starts a
+        charge, so a caller must not act on a stale cloud "active".
+        """
+        inverter = self.get_inverter_object(serial)
+        if inverter is None or getattr(inverter, "transport", None) is None:
+            return None
+        return await self._read_offgrid_quick_charge_minute(inverter)
+
     async def is_quick_charge_active_live(self, serial: str) -> bool | None:
         """Return whether a quick charge is running *right now* for ``serial``.
 
-        Reads the live enable state (LOCAL/HYBRID: holding register 233 bit 0;
-        cloud: getStatusInfo) bypassing the throttled status cache. Callers that
-        must act on the current state use this so a stale cached status — right
-        after the Quick Charge switch toggles, or just after a charge auto-
-        expires — does not mislead them. In particular the Quick Charge Duration
-        write targets register 234, which the firmware only accepts while a
-        charge is running; gating that write on this live read avoids both
-        silently dropping a wanted write (stale-idle) and surfacing a rejected
-        write (stale-active).
+        Bypasses the throttled status cache, so a caller acting on the current
+        state is not misled right after the switch toggles or a charge expires.
+        The source depends on the unit:
+
+        - CCAA firmware with a local transport: holding register 234 > 0, with
+          no cloud fallback;
+        - off-grid/unresolved with a cloud client: cloud getStatusInfo;
+        - otherwise: the inverter's own detail/status read (holding register
+          233 bit 0 on a local transport).
+
+        The Quick Charge Duration write (register 234) depends on this: an idle
+        write is rejected on the H233 paired-frame families (#251) but *starts*
+        a charge on CCAA.
 
         Returns ``True``/``False`` for a *confirmed* live state. Returns
         ``None`` when the state cannot be determined (no inverter object, or the
@@ -2346,9 +2362,7 @@ class DeviceProcessingMixin(_MixinBase):
                 uses_h234_quick_charge(device_data)
                 and getattr(inverter, "transport", None) is not None
             ):
-                # No cloud fallback: on CCAA an H234 write starts a charge, so
-                # acting on a stale cloud "active" could start one by accident.
-                minutes = await self._read_offgrid_quick_charge_minute(inverter)
+                minutes = await self.read_h234_quick_charge_minutes(serial)
                 return None if minutes is None else minutes > 0
             if client is not None and self._quick_charge_prefers_cloud(
                 inverter, device_data

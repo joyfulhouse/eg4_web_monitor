@@ -36,6 +36,7 @@ call raises instead of firing the doomed-or-unproven write.
 
 from unittest.mock import AsyncMock, MagicMock
 
+import asyncio
 import pytest
 
 from homeassistant.exceptions import HomeAssistantError
@@ -121,6 +122,12 @@ def _mock_coordinator(
     # Default idle; the duration live-adjust tests override it.
     coordinator.is_quick_charge_active_live = AsyncMock(return_value=False)
     coordinator.get_device_info = MagicMock(return_value=None)
+    locks: dict[tuple[str, str], asyncio.Lock] = {}
+    coordinator.control_transaction_lock = MagicMock(
+        side_effect=lambda serial, control: locks.setdefault(
+            (serial, control), asyncio.Lock()
+        )
+    )
     # Battery control regime helpers (regime-gated voltage controls)
     coordinator.get_configured_control_modes = MagicMock(return_value=("soc", "soc"))
     coordinator.get_live_control_mode = MagicMock(return_value="soc")

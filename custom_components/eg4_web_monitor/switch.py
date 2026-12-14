@@ -492,7 +492,12 @@ class EG4QuickChargeSwitch(EG4BaseSwitch):
     async def _write_h234(
         self, minutes: int, cloud_write: Callable[[], Awaitable[bool]]
     ) -> bool:
-        """Write H234 locally, falling back to the cloud endpoint in HYBRID."""
+        """Write H234 locally, falling back to the cloud endpoint in HYBRID.
+
+        Holds the per-serial quick-charge lock across both routes, so a stop
+        cannot land between the duration number's live check and its write
+        (which would start the charge again).
+        """
 
         async def cloud() -> None:
             if not await cloud_write():
@@ -500,15 +505,18 @@ class EG4QuickChargeSwitch(EG4BaseSwitch):
                     f"The cloud rejected the quick charge command for {self._serial}"
                 )
 
-        await async_write_with_cloud_fallback(
-            self.coordinator,
-            self._serial,
-            "quick charge",
-            local_write=lambda: self.coordinator.write_named_parameter(
-                PARAM_SNA_QUICK_CHARGE_MINUTE, minutes, serial=self._serial
-            ),
-            cloud_write=cloud,
-        )
+        async with self.coordinator.control_transaction_lock(
+            self._serial, "quick_charge"
+        ):
+            await async_write_with_cloud_fallback(
+                self.coordinator,
+                self._serial,
+                "quick charge",
+                local_write=lambda: self.coordinator.write_named_parameter(
+                    PARAM_SNA_QUICK_CHARGE_MINUTE, minutes, serial=self._serial
+                ),
+                cloud_write=cloud,
+            )
         return True
 
     async def _h234_enable_quick_charge(

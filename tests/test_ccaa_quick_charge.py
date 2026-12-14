@@ -5,6 +5,7 @@ A local H234=60 write starts the countdown and H234=0 stops it. CEAA firmware
 and unresolved families have no such evidence and stay on the cloud route.
 """
 
+import asyncio
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -13,6 +14,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.exceptions import HomeAssistantError
 
+from custom_components.eg4_web_monitor import number
 from custom_components.eg4_web_monitor.const import (
     DOMAIN,
     INVERTER_FAMILY_EG4_OFFGRID,
@@ -162,7 +164,7 @@ class TestDuration:
 
     async def test_active_charge_is_adjusted_locally(self) -> None:
         coordinator = _mock_coordinator(has_local=True, device_data=_device())
-        coordinator.is_quick_charge_active_live.return_value = True
+        coordinator.read_h234_quick_charge_minutes = AsyncMock(return_value=2)
         entity = QuickChargeDurationNumber(coordinator, SERIAL)
         _prep(entity)
 
@@ -175,6 +177,7 @@ class TestDuration:
     async def test_idle_set_does_not_start_a_charge(self) -> None:
         """An idle H234 write starts a charge on CCAA, so only store the value."""
         coordinator = _mock_coordinator(has_local=True, device_data=_device())
+        coordinator.read_h234_quick_charge_minutes = AsyncMock(return_value=0)
         entity = QuickChargeDurationNumber(coordinator, SERIAL)
         _prep(entity)
 
@@ -182,6 +185,79 @@ class TestDuration:
 
         coordinator.write_named_parameter.assert_not_awaited()
         assert coordinator._quick_charge_minutes[SERIAL] == 45
+
+    @pytest.mark.parametrize("left", [1, None], ids=["ending", "unreadable"])
+    async def test_no_write_when_ending_or_unknown(self, left: int | None) -> None:
+        coordinator = _mock_coordinator(has_local=True, device_data=_device())
+        coordinator.read_h234_quick_charge_minutes = AsyncMock(return_value=left)
+        entity = QuickChargeDurationNumber(coordinator, SERIAL)
+        _prep(entity)
+
+        with pytest.raises(HomeAssistantError):
+            await entity.async_set_native_value(45)
+
+        coordinator.write_named_parameter.assert_not_awaited()
+
+    async def test_slow_read_abandons_the_write(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A read that outlives the deadline must not be followed by a write."""
+        monkeypatch.setattr(number, "QUICK_CHARGE_ADJUST_TIMEOUT", 0.01)
+        coordinator = _mock_coordinator(has_local=True, device_data=_device())
+
+        async def never(serial: str) -> int:
+            await asyncio.Event().wait()
+            return 30
+
+        coordinator.read_h234_quick_charge_minutes = never
+        entity = QuickChargeDurationNumber(coordinator, SERIAL)
+        _prep(entity)
+
+        with pytest.raises(HomeAssistantError, match="Timed out"):
+            await entity.async_set_native_value(45)
+
+        coordinator.write_named_parameter.assert_not_awaited()
+
+    @pytest.mark.parametrize("fallback", [False, True], ids=["local", "cloud"])
+    async def test_stop_during_live_check_stays_stopped(self, fallback: bool) -> None:
+        """A stop issued mid-check runs after the adjustment, so it wins."""
+        coordinator = _mock_coordinator(has_local=True, device_data=_device())
+        read_started, release_read = asyncio.Event(), asyncio.Event()
+        writes: list[int] = []
+
+        async def delayed_read(serial: str) -> int:
+            read_started.set()
+            await release_read.wait()
+            return 30
+
+        async def local_write(parameter: str, value: int, serial: str) -> None:
+            if fallback and value == 0:
+                raise HomeAssistantError("timeout")
+            writes.append(value)
+
+        async def cloud_stop(serial: str) -> MagicMock:
+            writes.append(0)
+            return MagicMock(success=True)
+
+        coordinator.read_h234_quick_charge_minutes = delayed_read
+        coordinator.write_named_parameter.side_effect = local_write
+        coordinator.client.api.control.stop_quick_charge.side_effect = cloud_stop
+        entity = QuickChargeDurationNumber(coordinator, SERIAL)
+        switch = EG4QuickChargeSwitch(coordinator, SERIAL)
+        _prep(entity)
+        _prep(switch)
+
+        adjust = asyncio.create_task(entity.async_set_native_value(45))
+        await read_started.wait()
+        stop = asyncio.create_task(switch.async_turn_off())
+        for _ in range(10):
+            await asyncio.sleep(0)
+        assert writes == []  # the stop is waiting on the adjustment
+
+        release_read.set()
+        await asyncio.gather(adjust, stop)
+
+        assert writes == [45, 0]
 
     @pytest.mark.parametrize("device", NOT_CCAA)
     async def test_other_units_store_preference(self, device: dict[str, Any]) -> None:

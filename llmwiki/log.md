@@ -24,6 +24,21 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-14
+
+### ingest | CCAA duration adjust serialized with the switch; H234 toggle grade narrowed
+
+Review of PR #745 found that a switch stop could land between the duration number's live check
+and its H234 write, which starts the charge again on CCAA. Both now hold the per-serial
+quick-charge lock, the switch across its cloud fallback too. A lock cannot stop the inverter's
+own countdown, so the number also refuses to write in the last minute and abandons the read and
+write after 30 s. A stop from outside Home Assistant between the two is still not detectable.
+
+In [registers](40-hardware/registers.md#h234-on-ccaa-firmware), the `hardware-toggle-proven`
+row had claimed start, countdown and stop. Only the vendor Start action meets that grade; the
+countdown and stop came from local-client writes, graded in their own rows. Updated
+[controls and writes](10-integration/controls-and-writes.md). Exercised with mocks only.
+
 ## 2026-12-09
 
 ### ingest | CCAA quick charge confirmed on a 6000XP through the integration

@@ -353,7 +353,8 @@ parameter sync.
 - Quick Charge Duration (minutes) — mirrors register 234 live in LOCAL/HYBRID;
   a cloud-only install keeps it as a start-minute preference (#251). Changing it
   adjusts a running charge locally, except on EG4 Off-Grid units without `ccaa`
-  firmware
+  firmware. This has no cloud fallback, and on `ccaa` units a charge in its last
+  minute cannot be adjusted
 - Battery Charge Current
 - Battery Discharge Current
 
