@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "Cloudinloggegevens bijwerken",
           "reconfigure_cloud_remove": "Cloudverbinding verwijderen",
           "reconfigure_cloud_add": "Cloudinloggegevens toevoegen",
+          "reconfigure_address": "IP-adres van apparaat wijzigen",
           "reconfigure_devices": "Lokale apparaten beheren"
         }
       },
@@ -246,6 +247,13 @@
         "title": "Cloudverbinding verwijderen",
         "description": "Dit verwijdert de cloudinloggegevens uit uw configuratie. Uw lokale apparaten blijven werken.\n\nFuncties die cloud vereisen en worden uitgeschakeld:\n- Snel Laden-schakelaar\n- Firmware-updatemeldingen\n\nAlle andere bedieningselementen (Batterij-backup, AC-laden, SOC-limieten, enz.) werken lokaal via Modbus-registers.",
         "submit": "Cloudverbinding verwijderen"
+      },
+      "reconfigure_address": {
+        "title": "IP-adres van apparaat wijzigen",
+        "data": {
+          "device": "Apparaat",
+          "host": "Nieuw IP-adres"
+        }
       },
       "reconfigure_devices": {
         "title": "Lokale apparaten beheren",
@@ -362,11 +370,13 @@
       "modbus_timeout": "Modbus-verbinding is verlopen. Controleer het IP-adres en zorg ervoor dat de Modbus-gateway is ingeschakeld en verbonden.",
       "standalone_battery_not_supported": "This endpoint is a battery. Add it using Direct battery bridge on a dedicated RS485 bus instead of inverter discovery.",
       "modbus_connection_failed": "Kan geen verbinding maken met Modbus-gateway. Controleer: (1) IP-adres is correct, (2) poort 502 is niet geblokkeerd, (3) Modbus TCP is ingeschakeld op de gateway.",
+      "modbus_no_response": "Verbonden met de Modbus-gateway, maar het apparaat gaf geen geldig antwoord voor deze Unit-ID. Controleer: (1) of de Unit-ID overeenkomt met het RS485-adres van de omvormer, (2) de RS485 A/B-bedrading, (3) dat geen andere Modbus-master (bijvoorbeeld Solar Assistant) dezelfde gateway of RS485-bus uitleest.",
       "dongle_timeout": "WiFi-dongle-verbinding is verlopen. Controleer het IP-adres en zorg ervoor dat de dongle is verbonden met uw netwerk.",
       "dongle_connection_failed": "Kan geen verbinding maken met WiFi-dongle. Controleer: (1) IP-adres is correct, (2) poort 8000 is niet geblokkeerd, (3) dongle-firmware ondersteunt lokale toegang (recente updates kunnen dit blokkeren).",
       "duplicate_serial": "Een apparaat met dit serienummer is al toegevoegd aan deze installatie.",
       "serial_in_other_entry": "Deze omvormer is al geconfigureerd in een andere installatie: \"{entry_title}\". Verwijder hem daar of verwijder die vermelding voordat u hem hier toevoegt.",
       "duplicate_transport": "Een apparaat op dit adres en deze poort is al toegevoegd. Elke lokale verbinding moet een unieke host:poort-combinatie gebruiken.",
+      "invalid_ip_address": "Voer een geldig IP-adres van het apparaat in.",
       "serial_mismatch": "Het apparaat op dit adres heeft een ander serienummer dan verwacht. Dit kan duiden op een apparaatwisseling of verkeerde configuratie.",
       "serial_timeout": "Seriële poortverbinding is verlopen. Controleer het poortpad en zorg ervoor dat de USB-adapter is aangesloten.",
       "serial_permission_denied": "Toegang tot de seriële poort geweigerd. Zorg er op Linux voor dat uw gebruiker in de 'dialout'-groep zit. Geef op macOS Home Assistant toegang tot het USB-apparaat.",
@@ -1030,17 +1040,17 @@
   "services": {
     "refresh_data": {
       "name": "Gegevens vernieuwen",
-      "description": "Forceer een onmiddellijke vernieuwing van apparaatgegevens van de {brand_name} API, waarbij het normale polling-interval wordt overgeslagen.",
+      "description": "Forceer een onmiddellijke vernieuwing van apparaatgegevens van de EG4 API, waarbij het normale polling-interval wordt overgeslagen.",
       "fields": {
         "entry_id": {
           "name": "Configuratie-invoer-ID",
-          "description": "De configuratie-invoer-ID om te vernieuwen. Indien niet opgegeven, worden alle {brand_name} Web Monitor-integraties vernieuwd."
+          "description": "De configuratie-invoer-ID om te vernieuwen. Indien niet opgegeven, worden alle EG4 Web Monitor-integraties vernieuwd."
         }
       }
     },
     "reconcile_history": {
       "name": "Energiegeschiedenis afstemmen",
-      "description": "Ontbrekende energiestatistieken aanvullen vanuit de {brand_name} cloud-API. Deze service haalt historische energiegegevens op en importeert ze in de statistiekendatabase van Home Assistant voor eventuele hiaten in uw energiesensorgeschiedenis. Vereist cloud-inloggegevens (HTTP- of hybride verbindingsmodus).",
+      "description": "Ontbrekende energiestatistieken aanvullen vanuit de EG4 cloud-API. Deze service haalt historische energiegegevens op en importeert ze in de statistiekendatabase van Home Assistant voor eventuele hiaten in uw energiesensorgeschiedenis. Vereist cloud-inloggegevens (HTTP- of hybride verbindingsmodus).",
       "fields": {
         "lookback_hours": {
           "name": "Terugkijkuren",
@@ -1056,17 +1066,17 @@
         },
         "entry_id": {
           "name": "Configuratie-invoer-ID",
-          "description": "De configuratie-invoer-ID om af te stemmen. Indien niet opgegeven worden alle {brand_name} Web Monitor-integraties met cloud-inloggegevens afgestemd."
+          "description": "De configuratie-invoer-ID om af te stemmen. Indien niet opgegeven worden alle EG4 Web Monitor-integraties met cloud-inloggegevens afgestemd."
         }
       }
     },
     "import_historical_data": {
       "name": "Historische gegevens importeren",
-      "description": "Importeert de dagelijkse energiegeschiedenis op installatieniveau (PV-opbrengst, verbruik, netimport/-export, batterijladen/-ontladen) uit de {brand_name}-cloud naar de langetermijnstatistieken van Home Assistant. De gegevens worden weggeschreven als afzonderlijke externe statistieken die in het Energiedashboard te selecteren zijn; bestaande sensorgeschiedenis wordt nooit gewijzigd. Dezelfde of overlappende periodes opnieuw uitvoeren is veilig.",
+      "description": "Importeert de dagelijkse energiegeschiedenis op installatieniveau (PV-opbrengst, verbruik, netimport/-export, batterijladen/-ontladen) uit de EG4-cloud naar de langetermijnstatistieken van Home Assistant. De gegevens worden weggeschreven als afzonderlijke externe statistieken die in het Energiedashboard te selecteren zijn; bestaande sensorgeschiedenis wordt nooit gewijzigd. Dezelfde of overlappende periodes opnieuw uitvoeren is veilig.",
       "fields": {
         "config_entry": {
           "name": "Configuratie-item",
-          "description": "Het {brand_name} Web Monitor-configuratie-item (installatie) waarvoor de geschiedenis wordt geïmporteerd."
+          "description": "Het EG4 Web Monitor-configuratie-item (installatie) waarvoor de geschiedenis wordt geïmporteerd."
         },
         "dry_run": {
           "name": "Proefrun",
@@ -1088,7 +1098,7 @@
       "fields": {
         "config_entry": {
           "name": "Configuratie-item",
-          "description": "Het {brand_name} Web Monitor-configuratie-item (installatie) waarvoor gebeurtenissen worden opgehaald."
+          "description": "Het EG4 Web Monitor-configuratie-item (installatie) waarvoor gebeurtenissen worden opgehaald."
         },
         "serial": {
           "name": "Serienummer van apparaat",
@@ -1161,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "Meerdere EG4-configuraties gebruiken hetzelfde apparaat",
+      "description": "Dubbele entiteiten kunnen worden genegeerd en meetwaarden van parallelle groepen kunnen onvolledig zijn.\n\n{conflicts}\n\nMaak een back-up van Home Assistant. Vergelijk in **Instellingen > Apparaten en diensten > EG4 Web Monitor** de configuraties per serienummer. Gebruik bij voorkeur één configuratie per installatie. Kies voor zowel lokale als cloudtoegang **Opnieuw configureren** bij de cloudconfiguratie en voeg lokale apparaten toe zodra ze niet meer aan een andere configuratie zijn gekoppeld. Controleer vooraf de entiteits-ID’s en automatiseringen. Er is niets automatisch gewijzigd. Een configuratie uitschakelen geeft de serienummers niet vrij."
+    },
     "offgrid_grid_controls_removed": {
       "title": "Netgekoppelde bedieningen verwijderd van {model} {serial}",
       "description": "De bedieningen **Peak Shaving** en **Forced Discharge** (de modusschakelaars plus de instellingen Grid Peak Shaving Power, Forced Discharge Power en Forced Discharge SOC Limit) zijn verwijderd van **{serial}** ({model}).\n\nDeze functies werken op netparallelle export/import-menging, wat EG4 off-grid modellen (12000XP/6000XP) niet ondersteunen — de registers bestaan, maar de functies zijn inert op deze hardware.\n\nAls een automatisering of dashboard naar deze entiteiten verwees, verwijder die verwijzingen. Als u denkt dat uw apparaat deze functies wél ondersteunt, meld dit dan in de GitHub-issues van de integratie."

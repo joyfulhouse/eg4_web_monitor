@@ -8,6 +8,9 @@ canonical-for:
   - poll intervals, throttles, cache TTLs
   - LOCAL static first-refresh phase
 sources:
+  - resource: custom_components/eg4_web_monitor/endpoint_bus.py
+  - resource: tests/test_endpoint_bus_owner.py
+  - resource: tests/test_coordinator_local.py
   - resource: custom_components/eg4_web_monitor/coordinator_http.py
   - resource: custom_components/eg4_web_monitor/coordinator_local.py
   - resource: custom_components/eg4_web_monitor/coordinator.py
@@ -22,7 +25,10 @@ verified-against: 9f6d6e2
 # LOCAL static-phase claims below rechecked at f352c23; other sections retain this pin.
 # HYBRID registry-key startup seeding rechecked at f6abc8c.
 # Automatic parameter-read backoff row and its 6.0 relationship verified 2026-12-08 in the PR #736 change set (base 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/736).
-last-verified: 2026-10-20
+# Endpoint admission only: #738 change set on base 48bb861.
+# LOCAL endpoint grouping only: #738 follow-up on base a2c8ea6.
+# Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
+last-verified: 2026-12-12
 see-also:
   - ../00-orientation/repo-map.md
   - ../40-hardware/registers.md
@@ -92,11 +98,20 @@ onboarding bug #275 (`verified-against-code` — noted in `tests/conftest.py:347
 Entry point: `_async_update_local_data` (`coordinator_local.py:1946-2221`). Evidence throughout:
 `verified-against-code`.
 
+**Local bus admission (#738).** `verified-against-code` in the
+[#738](https://github.com/joyfulhouse/eg4_web_monitor/issues/738) change set:
+`endpoint_bus.py` → `_TaskReentrantGate` alternates waiting poll operations
+with direct writes and control transactions, keeping other operations as
+ordering barriers. A poll can renew its admission budget on two completions;
+writes and link probes cannot. This bounds queueing, not time on the wire.
+`tests/test_endpoint_bus_owner.py` exercises cancellation at handoff and
+write priority during a poll. No live latency improvement is inferred.
+
 ### 3.1 The static first refresh — zero Modbus reads, by design
 
 | Fact | Evidence |
 |---|---|
-| On the first refresh only, `_build_static_local_data()` emits **every key in `ALL_INVERTER_SENSOR_KEYS`** (or `GRIDBOSS_STATIC_ENTITY_KEYS` for a GridBOSS) with value `None`, derived purely from config-entry metadata — **zero Modbus reads**. The set is those two constants, not an open-ended "all sensors": per-device filtering happens later, at `sensor.py` → `_should_create_sensor` | `verified-against-code` — `coordinator_local.py:1969-1985`; builder at `:1774-1871`, key selection at `:1797-1800` |
+| On the first refresh only, `_build_static_local_data()` seeds placeholders from `ALL_INVERTER_SENSOR_KEYS` or `GRIDBOSS_STATIC_ENTITY_KEYS`, with **zero Modbus reads**. For configured secondary role 2 (not three-phase master role 3), subtract `BATTERY_BANK_CORE_KEYS`: the first real bank data triggers late registration before individual batteries. This does not delete registered devices or assume a secondary has no bank. | `verified-against-code` — [#741](https://github.com/joyfulhouse/eg4_web_monitor/issues/741) change set: `coordinator_local.py` → `_build_static_local_data`, `sensor.py` → `_async_discover_battery_bank_sensors`, `tests/test_local_startup_snapshot.py` |
 | Purpose: entities get created inside HA's setup timeout | `verified-against-code` — comment at `:1969-1971` |
 | The phase is one-shot, gated by `_local_static_phase_done` | `verified-against-code` — `coordinator_local.py:1971` |
 | It schedules an immediate follow-up `async_request_refresh()` as a tracked background task; Phase 2 populates real data | `verified-against-code` — `coordinator_local.py:1978-1985` |
@@ -137,7 +152,7 @@ it does not accelerate the first poll or create never-observed transport keys.
 | Pre-populate | `processed` is seeded from `self.data` so interval-skipped transports retain values | `:1998-2002` |
 | Poll decisions | Per-gate poll decisions computed **once per tick** | `:2013-2024` |
 | Parameters | Inclusion/retry decided for the whole cycle | `:2029-2051` |
-| Grouping | Configs grouped by physical endpoint; groups polled concurrently, members **sequentially** | `:2075-2115` |
+| Grouping | Within one LOCAL entry, groups poll concurrently and members sequentially. Poll grouping and the bus registry use the same key: trimmed, case-folded network host plus port, or trimmed case-sensitive serial path. Unit IDs do not split groups. This does not resolve DNS aliases. | `verified-against-code` in the #738 follow-up: `coordinator_local.py` → `_async_update_local_data`, `endpoint_bus.py` → `physical_endpoint_key`, `tests/test_coordinator_local.py` → `test_poll_groups_match_endpoint_owners` |
 | Link state | `_sync_transport_link_state(processed)` marks link-down devices with `error` and syncs Repairs **before** the all-failed check | `:2120` |
 | All failed | Error-mark carried-forward parallel groups, then raise `UpdateFailed` | `:2139-2140` |
 | Parameter bookkeeping | A due cycle stamps the hourly throttle **regardless of per-device outcome**, and queues any inverter that did not complete into `_param_retry_pending` | `:2174-2202` |

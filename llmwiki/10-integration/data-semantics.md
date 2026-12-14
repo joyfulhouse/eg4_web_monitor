@@ -4,7 +4,8 @@ title: "Data semantics — the rules behind this project's repeated regressions"
 description: "What values mean and the traps in interpreting them."
 canonical-for:
   - staleness, carry-forward and eviction rules
-  - daily-energy diagnostic lineage and eligibility evidence
+  - daily-energy diagnostic lineage, eligibility and guard expirations
+  - per-inverter consumption source comparisons and receipt evidence
   - direct battery projection, cell-voltage presentation and consumer acceptance boundaries
   - capability gating by inverter_family (never by model-name substring)
   - INVERTER_FAMILY_UNKNOWN as a truthy string
@@ -14,6 +15,13 @@ canonical-for:
   - parameter cache seeding after writes
   - the time.monotonic() fresh-boot throttle trap
 sources:
+  - resource: tests/test_consumption_evidence.py
+  - resource: docs/DATA_MAPPING.md
+  - resource: pylxpweb src/pylxpweb/devices/inverters/base.py
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/419
+  - resource: tests/test_parallel_group_energy_continuity.py
+  - resource: custom_components/eg4_web_monitor/coordinator_mappings.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/619
   - resource: tests/test_hybrid_energy_fallback.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/702
   - resource: https://github.com/joyfulhouse/pylxpweb/issues/396
@@ -39,6 +47,12 @@ sources:
   - resource: custom_components/eg4_web_monitor/base_entity.py
   - resource: custom_components/eg4_web_monitor/const/sensors/inverter.py
   - resource: tests/test_energy_guard_restore.py
+  - resource: tests/test_local_daily_sample_provenance.py
+  - resource: tests/test_diagnostics_acquisition_times.py
+  - resource: tests/test_energy_provenance_adoption.py
+  - resource: custom_components/eg4_web_monitor/diagnostics.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/694
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/666
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/649
   - resource: pylxpweb src/pylxpweb/transports/data.py
   - resource: memory/issue-227-consumption-no-reset-local-clamp.md
@@ -69,6 +83,15 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/739
   - resource: tests/test_issue_739_offgrid_family.py
 verified-against:
+  # Section 4.2.3 guard events only: #666/#694 verified at
+  # 138a380ef54de040c722a4f37d8a38da232d89d1 on 2026-12-12.
+  # Sections 4.2.4 and 4.3: #659/#702 comparisons and regression tests at
+  # 9fa893ea770f542d688eb04b5b45181ba61526b9, pylxpweb b16 at
+  # 79be983fe809db3c58c20027841fde64c70c33d8. Older claims retain their pins.
+  # Section 4.2.2 restore snapshot replay (#666) verified at
+  # 52113e0a12c06172f798af0f0de8147da8f1889a against f3c01b9.
+  # Partial-group energy (#619) verified at 23670be0de73d68191b694ca3aee7b3b6bdb754e.
+  # Other sections retain their pins.
   # Section 2.1.2 describes the issue #739 change set against base
   # 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62 and pylxpweb v0.10.0b15
   # (ff3389d0204e471e858771f3856fdbd403a49192); licensed per claim by its
@@ -105,7 +128,7 @@ verified-against:
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
 # CCAA quick-charge exception added 2026-12-09; other claims retain their pins.
-last-verified: 2026-12-09
+last-verified: 2026-12-12
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -131,14 +154,26 @@ At `e5fa860`, `_process_parallel_group_object` computes runtime measurements
 from members whose cloud `is_lost` flag is false, using a shallow group copy.
 The original membership remains intact for discovery and controls. The result
 includes `has_lost_member` and `available_member_count`; a member lost before
-its first runtime payload still counts as missing. Grade: `verified-against-code`
+its first runtime payload still counts as missing. A cloud-lost member blanks
+the group's inverter-derived daily and lifetime energy even when the portal
+returns a numeric aggregate. Grade: `verified-against-code`
 (`coordinator_mixins.py`, `tests/test_issue_479_cloud_lost_blanking.py`).
 
-Daily and lifetime energy remain unknown while any member is missing: summing
-a changing online subset would introduce counter drops and recovery spikes.
-GridBOSS CT overlays retain their independent source authority. This improves
-the runtime portion of [#619](https://github.com/joyfulhouse/eg4_web_monitor/issues/619);
-cumulative-energy continuity is still unresolved.
+For a **known member set**, a missing numeric contribution invalidates that
+LOCAL or locally derived HYBRID counter and its dependent consumption balance
+for the affected period. Zero is a reading. A cloud group without an accepted
+energy snapshot reports unknown, not placeholder zeros. Complete independent
+GridBOSS CT overlays still run afterward. Grade: `verified-against-code`
+(`coordinator_mappings.py` → `blank_incomplete_group_energy`,
+`coordinator_local.py` → `_process_local_parallel_groups`,
+`coordinator_mixins.py` → `_process_parallel_group_object`;
+`tests/test_parallel_group_energy_continuity.py` →
+`test_incomplete_group_after_restart_does_not_reset_recorder`).
+
+Reordering known members is not removal. If discovery omits a serial entirely
+or substitutes another, a complete sum for the new set need not be comparable
+to the previous meter. [#619](https://github.com/joyfulhouse/eg4_web_monitor/issues/619)
+remains open for that continuity policy; no unobserved energy is reconstructed.
 
 ### 1.1 The rules
 
@@ -625,8 +660,20 @@ an inverter/group stamp. These adapters do not change the numeric calculations.
 day clears the daily baseline, including after missed low/reset samples. Same-day
 small dips stay guarded; lifetime counters and large-reset behavior are unchanged.
 Undated restored baselines cannot pin the first trusted LOCAL sample. Cache hits,
-failed/rejected reads, availability changes and restore serialization cannot
-redate accepted values.
+failed/rejected reads and availability changes cannot change a sample's
+acquisition time.
+
+**Restore snapshots (#666).** At `f3c01b926a4c3d496098bdc2ece92b1351dada39`, a
+stale GridBOSS could make a LOCAL group unavailable while its inverter yield
+already carried a new day's acquisition. HA collecting restore data called
+`EG4BaseSensor.native_value` and advanced the running guard to that unpublished
+yield. Recovery then depended on whether a restore dump happened during the
+outage. In the #666 change set, `EG4BaseSensor.extra_restore_state_data` previews
+the same guarded daily value without updating the high-water mark or sample
+time. Lifetime and battery restore paths are unchanged. `verified-against-code`
+(`base_entity.py` → `EG4BaseSensor._guarded_value`; offline HA replay in
+`tests/test_local_daily_sample_provenance.py` →
+`test_unavailable_group_restore_does_not_consume_rollover`).
 
 Evidence: `verified-against-code` for `energy_provenance.py`, the coordinator
 call sites and `tests/test_energy_provenance_adoption.py` /
@@ -673,6 +720,34 @@ the policy inputs; this diagnostic projection does not change their timestamps,
 energy formulas, polling or lifetime behavior. Grade: `verified-against-code`
 (`energy_evidence.py` -> `_evidence`; `energy_provenance.py` ->
 `daily_sample_times`).
+
+**Actual guard expirations (#666, #694).** At `138a380`,
+`coordinator.daily_guard_expirations` in downloaded diagnostics lists the last
+128 clears of an existing daily `total_increasing` baseline, oldest first,
+across the entry. The list lives outside poll data and starts empty on each
+coordinator creation. It is not a complete history. Match `device` and
+`sensor_key` [within one download](diagnostics-repairs.md#1-diagnostics-output-shape).
+
+`day_advance` means `sample_at` was on a later HA-local day than
+`previous_guard_sample_at`. Both retain their local offsets at the decision.
+The previous time is the guard's last trusted reference, not necessarily the
+acquisition of `previous_value`: an intervening undated value can change the
+baseline without moving the reference. `undated_baseline` means no reference
+existed, including after restoration. It does not prove a day change. Compare
+`sample_value` with `previous_value` to inspect a missed small dip. `expired_at`
+is the UTC guard decision time, not acquisition, HA publication or device reset
+time. The event does not snapshot the full contributor tree; a later poll's
+lineage must not be attributed to an earlier event.
+
+Initialization without a baseline, same-day cached reads, rejected lineage,
+restore previews and downloads do not log expirations. Equal values on different
+days can still produce an event. A same-day large drop can pass through without
+one. An event proves a guard decision on a native value read, not that HA
+published the state. Grade: `verified-against-code`
+(`base_entity.py` -> `EG4BaseSensor._guarded_value`, `_record_daily_expiration`;
+`diagnostics.py` -> `async_get_config_entry_diagnostics`;
+`tests/test_energy_provenance_adoption.py` -> `test_released_lineage_through_entity_lifecycle`;
+`tests/test_diagnostics_acquisition_times.py` -> `test_expirations_are_bounded_detached_and_aliased`).
 
 Evidence is projected when numeric values are mapped or overlaid, before later
 asynchronous work can replace a device snapshot. LOCAL group aggregation reads
@@ -744,9 +819,18 @@ slots while using shared validation clocks. `_on_transport_link_down` clears
 local energy; HTTP rejection/failure leaves the older cloud snapshot selected
 by public properties. The real-library regression reproduces 16.6 -> 2.6 kWh
 with a 52-second delta window before the integration gate, and the HA state
-sequence 16.6 -> unknown -> 16.7 afterward. Grade: `verified-against-code`
+sequence 16.6 -> unknown -> 16.7 in the original regression. Grade: `verified-against-code`
 (library `devices/inverters/base.py`, `devices/base.py` at the front-matter
 library pin; integration `tests/test_hybrid_energy_fallback.py`).
+
+With b16, both separate and combined local read paths still reproduce the
+rejected HTTP update. The extended `test_real_library_outage_never_publishes_cloud_energy`
+in `tests/test_hybrid_energy_fallback.py` uses real local fetch methods on
+recovery. HA's statistics compiler (mocked storage) sees 16.6 -> unknown ->
+16.9 and adds 0.3 kWh, not 16.9. Grade: `verified-against-code` for this
+offline replay. This verifies the integration gate independently of the
+upstream [source-history change](https://github.com/joyfulhouse/pylxpweb/pull/419);
+it does not establish reporter acceptance or change the installed dependency.
 
 This is an explicit continuity tradeoff: even a valid cloud energy response is
 withheld during the configured local gap. Library validation/recovery clocks,
@@ -758,7 +842,7 @@ observations and production acceptance belong to the
 
 | Concept | CLOUD | LOCAL / HYBRID | Authoritative when GridBOSS CT consumption is available |
 |---|---|---|---|
-| `consumption` / `consumption_lifetime` | cloud `todayUsage` (server-computed) | `_energy_balance()` = yield + discharge + grid_import − charge − grid_export | the **parallel-GROUP** value via the GridBOSS CT overlay |
+| `consumption` / `consumption_lifetime` | inverter `todayUsage` / `totalUsage` | locally attached inverter: `_energy_balance()` = yield + discharge + grid_import − charge − grid_export | the **parallel-GROUP** value via the GridBOSS CT overlay |
 | `load_power` | — | reg 170, Modbus-only | — |
 | `total_load_power` | — | Modbus-only | — |
 
@@ -771,7 +855,26 @@ Evidence: `asserted-unverified` for the per-mode source mapping
 |---|---|
 | A divergence of roughly 7 % between a computed value and a counter value is **expected, not a bug** | `asserted-unverified` — `memory/consumption-energy-sources.md` |
 | `hybridPower` has **no Modbus register** — it is cloud-computed and must be derived locally | `portal-correlated` — `memory/consumption-energy-sources.md`; register absence is owned by [../40-hardware/registers.md](../40-hardware/registers.md) |
-| Per-inverter consumption is computed from `energy_balance`, not from the Eload register and not from cloud `totalUsage` | `verified-against-code` (`coordinator_mixins.py` → the consumption computation) for what the code does; `asserted-unverified` for whether that is the right source |
+| LOCAL and locally attached HYBRID inverters use the balance. Cloud-only inverters use the usage properties. | `verified-against-code` (`coordinator_mixins.py` → `_process_inverter_object`, `coordinator_mappings.py` → `_build_energy_sensor_mapping`) for selection, not physical equivalence |
+
+**12000XP comparison (#659).** The [report](https://github.com/joyfulhouse/eg4_web_monitor/issues/659)
+provides the five operands for a 3.3 kWh daily and 4,868 kWh lifetime balance.
+The portal screenshot shows 2.5 kWh and 4.37 MWh, not the two raw inverter
+usage fields. PV also differs (4.3 vs 4.2 kWh); the captures do not establish
+a common acquisition. Neither zero local load nor 2,679.8 kWh EPS establishes a replacement
+meter. Grade: `asserted-unverified` for the hardware comparison;
+`verified-against-code` for arithmetic and selection in
+`tests/test_consumption_evidence.py` (synthetic HTTP values).
+
+`energy_evidence.py` → `consumption_evidence` copies only the accepted
+inverter HTTP cache's two usage counters (raw tenths of a kWh) and a fixed
+set of transport fields (kWh). The property path alone hides the former
+while transport energy exists. No poll, full response, identifier, history,
+or guard input is added. Each field keeps its own receipt; derived PV has
+at most six direct component receipts. Older or missing receipts are not
+evidence of concurrent reads, and even equal receipts do not date device
+measurements. Grade: `verified-against-code` (`tests/test_consumption_evidence.py`
+→ `test_hybrid_preserves_distinct_cached_usage_and_transport_receipts`).
 
 #### 4.3.1 GridBOSS per-inverter consumption is not a resetting meter (#648)
 

@@ -76,6 +76,7 @@ from .history_import import (
     async_import_historical_data,
 )
 from .endpoint_bus import get_endpoint_bus_registry
+from .entry_overlap import async_watch_entry_overlap
 from .smart_port_devices import (
     async_migrate_to_port_sensors,
     set_deferred_port_sensors,
@@ -377,6 +378,7 @@ def _async_cleanup_removed_registry_devices(
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the EG4 Web Monitor component."""
     await ir.async_initialize(hass)
+    async_watch_entry_overlap(hass)
 
     async def handle_refresh_data(call: ServiceCall) -> None:
         """Handle refresh data service call with validation."""

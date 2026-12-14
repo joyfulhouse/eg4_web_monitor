@@ -8,6 +8,9 @@ canonical-for:
   - unique_id formats as implemented
   - entity_id derivation, and why _attr_entity_id is inert
 sources:
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/729
+  - resource: https://github.com/joyfulhouse/pylxpweb/blob/79be983/docs/inverters/GridBoss_44xxxxxx64.json
+  - resource: tests/test_issue_729_cloud_smart_load.py
   - resource: custom_components/eg4_web_monitor/battery_bus.py
   - resource: tests/test_battery_bus.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/707
@@ -30,6 +33,7 @@ sources:
   - resource: eg4_web_monitor issues #550, #253, #256, #261, #479
   - resource: eg4_web_monitor PRs #566, #571
 verified-against:
+  pylxpweb: 79be983
   eg4_web_monitor: e42ed86
   homeassistant: 2025.11.2
 # Section 1 restore-sensor inheritance re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13.
@@ -44,7 +48,8 @@ verified-against:
 # Peak-shaving registry defaults verified in the PR #707 change set on 2026-11-12.
 # Base: ce50c2509d1cb689a2e90eefc907c1a3a5ae2d7e; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/707.
 # Only that claim uses this change-set reference; other claims retain their pins above.
-last-verified: 2026-11-12
+# Only the cloud Smart Load binary sensor row rechecked in #729 on base f3c01b9.
+last-verified: 2026-12-12
 see-also:
   - ../60-history/open-contradictions.md
   - data-semantics.md
@@ -386,6 +391,7 @@ these strings are real and stable.
 | Battery bank sensor | `f"{serial}_battery_bank_{sensor_key}"` | `base_entity.py:633` |
 | Station sensor | `f"station_{coordinator.plant_id}_{sensor_key}"` | `sensor.py:837` |
 | Off-grid binary sensor | `f"{serial}_off_grid"` | `binary_sensor.py:72` |
+| HTTP-only GridBOSS Smart Load Enable binary sensor | `{serial}_smart_port{port}_cloud_smart_load_enable` on the existing port device; disabled by default, independent of mode. Only explicit booleans count. Missing flags, failed reads and lost runtime mean unavailable. | #729 change set: `binary_sensor.py` → `EG4CloudSmartLoadEnable`, `coordinator_mixins.py` → `_cloud_smart_load_enables`, `tests/test_issue_729_cloud_smart_load.py`. See the [register ledger](../40-hardware/registers.md#gridboss-register-ledger) for GB-H229. The [GridBOSS probe](https://github.com/joyfulhouse/pylxpweb/blob/79be983/docs/inverters/GridBoss_44xxxxxx64.json) records the four boolean fields, not the raw response envelope. A serial or range echo mismatch fails closed; actual portal echoes remain unverified. |
 | Firmware update | `f"{serial}_firmware_update"` | `update.py:70` |
 | Switch | `generate_unique_id(serial, entity_key)` | `base_entity.py:1272` |
 | Select | `generate_unique_id(serial, "operating_mode")` (etc.) | `select.py:179` |

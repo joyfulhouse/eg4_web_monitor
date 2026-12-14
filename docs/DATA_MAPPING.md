@@ -446,25 +446,23 @@ Energy the inverter delivered to its own load output, read **verbatim** from the
 | 171 | `load_energy_today` | `Eload_day` | `load_energy` |
 | 172-173 | `load_energy_total` | `Eload_all` (32-bit) | `load_energy_lifetime` |
 
-- **Reliable and exact.** Validated 2026-06-02 against the cloud's per-inverter
-  `todayUsage`/`totalUsage` — matches to the decimal in all modes (the cloud
-  `InverterEnergyData` builder also maps `todayUsage` → `load_energy_today`).
+- The cloud `InverterEnergyData` builder maps `todayUsage` to `load_energy_today`.
+  This mapping does not prove that the register and cloud counter agree on all
+  models. See the [diagnostic comparison](TROUBLESHOOTING.md#inverter-consumption-changes-after-adding-a-local-connection).
 - In a **parallel group** a master can read **0** while importing tens of kWh — it
   passes grid power through the parallel bus and serves no backup load directly. This
   is correct, not a bug.
 - pylxpweb's `energy_today_usage`/`energy_lifetime_usage` return the transport register
-  (LOCAL/HYBRID) or the cloud value (CLOUD) uniformly, so the sensor is identical
-  across modes.
+  (LOCAL or locally attached HYBRID) or the cloud value (cloud-only).
 
 #### Consumption (`consumption` / `consumption_lifetime`) — whole-home
 
 Whole-home consumption, **including grid-direct loads** that never flow through an
 inverter's Eload. There is **no single register** for it; it is derived per mode:
 
-- **CLOUD / HYBRID**: cloud group `todayUsage`/`totalUsage` at the parallel-group level
-  (= the cloud "Consumption" card); per-inverter cloud `totalUsage` for a standalone
-  inverter.
-- **LOCAL** (transport present): energy balance via
+- **Cloud-only inverter**: `todayUsage`/`totalUsage` from `getInverterEnergyInfo`.
+  A group endpoint is a different source, not an inverter fallback.
+- **LOCAL or locally attached HYBRID inverter**: energy balance via
   `coordinator_mappings._energy_balance()` —
 
   ```
@@ -474,11 +472,10 @@ inverter's Eload. There is **no single register** for it; it is derived per mode
   with the GridBOSS CT overlay (`ups + load`, `apply_gridboss_overlay`) providing the
   authoritative whole-home figure at the parallel-group level.
 
-> ⚠️ **Energy balance is reliable for _today_ but NOT for _lifetime_.** Validated
-> 2026-06-02: per-inverter `energy_balance` lifetime summed to ~10.6 MWh vs. the true
-> 34.71 MWh (cloud group) — the lifetime component registers wrap near 6553.5 kWh
-> (16-bit ÷10). Whole-home **lifetime** must come from the cloud group (CLOUD/HYBRID)
-> or GridBOSS UPS+Load CT totals (LOCAL) — never per-inverter `energy_balance`.
+> ⚠️ **The balance is an estimate, not a measured usage counter.** In one
+> 2026-06-02 comparison, per-inverter lifetime balances summed to ~10.6 MWh vs.
+> 34.71 MWh (cloud group). That comparison does not identify an equivalent
+> replacement counter for standalone inverters.
 
 #### Why they are separate (validated 2026-06-02: FlexBOSS21 + 18kPV + GridBOSS)
 
@@ -1284,6 +1281,9 @@ in `coordinator_mixins.py`.
 
 Mapping dict: `INVERTER_RUNTIME_FIELD_MAPPING`
 
+The legacy `todayLoad`/`totalLoad` entries below are not the active inverter
+energy source. The current property path uses `getInverterEnergyInfo`.
+
 | API Field | HA Sensor Key | Scale |
 |-----------|---------------|-------|
 | `status` | `status_code` | 1 |
@@ -1747,7 +1747,7 @@ value; the `status_code` sensor retains it for diagnosis).
 - **Data source**: Cloud API HTTP endpoints
 - **PV1-3 energy**: Chart analytics side-fetch (daily: one request per 5 minutes;
   lifetime: three requests per hour; maximum 15 requests/hour/inverter)
-- **Consumption**: `todayLoad` / `totalLoad` from API (server-computed)
+- **Inverter Consumption**: `todayUsage` / `totalUsage` from the energy API
 - **bt_temperature**: NOT available (no API field)
 - **Battery data**: From `getBatteryInfo` API endpoint
 - **Smart port status**: From `smartPort{N}Status` API fields
@@ -1763,7 +1763,7 @@ value; the `status_code` sensor retains it for diagnosis).
   is missing, and lifetime requests run only for the missing lifetime strings.
 - **Transport-exclusive overlay**: When local transport is attached, Modbus-only sensors are overlaid onto cloud data via `_TRANSPORT_OVERLAY` in `coordinator_mixins.py`: `bt_temperature`, `grid_current_l1/l2/l3`, `battery_current`, `total_load_power`, `grid_voltage_l1/l2`, `eps_voltage_l1/l2`, `load_power` (reg 170, #197), `fault_code`/`warning_code` (regs 60-63, eg4-23a6)
 - **GridBOSS overlay**: `apply_gridboss_overlay()` merges CT data onto parallel group
-- **Consumption**: Uses GridBOSS CT `load_power` when GridBOSS present
+- **Inverter Consumption**: balance when locally attached, unknown during a configured local energy gap. GridBOSS CT consumption belongs to the group.
 
 ### LOCAL-NOMIDBOX Mode
 
@@ -1780,7 +1780,7 @@ value; the `status_code` sensor retains it for diagnosis).
 | `battery_current` (inverter) | Yes | No | Yes (overlay) | Modbus reg 4 (via `_transport_runtime`) |
 | `total_load_power` | Yes | API | Yes (overlay) | Aliased from consumption_power |
 | `consumption_power` (inverter) | Computed | API | API or computed | Energy balance vs API |
-| `consumption` (energy) | Computed | API (÷10) | API (÷10) | `_energy_balance()` vs `todayLoad` |
+| `consumption` (inverter energy) | Computed | API (÷10) | Computed when locally attached | `_energy_balance()` vs `todayUsage` |
 | Smart port power | Modbus regs 34-41 | API fields | Both | Filtered by port status |
 | `load_power` (inverter) | Yes | No | Yes (overlay) | Reg 170; EG4_OFFGRID-only — cloud zeroes its mirror field (#197) |
 | `battery_discharge_power` | Yes | API (pDisCharge) | Yes (transport) | Reg 11; EG4_OFFGRID-only entities (#197) |
@@ -2130,9 +2130,9 @@ consumption = yield + discharging + grid_import - charging - grid_export
 **When applied:**
 - `_build_energy_sensor_mapping()` always uses energy balance for LOCAL sensors
 - `_process_inverter_object()` recalculates when `_transport` is attached
-  (overrides pylxpweb's `energy_today_usage` which reads the wrong register)
+  (the transport's `energy_today_usage` represents a separate load meter)
 
-**CLOUD mode:** Uses `todayLoad` / `totalLoad` from API (server-computed).
+**CLOUD mode:** Uses `todayUsage` / `totalUsage` from the inverter energy API.
 
 #### `battery_power` (Inverter)
 
@@ -2558,8 +2558,8 @@ in [Section 11](#11-smart-port-sensor-filtering).
 
 | Sensor Key | CLOUD Source | LOCAL Computation |
 |------------|-------------|-------------------|
-| `consumption` | `todayLoad ÷ 10` (server-computed) | `_energy_balance(yield, discharge, grid_import, charge, grid_export)` |
-| `consumption_lifetime` | `totalLoad ÷ 10` (server-computed) | `_energy_balance(...)` on lifetime values |
+| `consumption` | `todayUsage ÷ 10` | `_energy_balance(yield, discharge, grid_import, charge, grid_export)` |
+| `consumption_lifetime` | `totalUsage ÷ 10` | `_energy_balance(...)` on lifetime values |
 | `consumption_power` | `consumptionPower` API field | `inverter.consumption_power` property (energy balance on instantaneous power) |
 | `grid_power` (inverter) | Computed: `pToUser - pToGrid` | Computed: `power_to_user - power_to_grid` (same formula, different source) |
 | `battery_power` (inverter) | `batPower` API field | `inverter.battery_power` property (`charge - discharge`) |

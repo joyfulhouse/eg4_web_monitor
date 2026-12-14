@@ -237,6 +237,15 @@ To change settings, open **Settings → Devices & Services**, find **EG4 Web
 Monitor**, click the **⋮** menu → **Reconfigure**, and choose:
 
 - **Update Cloud Credentials** — change username, password, base URL, or station.
+- **Change Device IP Address** — choose a configured WiFi dongle or Modbus TCP
+  device and enter its new IP address. The integration reads the device serial
+  at that address using the existing connection settings. Only a match saves
+  the new address. Ports, unit IDs and device identities stay unchanged.
+  Serial RS485 devices and dongles missing a stored dongle serial are not offered.
+  If two devices have swapped addresses, first give one a temporary unused
+  address in your router. The flow will not take an endpoint already in use.
+  Loaded entries reload automatically; an entry waiting for setup uses the
+  changed address on its next retry or manual reload.
 - **Add Local Device** — add a Modbus, dongle, or serial connection (upgrades
   HTTP → Hybrid).
 - **Remove Local Device** — remove a local transport.
@@ -446,6 +455,16 @@ flag is set in the EG4 portal. Selecting **Smart Load** sets only the mode; it
 does not turn on Smart Load Enable. This also applies when a port was
 configured as Unused in the portal: check its enable flag before expecting it
 to deliver power.
+
+On **cloud-only** entries, each Smart Port device offers a read-only **Smart
+Load Enable** binary sensor. It is disabled by default; enable it on the port
+device to use it in automations. One cloud read per GridBOSS checks all four
+flags on the parameter refresh interval, not on every power update. The flag
+can therefore lag a portal change by a full interval. A failed read, missing
+or invalid flag, or lost cloud runtime makes the affected sensor unavailable,
+not off. After a failed request, the next poll at least two minutes later can
+retry. Monitor unavailability separately. An enabled flag alone does not
+mean the port is in Smart Load mode or delivering power.
 
 **Recovery after an earlier Unused/Smart Load round trip:** check **Smart Load
 Enable** for the affected port: the port device's switch with a local

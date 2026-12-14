@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "Update Cloud Credentials",
           "reconfigure_cloud_remove": "Remove Cloud Connection",
           "reconfigure_cloud_add": "Add Cloud Credentials",
+          "reconfigure_address": "Change Device IP Address",
           "reconfigure_devices": "Manage Local Devices"
         }
       },
@@ -246,6 +247,13 @@
         "title": "Remove Cloud Connection",
         "description": "This will remove cloud credentials from your configuration. Your local devices will continue to work.\n\nFeatures that require cloud and will be disabled:\n- Quick Charge switch\n- Firmware update notifications\n\nAll other controls (Battery Backup, AC Charge, SOC limits, etc.) work locally via Modbus registers.",
         "submit": "Remove Cloud Connection"
+      },
+      "reconfigure_address": {
+        "title": "Change Device IP Address",
+        "data": {
+          "device": "Device",
+          "host": "New IP address"
+        }
       },
       "reconfigure_devices": {
         "title": "Manage Local Devices",
@@ -362,11 +370,13 @@
       "modbus_timeout": "Modbus connection timed out. Please verify the IP address and ensure the Modbus gateway is powered on and connected.",
       "standalone_battery_not_supported": "This endpoint is a battery. Add it using Direct battery bridge on a dedicated RS485 bus instead of inverter discovery.",
       "modbus_connection_failed": "Failed to connect to Modbus gateway. Please check: (1) IP address is correct, (2) port 502 is not blocked, (3) Modbus TCP is enabled on the gateway.",
+      "modbus_no_response": "Connected to the Modbus gateway, but the device did not return a valid response for this Unit ID. Please check: (1) the Unit ID matches the inverter's RS485 address, (2) the RS485 A/B wiring, (3) no other Modbus master (for example Solar Assistant) is polling the same gateway or RS485 bus.",
       "dongle_timeout": "WiFi dongle connection timed out. Please verify the IP address and ensure the dongle is connected to your network.",
       "dongle_connection_failed": "Failed to connect to WiFi dongle. Please check: (1) IP address is correct, (2) port 8000 is not blocked, (3) dongle firmware supports local access (recent updates may block this).",
       "duplicate_serial": "A device with this serial number has already been added to this installation.",
       "serial_in_other_entry": "This inverter is already configured in another installation, \"{entry_title}\". Remove it from that installation, or delete that entry, before adding it here.",
       "duplicate_transport": "A device at this address and port has already been added. Each local connection must use a unique host:port combination.",
+      "invalid_ip_address": "Enter a valid device IP address.",
       "serial_mismatch": "The device at this address has a different serial number than expected. This may indicate a device swap or misconfiguration.",
       "serial_timeout": "Serial port connection timed out. Please verify the port path and ensure the USB adapter is connected.",
       "serial_permission_denied": "Permission denied accessing the serial port. On Linux, ensure your user is in the 'dialout' group. On macOS, grant Home Assistant access to the USB device.",
@@ -1030,17 +1040,17 @@
   "services": {
     "refresh_data": {
       "name": "Refresh Data",
-      "description": "Force an immediate refresh of device data from the {brand_name} API, bypassing the normal polling interval.",
+      "description": "Force an immediate refresh of device data from the EG4 API, bypassing the normal polling interval.",
       "fields": {
         "entry_id": {
           "name": "Configuration Entry ID",
-          "description": "The configuration entry ID to refresh. If not provided, all {brand_name} Web Monitor integrations will be refreshed."
+          "description": "The configuration entry ID to refresh. If not provided, all EG4 Web Monitor integrations will be refreshed."
         }
       }
     },
     "reconcile_history": {
       "name": "Reconcile Energy History",
-      "description": "Backfill missing energy statistics from the {brand_name} cloud API. This service fetches historical energy data and imports it into Home Assistant's statistics database for any gaps in your energy sensor history. Requires cloud credentials (HTTP or Hybrid connection mode).",
+      "description": "Backfill missing energy statistics from the EG4 cloud API. This service fetches historical energy data and imports it into Home Assistant's statistics database for any gaps in your energy sensor history. Requires cloud credentials (HTTP or Hybrid connection mode).",
       "fields": {
         "lookback_hours": {
           "name": "Lookback Hours",
@@ -1056,17 +1066,17 @@
         },
         "entry_id": {
           "name": "Configuration Entry ID",
-          "description": "The configuration entry ID to reconcile. If not provided, all {brand_name} Web Monitor integrations with cloud credentials will be reconciled."
+          "description": "The configuration entry ID to reconcile. If not provided, all EG4 Web Monitor integrations with cloud credentials will be reconciled."
         }
       }
     },
     "import_historical_data": {
       "name": "Import Historical Data",
-      "description": "Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the {brand_name} cloud into Home Assistant long-term statistics. Data is written as separate external statistics that can be selected in the Energy dashboard; existing sensor history is never modified. Re-running the same or overlapping ranges is safe.",
+      "description": "Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 cloud into Home Assistant long-term statistics. Data is written as separate external statistics that can be selected in the Energy dashboard; existing sensor history is never modified. Re-running the same or overlapping ranges is safe.",
       "fields": {
         "config_entry": {
           "name": "Config Entry",
-          "description": "The {brand_name} Web Monitor configuration entry (plant) to import history for."
+          "description": "The EG4 Web Monitor configuration entry (plant) to import history for."
         },
         "start_date": {
           "name": "Start Date",
@@ -1088,7 +1098,7 @@
       "fields": {
         "config_entry": {
           "name": "Config Entry",
-          "description": "The {brand_name} Web Monitor configuration entry (plant) to fetch events for."
+          "description": "The EG4 Web Monitor configuration entry (plant) to fetch events for."
         },
         "serial": {
           "name": "Device Serial",
@@ -1161,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "Multiple EG4 entries claim the same device",
+      "description": "Duplicate entities may be ignored and parallel group readings may be incomplete.\n\n{conflicts}\n\nBack up Home Assistant. In **Settings > Devices & services > EG4 Web Monitor**, compare the entries listed for each serial. Aim for one entry per station. For cloud and local access together, use **Reconfigure** on the cloud entry to add local devices once they are no longer claimed elsewhere. Check entity IDs and automations before making changes. Nothing was changed automatically. Disabling an entry does not release its serials."
+    },
     "offgrid_grid_controls_removed": {
       "title": "Grid-tied controls removed from {model} {serial}",
       "description": "**Peak Shaving** and **Forced Discharge** controls (the mode switches plus the Grid Peak Shaving Power, Forced Discharge Power and Forced Discharge SOC Limit settings) have been removed from **{serial}** ({model}).\n\nThese functions act on grid-parallel export/import blending, which EG4 off-grid models (12000XP/6000XP) do not support — the underlying registers exist but the functions are inert on this hardware, so the controls never did anything.\n\nIf any automation or dashboard referenced these entities, remove those references. If you believe your device genuinely supports these functions, please report it on the integration's GitHub issues."

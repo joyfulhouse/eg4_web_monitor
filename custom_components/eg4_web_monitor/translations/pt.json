@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "Atualizar Credenciais da Nuvem",
           "reconfigure_cloud_remove": "Remover Conexão na Nuvem",
           "reconfigure_cloud_add": "Adicionar Credenciais da Nuvem",
+          "reconfigure_address": "Alterar endereço IP do dispositivo",
           "reconfigure_devices": "Gerenciar Dispositivos Locais"
         }
       },
@@ -246,6 +247,13 @@
         "title": "Remover Conexão na Nuvem",
         "description": "Isso removerá as credenciais da nuvem da sua configuração. Seus dispositivos locais continuarão funcionando.\n\nRecursos que requerem nuvem e serão desabilitados:\n- Interruptor de Carga Rápida\n- Notificações de atualização de firmware\n\nTodos os outros controles (Backup de Bateria, Carga AC, limites de SOC, etc.) funcionam localmente via registradores Modbus.",
         "submit": "Remover Conexão na Nuvem"
+      },
+      "reconfigure_address": {
+        "title": "Alterar endereço IP do dispositivo",
+        "data": {
+          "device": "Dispositivo",
+          "host": "Novo endereço IP"
+        }
       },
       "reconfigure_devices": {
         "title": "Gerenciar Dispositivos Locais",
@@ -362,11 +370,13 @@
       "modbus_timeout": "A conexão Modbus expirou. Por favor, verifique o endereço IP e certifique-se de que o gateway Modbus está ligado e conectado.",
       "standalone_battery_not_supported": "This endpoint is a battery. Add it using Direct battery bridge on a dedicated RS485 bus instead of inverter discovery.",
       "modbus_connection_failed": "Falha ao conectar ao gateway Modbus. Por favor, verifique: (1) o endereço IP está correto, (2) a porta 502 não está bloqueada, (3) Modbus TCP está habilitado no gateway.",
+      "modbus_no_response": "Conectado ao gateway Modbus, mas o dispositivo não retornou uma resposta válida para este ID de unidade. Verifique: (1) se o ID de unidade corresponde ao endereço RS485 do inversor, (2) a fiação RS485 A/B, (3) se nenhum outro mestre Modbus (por exemplo, Solar Assistant) está consultando o mesmo gateway ou barramento RS485.",
       "dongle_timeout": "A conexão com o dongle WiFi expirou. Por favor, verifique o endereço IP e certifique-se de que o dongle está conectado à sua rede.",
       "dongle_connection_failed": "Falha ao conectar ao dongle WiFi. Por favor, verifique: (1) o endereço IP está correto, (2) a porta 8000 não está bloqueada, (3) o firmware do dongle suporta acesso local (atualizações recentes podem bloquear isso).",
       "duplicate_serial": "Um dispositivo com este número de série já foi adicionado a esta instalação.",
       "serial_in_other_entry": "Este inversor já está configurado em outra instalação: \"{entry_title}\". Remova-o dessa instalação ou exclua essa entrada antes de adicioná-lo aqui.",
       "duplicate_transport": "Um dispositivo neste endereço e porta já foi adicionado. Cada conexão local deve usar uma combinação única de host:porta.",
+      "invalid_ip_address": "Insira um endereço IP válido para o dispositivo.",
       "serial_mismatch": "O dispositivo neste endereço tem um número de série diferente do esperado. Isso pode indicar uma troca de dispositivo ou configuração incorreta.",
       "serial_timeout": "A conexão da porta serial expirou. Por favor, verifique o caminho da porta e certifique-se de que o adaptador USB está conectado.",
       "serial_permission_denied": "Permissão negada ao acessar a porta serial. No Linux, certifique-se de que seu usuário está no grupo 'dialout'. No macOS, conceda ao Home Assistant acesso ao dispositivo USB.",
@@ -1030,17 +1040,17 @@
   "services": {
     "refresh_data": {
       "name": "Atualizar Dados",
-      "description": "Forçar uma atualização imediata dos dados do dispositivo da API {brand_name}, ignorando o intervalo de atualização normal.",
+      "description": "Forçar uma atualização imediata dos dados do dispositivo da API EG4, ignorando o intervalo de atualização normal.",
       "fields": {
         "entry_id": {
           "name": "ID da Entrada de Configuração",
-          "description": "O ID da entrada de configuração para atualizar. Se não fornecido, todas as integrações {brand_name} Web Monitor serão atualizadas."
+          "description": "O ID da entrada de configuração para atualizar. Se não fornecido, todas as integrações EG4 Web Monitor serão atualizadas."
         }
       }
     },
     "reconcile_history": {
       "name": "Reconciliar histórico de energia",
-      "description": "Preencher estatísticas de energia em falta a partir da API na nuvem {brand_name}. Este serviço obtém dados históricos de energia e importa-os para a base de dados de estatísticas do Home Assistant para quaisquer lacunas no histórico dos seus sensores de energia. Requer credenciais da nuvem (modo de conexão HTTP ou híbrido).",
+      "description": "Preencher estatísticas de energia em falta a partir da API na nuvem EG4. Este serviço obtém dados históricos de energia e importa-os para a base de dados de estatísticas do Home Assistant para quaisquer lacunas no histórico dos seus sensores de energia. Requer credenciais da nuvem (modo de conexão HTTP ou híbrido).",
       "fields": {
         "lookback_hours": {
           "name": "Horas de retrospetiva",
@@ -1056,17 +1066,17 @@
         },
         "entry_id": {
           "name": "ID de entrada de configuração",
-          "description": "O ID de entrada de configuração a reconciliar. Se não fornecido, todas as integrações {brand_name} Web Monitor com credenciais da nuvem serão reconciliadas."
+          "description": "O ID de entrada de configuração a reconciliar. Se não fornecido, todas as integrações EG4 Web Monitor com credenciais da nuvem serão reconciliadas."
         }
       }
     },
     "import_historical_data": {
       "name": "Importar dados históricos",
-      "description": "Importa o histórico diário de energia ao nível da planta (produção FV, consumo, importação/exportação da rede, carga/descarga da bateria) da nuvem {brand_name} para as estatísticas de longo prazo do Home Assistant. Os dados são escritos como estatísticas externas separadas, selecionáveis no painel de Energia; o histórico de sensores existente nunca é modificado. Repetir intervalos iguais ou sobrepostos é seguro.",
+      "description": "Importa o histórico diário de energia ao nível da planta (produção FV, consumo, importação/exportação da rede, carga/descarga da bateria) da nuvem EG4 para as estatísticas de longo prazo do Home Assistant. Os dados são escritos como estatísticas externas separadas, selecionáveis no painel de Energia; o histórico de sensores existente nunca é modificado. Repetir intervalos iguais ou sobrepostos é seguro.",
       "fields": {
         "config_entry": {
           "name": "Entrada de configuração",
-          "description": "A entrada de configuração do {brand_name} Web Monitor (planta) cujo histórico será importado."
+          "description": "A entrada de configuração do EG4 Web Monitor (planta) cujo histórico será importado."
         },
         "dry_run": {
           "name": "Simulação",
@@ -1088,7 +1098,7 @@
       "fields": {
         "config_entry": {
           "name": "Entrada de configuração",
-          "description": "A entrada de configuração (planta) do {brand_name} Web Monitor para a qual obter os eventos."
+          "description": "A entrada de configuração (planta) do EG4 Web Monitor para a qual obter os eventos."
         },
         "serial": {
           "name": "Número de série do dispositivo",
@@ -1161,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "Várias entradas EG4 usam o mesmo dispositivo",
+      "description": "Entidades duplicadas podem ser ignoradas e as leituras dos grupos em paralelo podem ficar incompletas.\n\n{conflicts}\n\nFaça uma cópia de segurança do Home Assistant. Em **Definições > Dispositivos e serviços > EG4 Web Monitor**, compare as entradas por número de série. Prefira uma entrada por instalação. Para combinar acesso local e na nuvem, use **Reconfigurar** na entrada da nuvem para adicionar dispositivos locais quando já não estiverem associados a outra entrada. Verifique os IDs das entidades e as automatizações antes de fazer alterações. Nada foi alterado automaticamente. Desativar uma entrada não liberta os seus números de série."
+    },
     "offgrid_grid_controls_removed": {
       "title": "Controles de rede removidos de {model} {serial}",
       "description": "Os controles **Peak Shaving** e **Forced Discharge** (os interruptores de modo e as configurações Grid Peak Shaving Power, Forced Discharge Power e Forced Discharge SOC Limit) foram removidos de **{serial}** ({model}).\n\nEssas funções atuam na mistura de exportação/importação em paralelo com a rede, que os modelos off-grid da EG4 (12000XP/6000XP) não suportam — os registradores existem, mas as funções são inertes neste hardware.\n\nSe alguma automação ou painel referenciava essas entidades, remova as referências. Se você acredita que seu dispositivo realmente suporta essas funções, informe nos issues do GitHub da integração."

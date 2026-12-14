@@ -847,6 +847,89 @@ async def test_expired_endpoint_waiter_never_reaches_wire_and_slot_recovers(
 
 
 @pytest.mark.asyncio
+async def test_writes_pass_poll_backlog_without_starving_reads() -> None:
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    capability = registry.create_capability(_config("SYNTH00001"))
+    control = registry.create_capability(_config("SYNTH00002"))
+    probe.release.clear()
+    active = asyncio.create_task(capability.read_runtime())
+    await probe.started.wait()
+
+    async def transaction() -> None:
+        async with control.transaction():
+            await control.read_parameters(1, 1)
+            await control.write_parameters({1: 1})
+
+    queued = [
+        asyncio.create_task(capability.read_energy()),
+        asyncio.create_task(capability.read_battery()),
+        asyncio.create_task(capability.read_named_parameters(0, 125)),
+        asyncio.create_task(control.write_named_parameters({"power": 50})),
+        asyncio.create_task(transaction()),
+        asyncio.create_task(control.write_parameters({1: 2})),
+    ]
+    await asyncio.sleep(0)
+    probe.release.set()
+    await asyncio.gather(active, *queued)
+    assert [name for name, _ in probe.operations] == [
+        "read_runtime",
+        "write_named_parameters",
+        "read_energy",
+        "read_parameters",
+        "write_parameters",
+        "read_battery",
+        "write_parameters",
+        "read_named_parameters",
+    ]
+    assert probe.max_in_flight == 1
+
+
+@pytest.mark.asyncio
+async def test_cancelled_grant_passes_to_next_waiter() -> None:
+    gate = endpoint_bus._TaskReentrantGate()
+    await gate.acquire()
+    first = asyncio.create_task(gate.acquire())
+    second = asyncio.create_task(gate.acquire())
+    await asyncio.sleep(0)
+    gate.release()
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    await asyncio.wait_for(second, timeout=2)
+    gate.release()
+    await gate.acquire()
+    gate.release()
+
+
+@pytest.mark.asyncio
+async def test_poll_admission_renews_on_progress_but_not_on_a_stall(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(endpoint_bus, "ENDPOINT_ACQUIRE_TIMEOUT_SECONDS", 0.5)
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    capability = registry.create_capability(_config("SYNTH00001"))
+    probe.release.clear()
+    active = asyncio.create_task(capability.read_runtime())
+    await probe.started.wait()
+    energy = asyncio.create_task(capability.read_energy())
+    battery = asyncio.create_task(capability.read_battery())
+    await asyncio.sleep(0.3)
+    probe.release.set()
+    probe.release.clear()
+    await active
+    await asyncio.sleep(0.3)
+    probe.release.set()
+    await asyncio.gather(energy, battery)
+    assert [name for name, _ in probe.operations] == [
+        "read_runtime",
+        "read_energy",
+        "read_battery",
+    ]
+
+
+@pytest.mark.asyncio
 async def test_endpoint_admission_fails_fast_after_bounded_waiters() -> None:
     probe = _WireProbe()
     registry = _registry({"gateway.example.invalid": probe})

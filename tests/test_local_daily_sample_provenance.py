@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.helpers.restore_state import async_get as async_get_restore_data
 from homeassistant.util import dt as dt_util
 from pylxpweb.provenance import EnergyProvenance
 from pytest_homeassistant.common import (
@@ -15,6 +16,9 @@ from pytest_homeassistant.common import (
 
 from custom_components.eg4_web_monitor.const import DOMAIN
 from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
+from custom_components.eg4_web_monitor.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
 from custom_components.eg4_web_monitor.energy_provenance import local_daily_sample_times
 from custom_components.eg4_web_monitor.sensor import EG4InverterSensor
 
@@ -101,6 +105,78 @@ async def test_daily_expiration_requires_a_new_local_day_sample(
     assert daily.native_value == 13.5
     sample(tomorrow + timedelta(minutes=2), 0.0)
     assert daily.native_value == 0.0
+    entry.runtime_data = coordinator
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    (event,) = diagnostics["coordinator"]["daily_guard_expirations"]
+    assert event["sensor_key"] == "consumption"
+    assert event["sample_value"] == 13.5
+    await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("serialize", [False, True])
+async def test_unavailable_group_restore_does_not_consume_rollover(
+    hass, freezer, serialize
+):
+    """A restore dump must not turn unpublished group yield into a baseline."""
+    dt_util.set_default_time_zone(ZoneInfo("America/Los_Angeles"))
+    before = datetime(2026, 11, 15, 7, 50, tzinfo=UTC)
+    after = before + timedelta(hours=12)
+    freezer.move_to(before)
+    entry = MockConfigEntry(domain=DOMAIN, data={"connection_type": "local"})
+    entry.add_to_hass(hass)
+    coordinator = EG4DataUpdateCoordinator(hass, entry)
+    coordinator.update_interval = None
+    coordinator.get_device_info = MagicMock(return_value=None)
+    coordinator._register_pg_device = MagicMock()
+    serial = "parallel_group_a"
+
+    async def publish(at, value, *, stale_mid=False):
+        freezer.move_to(at)
+        sensors = {"yield": value}
+        devices = {
+            "inverter": {
+                "type": "inverter",
+                "parallel_number": 1,
+                "sensors": sensors,
+                "energy_sample_times": local_daily_sample_times(
+                    sensors, balance_snapshot(at)
+                ),
+            },
+            "mid": {"type": "gridboss", "sensors": {}},
+        }
+        if stale_mid:
+            devices["mid"]["error"] = "Stale local data"
+        data = {"devices": devices}
+        await coordinator._process_local_parallel_groups(data)
+        assert devices[serial]["energy_sample_times"]["yield"] == at
+        coordinator.async_set_updated_data(data)
+
+    await publish(before, 14.3)
+    entity = EG4InverterSensor(coordinator, serial, "yield", "parallel_group")
+    entity.entity_id = "sensor.group_daily_yield"
+    platform = MockEntityPlatform(hass, domain="sensor", platform_name=DOMAIN)
+    platform.config_entry = entry
+    await platform.async_add_entities([entity])
+    assert hass.states.get(entity.entity_id).state == "14.3"
+    await publish(after, 13.6, stale_mid=True)
+    assert hass.states.get(entity.entity_id).state == "unavailable"
+    if serialize:
+        states = async_get_restore_data(hass).async_get_stored_states()
+        stored = next(
+            item for item in states if item.state.entity_id == entity.entity_id
+        )
+        assert stored.extra_data.native_value == 13.6
+    entry.runtime_data = coordinator
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["coordinator"]["daily_guard_expirations"] == []
+    await publish(after + timedelta(minutes=1), 13.5)
+    assert hass.states.get(entity.entity_id).state == "13.5"
+    await publish(after + timedelta(minutes=2), 13.4)
+    assert hass.states.get(entity.entity_id).state == "13.5"
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    (event,) = diagnostics["coordinator"]["daily_guard_expirations"]
+    assert event["sample_value"] == 13.5
+    assert event["previous_value"] == 14.3
     await coordinator.async_shutdown()
 
 
@@ -224,6 +300,12 @@ async def test_local_read_does_not_inherit_undated_restored_daily_baseline(hass)
     platform.config_entry = entry
     await platform.async_add_entities([sensor])
     assert hass.states.get(sensor.entity_id).state == "13.5"
+    entry.runtime_data = coordinator
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    (event,) = diagnostics["coordinator"]["daily_guard_expirations"]
+    assert event["reason"] == "undated_baseline"
+    assert event["previous_guard_sample_at"] is None
+    assert event["previous_value"] == 14.3
     await coordinator.async_shutdown()
 
 

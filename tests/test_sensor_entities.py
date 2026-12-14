@@ -861,11 +861,14 @@ class TestAsyncSetupEntry:
             hass, mock_entry, lambda entities, _=False: added.extend(entities)
         )
 
-        # Capture the battery listener callback (first of two listeners)
+        # Capture the battery listener callback independently of registration order.
         assert mock_entry.async_on_unload.called
         # The coordinator.async_add_listener was called with the callback
-        listener_call = coordinator.async_add_listener.call_args_list[0]
-        callback = listener_call[0][0]
+        callback = next(
+            call.args[0]
+            for call in coordinator.async_add_listener.call_args_list
+            if call.args[0].__name__ == "_async_discover_new_batteries"
+        )
 
         # Now simulate new batteries appearing in coordinator data
         coordinator.data["devices"]["INV001"]["batteries"]["INV001-01"] = {
@@ -901,8 +904,11 @@ class TestAsyncSetupEntry:
             hass, mock_entry, lambda entities, _=False: added.extend(entities)
         )
 
-        listener_call = coordinator.async_add_listener.call_args_list[0]
-        callback = listener_call[0][0]
+        callback = next(
+            call.args[0]
+            for call in coordinator.async_add_listener.call_args_list
+            if call.args[0].__name__ == "_async_discover_new_batteries"
+        )
 
         # Call callback - no new batteries
         added.clear()

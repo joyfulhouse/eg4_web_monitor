@@ -1206,8 +1206,10 @@ class TestParallelGroupAggregation:
         # Falls back to first device in group
         assert pg["first_device_serial"] == "INV001"
 
-    async def test_none_values_excluded_from_sums(self, hass, mock_config_entry):
-        """Test that None sensor values are excluded from power/energy sums."""
+    async def test_missing_values_allow_partial_power_not_energy(
+        self, hass, mock_config_entry
+    ):
+        """Runtime aggregates can use one member; counters cannot (#619)."""
         mock_config_entry.add_to_hass(hass)
         coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
         processed = self._two_inverter_processed()
@@ -1220,9 +1222,9 @@ class TestParallelGroupAggregation:
         await coordinator._process_local_parallel_groups(processed)
 
         sensors = processed["devices"]["parallel_group_a"]["sensors"]
-        # Only INV001 values used for None-ed sensors
         assert sensors["pv_total_power"] == 3000.0  # Only INV001
-        assert sensors["yield"] == 15.0  # Only INV001
+        assert sensors["yield"] is None
+        assert sensors["consumption"] is None
         # SOC averaged with only 1 valid value
         assert sensors["parallel_battery_soc"] == 80.0  # Only INV001
 

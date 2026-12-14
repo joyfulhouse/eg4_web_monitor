@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "更新云凭据",
           "reconfigure_cloud_remove": "移除云连接",
           "reconfigure_cloud_add": "添加云凭据",
+          "reconfigure_address": "更改设备 IP 地址",
           "reconfigure_devices": "管理本地设备"
         }
       },
@@ -246,6 +247,13 @@
         "title": "移除云连接",
         "description": "这将从您的配置中移除云凭据。您的本地设备将继续工作。\n\n需要云端且将被禁用的功能：\n- 快速充电开关\n- 固件更新通知\n\n所有其他控制（电池备份、交流充电、SOC 限制等）通过 Modbus 寄存器在本地工作。",
         "submit": "移除云连接"
+      },
+      "reconfigure_address": {
+        "title": "更改设备 IP 地址",
+        "data": {
+          "device": "设备",
+          "host": "新 IP 地址"
+        }
       },
       "reconfigure_devices": {
         "title": "管理本地设备",
@@ -362,11 +370,13 @@
       "modbus_timeout": "Modbus 连接超时。请验证 IP 地址并确保 Modbus 网关已开机并连接。",
       "standalone_battery_not_supported": "This endpoint is a battery. Add it using Direct battery bridge on a dedicated RS485 bus instead of inverter discovery.",
       "modbus_connection_failed": "无法连接到 Modbus 网关。请检查：(1) IP 地址是否正确，(2) 端口 502 是否未被阻止，(3) 网关上是否已启用 Modbus TCP。",
+      "modbus_no_response": "已连接到 Modbus 网关,但设备未对此单元 ID 返回有效响应。请检查:(1) 单元 ID 与逆变器的 RS485 地址一致,(2) RS485 A/B 接线,(3) 没有其他 Modbus 主站(例如 Solar Assistant)正在轮询同一网关或 RS485 总线。",
       "dongle_timeout": "WiFi Dongle 连接超时。请验证 IP 地址并确保 Dongle 已连接到您的网络。",
       "dongle_connection_failed": "无法连接到 WiFi Dongle。请检查：(1) IP 地址是否正确，(2) 端口 8000 是否未被阻止，(3) Dongle 固件是否支持本地访问（最近的更新可能会阻止此功能）。",
       "duplicate_serial": "具有此序列号的设备已添加到此安装系统。",
       "serial_in_other_entry": "此逆变器已在另一个安装系统“{entry_title}”中配置。请先从该安装系统中移除它或删除该条目，然后再在此处添加。",
       "duplicate_transport": "此地址和端口的设备已添加。每个本地连接必须使用唯一的 主机:端口 组合。",
+      "invalid_ip_address": "请输入有效的设备 IP 地址。",
       "serial_mismatch": "此地址的设备序列号与预期不同。这可能表示设备已更换或配置错误。",
       "serial_timeout": "串口连接超时。请验证端口路径并确保 USB 适配器已连接。",
       "serial_permission_denied": "访问串口被拒绝。在 Linux 上，请确保您的用户属于 'dialout' 组。在 macOS 上，请授予 Home Assistant 访问 USB 设备的权限。",
@@ -1030,17 +1040,17 @@
   "services": {
     "refresh_data": {
       "name": "刷新数据",
-      "description": "强制立即从 {brand_name} API 刷新设备数据，绕过正常轮询间隔。",
+      "description": "强制立即从 EG4 API 刷新设备数据，绕过正常轮询间隔。",
       "fields": {
         "entry_id": {
           "name": "配置条目 ID",
-          "description": "要刷新的配置条目 ID。如果未提供，将刷新所有 {brand_name} Web Monitor 集成。"
+          "description": "要刷新的配置条目 ID。如果未提供，将刷新所有 EG4 Web Monitor 集成。"
         }
       }
     },
     "reconcile_history": {
       "name": "核对能源历史",
-      "description": "从{brand_name}云端API补充缺失的能源统计数据。此服务获取历史能源数据并将其导入Home Assistant的统计数据库，以填补能源传感器历史中的空白。需要云端凭据（HTTP或混合连接模式）。",
+      "description": "从EG4云端API补充缺失的能源统计数据。此服务获取历史能源数据并将其导入Home Assistant的统计数据库，以填补能源传感器历史中的空白。需要云端凭据（HTTP或混合连接模式）。",
       "fields": {
         "lookback_hours": {
           "name": "回溯小时数",
@@ -1056,17 +1066,17 @@
         },
         "entry_id": {
           "name": "配置条目ID",
-          "description": "要核对的配置条目ID。如果未提供，将核对所有具有云端凭据的{brand_name} Web Monitor集成。"
+          "description": "要核对的配置条目ID。如果未提供，将核对所有具有云端凭据的EG4 Web Monitor集成。"
         }
       }
     },
     "import_historical_data": {
       "name": "导入历史数据",
-      "description": "将电站级每日能源历史（光伏发电、用电量、电网买电/卖电、电池充电/放电）从 {brand_name} 云端导入 Home Assistant 长期统计。数据以独立的外部统计形式写入，可在能源仪表板中选择；现有传感器历史绝不会被修改。重复运行相同或重叠的范围是安全的。",
+      "description": "将电站级每日能源历史（光伏发电、用电量、电网买电/卖电、电池充电/放电）从 EG4 云端导入 Home Assistant 长期统计。数据以独立的外部统计形式写入，可在能源仪表板中选择；现有传感器历史绝不会被修改。重复运行相同或重叠的范围是安全的。",
       "fields": {
         "config_entry": {
           "name": "配置条目",
-          "description": "要导入历史数据的 {brand_name} Web Monitor 配置条目（电站）。"
+          "description": "要导入历史数据的 EG4 Web Monitor 配置条目（电站）。"
         },
         "dry_run": {
           "name": "试运行",
@@ -1088,7 +1098,7 @@
       "fields": {
         "config_entry": {
           "name": "配置条目",
-          "description": "要获取事件的 {brand_name} Web Monitor 配置条目（电站）。"
+          "description": "要获取事件的 EG4 Web Monitor 配置条目（电站）。"
         },
         "serial": {
           "name": "设备序列号",
@@ -1161,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "多个 EG4 配置条目使用同一设备",
+      "description": "重复的实体可能会被忽略，并联组的读数可能不完整。\n\n{conflicts}\n\n请先备份 Home Assistant。在**设置 > 设备与服务 > EG4 Web Monitor** 中按序列号比较各条目。建议每个电站只使用一个条目。如需同时使用云端和本地访问，请在本地设备不再关联其他条目后，通过云端条目的**重新配置**添加本地设备。更改前请检查实体 ID 和自动化。系统未自动更改任何配置。禁用条目不会解除序列号的关联。"
+    },
     "offgrid_grid_controls_removed": {
       "title": "已从 {model} {serial} 移除并网控制",
       "description": "**Peak Shaving**(削峰)和 **Forced Discharge**(强制放电)控制(模式开关以及 Grid Peak Shaving Power、Forced Discharge Power 和 Forced Discharge SOC Limit 设置)已从 **{serial}**({model})移除。\n\n这些功能作用于并网的输出/输入混合控制,EG4 离网型号(12000XP/6000XP)不支持此能力——寄存器虽然存在,但功能在该硬件上无效。\n\n如有自动化或仪表板引用了这些实体,请移除相关引用。如果您认为您的设备确实支持这些功能,请在集成的 GitHub Issues 中报告。"

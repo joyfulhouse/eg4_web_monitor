@@ -1,6 +1,6 @@
 """Test reconfigure flow for EG4 Web Monitor integration."""
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -367,6 +367,95 @@ def _make_discovered_device(
     )
 
 
+@pytest.mark.parametrize("kind", ["wifi_dongle", "modbus_tcp"])
+@pytest.mark.parametrize(
+    "outcome",
+    ["match", "mismatch", "timeout", "invalid", "duplicate", "shutdown_error"],
+)
+async def test_move_network_device(hass, kind, outcome):
+    """Read the new endpoint's serial and replace just the verified host."""
+    device = {
+        "transport_type": kind,
+        "serial": "1234A56789",
+        "host": "192.0.2.1",
+        "port": 8124,
+        "model": "12000XP",
+        "grid_type": "split_phase",
+    }
+    if kind == "wifi_dongle":
+        device["dongle_serial"] = "SYNTH10003"
+    else:
+        device["unit_id"] = 3
+    other = {**device, "serial": "SYNTH10002", "host": "192.0.2.2"}
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Original",
+        unique_id="local_original",
+        data={CONF_CONNECTION_TYPE: "local", CONF_LOCAL_TRANSPORTS: [device, other]},
+        options={"data_validation": False},
+    )
+    entry.add_to_hass(hass)
+    result = await _init_reconfigure(hass, entry)
+    assert "reconfigure_address" in result["menu_options"]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "reconfigure_address"}
+    )
+    assert result["type"] == data_entry_flow.FlowResultType.FORM
+    registry = MagicMock()
+    registry.async_retry_failed_shutdowns = AsyncMock()
+    registry.async_shutdown_capabilities = AsyncMock()
+    if outcome == "shutdown_error":
+        registry.async_shutdown_capabilities.side_effect = RuntimeError("close failed")
+    transport = registry.create_discovery_capability.return_value
+    transport.async_ensure_connected = AsyncMock()
+    transport.read_serial_number = AsyncMock(
+        return_value="SYNTH10009" if outcome == "mismatch" else device["serial"],
+        side_effect=TimeoutError if outcome == "timeout" else None,
+    )
+    host = {"duplicate": other["host"], "invalid": "not an IP"}.get(
+        outcome, "192.0.2.3"
+    )
+    with patch(
+        "custom_components.eg4_web_monitor._config_flow.get_endpoint_bus_registry",
+        return_value=registry,
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"device": device["serial"], "host": host}
+        )
+    if outcome in ("invalid", "duplicate"):
+        registry.create_discovery_capability.assert_not_called()
+    else:
+        config = registry.create_discovery_capability.call_args.args[0]
+        assert (config.host, config.port) == (host, 8124)
+        assert config.dongle_serial == device.get("dongle_serial")
+        assert config.unit_id == device.get("unit_id", 1)
+        transport.read_serial_number.assert_awaited_once()
+        registry.async_shutdown_capabilities.assert_awaited_once_with((transport,))
+    if outcome == "match":
+        assert result["reason"] == "reconfigure_successful"
+        assert entry.data[CONF_LOCAL_TRANSPORTS] == [{**device, "host": host}, other]
+    else:
+        assert (
+            result["errors"]
+            == {
+                "invalid": {"host": "invalid_ip_address"},
+                "shutdown_error": {"base": "unknown"},
+                "duplicate": {"base": "duplicate_transport"},
+                "timeout": {
+                    "base": "dongle_timeout"
+                    if kind == "wifi_dongle"
+                    else "modbus_timeout"
+                },
+                "mismatch": {"base": "serial_mismatch"},
+            }[outcome]
+        )
+        assert entry.data[CONF_LOCAL_TRANSPORTS] == [device, other]
+    assert device["host"] == "192.0.2.1"
+    assert entry.unique_id == "local_original"
+    assert entry.title == "Original"
+    assert entry.options == {"data_validation": False}
+
+
 class TestReconfigureMenuOptions:
     """Tests for reconfigure_menu step dynamic options."""
 
@@ -380,6 +469,7 @@ class TestReconfigureMenuOptions:
         assert result["step_id"] == "reconfigure_menu"
         assert "reconfigure_cloud_update" in result["menu_options"]
         assert "reconfigure_devices" in result["menu_options"]
+        assert "reconfigure_address" not in result["menu_options"]
         # No cloud_remove for cloud-only (no local devices)
         assert "reconfigure_cloud_remove" not in result["menu_options"]
         # No cloud_add since cloud is already configured
@@ -1476,6 +1566,67 @@ class TestReconfigureDeviceManagement:
             assert result["type"] == data_entry_flow.FlowResultType.FORM
             assert result["step_id"] == "reconfigure_add_modbus"
             assert result["errors"] == {"base": "modbus_timeout"}
+
+    async def test_reconfigure_add_modbus_no_response(self, hass: HomeAssistant):
+        """A silent device behind a reachable gateway shows modbus_no_response (#719)."""
+        from pylxpweb.transports import TransportReadError
+        from unittest.mock import AsyncMock, patch
+
+        entry = MockConfigEntry(
+            version=1,
+            domain=DOMAIN,
+            title="EG4 Electronics - Single",
+            data={
+                CONF_CONNECTION_TYPE: "local",
+                CONF_LOCAL_TRANSPORTS: [
+                    {
+                        "transport_type": "modbus_tcp",
+                        "serial": "1111111111",
+                        "model": "FlexBOSS21",
+                        "host": "192.168.1.100",
+                        "port": 502,
+                    },
+                ],
+                CONF_VERIFY_SSL: True,
+                CONF_DST_SYNC: False,
+            },
+            source=config_entries.SOURCE_USER,
+            unique_id="local_single_no_response",
+        )
+        entry.add_to_hass(hass)
+
+        with patch(
+            "custom_components.eg4_web_monitor._config_flow.discover_modbus_device",
+            new=AsyncMock(
+                side_effect=TransportReadError("No response received after 3 retries")
+            ),
+        ):
+            result = await _init_reconfigure(hass, entry)
+
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"],
+                {"next_step_id": "reconfigure_devices"},
+            )
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"],
+                {"next_step_id": "reconfigure_device_add"},
+            )
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"],
+                {"next_step_id": "reconfigure_add_modbus"},
+            )
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"],
+                {
+                    "modbus_host": "192.168.1.200",
+                    "modbus_port": 502,
+                    "modbus_unit_id": 1,
+                },
+            )
+
+            assert result["type"] == data_entry_flow.FlowResultType.FORM
+            assert result["step_id"] == "reconfigure_add_modbus"
+            assert result["errors"] == {"base": "modbus_no_response"}
 
     async def test_reconfigure_add_dongle_connection_failed(self, hass: HomeAssistant):
         """Test dongle connection failure during reconfigure shows error."""

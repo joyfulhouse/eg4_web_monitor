@@ -44,6 +44,55 @@ restart HA or disable validation to address a transport outage.
 
 ## Common Issues
 
+### Inverter Consumption changes after adding a local connection
+
+Cloud-only inverter Consumption uses the portal's usage counters. A local
+connection uses a balance of five energy counters. These can differ even if
+the connection is healthy. Compare the same inverter and period, not a
+parallel group, station card, or a different meter such as Load Energy.
+
+Download diagnostics while the difference is visible. Under
+`coordinator.data.devices.<inverter alias>.consumption_evidence`, compare:
+
+- `http_cache.todayUsage` and `http_cache.totalUsage`: the last accepted
+  inverter response, in **tenths of a kWh**. Divide by ten to compare with HA.
+- `transport`: daily and lifetime inputs in **kWh**, including load, EPS and
+  AC charge for comparison. A zero is a reading; `null` is not.
+
+Check each `acquired_at`, including individual PV components. This is the
+receipt time, not when the inverter measured energy. The cloud cache can be
+hours older or absent in HYBRID. Missing or different times cannot establish
+a simultaneous comparison; even matching receipts do not prove the meters
+measure the same loads. Downloading diagnostics does not refresh either
+source. Share only the relevant redacted fields, not credentials or a full
+unreviewed download. Do not switch modes to force a sample.
+
+### Multiple EG4 entries claim the same device
+
+If two enabled entries cover the same inverter or GridBOSS, Home Assistant
+may ignore duplicate entities. A parallel group from a single dongle can
+show just that inverter's readings. This warning does not prove a fault in
+the SOC calculation or a dongle connection failure.
+
+1. Back up Home Assistant. In **Settings > System > Repairs**, note the
+   affected serials, entry titles and final six characters of each entry ID.
+2. In **Settings > Devices & services > EG4 Web Monitor**, compare the
+   entries and their devices. Check which entity IDs your dashboards and
+   automations use before changing anything. Do not edit the registry.
+3. Aim for one entry per station. For cloud and local access together, use
+   **Reconfigure > Manage Local Devices** on the cloud entry once the local
+   devices are no longer claimed elsewhere. Use **Save & Close**, then
+   verify both the device list and the affected readings. If another entry
+   still owns a serial or you are unsure how to preserve history, stop and
+   ask for help with redacted diagnostics rather than deleting entries.
+
+The warning does not move devices or select an owner. Disabling an entry
+excludes it from this warning but does not release its serial for adding
+to another entry. Cloud membership is checked when the station loads, not
+inferred from old registry associations. This is one installation-wide
+warning: ignoring it also hides updates to the list of conflicts while the
+warning remains dismissed. Resolve all conflicts to clear it.
+
 ### "Cannot connect to EG4 Web Monitor"
 
 **Possible causes:** internet down, EG4 servers temporarily unavailable, or a
@@ -140,6 +189,22 @@ dongle firmware blocks port 8000 — fall back to Modbus or Cloud API. For maxim
 reliability, use **Local Modbus TCP** with a Waveshare RS485 adapter: fastest
 updates (5 seconds) and fully offline.
 
+#### "Connected to the Modbus gateway, but the device did not return a valid response"
+
+The TCP connection to the RS485-to-Ethernet gateway succeeded, but no valid reply
+came back for the configured Unit ID, so the address and port are not the
+problem. Check that:
+
+1. The Unit ID matches the inverter's RS485 address (default 1).
+2. RS485 A/B are not swapped and the ground wiring is correct.
+3. No other Modbus master is polling the same gateway or RS485 bus. Modbus RTU
+   allows one master per bus. Another master, such as Solar Assistant, a second
+   integration, or a script, collides with this integration's requests. Some
+   gateways also forward that master's replies to every TCP client. With
+   pymodbus debug logging on, those replies appear as
+   `request ask for id=1 but got id=0, Skipping.` (#719). Stop the other
+   master, or give each master its own RS485 port or gateway channel.
+
 ## Frequently Asked Questions
 
 **How often does data update?** Cloud API: 30s; local Modbus/dongle/serial: 5s;
@@ -206,6 +271,18 @@ logger:
 ```
 
 Then check **Settings → System → Logs**.
+
+## Sharing Diagnostics Publicly
+
+Downloaded diagnostics redact hosts, serials, credentials and repair IDs inside
+the integration's `data` section. Home Assistant itself writes the outer
+wrapper, which the integration cannot redact. In particular `setup_times` is
+keyed by config entry IDs, potentially including other entries of this integration.
+These are stable identifiers, not credentials. The wrapper also lists installed custom components and
+Home Assistant environment details. The downloaded file name contains the entry
+ID too. Before attaching a file to a public issue, open it, look through the
+wrapper sections, and replace any entry ID keys under `setup_times` with distinct
+aliases. Rename the file too if you do not want the entry ID published.
 
 ## Getting Help
 

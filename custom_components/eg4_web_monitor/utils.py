@@ -263,7 +263,11 @@ async def async_write_with_cloud_fallback(
             refresh cannot read locally on a down link (LOCAL-only: skipped
             by pylxpweb; HYBRID: cloud re-read can lag or fail), and without
             the seed the entity would revert to the stale pre-write cache
-            value once its optimistic state clears.
+            value once its optimistic state clears. A setting whose cloud
+            form lives under another name may add that form as a ``str``
+            (or a ``DualFormSeed`` where one name carries both); the
+            coordinator merges each value only over a value of the same
+            representation (``resolve_parameter_seed``, #724).
 
     Raises:
         HomeAssistantError: If all available write paths fail, or none exist.
@@ -301,6 +305,12 @@ async def async_write_with_cloud_fallback(
                     serial,
                 )
     if cloud_available and cloud_write is not None:
+        # The link may recover while the portal is acknowledging the edit.
+        link_was_down = (
+            local_attached
+            and bool(local_values)
+            and coordinator.is_transport_link_down(serial)
+        )
         try:
             await cloud_write()
         except LuxpowerError as err:
@@ -313,6 +323,8 @@ async def async_write_with_cloud_fallback(
             # the entity shows the new value even though the local param
             # re-read is skipped/unreliable while the link is down.
             coordinator.note_parameters_written(serial, local_values)
+            if link_was_down or coordinator.is_transport_link_down(serial):
+                coordinator.note_outage_parameter_write(serial)
         return
     raise HomeAssistantError(
         "No local transport or cloud API available for parameter write."

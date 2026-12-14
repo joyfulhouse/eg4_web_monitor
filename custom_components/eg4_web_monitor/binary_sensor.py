@@ -18,18 +18,27 @@ from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import EG4ConfigEntry
 from .base_entity import EG4DeviceEntity, device_present_and_healthy
 from .const import (
+    CONNECTION_TYPE_HTTP,
+    DEVICE_TYPE_GRIDBOSS,
     DEVICE_TYPE_INVERTER,
     ScheduleTimeSpec,
     is_off_grid,
 )
+from .const.midbox import SMART_PORT_NUMBERS
 from .coordinator import (
     DISCOVERY_LISTENER_CONTEXT,
     EG4DataUpdateCoordinator,
+)
+from .smart_port_devices import (
+    gridboss_device_registered,
+    gridboss_sensors,
+    port_sensor_unique_id,
 )
 from .time import decode_schedule_window, offgrid_schedule_devices
 from .utils import is_offgrid_family
@@ -55,7 +64,7 @@ async def async_setup_entry(
     if not coordinator.data or "devices" not in coordinator.data:
         _LOGGER.warning(
             "No device data available for binary sensor setup yet; the "
-            "schedule-state discovery listener stays armed"
+            "binary sensor discovery listener stays armed"
         )
 
     entities: list[BinarySensorEntity] = []
@@ -71,6 +80,25 @@ async def async_setup_entry(
         coordinator, set()
     )
     entities.extend(schedule_sensors)
+    known_cloud_mids: set[str] = set()
+
+    def new_cloud_sensors(*, late: bool = False) -> list[EG4CloudSmartLoadEnable]:
+        if coordinator.connection_type != CONNECTION_TYPE_HTTP:
+            return []
+        sensors: list[EG4CloudSmartLoadEnable] = []
+        for serial in gridboss_sensors(coordinator.data):
+            if serial in known_cloud_mids:
+                continue
+            if late and not gridboss_device_registered(hass, entry, serial):
+                continue
+            known_cloud_mids.add(serial)
+            sensors.extend(
+                EG4CloudSmartLoadEnable(coordinator, serial, port)
+                for port in SMART_PORT_NUMBERS
+            )
+        return sensors
+
+    entities.extend(new_cloud_sensors())
 
     if entities:
         _LOGGER.info("Setup complete: %d binary sensor entities created", len(entities))
@@ -82,23 +110,64 @@ async def async_setup_entry(
     # (UNKNOWN while the parameter fetch fails), so re-check on each update —
     # the same late-registration pattern as the button platform's batteries.
     @callback
-    def _async_discover_schedule_sensors() -> None:
-        """Add schedule-state sensors for newly resolved off-grid inverters."""
-        new_entities, _ = _new_schedule_state_sensors(
-            coordinator, known_schedule_sensors
-        )
+    def _async_discover_binary_sensors() -> None:
+        """Add sensors for newly resolved off-grid inverters and cloud MIDs."""
+        schedules, _ = _new_schedule_state_sensors(coordinator, known_schedule_sensors)
+        new_entities: list[BinarySensorEntity] = [
+            *schedules,
+            *new_cloud_sensors(late=True),
+        ]
         if new_entities:
             _LOGGER.info(
-                "Late schedule-state sensor registration: adding %d entities",
+                "Late binary sensor registration: adding %d entities",
                 len(new_entities),
             )
             async_add_entities(new_entities)
 
     entry.async_on_unload(
         coordinator.async_add_listener(
-            _async_discover_schedule_sensors, DISCOVERY_LISTENER_CONTEXT
+            _async_discover_binary_sensors, DISCOVERY_LISTENER_CONTEXT
         )
     )
+
+
+class EG4CloudSmartLoadEnable(EG4DeviceEntity, BinarySensorEntity):
+    """Portal enable setting, not the mode or the port's physical power state."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Smart Load Enable"
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(
+        self, coordinator: EG4DataUpdateCoordinator, serial: str, port: int
+    ) -> None:
+        super().__init__(coordinator, serial)
+        self._port = port
+        self._attr_unique_id = port_sensor_unique_id(
+            serial, port, "cloud_smart_load_enable"
+        )
+
+    @property
+    def device_info(self) -> DeviceInfo | None:
+        return self.coordinator.get_smart_port_device_info(self._serial, self._port)
+
+    @property
+    def is_on(self) -> bool | None:
+        device = (self.coordinator.data or {}).get("devices", {}).get(self._serial, {})
+        value = device.get("cloud_smart_load_enables", {}).get(self._port)
+        return value if isinstance(value, bool) else None
+
+    @property
+    def available(self) -> bool:
+        if not device_present_and_healthy(self.coordinator, self._serial):
+            return False
+        device = self.coordinator.data["devices"][self._serial]
+        return bool(
+            self.coordinator.connection_type == CONNECTION_TYPE_HTTP
+            and device.get("type") == DEVICE_TYPE_GRIDBOSS
+            and not device.get("cloud_runtime_lost")
+            and self.is_on is not None
+        )
 
 
 def _new_schedule_state_sensors(

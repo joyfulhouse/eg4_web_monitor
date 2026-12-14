@@ -446,12 +446,6 @@ async def async_setup_entry(
             )
             async_add_entities(new_entities)
 
-    entry.async_on_unload(
-        coordinator.async_add_listener(
-            _async_discover_new_batteries, DISCOVERY_LISTENER_CONTEXT
-        )
-    )
-
     # Track known smart port sensor keys for late registration.
     # Smart port power keys are excluded from static entity creation because
     # port statuses are unknown until the first real Modbus/API read. Once
@@ -661,6 +655,12 @@ async def async_setup_entry(
     entry.async_on_unload(
         coordinator.async_add_listener(
             _async_discover_battery_bank_sensors, DISCOVERY_LISTENER_CONTEXT
+        )
+    )
+    # A LOCAL secondary's first real bank and its children can arrive together.
+    entry.async_on_unload(
+        coordinator.async_add_listener(
+            _async_discover_new_batteries, DISCOVERY_LISTENER_CONTEXT
         )
     )
 

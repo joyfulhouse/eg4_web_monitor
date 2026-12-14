@@ -8,8 +8,13 @@ canonical-for:
   - repairs issue keys and who raises them
   - device-removal observation ledger
 sources:
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/723
+  - resource: https://github.com/home-assistant/core/blob/2026.11.1/homeassistant/components/diagnostics/__init__.py
   - resource: custom_components/eg4_web_monitor/diagnostics.py
   - resource: custom_components/eg4_web_monitor/repair_registry.py
+  - resource: custom_components/eg4_web_monitor/entry_overlap.py
+  - resource: tests/test_entry_overlap.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/730
   - resource: custom_components/eg4_web_monitor/device_removal.py
   - resource: custom_components/eg4_web_monitor/utils.py
   - resource: custom_components/eg4_web_monitor/coordinator_local.py
@@ -25,13 +30,19 @@ sources:
   - resource: tests/test_diagnostics.py
   - resource: tests/test_repair_registry.py
   - resource: tests/test_init.py
-verified-against: 0b7cbb6b15efb5fce05f598bc89cf1f7304e308a
+verified-against:
+  # Section 1 output shape and daily guard redaction only: verified at
+  # 138a380ef54de040c722a4f37d8a38da232d89d1 on 2026-12-12.
+  eg4_web_monitor: 9ba73a84cc2ca03a6484244670eedeff94a7a618
+  core: 2026.11.1
 # Metadata executor/redaction-order subsection re-verified at bf8bfe6 on 2026-10-23.
 # Other sections retain their original pin and date scope.
 # Acquisition-time subsection and output pipeline retain ca2bbf0.
 # Link-down address selection is rechecked at the current pin.
 # The historical limitation retains 77e6c86; the privacy fix retains c006150.
-last-verified: 2026-10-28
+# The #722 wrapper retains 0b7cbb6; only the Repairs key list and overlap
+# lifecycle were rechecked at 9ba73a8 on 2026-12-12.
+last-verified: 2026-12-12
 see-also:
   - ../50-operations/issue-pipeline.md
 ---
@@ -51,19 +62,20 @@ front-matter pin. Symbol names are the durable anchor.
   "versions": {"pylxpweb": "<version>" | "unknown"},
   "coordinator": {
      "connection_type", "last_update_success", "update_interval",
-     "device_count", "serial_aliases", "data"
+     "device_count", "serial_aliases", "daily_guard_expirations", "bus_owner", "data"
   } | None
 }
 ```
 
 This example shows the inverter/station coordinator shape; the direct-battery
 branch has its own coordinator metadata. Evidence: `verified-against-code` —
-`diagnostics.py` -> `async_get_config_entry_diagnostics` at the front-matter pin.
+`diagnostics.py` -> `async_get_config_entry_diagnostics` at `138a380`.
 
 | Behavior | Detail | Cite |
 |---|---|---|
 | **Works on a failed-setup or unloaded entry.** `runtime_data` is only assigned after the first successful refresh, so the dump degrades to a config-only snapshot (`"coordinator": None`) instead of raising | The reporter whose setup fails is exactly the reporter who most needs to attach evidence | `diagnostics.py:201-216`, `:254-256` |
 | Per-value pipeline | `_jsonable(preserve_datetimes=True)` → `async_redact_data(TO_REDACT)` → `_alias_serials()` → `_jsonable()` | `diagnostics.py` -> `async_get_config_entry_diagnostics`, `_jsonable`, `_alias_serials` at the front-matter pin |
+| [Daily guard events](data-semantics.md#423-daily-energy-diagnostic-evidence-666) | The event payload uses the per-value pipeline. Its separate `device` field is the current download alias or null, never the raw key. Aliases can change with inventory. | `diagnostics.py` -> `async_get_config_entry_diagnostics`; `tests/test_diagnostics_acquisition_times.py` -> `test_expirations_are_bounded_detached_and_aliased` at `138a380` |
 | `pylxpweb` version resolution | `importlib.metadata.version("pylxpweb")`, falling back to `"unknown"` on `PackageNotFoundError` | `diagnostics.py:232-236` |
 
 All rows: `verified-against-code`.
@@ -145,6 +157,33 @@ after restart and preserved raw EG4 config and entity identity. That validates
 the stated metadata-I/O acceptance of #691. Complete download redaction remains
 the separate #697 gate. Do not attach the raw download publicly or treat payload
 aliasing as coverage of the outer wrapper.
+
+### Wrapper `setup_times` carries the config entry ID (#722)
+
+HA 2026.11.1 builds the download wrapper in
+`homeassistant/components/diagnostics/__init__.py`: `setup_times` is
+`async_get_domain_setup_times(hass, domain)` (line 221) and the integration's
+return value becomes only `payload["data"]` (line 222). The mapping's keys are
+config entry IDs, because `config_entries.py` starts setup timing with
+`group=self.entry_id` and `setup.py` stores phases under that group. The
+mapping is domain-wide, so it can include other entries of this domain. Nothing
+in the integration's diagnostics callback can redact, rename or suppress it,
+and `async_redact_data` only walks the object it is given. Grade:
+`verified-against-code` (HA core 2026.11.1, `config_entries.py:1021`,
+`setup.py:825`, `components/diagnostics/__init__.py:221` and `:287`).
+
+Other wrapper fields outside `data`: `home_assistant`, `custom_components`
+(the whole custom-component inventory), `integration_manifest` and `issues`.
+Only `issues` is integration-influenced, and the integration already
+pseudonymises its IDs (see below). The download filename also embeds the entry
+ID for config-entry downloads.
+
+**Decision (accepted limitation).** The entry ID is a random, stable,
+installation-unique identifier, not a host, serial or credential. No integration-side
+mitigation exists short of replacing HA's diagnostics platform, which is out of
+scope. The remedy is reporter guidance in `docs/TROUBLESHOOTING.md` and the bug form; an upstream
+HA report is drafted for the owner and not filed. Grade of the sensitivity
+judgement: `asserted-unverified`.
 
 ### October 25 privacy fix
 
@@ -242,8 +281,7 @@ them), independently of the substring aliasing — that is a code change, out of
 
 ## 4. Repairs issues
 
-Eleven issue keys are declared under `issues` in `strings.json` (`verified-against-code` —
-enumerated from the file):
+Derive the issue keys from `issues` in `strings.json` (`verified-against-code`).
 
 | Issue key | Raised by |
 |---|---|
@@ -251,13 +289,29 @@ enumerated from the file):
 | `offgrid_battery_backup_removed` | `flag_offgrid_control_suppression` |
 | `offgrid_ac_charge_soc_limit_removed` | `flag_offgrid_control_suppression` |
 | `offgrid_forced_charge_times_removed` | `flag_offgrid_control_suppression` |
-| `offgrid_generator_sensors_removed` | Setup-time generator-sensor purge, `__init__.py:939-951` |
+| `offgrid_generator_sensors_removed` | `__init__.py` → `_async_cleanup_family_excluded_entities` |
 | `dongle_validation_disabled` | Options/validation state |
 | `unknown_family_fallback` | Family resolution fallback |
 | `serial_attach_failed` | Local transport attach (per-serial) |
 | `transport_attach_failed` | Local transport attach (whole transport) |
 | `transport_link_down` | `_sync_transport_link_state` |
-| `duplicate_cloud_entry` | Refused v2→v3 migration, `__init__.py:541-553` |
+| `duplicate_cloud_entry` | Refused cloud identity migration, `__init__.py` → `async_migrate_entry` |
+| `hybrid_eps_apparent_power_sensors_removed` | `_async_cleanup_family_excluded_entities` |
+| `offgrid_ac_charge_switch_removed` | `_async_cleanup_family_excluded_entities` |
+| `overlapping_entries` | `entry_overlap.py` → `async_watch_entry_overlap`, installed by `async_setup` |
+
+For #730, a single non-fixable warning lists conflicts by physical serial,
+not by registry association or parallel-group name. Local transport rows
+and supported legacy flat keys count as configuration evidence. Cloud
+membership comes from a loaded station's inverters and MID devices, not a
+potentially stale setup snapshot. Until that first load, cloud-only claims
+are unknown. Confirmed membership survives a reload of the same plant.
+Each enabled, non-ignored entry counts once per serial, including HYBRID.
+Entry changes refresh the list and clear resolved overlaps without choosing
+an owner. A dismissal applies to the combined warning, including updates.
+`verified-against-code` — `entry_overlap.py` → `_local_claims`,
+`_station_claims`, `async_watch_entry_overlap`; `tests/test_entry_overlap.py`
+→ `test_legacy_cloud_and_two_local_entries`, `test_real_entry_setup_and_station_reload`.
 
 ### 4.1 `flag_offgrid_control_suppression`
 

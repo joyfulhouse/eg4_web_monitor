@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "클라우드 자격 증명 업데이트",
           "reconfigure_cloud_remove": "클라우드 연결 제거",
           "reconfigure_cloud_add": "클라우드 자격 증명 추가",
+          "reconfigure_address": "기기 IP 주소 변경",
           "reconfigure_devices": "로컬 장치 관리"
         }
       },
@@ -246,6 +247,13 @@
         "title": "클라우드 연결 제거",
         "description": "구성에서 클라우드 자격 증명이 제거됩니다. 로컬 장치는 계속 작동합니다.\n\n클라우드가 필요하며 비활성화되는 기능:\n- 빠른 충전 스위치\n- 펌웨어 업데이트 알림\n\n다른 모든 제어 (배터리 백업, AC 충전, SOC 제한 등)는 Modbus 레지스터를 통해 로컬에서 작동합니다.",
         "submit": "클라우드 연결 제거"
+      },
+      "reconfigure_address": {
+        "title": "기기 IP 주소 변경",
+        "data": {
+          "device": "장치",
+          "host": "새 IP 주소"
+        }
       },
       "reconfigure_devices": {
         "title": "로컬 장치 관리",
@@ -362,11 +370,13 @@
       "modbus_timeout": "Modbus 연결 시간이 초과되었습니다. IP 주소를 확인하고 Modbus 게이트웨이의 전원이 켜져 있고 연결되어 있는지 확인하세요.",
       "standalone_battery_not_supported": "This endpoint is a battery. Add it using Direct battery bridge on a dedicated RS485 bus instead of inverter discovery.",
       "modbus_connection_failed": "Modbus 게이트웨이에 연결하지 못했습니다. 다음을 확인하세요: (1) IP 주소가 올바른지, (2) 포트 502가 차단되지 않았는지, (3) 게이트웨이에서 Modbus TCP가 활성화되어 있는지.",
+      "modbus_no_response": "Modbus 게이트웨이에 연결되었지만 이 유닛 ID에 대해 장치가 유효한 응답을 반환하지 않았습니다. 확인하세요: (1) 유닛 ID가 인버터의 RS485 주소와 일치하는지, (2) RS485 A/B 배선, (3) 다른 Modbus 마스터(예: Solar Assistant)가 같은 게이트웨이 또는 RS485 버스를 폴링하고 있지 않은지.",
       "dongle_timeout": "WiFi 동글 연결 시간이 초과되었습니다. IP 주소를 확인하고 동글이 네트워크에 연결되어 있는지 확인하세요.",
       "dongle_connection_failed": "WiFi 동글에 연결하지 못했습니다. 다음을 확인하세요: (1) IP 주소가 올바른지, (2) 포트 8000이 차단되지 않았는지, (3) 동글 펌웨어가 로컬 액세스를 지원하는지 (최근 업데이트로 차단될 수 있음).",
       "duplicate_serial": "이 시리얼 번호를 가진 장치가 이미 이 설치에 추가되었습니다.",
       "serial_in_other_entry": "이 인버터는 이미 다른 설치 \"{entry_title}\"에 구성되어 있습니다. 여기에 추가하기 전에 해당 설치에서 제거하거나 해당 항목을 삭제하세요.",
       "duplicate_transport": "이 주소와 포트의 장치가 이미 추가되었습니다. 각 로컬 연결은 고유한 호스트:포트 조합을 사용해야 합니다.",
+      "invalid_ip_address": "유효한 기기 IP 주소를 입력하세요.",
       "serial_mismatch": "이 주소의 장치는 예상과 다른 시리얼 번호를 가지고 있습니다. 장치 교체 또는 구성 오류일 수 있습니다.",
       "serial_timeout": "시리얼 포트 연결 시간이 초과되었습니다. 포트 경로를 확인하고 USB 어댑터가 연결되어 있는지 확인하세요.",
       "serial_permission_denied": "시리얼 포트 액세스 권한이 거부되었습니다. Linux에서는 사용자가 'dialout' 그룹에 있는지 확인하세요. macOS에서는 Home Assistant에 USB 장치 액세스 권한을 부여하세요.",
@@ -1030,17 +1040,17 @@
   "services": {
     "refresh_data": {
       "name": "데이터 새로 고침",
-      "description": "일반 폴링 간격을 무시하고 {brand_name} API에서 장치 데이터를 즉시 새로 고칩니다.",
+      "description": "일반 폴링 간격을 무시하고 EG4 API에서 장치 데이터를 즉시 새로 고칩니다.",
       "fields": {
         "entry_id": {
           "name": "구성 항목 ID",
-          "description": "새로 고칠 구성 항목 ID입니다. 제공되지 않으면 모든 {brand_name} 웹 모니터 통합이 새로 고쳐집니다."
+          "description": "새로 고칠 구성 항목 ID입니다. 제공되지 않으면 모든 EG4 웹 모니터 통합이 새로 고쳐집니다."
         }
       }
     },
     "reconcile_history": {
       "name": "에너지 이력 조정",
-      "description": "{brand_name} 클라우드 API에서 누락된 에너지 통계를 보충합니다. 이 서비스는 과거 에너지 데이터를 가져와 에너지 센서 이력의 공백에 대해 Home Assistant의 통계 데이터베이스로 가져옵니다. 클라우드 자격 증명이 필요합니다 (HTTP 또는 하이브리드 연결 모드).",
+      "description": "EG4 클라우드 API에서 누락된 에너지 통계를 보충합니다. 이 서비스는 과거 에너지 데이터를 가져와 에너지 센서 이력의 공백에 대해 Home Assistant의 통계 데이터베이스로 가져옵니다. 클라우드 자격 증명이 필요합니다 (HTTP 또는 하이브리드 연결 모드).",
       "fields": {
         "lookback_hours": {
           "name": "조회 시간",
@@ -1056,17 +1066,17 @@
         },
         "entry_id": {
           "name": "구성 항목 ID",
-          "description": "조정할 구성 항목 ID. 제공하지 않으면 클라우드 자격 증명이 있는 모든 {brand_name} Web Monitor 통합이 조정됩니다."
+          "description": "조정할 구성 항목 ID. 제공하지 않으면 클라우드 자격 증명이 있는 모든 EG4 Web Monitor 통합이 조정됩니다."
         }
       }
     },
     "import_historical_data": {
       "name": "과거 데이터 가져오기",
-      "description": "플랜트 수준의 일별 에너지 기록(PV 발전량, 소비량, 그리드 수입/수출, 배터리 충전/방전)을 {brand_name} 클라우드에서 Home Assistant 장기 통계로 가져옵니다. 데이터는 에너지 대시보드에서 선택할 수 있는 별도의 외부 통계로 기록되며, 기존 센서 기록은 절대 수정되지 않습니다. 동일하거나 겹치는 기간을 다시 실행해도 안전합니다.",
+      "description": "플랜트 수준의 일별 에너지 기록(PV 발전량, 소비량, 그리드 수입/수출, 배터리 충전/방전)을 EG4 클라우드에서 Home Assistant 장기 통계로 가져옵니다. 데이터는 에너지 대시보드에서 선택할 수 있는 별도의 외부 통계로 기록되며, 기존 센서 기록은 절대 수정되지 않습니다. 동일하거나 겹치는 기간을 다시 실행해도 안전합니다.",
       "fields": {
         "config_entry": {
           "name": "구성 항목",
-          "description": "기록을 가져올 {brand_name} Web Monitor 구성 항목(플랜트)입니다."
+          "description": "기록을 가져올 EG4 Web Monitor 구성 항목(플랜트)입니다."
         },
         "dry_run": {
           "name": "시험 실행",
@@ -1088,7 +1098,7 @@
       "fields": {
         "config_entry": {
           "name": "구성 항목",
-          "description": "이벤트를 가져올 {brand_name} Web Monitor 구성 항목(플랜트)입니다."
+          "description": "이벤트를 가져올 EG4 Web Monitor 구성 항목(플랜트)입니다."
         },
         "serial": {
           "name": "장치 일련번호",
@@ -1161,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "여러 EG4 항목에서 같은 기기를 사용합니다",
+      "description": "중복 엔티티가 무시되고 병렬 그룹의 측정값이 불완전할 수 있습니다.\n\n{conflicts}\n\nHome Assistant를 백업하세요. **설정 > 기기 및 서비스 > EG4 Web Monitor**에서 일련번호별로 항목을 비교하세요. 발전소당 하나의 항목을 권장합니다. 클라우드와 로컬을 함께 사용하려면 다른 항목과의 연결이 해제된 후 클라우드 항목의 **재구성**에서 로컬 기기를 추가하세요. 변경하기 전에 엔티티 ID와 자동화를 확인하세요. 자동으로 변경된 내용은 없습니다. 항목을 비활성화해도 일련번호는 해제되지 않습니다."
+    },
     "offgrid_grid_controls_removed": {
       "title": "{model} {serial}에서 계통 연계 제어 제거됨",
       "description": "**Peak Shaving** 및 **Forced Discharge** 제어(모드 스위치와 Grid Peak Shaving Power, Forced Discharge Power, Forced Discharge SOC Limit 설정)가 **{serial}**({model})에서 제거되었습니다.\n\n이 기능들은 계통 병렬 수출/수입 블렌딩에 작용하지만 EG4 오프그리드 모델(12000XP/6000XP)은 이를 지원하지 않습니다. 레지스터는 존재하지만 이 하드웨어에서는 동작하지 않습니다.\n\n이 엔티티를 참조하는 자동화나 대시보드가 있다면 해당 참조를 제거하세요. 장치가 실제로 이 기능을 지원한다고 생각되면 통합의 GitHub 이슈에 보고해 주세요."

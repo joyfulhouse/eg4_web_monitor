@@ -44,6 +44,7 @@ from .coordinator_mixins import (
 from .bus_eligibility import evaluate_bus_owner_eligibility
 from .coordinator_mappings import (
     ALL_INVERTER_SENSOR_KEYS,
+    BATTERY_BANK_CORE_KEYS,
     GRIDBOSS_STATIC_ENTITY_KEYS,
     PARALLEL_GROUP_GRIDBOSS_KEYS,
     PARALLEL_GROUP_SENSOR_KEYS,
@@ -58,11 +59,13 @@ from .coordinator_mappings import (
     _get_transport_label,
     _supports_three_phase_context,
     alias_common_voltage_sensors,
+    blank_incomplete_group_energy,
     compute_bank_charge_rate,
     compute_parallel_group_charge_rate,
     compute_parallel_group_soc,
 )
 from .energy_evidence import (
+    consumption_evidence,
     local_daily_evidence,
     mapped_daily_evidence,
     aggregate_daily_evidence,
@@ -79,7 +82,7 @@ from .const.midbox import (
     decode_midbox_options,
 )
 from .gridboss_topology import group_consumption_source
-from .endpoint_bus import EndpointBusCapability
+from .endpoint_bus import EndpointBusCapability, physical_endpoint_key
 from .smart_port_devices import serials_awaiting_port_mode
 from .utils import (
     battery_row_is_absent,
@@ -144,6 +147,21 @@ def _stale_parallel_member_error(
     else:
         reason = "Stale local data"
     return f"{reason} for member(s): {', '.join(serials)}"
+
+
+def parameters_hold_cloud_values(params: Any) -> bool:
+    """Whether a parameter cache contains values from a cloud read (#724).
+
+    The cloud returns HOLD_* value parameters as strings; pylxpweb's local
+    read returns ints for them (its only string values are the deci-scaled
+    ``_12K_HOLD_*`` peak-shaving keys, which do not start with ``HOLD_``).
+    """
+    if not isinstance(params, dict):
+        return False
+    return any(
+        isinstance(value, str) and key.startswith("HOLD_")
+        for key, value in params.items()
+    )
 
 
 class LocalTransportMixin(_MixinBase):
@@ -910,6 +928,7 @@ class LocalTransportMixin(_MixinBase):
         }
 
         if energy_data := inverter.transport_energy:
+            device_data["consumption_evidence"] = consumption_evidence(energy_data)
             energy_sensors = _build_energy_sensor_mapping(energy_data)
             device_data["sensors"].update(energy_sensors)
             device_data["energy_sample_times"] = local_daily_sample_times(
@@ -1522,6 +1541,9 @@ class LocalTransportMixin(_MixinBase):
                 }
 
                 if energy_data:
+                    device_data["consumption_evidence"] = consumption_evidence(
+                        energy_data
+                    )
                     energy_sensors = _build_energy_sensor_mapping(energy_data)
                     device_data["sensors"].update(energy_sensors)
                     device_data["energy_sample_times"] = local_daily_sample_times(
@@ -1845,7 +1867,10 @@ class LocalTransportMixin(_MixinBase):
                 try:
                     # force=False: reuse cached runtime/energy/battery from
                     # the poll cycle, only fetch parameters (holding registers)
-                    await inverter.refresh(force=False, include_parameters=True)
+                    async with self._parameter_refresh_locks.setdefault(
+                        serial, asyncio.Lock()
+                    ):
+                        await inverter.refresh(force=False, include_parameters=True)
                     if hasattr(inverter, "detect_features"):
                         await inverter.detect_features()
                     loaded += 1
@@ -1927,6 +1952,10 @@ class LocalTransportMixin(_MixinBase):
                 device_type = "gridboss"
             else:
                 sensor_keys = ALL_INVERTER_SENSOR_KEYS
+                if config.get("parallel_master_slave") == 2:
+                    # A secondary may share the primary's bank. Let the first
+                    # positive battery count trigger late discovery (#741).
+                    sensor_keys = sensor_keys - BATTERY_BANK_CORE_KEYS
                 device_type = "inverter"
 
             # Pre-populate sensors: keys present (for entity creation), values None
@@ -2206,13 +2235,18 @@ class LocalTransportMixin(_MixinBase):
         # Group transports by connection endpoint so that devices sharing
         # the same physical connection are polled sequentially, while
         # independent endpoints are polled concurrently.
-        endpoint_groups: dict[str, list[dict[str, Any]]] = {}
+        endpoint_groups: dict[object, list[dict[str, Any]]] = {}
         for config in configs_to_poll:
-            transport_type = config.get("transport_type", "modbus_tcp")
-            if transport_type == "modbus_serial":
-                key = config.get("serial_port", "")
-            else:
-                key = f"{config.get('host', '')}:{config.get('port', DEFAULT_MODBUS_PORT)}"
+            try:
+                key = physical_endpoint_key(
+                    config.get("transport_type", "modbus_tcp"),
+                    host=config.get("host"),
+                    port=config.get("port", DEFAULT_MODBUS_PORT),
+                    serial_port=config.get("serial_port"),
+                )
+            except (TypeError, ValueError, OverflowError):
+                # Leave bad records to the per-device failure path, not the whole poll.
+                key = None
             endpoint_groups.setdefault(key, []).append(config)
 
         # Process groups concurrently — devices within each group sequentially
@@ -2578,6 +2612,9 @@ class LocalTransportMixin(_MixinBase):
             # Compute parallel group charge/discharge C-rates (%/h)
             compute_parallel_group_charge_rate(group_sensors)
 
+            blank_incomplete_group_energy(
+                group_sensors, [data.get("sensors", {}) for _, data in group_devices]
+            )
             group_sample_times = aggregate_daily_sample_times(
                 group_sensors, (data for _, data in group_devices)
             )
@@ -3182,6 +3219,22 @@ class LocalTransportMixin(_MixinBase):
                 ir.async_delete_issue(
                     self.hass, DOMAIN, f"transport_link_down_{serial}"
                 )
+                if getattr(self, "_last_parameter_refresh", None) is not None and (
+                    parameters_hold_cloud_values(
+                        (self.data or {}).get("parameters", {}).get(serial)
+                    )
+                ):
+                    # The link is up but the published parameters still
+                    # include an outage's cloud refill (#724). Make the
+                    # parameter refresh due so they are re-read locally on the
+                    # next cycle (still floored by _PARAMETER_RETRY_INTERVAL)
+                    # rather than at the next hourly poll.
+                    self._last_parameter_refresh = None
+                    _LOGGER.debug(
+                        "Local link up for %s with cloud-sourced parameters "
+                        "cached; re-arming a local parameter refresh",
+                        serial,
+                    )
 
         available_serials = {
             serial

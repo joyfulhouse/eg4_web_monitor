@@ -24,6 +24,12 @@ from custom_components.eg4_web_monitor.coordinator_mappings import (
 from custom_components.eg4_web_monitor.sensor import async_setup_entry
 
 
+def _listener(coordinator, name):
+    return next(
+        callback for callback in coordinator._listeners if callback.__name__ == name
+    )
+
+
 class TestLateBatteryRegistration:
     """Tests for dynamic battery entity discovery after static first refresh."""
 
@@ -129,7 +135,7 @@ class TestLateBatteryRegistration:
         }
 
         # Trigger the listener callback
-        listener = mock_coordinator_static._listeners[0]
+        listener = _listener(mock_coordinator_static, "_async_discover_new_batteries")
         listener()
 
         # async_add_entities should have been called again with new battery entities
@@ -160,7 +166,7 @@ class TestLateBatteryRegistration:
             "1234567890-01": battery_sensors,
         }
 
-        listener = mock_coordinator_static._listeners[0]
+        listener = _listener(mock_coordinator_static, "_async_discover_new_batteries")
 
         # First trigger: should register batteries
         listener()
@@ -312,8 +318,9 @@ class TestLateDeviceSensorRegistration:
         for key in self.TRANSPORT_ONLY_KEYS:
             device_sensors[key] = 0
 
-        # Trigger the device sensor listener (third listener: index 2)
-        device_listener = mock_coordinator_http_only._listeners[2]
+        device_listener = _listener(
+            mock_coordinator_http_only, "_async_discover_device_sensors"
+        )
         device_listener()
 
         # New entities should have been registered
@@ -343,7 +350,9 @@ class TestLateDeviceSensorRegistration:
         for key in self.TRANSPORT_ONLY_KEYS:
             device_sensors[key] = 0
 
-        device_listener = mock_coordinator_http_only._listeners[2]
+        device_listener = _listener(
+            mock_coordinator_http_only, "_async_discover_device_sensors"
+        )
 
         # First trigger: should register new sensors
         device_listener()
@@ -370,7 +379,9 @@ class TestLateDeviceSensorRegistration:
         ]
         device_sensors["grid_voltage_t"] = 0  # Three-phase only
 
-        device_listener = mock_coordinator_http_only._listeners[2]
+        device_listener = _listener(
+            mock_coordinator_http_only, "_async_discover_device_sensors"
+        )
         device_listener()
 
         # grid_voltage_t should NOT be registered (split-phase device)
@@ -419,8 +430,7 @@ class TestLateDeviceSensorRegistration:
         # Feature detection resolves: split-phase now supported
         device["features"]["supports_split_phase"] = True
 
-        # Third listener (index 2) is _async_discover_device_sensors
-        mock_coordinator_http_only._listeners[2]()
+        _listener(mock_coordinator_http_only, "_async_discover_device_sensors")()
 
         # The previously-filtered sensor now late-registers (not stranded)
         late_keys = {e._sensor_key for e in mock_add_entities.call_args_list[-1][0][0]}

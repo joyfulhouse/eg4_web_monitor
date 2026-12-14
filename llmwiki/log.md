@@ -39,6 +39,104 @@ row had claimed start, countdown and stop. Only the vendor Start action meets th
 countdown and stop came from local-client writes, graded in their own rows. Updated
 [controls and writes](10-integration/controls-and-writes.md). Exercised with mocks only.
 
+## 2026-12-12
+
+### ingest | Match LOCAL polling groups to endpoint owners (#738)
+
+The registry normalized gateway names while the LOCAL scheduler grouped raw
+strings. Two differently cased names could therefore launch competing batches
+on one owner. [Data flow](10-integration/data-flow-by-mode.md#32-phase-2-steady-state)
+records the shared grouping rule. The reporter's redacted hosts cannot show
+whether this particular mismatch occurred there.
+
+### ingest | Verify HYBRID edits after a failed cloud refill (#724)
+
+An outage write can leave only packed local values in the cache. Looking
+for cloud strings missed that case and delayed verification until the
+normal interval. The [recovery check](10-integration/controls-and-writes.md)
+now remembers the acknowledgement separately from the displayed values.
+
+### ingest | Distinguish daily guard decisions from eligibility (#666, #694)
+
+A qualified sample in a coordinator snapshot could not show whether an
+entity cleared a baseline. The [daily evidence](10-integration/data-semantics.md#423-daily-energy-diagnostic-evidence-666)
+now separates actual clears from initialization and restore previews. The
+[download shape](10-integration/diagnostics-repairs.md#1-diagnostics-output-shape)
+documents how the device is aliased even as inventory changes.
+This is offline software evidence, not a natural midnight observation.
+
+### ingest | Inverter consumption comparisons and recorder replay (#659, #702)
+
+Transport selection hid cached HTTP usage in diagnostics. The [meter comparison](10-integration/data-semantics.md#43-consumption-and-load-are-two-distinct-meters)
+keeps receipts separate rather than treating a portal screenshot as a paired
+sample. The [outage replay](10-integration/data-semantics.md#424-locally-configured-hybrid-inverter-energy-during-gaps-702)
+now checks HA's sum on recovery, not just the displayed state.
+
+### ingest | Daily restore snapshots during unavailability (#666)
+
+An offline LOCAL group replay showed that a restore dump alone could make
+an unpublished next-day yield pin recovery. The [daily guard](10-integration/data-semantics.md#422-daily-baselines-follow-conservative-per-field-local-provenance-666)
+now previews the restore value without consuming the rollover. This does not
+establish device reset time or production behavior.
+
+### ingest | Incomplete parallel energy snapshots (#619)
+
+Lost-member blanking did not cover a live member missing one counter or a
+cloud group without its first snapshot. A partial sum or placeholder zero
+made HA count a reset and charge the old baseline again on recovery. The
+[group rule](10-integration/data-semantics.md#partial-parallel-group-outages-619)
+now distinguishes missing readings from membership changes, which remain open.
+
+### ingest | Warn about existing overlapping entries (#730)
+
+Setup checks could prevent new overlaps but missed installations already
+claiming the same inverter. Shared registry rows can outlive a configuration
+and parallel-group names are not physical identities. The [Repairs warning](10-integration/diagnostics-repairs.md)
+therefore compares local configuration with confirmed station membership.
+
+### ingest | Cloud-only Smart Load enable visibility (#729)
+
+A port can report Smart Load mode with its enable flag cleared. The pinned
+GridBOSS cloud probe returns separate booleans, so the new [port binary
+sensors](10-integration/entities-identity-availability.md) use those fields
+without inferring an off state from silence or exposing the local write path.
+
+### ingest | Reconfigure a local device IP address (#733)
+
+The dongle discovery result repeats a supplied serial, so comparing that
+result would not verify a changed address. The new [address flow](10-integration/config-flow.md)
+reads the serial from the new endpoint and preserves the existing device record.
+
+### ingest | Defer LOCAL secondary banks (#741)
+
+Static bank placeholders registered a device before the first battery count
+could suppress it. The [LOCAL startup path](10-integration/data-flow-by-mode.md)
+now defers known secondary banks and discovers real banks before their children.
+An absent read cannot prove an existing bank is a phantom, so this is not a
+registry deletion policy.
+
+### ingest | Warn before uploading diagnostics (#722)
+
+Rechecked the [wrapper](10-integration/diagnostics-repairs.md) against HA
+2026.11.1. The timing map covers the integration domain, not just the selected
+entry, so the bug form and troubleshooting guide now warn about multiple IDs.
+
+### ingest | Fair local endpoint admission (#738)
+
+Concurrent runtime, energy and battery reads shared a single FIFO deadline
+even when the bus progressed. Record the bounded poll renewals and alternating
+write turns in [data flow](10-integration/data-flow-by-mode.md). No changes
+to wire cancellation, automatic parameter retry or the library pin.
+
+### ingest | Concurrent parameter refresh and mixed aliases (#724)
+
+The generation check in the December 8 entry could count a different fetch
+while queued on the library lock. Serialize generation capture with the fetch
+per inverter. If metadata is invalidated after a partial refill, overlay both
+readable representations of an acknowledged setting, not neither: the two
+pre-write copies can agree and still be stale. See the E1 and E2 regressions in
+[the real-fetch tests](../tests/test_issue_724_link_down_cloud_params.py).
+
 ## 2026-12-09
 
 ### ingest | CCAA quick charge confirmed on a 6000XP through the integration
@@ -146,6 +244,60 @@ the load, so HA's 10 s cooldown replaced the configured interval while parameter
 were refused (about 51k cloud requests/day reported). The pylxpweb typed
 `LuxpowerAPIBlockedError` is unreleased, so the errors page still describes the pinned
 library's untyped error.
+
+### ingest | #724 — link-down cloud parameter refill decoded as raw
+
+HYBRID schedule times went unavailable or showed another window's values, and
+AC Charge / Forced Charge / Forced Discharge / Grid Sell Back power showed a
+tenth of their value, whenever the local link dropped
+([#724](https://github.com/joyfulhouse/eg4_web_monitor/issues/724)). The rule
+"attached transport ⇒ raw cache" was wrong: pylxpweb keeps the transport
+attached on a down link and refills the cache from the cloud. Recorded the
+per-value decoding rule as landmine 4a in
+[controls-and-writes.md](10-integration/controls-and-writes.md). A first
+design inferred each cache's provenance from link-state timing; review of
+PR #737 reproduced contended-fetch, queued-waiter, rollback and startup
+sequences that published wrong units, so decoding follows each value's type
+instead (cloud strings vs local ints). Register 68's local name colliding with
+the cloud's window-2 start hour is resolved the same way, not by dropping the
+name: pylxpweb 0.10.0b15 still emits it for the local read.
+A second review round showed type identifies representation, not freshness:
+a #282 partial read can carry a stale packed alias beside fresh cloud fields
+of the same setting, so disagreeing representations now decode as unknown,
+and write seeds are guarded by representation at every merge point
+(`resolve_parameter_seed`) instead of being filtered once when built.
+A third round showed per-name seeds still collide (two boundaries sharing a
+legacy name) and that an absent alias was taken as confirming a seed. Fixed
+at the source: pylxpweb now reports per-setting freshness, and with it the
+coordinator drops superseded aliases and tracks those seeds per register
+(`parameter_settings.py`); the b15 behaviour remains the fallback.
+Round 4: a failed fetch must not be read as the snapshot's last read (the
+coordinator now compares library read generations), and a register seed whose
+metadata was invalidated takes the cache's existing representation or waits.
+
+## 2026-11-14
+
+### ingest | Config entry ID in diagnostics `setup_times` (#722)
+
+Traced HA 2026.11.0's diagnostics wrapper and recorded that `setup_times` keys
+are config entry IDs written outside the integration's `data`, so the
+integration cannot redact them. Decision: accepted limitation with reporter
+guidance; upstream report drafted, not filed. No code changed. See
+[the diagnostics owner](10-integration/diagnostics-repairs.md).
+
+## 2026-11-13
+
+### ingest | Historical import PV yield source (#706)
+
+A user follow-up on #706 showed imported PV yield below Monitor Center on every
+day checked while the other five series matched (2026-09-16: 41.6 vs 61.7 kWh).
+`history_import.py` read `eInvDay` (inverter output) for the yield series, with PV
+strings only as a fallback. Its comment claimed `eInvDay` matched the live
+`todayYielding` sensor, but [the data mapping](../docs/DATA_MAPPING.md) already
+records `todayYielding` as PV yield, not Einv_day. The user's own numbers balance
+only with PV energy (61.7 + 12.5 + 15.6 − 6.2 − 36.4 = 47.2 against 46.9 kWh
+consumption). Yield now imports `pv_kwh` only, and the fallback was removed so
+inverter output can never be imported under the PV yield label.
 
 ## 2026-11-12
 

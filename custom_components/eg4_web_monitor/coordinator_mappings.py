@@ -29,6 +29,7 @@ from .const import (
     MODEL_NAME_FAMILY_FALLBACK,
     operating_state_slug,
 )
+from .energy_provenance import BALANCE_KEYS
 
 if TYPE_CHECKING:
     from pylxpweb.devices import Battery, BatteryBank, MIDDevice
@@ -1224,6 +1225,21 @@ def _energy_balance(
     return max(0.0, result)
 
 
+def blank_incomplete_group_energy(
+    sensors: dict[str, Any], members: list[Mapping[str, Any]]
+) -> None:
+    """Reject partial inverter sums and dependent balances before CT overlays."""
+    for suffix in ("", "_lifetime"):
+        consumption = f"consumption{suffix}"
+        for name in (*BALANCE_KEYS, "consumption"):
+            key = f"{name}{suffix}"
+            if key not in sensors and not any(key in member for member in members):
+                continue
+            if any(member.get(key) is None for member in members):
+                sensors[key] = None
+                sensors[consumption] = None
+
+
 def _build_energy_sensor_mapping(energy_data: "InverterEnergyData") -> dict[str, Any]:
     """Build sensor mapping from energy data object.
 
@@ -1234,8 +1250,8 @@ def _build_energy_sensor_mapping(energy_data: "InverterEnergyData") -> dict[str,
     "Consumption vs Load Energy"):
 
     * ``load_energy``/``load_energy_lifetime`` — the inverter-served load
-      (Eload, regs 171/172).  Raw register, equals the cloud's per-inverter
-      ``todayUsage``/``totalUsage`` exactly.  In a parallel group a master can
+      (Eload, regs 171/172).  Do not assume equality with cloud per-inverter
+      ``todayUsage``/``totalUsage``.  In a parallel group a master can
       read 0 while the home draws power (grid-direct loads bypass it).
     * ``consumption``/``consumption_lifetime`` — whole-home consumption, derived
       from the energy balance because Eload does NOT include grid-direct loads.

@@ -9,7 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Control Quick Charge locally on 6000XP inverters with `ccaa` firmware. The switch, its state and the duration now use holding register 234 over the local connection, so they work without the cloud; In HYBRID the switch falls back to the cloud if the local write fails; a live duration change does not, and reports an error instead. A charge in its last minute cannot be adjusted. In HYBRID, Quick Charge Remaining now updates in whole minutes on these units. `ceaa` firmware (12000XP) and unidentified inverters keep the cloud route.
+- Control Quick Charge locally on 6000XP inverters with `ccaa` firmware. The switch, its state and the duration now use holding register 234 over the local connection, so they work without the cloud. In HYBRID the switch falls back to the cloud if the local write fails; a live duration change does not, and reports an error instead. A charge in its last minute cannot be adjusted. In HYBRID, Quick Charge Remaining now updates in whole minutes on these units. `ceaa` firmware (12000XP) and unidentified inverters keep the cloud route.
+- Downloaded diagnostics now show recent daily energy guard expirations. They distinguish a later Home Assistant sample day from a baseline without acquisition time. Neither proves when a device reset (#666, #694).
+- Inverter diagnostics now show cached cloud usage and transport energy counters with their own receipt times, when available. This helps compare Consumption across connection modes without extra requests or changes to sensor readings (#659, #702).
+- Repairs now lists enabled EG4 entries claiming the same inverter or GridBOSS and clears the warning when the overlap is resolved. This is guidance only: no entries, devices or entity IDs are changed (#730).
+- Cloud-only GridBOSS entries now offer a read-only **Smart Load Enable** binary sensor on each Smart Port device. Enable it in the entity registry to monitor the portal flag independently of mode or power. Missing or invalid flags are unavailable, not off (#729).
+- Change a local WiFi dongle or Modbus TCP device's IP address from Reconfigure without removing the device. The new address must return the same device serial before the change is saved (#733).
+
+### Fixed
+
+- LOCAL now polls devices on the same gateway sequentially even if their configured hostnames differ in case. Previously, separate poll batches could compete for the same connection and time out (#738).
+- Daily energy: Home Assistant saving restore data while a sensor is unavailable no longer lets an unpublished reading suppress the first reading after a missed midnight reset (#666).
+- Parallel groups now report unknown instead of partial daily or lifetime energy when a known member lacks a reading, or a false zero before the first group energy snapshot. This prevents artificial resets and recovery spikes in new statistics. Changes to group membership remain unresolved (#619).
+- LOCAL: defer battery bank creation for known parallel secondaries until a bank is reported. This avoids creating unavailable bank entities from startup placeholders on shared-battery systems. Previously registered devices are not automatically deleted (#741).
+- Show a specific Modbus TCP setup error when the gateway accepts the connection but the device sends no valid reply for the configured Unit ID. The previous message pointed at the IP address and port. The new one points at the Unit ID, RS485 wiring, and a second Modbus master on the same bus or gateway (#719).
+- Local polling no longer makes queued writes wait behind a whole batch of reads. Writes and reads alternate under contention. A poll waiting behind other operations can renew its admission deadline twice as the bus makes progress; writes and link probes retain the original deadline (#738).
+- HYBRID: decode cloud schedule times and power settings correctly while the local link is down. The coordinator previously treated cloud values as raw registers, mixing up schedule windows and showing a tenth of the actual power. When per-setting freshness is available, partial reads now prefer the newer representation, and acknowledged schedule and Start Discharge Power changes are tracked by register. A failed refresh no longer confirms another refresh's stale values. On recovery, recheck acknowledged edits locally even if all cloud parameter reads failed (#724).
+- Import historical PV yield from PV string energy (`ePvDay` / `ePv1Day`..`ePv3Day`), matching EG4 Monitor Center and the live `yield` sensor. The importer previously preferred inverter output energy (`eInvDay`), which under-reported PV yield on days with heavy battery charging. Re-import affected date ranges, using `dry_run` first (#706).
 
 ## [3.5.2-beta.1] - 2026-12-09
 

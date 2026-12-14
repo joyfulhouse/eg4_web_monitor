@@ -193,6 +193,7 @@
           "reconfigure_cloud_update": "Zaktualizuj dane chmury",
           "reconfigure_cloud_remove": "Usun polaczenie z chmura",
           "reconfigure_cloud_add": "Dodaj dane chmury",
+          "reconfigure_address": "Zmień adres IP urządzenia",
           "reconfigure_devices": "Zarzadzaj urzadzeniami lokalnymi"
         }
       },
@@ -246,6 +247,13 @@
         "title": "Usun polaczenie z chmura",
         "description": "Spowoduje to usuniecie danych chmury z konfiguracji. Urzadzenia lokalne beda nadal dzialac.\n\nFunkcje wymagajace chmury, ktore zostana wylaczone:\n- Przelacznik szybkiego ladowania\n- Powiadomienia o aktualizacjach oprogramowania\n\nWszystkie inne funkcje sterowania (Backup baterii, Ladowanie AC, limity SOC itp.) dzialaja lokalnie przez rejestry Modbus.",
         "submit": "Usun polaczenie z chmura"
+      },
+      "reconfigure_address": {
+        "title": "Zmień adres IP urządzenia",
+        "data": {
+          "device": "Urzadzenie",
+          "host": "Nowy adres IP"
+        }
       },
       "reconfigure_devices": {
         "title": "Zarzadzaj urzadzeniami lokalnymi",
@@ -362,11 +370,13 @@
       "modbus_timeout": "Przekroczono limit czasu polaczenia Modbus. Sprawdz adres IP i upewnij sie, ze bramka Modbus jest wlaczona i podlaczona.",
       "standalone_battery_not_supported": "This endpoint is a battery. Add it using Direct battery bridge on a dedicated RS485 bus instead of inverter discovery.",
       "modbus_connection_failed": "Nie udalo sie polaczyc z bramka Modbus. Sprawdz: (1) czy adres IP jest poprawny, (2) czy port 502 nie jest zablokowany, (3) czy Modbus TCP jest wlaczony na bramce.",
+      "modbus_no_response": "Połączono z bramką Modbus, ale urządzenie nie zwróciło prawidłowej odpowiedzi dla tego Unit ID. Sprawdź: (1) czy Unit ID odpowiada adresowi RS485 falownika, (2) okablowanie RS485 A/B, (3) czy żaden inny master Modbus (np. Solar Assistant) nie odpytuje tej samej bramki lub magistrali RS485.",
       "dongle_timeout": "Przekroczono limit czasu polaczenia z dongle WiFi. Sprawdz adres IP i upewnij sie, ze dongle jest podlaczony do sieci.",
       "dongle_connection_failed": "Nie udalo sie polaczyc z dongle WiFi. Sprawdz: (1) czy adres IP jest poprawny, (2) czy port 8000 nie jest zablokowany, (3) czy oprogramowanie dongle obsluguje lokalny dostep (ostatnie aktualizacje moga go blokowac).",
       "duplicate_serial": "Urzadzenie o tym numerze seryjnym zostalo juz dodane do tej instalacji.",
       "serial_in_other_entry": "Ten falownik jest już skonfigurowany w innej instalacji: \"{entry_title}\". Usuń go z tej instalacji lub usuń ten wpis, zanim dodasz go tutaj.",
       "duplicate_transport": "Urzadzenie pod tym adresem i portem zostalo juz dodane. Kazde polaczenie lokalne musi uzywac unikalnej kombinacji host:port.",
+      "invalid_ip_address": "Wprowadź prawidłowy adres IP urządzenia.",
       "serial_mismatch": "Urzadzenie pod tym adresem ma inny numer seryjny niz oczekiwano. Moze to wskazywac na zamiane urzadzenia lub blad konfiguracji.",
       "serial_timeout": "Przekroczono limit czasu polaczenia portu szeregowego. Sprawdz sciezke portu i upewnij sie, ze adapter USB jest podlaczony.",
       "serial_permission_denied": "Odmowa dostepu do portu szeregowego. W systemie Linux upewnij sie, ze uzytkownik jest w grupie 'dialout'. W systemie macOS przyznaj Home Assistant dostep do urzadzenia USB.",
@@ -1030,17 +1040,17 @@
   "services": {
     "refresh_data": {
       "name": "Odswiez dane",
-      "description": "Wymus natychmiastowe odswiezenie danych urzadzenia z API {brand_name}, pomijajac normalny interwal odpytywania.",
+      "description": "Wymus natychmiastowe odswiezenie danych urzadzenia z API EG4, pomijajac normalny interwal odpytywania.",
       "fields": {
         "entry_id": {
           "name": "ID wpisu konfiguracji",
-          "description": "ID wpisu konfiguracji do odswiezenia. Jesli nie podano, wszystkie integracje {brand_name} Web Monitor zostana odswiezone."
+          "description": "ID wpisu konfiguracji do odswiezenia. Jesli nie podano, wszystkie integracje EG4 Web Monitor zostana odswiezone."
         }
       }
     },
     "reconcile_history": {
       "name": "Uzgodnij historię energii",
-      "description": "Uzupełnij brakujące statystyki energii z API chmury {brand_name}. Ta usługa pobiera historyczne dane energetyczne i importuje je do bazy danych statystyk Home Assistant dla wszelkich luk w historii czujników energii. Wymaga poświadczeń chmury (tryb połączenia HTTP lub hybrydowy).",
+      "description": "Uzupełnij brakujące statystyki energii z API chmury EG4. Ta usługa pobiera historyczne dane energetyczne i importuje je do bazy danych statystyk Home Assistant dla wszelkich luk w historii czujników energii. Wymaga poświadczeń chmury (tryb połączenia HTTP lub hybrydowy).",
       "fields": {
         "lookback_hours": {
           "name": "Godziny wstecz",
@@ -1056,17 +1066,17 @@
         },
         "entry_id": {
           "name": "ID wpisu konfiguracji",
-          "description": "ID wpisu konfiguracji do uzgodnienia. Jeśli nie podano, zostaną uzgodnione wszystkie integracje {brand_name} Web Monitor z poświadczeniami chmury."
+          "description": "ID wpisu konfiguracji do uzgodnienia. Jeśli nie podano, zostaną uzgodnione wszystkie integracje EG4 Web Monitor z poświadczeniami chmury."
         }
       }
     },
     "import_historical_data": {
       "name": "Importuj dane historyczne",
-      "description": "Importuje dzienną historię energii na poziomie instalacji (produkcja PV, zużycie, import/eksport z sieci, ładowanie/rozładowanie baterii) z chmury {brand_name} do statystyk długoterminowych Home Assistant. Dane są zapisywane jako osobne statystyki zewnętrzne, które można wybrać na pulpicie Energia; istniejąca historia czujników nigdy nie jest modyfikowana. Ponowne uruchamianie tych samych lub nakładających się zakresów jest bezpieczne.",
+      "description": "Importuje dzienną historię energii na poziomie instalacji (produkcja PV, zużycie, import/eksport z sieci, ładowanie/rozładowanie baterii) z chmury EG4 do statystyk długoterminowych Home Assistant. Dane są zapisywane jako osobne statystyki zewnętrzne, które można wybrać na pulpicie Energia; istniejąca historia czujników nigdy nie jest modyfikowana. Ponowne uruchamianie tych samych lub nakładających się zakresów jest bezpieczne.",
       "fields": {
         "config_entry": {
           "name": "Wpis konfiguracji",
-          "description": "Wpis konfiguracji {brand_name} Web Monitor (instalacja), dla którego ma zostać zaimportowana historia."
+          "description": "Wpis konfiguracji EG4 Web Monitor (instalacja), dla którego ma zostać zaimportowana historia."
         },
         "dry_run": {
           "name": "Próba",
@@ -1088,7 +1098,7 @@
       "fields": {
         "config_entry": {
           "name": "Wpis konfiguracji",
-          "description": "Wpis konfiguracji (instalacja) {brand_name} Web Monitor, dla którego pobierane są zdarzenia."
+          "description": "Wpis konfiguracji (instalacja) EG4 Web Monitor, dla którego pobierane są zdarzenia."
         },
         "serial": {
           "name": "Numer seryjny urządzenia",
@@ -1161,6 +1171,10 @@
     }
   },
   "issues": {
+    "overlapping_entries": {
+      "title": "Kilka wpisów EG4 korzysta z tego samego urządzenia",
+      "description": "Duplikaty encji mogą zostać pominięte, a odczyty grup równoległych mogą być niepełne.\n\n{conflicts}\n\nWykonaj kopię zapasową Home Assistant. W **Ustawienia > Urządzenia i usługi > EG4 Web Monitor** porównaj wpisy według numeru seryjnego. Zalecany jest jeden wpis na instalację. Aby połączyć dostęp lokalny i chmurowy, użyj opcji **Skonfiguruj ponownie** we wpisie chmurowym i dodaj urządzenia lokalne, gdy nie są już powiązane z innymi wpisami. Przed zmianami sprawdź identyfikatory encji i automatyzacje. Niczego nie zmieniono automatycznie. Wyłączenie wpisu nie zwalnia jego numerów seryjnych."
+    },
     "offgrid_grid_controls_removed": {
       "title": "Usunięto sterowanie sieciowe z {model} {serial}",
       "description": "Sterowania **Peak Shaving** i **Forced Discharge** (przełączniki trybów oraz ustawienia Grid Peak Shaving Power, Forced Discharge Power i Forced Discharge SOC Limit) zostały usunięte z **{serial}** ({model}).\n\nFunkcje te działają na równoległe z siecią mieszanie eksportu/importu, którego modele off-grid EG4 (12000XP/6000XP) nie obsługują — rejestry istnieją, ale funkcje są nieaktywne na tym sprzęcie.\n\nJeśli jakaś automatyzacja lub pulpit odwoływały się do tych encji, usuń te odwołania. Jeśli uważasz, że Twoje urządzenie rzeczywiście obsługuje te funkcje, zgłoś to w GitHub Issues integracji."
