@@ -645,6 +645,8 @@ class EG4QuickChargeSwitch(EG4BaseSwitch):
 
     async def _async_set_quick_charge(self, turn_on: bool) -> None:
         """Serialize route selection, preference lookup and command retention."""
+        if self.coordinator.has_http_api():
+            self._require_control_supported()
         async with quick_charge_transaction(self.coordinator, self._serial):
             await self._set_quick_charge_locked(turn_on)
 

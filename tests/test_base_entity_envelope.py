@@ -95,7 +95,16 @@ def _make_entity(
     """Build an entity with event-recording coordinator dependencies."""
     coordinator = MagicMock()
     coordinator.data = {
-        "devices": {SERIAL: {"type": "inverter", "model": "FlexBOSS21"}},
+        "devices": {
+            SERIAL: {
+                "type": "inverter",
+                "model": "FlexBOSS21",
+                "features": {
+                    "inverter_family": "EG4_HYBRID",
+                    "device_type_code": 10284,
+                },
+            }
+        },
         "parameters": {SERIAL: {}},
     }
     coordinator.last_update_success = True
@@ -714,7 +723,16 @@ def test_cache_state_peeks_past_optimistic_state() -> None:
 
     coordinator = MagicMock()
     coordinator.data = {
-        "devices": {SERIAL: {"type": "inverter", "model": "FlexBOSS21"}},
+        "devices": {
+            SERIAL: {
+                "type": "inverter",
+                "model": "FlexBOSS21",
+                "features": {
+                    "inverter_family": "EG4_HYBRID",
+                    "device_type_code": 10284,
+                },
+            }
+        },
         "parameters": {SERIAL: {"FUNC_TEST": False}},
     }
     coordinator.async_add_listener = MagicMock(return_value=lambda: None)
@@ -842,7 +860,16 @@ async def test_real_tolerance_window_refresh_retains(
     entry.add_to_hass(hass)
     coordinator = EG4DataUpdateCoordinator(hass, entry)
     coordinator.data = {
-        "devices": {SERIAL: {"type": "inverter", "model": "FlexBOSS21"}},
+        "devices": {
+            SERIAL: {
+                "type": "inverter",
+                "model": "FlexBOSS21",
+                "features": {
+                    "inverter_family": "EG4_HYBRID",
+                    "device_type_code": 10284,
+                },
+            }
+        },
         "parameters": {SERIAL: {}},
     }
     inverter = SimpleNamespace(

@@ -1198,13 +1198,15 @@ class QuickChargeDurationNumber(RestoreNumber, EG4BaseNumberEntity):
         transport = getattr(inverter, "transport", None)
         active = await self.coordinator.is_quick_charge_active_live(self.serial)
         self._require_control_supported()
+        if not uses_h233_quick_charge(self._device_data):
+            raise HomeAssistantError("Quick Charge control family changed")
         if (
             active is None
             or transport is None
+            or inverter is None
             or self.coordinator.get_inverter_object(self.serial) is not inverter
             or inverter.transport is not transport
             or not self.coordinator.has_local_transport(self.serial)
-            or not uses_h233_quick_charge(self._device_data)
         ):
             raise HomeAssistantError(QUICK_CHARGE_UNREADABLE)
         if active:

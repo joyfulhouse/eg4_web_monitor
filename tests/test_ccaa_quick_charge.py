@@ -237,9 +237,9 @@ class TestSwitch:
         _prep(switch)
 
         features = device.get("features", {})
-        if features.get("family_source") or (
-            "device_type_code" in features
-            and features.get("inverter_family") in (None, "UNKNOWN")
+        if features.get("family_source") or features.get("inverter_family") in (
+            None,
+            "UNKNOWN",
         ):
             with pytest.raises(HomeAssistantError, match="no longer supported"):
                 await switch.async_turn_on()

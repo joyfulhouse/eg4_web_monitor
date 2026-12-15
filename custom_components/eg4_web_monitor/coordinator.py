@@ -2187,17 +2187,22 @@ class EG4DataUpdateCoordinator(
         if (
             inverter is None
             or inverter.serial_number != serial
-            or inverter.transport is None
+            or not isinstance(inverter.transport, EndpointBusCapability)
             or inverter.transport is not self.get_local_transport(serial)
             or _device_transport_link_down(inverter)
             or config is None
-            or self._bus_capability_configs.get(inverter.transport) is not config
             or config.transport_type != TransportType.WIFI_DONGLE
         ):
             return None
-        return self._endpoint_bus_registry.validate_capability(
+        capability = self._endpoint_bus_registry.validate_capability(
             inverter.transport, serial=serial, expected_config=config
         )
+        if (
+            capability is None
+            or self._bus_capability_configs.get(capability) is not config
+        ):
+            return None
+        return capability
 
     async def write_quick_charge_dongle(self, serial: str, minutes: int) -> bool:
         """Send one explicit switch command. Never replay an ambiguous start."""
