@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "Einstellungen",
+          "model_device": "Wechselrichtermodell",
+          "model_reset": "Zurück zur Automatik"
+        }
+      },
+      "model_device": {
+        "title": "Wechselrichtermodell",
+        "data": {
+          "device": "Wechselrichtermodell"
+        }
+      },
+      "model_reset": {
+        "title": "Zurück zur Automatik",
+        "data": {
+          "device": "Wechselrichtermodell"
+        }
+      },
+      "model_label": {
+        "title": "Wechselrichtermodell",
+        "description": "{device} · {identity}\n\n{phase}\n\nErkannt → gespeichert · {current}\n\nDie Erkennung hat Vorrang. Ein Name bestätigt keine Hardware. Sensoren bleiben unverändert. Auch 6000XP aktiviert weder Split-Phase-Dekodierung noch XP-Zeitpläne oder Fernupdates.",
+        "data": {
+          "label": "Wechselrichtermodell"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\nErkannt → gespeichert · {current}\n\nDie Erkennung hat Vorrang. Ein Name bestätigt keine Hardware. Sensoren bleiben unverändert. Auch 6000XP aktiviert weder Split-Phase-Dekodierung noch XP-Zeitpläne oder Fernupdates.",
+        "menu_options": {
+          "model_save": "Nur zur Anzeige verwenden",
+          "model_cancel": "Abbrechen"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "Der Batterie-Steuerungsmodus konnte nicht auf den Wechselrichter angewendet werden. Prüfen Sie die Geräteverbindung und versuchen Sie es erneut."
+    },
+    "abort": {
+      "model_changed": "Identität oder Firmware geändert",
+      "model_cancelled": "Abbrechen"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "Konservativ (mit jeder Firmware kompatibel)",
         "fast": "Schnell (120 Register, erfordert neuere Dongle-Firmware)"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "Automatisch",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "AC-Ladeschalter von {model} {serial} entfernt",
       "description": "Der Schalter **AC-Lademodus** wurde von **{serial}** ({model}) entfernt.\n\nBei EG4-Off-Grid-Wechselrichtern (SNA-Familie) ist AC-Laden ein zeitplandefinierter Arbeitsmodus: Das EG4-Portal bietet Zeitfenster für das AC-Laden, aber keinen zentralen Ein/Aus-Schalter, und das Ausschalten des Schalters ließ den konfigurierten Zeitplan unberührt (#563). Die Firmwareanalyse des Off-Grid-Builds zeigt warum: Das zugrunde liegende Funktionsbit (Holding-Register 21, Bit 7) wird gespeichert und ist lesbar, wird aber von der Ladelogik nie verwendet — der Schalter konnte auf dieser Familie nichts starten oder stoppen.\n\nStattdessen: Bearbeiten Sie den Zeitplan mit den Entitäten **AC-Ladestart-/Endzeit** (standardmäßig deaktiviert — in der Entitätsregistrierung aktivieren), und beobachten Sie den neuen Binärsensor **AC-Ladeplan aktiv**, um zu sehen, ob ein Fenster konfiguriert ist. Um jedes Fenster in einem Schritt auf 00:00–00:00 zurückzusetzen, drücken Sie die neue Schaltfläche **AC-Ladeplan löschen** — beachten Sie, dass diese Schaltfläche Cloud-Zugriff erfordert (HTTP- oder Hybrid-Verbindungsmodus) und bei rein lokalen Verbindungen nicht erstellt wird; ohne Cloud-Zugriff löschen Sie den Zeitplan, indem Sie stattdessen mit den Zeit-Entitäten die Start- und Endzeit jedes Fensters auf 00:00 setzen. Dieselben Entitäten existieren auf dieser Familie auch für **AC First**.\n\nAktualisieren Sie Automatisierungen oder Dashboards, die den entfernten Schalter verwendeten. Die Belege finden Sie in Issue #563 auf GitHub."
+    },
+    "model_label_missing": {
+      "title": "Anzeigename ausgesetzt · {device}",
+      "description": "Identität nicht verfügbar. Einstellungen → Zurück zur Automatik"
+    },
+    "model_label_overlap": {
+      "title": "Anzeigename ausgesetzt · {device}",
+      "description": "Mehrere Einträge. Einstellungen → Zurück zur Automatik"
+    },
+    "model_label_invalid": {
+      "title": "Anzeigename ausgesetzt · {device}",
+      "description": "Unbekanntes Format. Einstellungen → Zurück zur Automatik"
+    },
+    "model_label_conflict": {
+      "title": "Anzeigename ausgesetzt · {device}",
+      "description": "Abweichende Erkennung. Einstellungen → Zurück zur Automatik"
+    },
+    "model_label_changed": {
+      "title": "Anzeigename ausgesetzt · {device}",
+      "description": "Identität oder Firmware geändert. Einstellungen → Zurück zur Automatik"
     }
   }
 }

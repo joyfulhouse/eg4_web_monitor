@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "設定",
+          "model_device": "逆變器型號",
+          "model_reset": "恢復自動偵測"
+        }
+      },
+      "model_device": {
+        "title": "逆變器型號",
+        "data": {
+          "device": "逆變器型號"
+        }
+      },
+      "model_reset": {
+        "title": "恢復自動偵測",
+        "data": {
+          "device": "逆變器型號"
+        }
+      },
+      "model_label": {
+        "title": "逆變器型號",
+        "description": "{device} · {identity}\n\n{phase}\n\n偵測結果 → 已儲存 · {current}\n\n偵測結果優先。標籤無法驗證硬體，感測器維持不變。即使選擇 6000XP 也不會啟用分相解碼、XP 排程或遠端更新。",
+        "data": {
+          "label": "逆變器型號"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\n偵測結果 → 已儲存 · {current}\n\n偵測結果優先。標籤無法驗證硬體，感測器維持不變。即使選擇 6000XP 也不會啟用分相解碼、XP 排程或遠端更新。",
+        "menu_options": {
+          "model_save": "僅用於顯示",
+          "model_cancel": "取消"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "無法將電池控制模式套用到逆變器。請檢查裝置連線後再試一次。"
+    },
+    "abort": {
+      "model_changed": "裝置識別或韌體已變更",
+      "model_cancelled": "取消"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "保守（相容所有韌體）",
         "fast": "快速（120 個暫存器，需要較新的採集棒韌體）"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "自動",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "交流充電開關已從 {model} {serial} 移除",
       "description": "**交流充電模式**開關已從 **{serial}**（{model}）移除。\n\n在 EG4 離網逆變器（SNA 系列）上，交流充電是一種由排程定義的工作模式：EG4 入口網站提供交流充電時間窗口，但沒有總開關，而且關閉該開關後已設定的排程仍然維持不變（#563）。對離網版本韌體的分析說明了原因：該開關背後的功能位元（保持暫存器 21，位元 7）會被儲存且可讀取，但充電邏輯從不使用它——因此在此系列產品上，此開關無法啟動或停止任何功能。\n\n替代方案：使用**交流充電開始/結束時間**實體（預設停用——請在實體註冊表中啟用）編輯排程；透過新的**交流充電排程已啟用**二元感測器查看是否設定了時間窗口。若要一次將所有窗口重設為 00:00–00:00，請按下新的**清除交流充電排程**按鈕——請注意，此按鈕需要雲端存取（HTTP 或混合連線模式），在僅限本機的連線上不會建立；若無雲端存取，請改用時間實體將每個窗口的開始與結束時間設為 00:00 以清除排程。該系列產品的**交流優先**也有同樣的實體。\n\n請更新參考了已移除開關的自動化或儀表板。相關證據請參閱 GitHub 上的 issue #563。"
+    },
+    "model_label_missing": {
+      "title": "已暫停顯示標籤 · {device}",
+      "description": "無法識別裝置. 設定 → 恢復自動偵測"
+    },
+    "model_label_overlap": {
+      "title": "已暫停顯示標籤 · {device}",
+      "description": "多個擁有者. 設定 → 恢復自動偵測"
+    },
+    "model_label_invalid": {
+      "title": "已暫停顯示標籤 · {device}",
+      "description": "未知格式. 設定 → 恢復自動偵測"
+    },
+    "model_label_conflict": {
+      "title": "已暫停顯示標籤 · {device}",
+      "description": "偵測衝突. 設定 → 恢復自動偵測"
+    },
+    "model_label_changed": {
+      "title": "已暫停顯示標籤 · {device}",
+      "description": "裝置識別或韌體已變更. 設定 → 恢復自動偵測"
     }
   }
 }

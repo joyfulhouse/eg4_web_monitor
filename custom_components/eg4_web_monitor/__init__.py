@@ -77,6 +77,7 @@ from .history_import import (
 )
 from .endpoint_bus import get_endpoint_bus_registry
 from .entry_overlap import async_watch_entry_overlap
+from .model_selection import MODEL_LABELS, watch_labels, with_selections
 from .smart_port_devices import (
     async_migrate_to_port_sensors,
     set_deferred_port_sensors,
@@ -1580,8 +1581,26 @@ async def _async_setup_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> bool
     # Update device registry with current firmware versions AFTER devices are created
     await _async_update_device_registry(hass, coordinator)
 
-    # Register options update listener - reload when options change
-    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    # Label-only edits are reconciled locally. Reloading would reconnect
+    # transports and replay static discovery for an entirely cosmetic change.
+    original_data = entry.data
+    original_options = with_selections(entry, {})
+    previous_labels = entry.options.get(MODEL_LABELS)
+
+    async def options_changed(hass: HomeAssistant, updated: EG4ConfigEntry) -> None:
+        nonlocal previous_labels
+        labels = updated.options.get(MODEL_LABELS)
+        if (
+            previous_labels != labels
+            and updated.data == original_data
+            and with_selections(updated, {}) == original_options
+        ):
+            previous_labels = labels
+            return
+        await _async_options_updated(hass, updated)
+
+    entry.async_on_unload(entry.add_update_listener(options_changed))
+    watch_labels(hass, entry)
 
     return True
 

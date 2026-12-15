@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "Instellingen",
+          "model_device": "Omvormermodel",
+          "model_reset": "Terug naar automatisch"
+        }
+      },
+      "model_device": {
+        "title": "Omvormermodel",
+        "data": {
+          "device": "Omvormermodel"
+        }
+      },
+      "model_reset": {
+        "title": "Terug naar automatisch",
+        "data": {
+          "device": "Omvormermodel"
+        }
+      },
+      "model_label": {
+        "title": "Omvormermodel",
+        "description": "{device} · {identity}\n\n{phase}\n\nGedetecteerd → opgeslagen · {current}\n\nDetectie heeft voorrang. Een label bevestigt de hardware niet. Sensoren blijven gelijk. Ook 6000XP activeert geen split-phase-decodering, XP-schema’s of externe updates.",
+        "data": {
+          "label": "Omvormermodel"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\nGedetecteerd → opgeslagen · {current}\n\nDetectie heeft voorrang. Een label bevestigt de hardware niet. Sensoren blijven gelijk. Ook 6000XP activeert geen split-phase-decodering, XP-schema’s of externe updates.",
+        "menu_options": {
+          "model_save": "Alleen voor weergave gebruiken",
+          "model_cancel": "Annuleren"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "Kan de batterijbesturingsmodus niet toepassen op de omvormer. Controleer de apparaatverbinding en probeer het opnieuw."
+    },
+    "abort": {
+      "model_changed": "Identiteit of firmware gewijzigd",
+      "model_cancelled": "Annuleren"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "Conservatief (compatibel met alle firmware)",
         "fast": "Snel (120 registers, vereist nieuwere dongle-firmware)"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "Automatisch",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "AC-laadschakelaar verwijderd van {model} {serial}",
       "description": "De schakelaar **AC-laadmodus** is verwijderd van **{serial}** ({model}).\n\nOp EG4 off-grid omvormers (SNA-familie) is AC-laden een schema-gedefinieerde werkmodus: het EG4-portaal biedt AC-laadtijdvensters en geen hoofdschakelaar, en het uitschakelen van de schakelaar liet het geconfigureerde schema ongemoeid (#563). Firmwareanalyse van de off-grid build toont waarom: het onderliggende functiebit (holdingregister 21, bit 7) wordt opgeslagen en is leesbaar, maar wordt nooit gebruikt door de laadlogica — de schakelaar kon op deze familie niets starten of stoppen.\n\nGebruik in plaats daarvan: bewerk het schema met de entiteiten **Start-/eindtijd AC-laden** (standaard uitgeschakeld — schakel ze in via het entiteitenregister), en bekijk de nieuwe binaire sensor **AC-laadschema actief** om te zien of er een venster is geconfigureerd. Om elk venster in één stap terug te zetten naar 00:00–00:00, drukt u op de nieuwe knop **AC-laadschema wissen** — let op: deze knop vereist cloudtoegang (HTTP- of hybride verbindingsmodus) en wordt niet aangemaakt bij louter lokale verbindingen; zonder cloudtoegang wist u het schema door met de tijdentiteiten de start- en eindtijd van elk venster op 00:00 te zetten. Dezelfde entiteiten bestaan op deze familie ook voor **AC First**.\n\nWerk automatiseringen of dashboards bij die naar de verwijderde schakelaar verwezen. Zie issue #563 op GitHub voor het bewijs."
+    },
+    "model_label_missing": {
+      "title": "Label opgeschort · {device}",
+      "description": "Identiteit niet beschikbaar. Instellingen → Terug naar automatisch"
+    },
+    "model_label_overlap": {
+      "title": "Label opgeschort · {device}",
+      "description": "Meerdere eigenaren. Instellingen → Terug naar automatisch"
+    },
+    "model_label_invalid": {
+      "title": "Label opgeschort · {device}",
+      "description": "Onbekend formaat. Instellingen → Terug naar automatisch"
+    },
+    "model_label_conflict": {
+      "title": "Label opgeschort · {device}",
+      "description": "Tegenstrijdige detectie. Instellingen → Terug naar automatisch"
+    },
+    "model_label_changed": {
+      "title": "Label opgeschort · {device}",
+      "description": "Identiteit of firmware gewijzigd. Instellingen → Terug naar automatisch"
     }
   }
 }

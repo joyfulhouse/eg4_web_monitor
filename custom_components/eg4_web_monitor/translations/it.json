@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "Impostazioni",
+          "model_device": "Modello inverter",
+          "model_reset": "Torna alla modalità automatica"
+        }
+      },
+      "model_device": {
+        "title": "Modello inverter",
+        "data": {
+          "device": "Modello inverter"
+        }
+      },
+      "model_reset": {
+        "title": "Torna alla modalità automatica",
+        "data": {
+          "device": "Modello inverter"
+        }
+      },
+      "model_label": {
+        "title": "Modello inverter",
+        "description": "{device} · {identity}\n\n{phase}\n\nRilevato → salvato · {current}\n\nIl rilevamento ha la precedenza. L’etichetta non verifica l’hardware e i sensori restano invariati. Anche 6000XP non abilita la decodifica a fase divisa, i programmi XP o gli aggiornamenti remoti.",
+        "data": {
+          "label": "Modello inverter"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\nRilevato → salvato · {current}\n\nIl rilevamento ha la precedenza. L’etichetta non verifica l’hardware e i sensori restano invariati. Anche 6000XP non abilita la decodifica a fase divisa, i programmi XP o gli aggiornamenti remoti.",
+        "menu_options": {
+          "model_save": "Usa solo per la visualizzazione",
+          "model_cancel": "Annulla"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "Impossibile applicare la modalità di controllo batteria all'inverter. Controlla la connessione del dispositivo e riprova."
+    },
+    "abort": {
+      "model_changed": "Identità o firmware cambiato",
+      "model_cancelled": "Annulla"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "Conservativa (compatibile con tutti i firmware)",
         "fast": "Veloce (120 registri, richiede firmware del dongle recente)"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "Automatico",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "Interruttore di carica AC rimosso da {model} {serial}",
       "description": "L'interruttore **Modalità di carica AC** è stato rimosso da **{serial}** ({model}).\n\nSugli inverter EG4 off-grid (famiglia SNA), la carica AC è una modalità di funzionamento definita dalla programmazione: il portale EG4 offre finestre orarie di carica AC e nessun interruttore principale, e spegnendo l'interruttore la programmazione configurata restava intatta (#563). L'analisi del firmware della versione off-grid ne spiega il motivo: il bit di funzione sottostante (registro di mantenimento 21, bit 7) viene memorizzato ed è leggibile, ma non viene mai utilizzato dalla logica di carica — l'interruttore non poteva avviare né fermare nulla su questa famiglia.\n\nCosa usare in alternativa: modificate la programmazione con le entità **Ora di inizio/fine carica AC** (disattivate per impostazione predefinita — attivatele nel registro delle entità) e osservate il nuovo sensore binario **Programmazione carica AC attiva** per vedere se è configurata una finestra. Per riportare ogni finestra a 00:00–00:00 in un solo passaggio, premete il nuovo pulsante **Cancella programmazione carica AC** — tenete presente che questo pulsante richiede l'accesso al cloud (modalità di connessione HTTP o ibrida) e non viene creato sulle connessioni solo locali; senza accesso al cloud, cancellate la programmazione impostando a 00:00 l'ora di inizio e di fine di ogni finestra con le entità orarie. Le stesse entità esistono per **AC First** su questa famiglia.\n\nAggiornate qualsiasi automazione o dashboard che facesse riferimento all'interruttore rimosso. Le prove sono disponibili nella issue #563 su GitHub."
+    },
+    "model_label_missing": {
+      "title": "Etichetta sospesa · {device}",
+      "description": "Identità non disponibile. Impostazioni → Torna alla modalità automatica"
+    },
+    "model_label_overlap": {
+      "title": "Etichetta sospesa · {device}",
+      "description": "Più proprietari. Impostazioni → Torna alla modalità automatica"
+    },
+    "model_label_invalid": {
+      "title": "Etichetta sospesa · {device}",
+      "description": "Formato sconosciuto. Impostazioni → Torna alla modalità automatica"
+    },
+    "model_label_conflict": {
+      "title": "Etichetta sospesa · {device}",
+      "description": "Rilevamento incompatibile. Impostazioni → Torna alla modalità automatica"
+    },
+    "model_label_changed": {
+      "title": "Etichetta sospesa · {device}",
+      "description": "Identità o firmware cambiato. Impostazioni → Torna alla modalità automatica"
     }
   }
 }

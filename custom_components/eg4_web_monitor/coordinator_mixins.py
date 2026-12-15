@@ -1101,6 +1101,7 @@ if TYPE_CHECKING:
         _shutdown_listener_remove: Callable[[], None] | None
         _shutdown_listener_fired: bool
         _debounced_refresh: Any
+        display_models: dict[str, str]
         _device_info_cache: dict[str, DeviceInfo]
         _battery_device_info_cache: dict[str, DeviceInfo]
         _battery_bank_device_info_cache: dict[str, DeviceInfo]
@@ -4508,6 +4509,9 @@ class DeviceInfoMixin(_MixinBase):
             "manufacturer": MANUFACTURER,
             "model": model,
         }
+
+        if device_type == "inverter" and serial in getattr(self, "display_models", {}):
+            device_info["model"] = self.display_models[serial]
 
         if device_type == "parallel_group":
             registered = get_topology_device(
