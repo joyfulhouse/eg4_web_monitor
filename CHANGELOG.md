@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.2-beta.4] - 2026-12-15
+
+Requires Home Assistant 2026.11.0 or newer and pylxpweb 0.10.0b20. Restart Home Assistant after installing. This release does not install inverter firmware.
+
+- **Parallel firmware updates** now recheck grid and transfer status around EPS changes and reject expired or dismissed confirmations. An uncertain EPS change leaves a recovery reminder. Use **Settings > Repairs** for the administrator decision. Check EPS independently after any transfer. See the [firmware comparison](https://github.com/joyfulhouse/eg4_web_monitor/blob/v3.5.2-beta.4/docs/production/inverter-preflight-2026-12-14.md).
+- **SNA PRO-EU 6.5K** captures now yield 230.1 V on EPS R without false split-phase readings (#760). This profile is read-only. Live type 38 detection can correct a stale 12KXP device label on a 6000XP (#740).
+- **Inverter model** in Options can label an unrecognized inverter. The label changes display only. Automatic detection takes precedence. Controls based on a guessed model can disappear until the identity is established.
+- **6000XP Quick Charge** supports explicit start and stop on the identified LOCAL WiFi dongle configuration from #745. Duration edits set the next start. HYBRID uses the cloud. Other off-grid firmware and transports gain no local write access.
+
+To roll back, confirm firmware transfers are idle and EPS has recovered, then reinstall v3.5.2-beta.3 and restart Home Assistant.
+
 ## [3.5.2-beta.3] - 2026-12-15
 
 Requires Home Assistant 2026.11.0 or newer. HACS installs [pylxpweb 0.10.0b19](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b19).

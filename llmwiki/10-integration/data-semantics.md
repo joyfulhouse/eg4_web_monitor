@@ -86,6 +86,7 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/740
 verified-against:
+  # Beta.4 changes only: d5ce6bf with pylxpweb fe501a3.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Sections 2.1 and 2.2 control eligibility updated at
   # 895cbe20b20c5ac65a02f0fbcc7fc24e83adc88b with pylxpweb b18.
@@ -245,8 +246,11 @@ library map. Sensor profiles can still use a model hint. The #760 H19 value
 16390 gets single-phase presentation while its control family stays UNKNOWN.
 `tests/test_model_write_safety.py` covers initial and stale control decisions.
 The [#760 capture](https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7725545883)
-supports I20 as EPS R at 230.1 V (`portal-correlated`). b18 validation can
-still reject the frame before presentation. See the
+supports I20 as EPS R at 230.1 V (`portal-correlated`). At pylxpweb `fe501a3`, `BaseInverter`
+uses `with_single_phase_eps` before validating either transport read.
+`verified-against-code` via `tests/unit/devices/test_sna_pro_eu.py`.
+An explicit UNKNOWN transport uses the default measurement decoder.
+A forced feature refresh skips optional control inference for that code. See the
 [dated integration review](../../docs/analysis/2026-12-15-inverter-gaps.md).
 
 ### 2.1.1 Released recognition acceptance (#612; recognition only for #659)

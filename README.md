@@ -104,6 +104,15 @@ from **Settings → Devices & Services**.
 
 ## Configuration
 
+### Inverter model
+
+For an unrecognized inverter, open **Configure > Inverter model**, select
+the masked device and review the detected code and firmware. Choose a label
+and confirm **Use for display only**. **Return to automatic** clears it.
+Known devices use automatic detection. A label cannot change readings,
+grant controls or enable firmware installation. See the
+[selection rules](docs/analysis/manual-model-selection-v1.md).
+
 ### Connection types
 
 | Connection type | Description | Default update speed | Internet required |

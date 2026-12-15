@@ -35,6 +35,7 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/569
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/570
 verified-against:
+  # Beta.4 changes only: d5ce6bf with pylxpweb fe501a3.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Section 5.4: bb1de170da5c4204fca56f034af6358384e8d7ab, pylxpweb 0.10.0b16.
   # Landmine 4a and the local_values row: PR #737 on base 77820dc,
@@ -641,6 +642,11 @@ and pylxpweb `43ff0925617871d8eb4aaf92e32d1ce8d693d0e6`. See the
 | The entity holds process-local serial and station locks across a chain. It publishes indeterminate progress and requests refresh on exit. | `verified-against-code` via `update.py` → `EG4FirmwareUpdateEntity._install`, `in_progress`, `update_percentage`. |
 | A successful `warnParallel` stops the runner before the affected component. HA surfaces the pause as a service error. A ten-minute Repairs form accepts a single grid choice and risk acknowledgement once. | `verified-against-code` via pylxpweb `devices/_firmware_update_mixin.py` → `FirmwareUpdateMixin.run_firmware_update_to_completion` and `repairs.py` → `request_confirmation`, `ParallelFirmwareFlow.async_step_confirm`. |
 | On confirmation the update entity starts a background task. Fresh cloud checks guard the offer, grid and status. The on-grid path uses cloud EPS controls and readback. A stored reminder survives interruption. Restart does not authorize writes. | `verified-against-code` via `update.py` → `_confirm` and `parallel_firmware.py` → `ParallelUpdate.run`, `_set_eps`, `check_interruption`. |
+
+At `d5ce6bf`, `ParallelUpdate._ready` requires affirmative eligibility and
+idle status. `_verify_mode` checks fresh cloud telemetry. `_restore_eps`
+keeps a reminder after an ambiguous disable. An open Repairs form checks
+its deadline and issue state again at submission (`verified-against-code`).
 
 The tests in `tests/test_parallel_firmware.py` simulate the cloud. Backup
 continuity, inverter restart and physical restoration remain

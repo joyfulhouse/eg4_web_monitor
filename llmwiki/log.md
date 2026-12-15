@@ -26,6 +26,14 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-15
 
+### ingest | Beta.4 model labels, SNA decoding and parallel recovery
+
+The [Options flow](10-integration/config-flow.md) separates presentation
+from write permissions. The [data rules](10-integration/data-semantics.md)
+now cover forced redetection and the transport decoder at pylxpweb fe501a3.
+A timed-out EPS change cannot establish the original state. Updated
+[firmware controls](10-integration/controls-and-writes.md) at d5ce6bf.
+
 ### ingest | Bound the CCAA Quick Charge exception (#745)
 
 The 2026-12-14 lock cannot exclude a stop by another controller. A later duration

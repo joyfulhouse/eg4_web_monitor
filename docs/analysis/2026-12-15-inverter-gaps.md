@@ -88,6 +88,11 @@ supplied. Keep that read expansion and writes pending independent evidence.
 | Cutoff range | [#603](https://github.com/joyfulhouse/eg4_web_monitor/issues/603) challenged the ceiling. [#713](https://github.com/joyfulhouse/eg4_web_monitor/issues/713#issuecomment-6832023613) reports success below 5% after the 5% observation. H105 already permits 0-100 in HA and b18. No universal zero-floor acceptance or cross-model relative rule follows. [#668](https://github.com/joyfulhouse/eg4_web_monitor/issues/668) reports refusal below the off-grid cutoff. Keep rejection visible and test equality and both orderings offline. |
 | Verification | For each proposed write require a model, firmware, route, units, field binding, controlled before/after comparison and independent semantic effect. Include negative cases for missing evidence, stale identity, link loss, fallback and partial writes (#724). Preserve existing controls on positively detected devices. |
 
-The [manual selection design](manual-model-selection-v1.md) is independent of
-this patch. Follow-ups stay with the linked issues. No device, production
-system or reporter was contacted for this review.
+## Beta.4 follow-through
+
+[Manual labels](manual-model-selection-v1.md) are now available for unidentified
+units. The single-phase validation fix ships with pylxpweb 0.10.0b20.
+[Quick Charge](../CONFIGURATION.md) gained a narrow LOCAL exception for #745.
+The [firmware comparison](../production/inverter-preflight-2026-12-14.md)
+records the earlier production preflight. The subsequent Repairs flow and
+recovery checks were tested with simulated transfers.
