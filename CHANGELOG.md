@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Control Quick Charge locally on 6000XP inverters with `ccaa` firmware. The switch, its state and the duration now use holding register 234 over the local connection, so they work without the cloud. In HYBRID the switch falls back to the cloud if the local write fails; a live duration change does not, and reports an error instead. A charge in its last minute cannot be adjusted. In HYBRID, Quick Charge Remaining now updates in whole minutes on these units. `ceaa` firmware (12000XP) and unidentified inverters keep the cloud route.
 - Downloaded diagnostics now show recent daily energy guard expirations. They distinguish a later Home Assistant sample day from a baseline without acquisition time. Neither proves when a device reset (#666, #694).
 - Inverter diagnostics now show cached cloud usage and transport energy counters with their own receipt times, when available. This helps compare Consumption across connection modes without extra requests or changes to sensor readings (#659, #702).
 - Repairs now lists enabled EG4 entries claiming the same inverter or GridBOSS and clears the warning when the overlap is resolved. This is guidance only: no entries, devices or entity IDs are changed (#730).

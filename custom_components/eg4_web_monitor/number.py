@@ -171,9 +171,19 @@ from .utils import (
     is_positively_non_offgrid_family,
     is_supported_control_model,
     supports_grid_sellback,
+    uses_h234_quick_charge,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# CCAA live duration adjust: H234 is in whole minutes, so 2 or more leaves over
+# a minute, well beyond the deadline for the read and write.
+QUICK_CHARGE_MIN_ADJUSTABLE = 2
+QUICK_CHARGE_ADJUST_TIMEOUT = 30.0
+QUICK_CHARGE_UNREADABLE = (
+    "Could not read the inverter's Quick Charge state; the duration was not "
+    "changed. Please try again."
+)
 
 # Silver tier requirement: Specify parallel update count
 MAX_PARALLEL_UPDATES = 3
@@ -751,8 +761,9 @@ def _create_number_entities(
                 # UI preference for the `minute` start parameter. LOCAL/
                 # HYBRID on a positively resolved non-off-grid family: also
                 # written to holding register 234 (the live duration
-                # setpoint). Off-grid/unresolved families never write reg
-                # 234 locally — they store the start preference (#570).
+                # setpoint), as on CCAA off-grid firmware. Other off-grid/
+                # unresolved units never write reg 234 locally — they store
+                # the start preference (#570).
                 if (
                     coordinator.has_http_api()
                     or coordinator.has_configured_local_transport(serial)
@@ -1050,27 +1061,22 @@ class SystemChargeSOCLimitNumber(EG4BaseNumberEntity):
 class QuickChargeDurationNumber(RestoreNumber, EG4BaseNumberEntity):
     """Number entity for the Quick Charge duration (start preference + live reg 234).
 
-    While a charge is RUNNING on LOCAL/HYBRID **on a positively resolved
-    non-off-grid family** the entity mirrors holding register 234 — the
-    live remaining-minutes countdown — and setting it writes reg 234 to
-    extend/reduce the running charge (e.g. to keep cells balancing). The
-    live-adjust path FAILS CLOSED on the family (#570): EG4_OFFGRID and
-    unresolved/UNKNOWN families never write reg 234 locally — no off-grid
-    write evidence exists for H234, and on off-grid the active check is
-    cloud-routed (#296) so no local rejection would gate the write — and
-    instead store the start preference, exactly like a CLOUD entry.
+    On LOCAL/HYBRID, while a charge is running on a resolved non-off-grid
+    family or on CCAA firmware (``uses_h234_quick_charge``), the entity
+    mirrors holding register 234 (remaining minutes) and setting it writes
+    that register. Other off-grid and unresolved families never write it
+    locally (#570) and only store the start preference, like a CLOUD entry.
 
-    While IDLE (and always on CLOUD, which has no such register) the entity
-    shows the per-serial start preference (stored on the coordinator,
-    restored across restarts via RestoreNumber), and setting it stores that
-    preference. The Quick Charge switch applies it when starting: as the
-    cloud ``minute`` parameter, or — on a resolved non-off-grid family with
-    LOCAL/HYBRID — as the reg 234 value written together with the reg 233
-    activation in one contiguous frame (pylxpweb 0.9.38b3 paired-frame
-    start, live-validated on FlexBOSS21 2026-07-12 — reg 234 alone is
-    firmware-rejected while idle, #251). Created under the same transport
-    gate as the Quick Charge switch; its write routing carries the same
-    fail-closed family polarity.
+    While idle (and always on CLOUD) the entity shows the per-serial start
+    preference (stored on the coordinator, restored via RestoreNumber), and
+    setting it stores that preference. The Quick Charge switch applies it at
+    the next start: the cloud ``minute`` parameter; H234 alone on CCAA; or,
+    on a resolved non-off-grid family, reg 234 paired with the reg 233
+    activation (pylxpweb paired-frame start; a lone idle reg 234 write is
+    firmware-rejected there, #251).
+
+    The live write has no cloud fallback: if the local read or write fails,
+    the set raises.
     """
 
     def __init__(self, coordinator: EG4DataUpdateCoordinator, serial: str) -> None:
@@ -1171,31 +1177,24 @@ class QuickChargeDurationNumber(RestoreNumber, EG4BaseNumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         """Adjust the running charge live, or store the start preference.
 
-        On LOCAL/HYBRID the live state decides (a fresh enable-bit read, not
-        the throttled cache — a stale-active cache must never trigger a reg
-        234 write the firmware would reject right after auto-expiry):
+        On LOCAL/HYBRID a fresh read decides, never the throttled cache:
 
-        - active  -> write reg 234 (extends/reduces the running charge; the
-          start preference is deliberately NOT touched — a live extension is
-          a one-off adjustment, not a new default);
-        - idle    -> store the start preference the switch applies at the
-          next start (the reg 234 half of the paired-frame start; a lone
-          idle reg 234 write is firmware-rejected, #251);
-        - unknown -> raise (a live adjust that silently became a stored
-          preference must never look like it changed the running charge).
+        - active  -> write reg 234; the start preference is not touched (a
+          live extension is a one-off adjustment);
+        - idle    -> store the start preference;
+        - unknown -> raise, so a failed live adjust never looks successful.
 
         On CLOUD there is no register, so the value is stored as the
-        per-serial preference applied as the ``minute`` start parameter.
+        preference.
 
-        FAMILY GATE (#570 adversarial round 1): the live-adjust branch runs
-        only for a positively resolved non-off-grid family. On EG4_OFFGRID
-        the active check is cloud-routed (#296), so it would report a
-        cloud-started charge active without any local H233 read standing in
-        the way — and the local reg-234 write has no off-grid hardware
-        evidence (the H233 rejection is CEAA-scoped; CCAA implements the
-        address; neither proves anything about writing H234). Off-grid and
-        unresolved families therefore take the CLOUD branch: the preference
-        is stored and applied at the next cloud start.
+        FAMILY GATE (#570): the live branch runs only for a resolved
+        non-off-grid family or CCAA firmware. Other off-grid and unresolved
+        families have no H234 write evidence, and their active check is
+        cloud-routed (#296), so they only store the preference.
+
+        CCAA: an idle H234 write *starts* a charge rather than being rejected.
+        The check and write hold the lock the switch takes, and a charge in
+        its last minute is left alone (see ``_adjust_h234_charge``).
         """
         if not self._is_valid_duration(value):
             raise HomeAssistantError(
@@ -1210,54 +1209,20 @@ class QuickChargeDurationNumber(RestoreNumber, EG4BaseNumberEntity):
         # (_quick_charge_prefers_cloud, #296), so a cloud-started charge
         # makes it True WITHOUT any local H233 read — nothing local rejects
         # the path (and the H233 rejection is CEAA-scoped anyway; CCAA
-        # implements the address). H234 carries no off-grid write evidence
-        # (ledger grade `portal-correlated`), so off-grid and unresolved
+        # implements the address). H234 carries no write evidence on off-grid
+        # firmware other than CCAA, so other off-grid and unresolved
         # families skip the local live-adjust entirely and store the start
         # preference instead — exactly the shipped CLOUD-mode behavior for
         # the same situation (the preference is applied as the `minute`
         # parameter of the next cloud start).
-        if self.coordinator.has_local_transport(
-            self.serial
-        ) and is_positively_non_offgrid_family(self._device_data):
-            active = await self.coordinator.is_quick_charge_active_live(self.serial)
-            if active is None:
-                raise HomeAssistantError(
-                    "Could not read the inverter's Quick Charge state; the "
-                    "duration was not changed. Please try again."
-                )
-            if active:
-                await self.coordinator.write_named_parameter(
-                    PARAM_SNA_QUICK_CHARGE_MINUTE, minutes, serial=self.serial
-                )
-                # Seed the throttled status cache so the state published
-                # below reflects the accepted write: the quick-charge poll
-                # can be up to 30s stale, and a stale-idle cache would make
-                # native_value fall back to the untouched start preference
-                # right after a successful live write. Seed unconditionally,
-                # creating the status dict if a prior status read failed (left
-                # it absent/None) — otherwise the entity would keep publishing
-                # the untouched preference until the next successful poll.
-                data = self.coordinator.data
-                if data is not None:
-                    device = data.setdefault("devices", {}).setdefault(self.serial, {})
-                    status = device.get("quick_charge_status")
-                    if not isinstance(status, dict):
-                        status = device["quick_charge_status"] = {}
-                    status["hasUnclosedQuickChargeTask"] = True
-                    status["quickChargeMinute"] = minutes
-                _LOGGER.debug(
-                    "Quick Charge duration for %s set to %d min (live reg 234 write)",
-                    self.serial,
-                    minutes,
-                )
-            else:
-                self.coordinator._quick_charge_minutes[self.serial] = minutes
-                _LOGGER.debug(
-                    "Quick Charge duration preference for %s stored as %d min "
-                    "(idle — applied at the next start)",
-                    self.serial,
-                    minutes,
-                )
+        if self.coordinator.has_local_transport(self.serial) and (
+            is_positively_non_offgrid_family(self._device_data)
+            or uses_h234_quick_charge(self._device_data)
+        ):
+            async with self.coordinator.control_transaction_lock(
+                self.serial, "quick_charge"
+            ):
+                await self._apply_live_duration(minutes)
         else:
             # Cloud (no live register), or an off-grid/unresolved family
             # whose local reg-234 write is not hardware-verified (#570):
@@ -1270,6 +1235,86 @@ class QuickChargeDurationNumber(RestoreNumber, EG4BaseNumberEntity):
                 minutes,
             )
         self.async_write_ha_state()
+
+    async def _apply_live_duration(self, minutes: int) -> None:
+        """Adjust a running charge, else store the preference (lock held)."""
+        active: bool | None
+        if uses_h234_quick_charge(self._device_data):
+            active = await self._adjust_h234_charge(minutes)
+        else:
+            active = await self.coordinator.is_quick_charge_active_live(self.serial)
+            if active is None:
+                raise HomeAssistantError(QUICK_CHARGE_UNREADABLE)
+            if active:
+                await self.coordinator.write_named_parameter(
+                    PARAM_SNA_QUICK_CHARGE_MINUTE, minutes, serial=self.serial
+                )
+        if active:
+            # Seed the throttled status cache so the state published
+            # below reflects the accepted write: the quick-charge poll
+            # can be up to 30s stale, and a stale-idle cache would make
+            # native_value fall back to the untouched start preference
+            # right after a successful live write. Seed unconditionally,
+            # creating the status dict if a prior status read failed (left
+            # it absent/None) — otherwise the entity would keep publishing
+            # the untouched preference until the next successful poll.
+            data = self.coordinator.data
+            if data is not None:
+                device = data.setdefault("devices", {}).setdefault(self.serial, {})
+                status = device.get("quick_charge_status")
+                if not isinstance(status, dict):
+                    status = device["quick_charge_status"] = {}
+                status["hasUnclosedQuickChargeTask"] = True
+                status["quickChargeMinute"] = minutes
+            _LOGGER.debug(
+                "Quick Charge duration for %s set to %d min (live reg 234 write)",
+                self.serial,
+                minutes,
+            )
+        else:
+            self.coordinator._quick_charge_minutes[self.serial] = minutes
+            _LOGGER.debug(
+                "Quick Charge duration preference for %s stored as %d min "
+                "(idle — applied at the next start)",
+                self.serial,
+                minutes,
+            )
+
+    async def _adjust_h234_charge(self, minutes: int) -> bool:
+        """Write H234 only if a CCAA charge will still be running.
+
+        The inverter counts down by itself and no lock can stop that, so a
+        charge with under ``QUICK_CHARGE_MIN_ADJUSTABLE`` minutes left is not
+        written, and the read plus write are abandoned after
+        ``QUICK_CHARGE_ADJUST_TIMEOUT`` seconds, before it can reach zero.
+        A stop from outside Home Assistant between the two cannot be detected.
+
+        Returns False when idle.
+        """
+        try:
+            async with asyncio.timeout(QUICK_CHARGE_ADJUST_TIMEOUT):
+                left = await self.coordinator.read_h234_quick_charge_minutes(
+                    self.serial
+                )
+                if left is None:
+                    raise HomeAssistantError(QUICK_CHARGE_UNREADABLE)
+                if left == 0:
+                    return False
+                if left < QUICK_CHARGE_MIN_ADJUSTABLE:
+                    raise HomeAssistantError(
+                        "Quick Charge is about to end, so the duration was not "
+                        "changed. Set it again after the charge ends and start "
+                        "a new one."
+                    )
+                await self.coordinator.write_named_parameter(
+                    PARAM_SNA_QUICK_CHARGE_MINUTE, minutes, serial=self.serial
+                )
+        except TimeoutError as err:
+            raise HomeAssistantError(
+                "Timed out adjusting Quick Charge; check the remaining time "
+                "before trying again."
+            ) from err
+        return True
 
 
 class ACChargePowerNumber(EG4BaseNumberEntity):
