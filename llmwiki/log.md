@@ -41,6 +41,15 @@ now has an operator decision between the standard Install request and the
 confirmed runner. Generic busy advice obscured the backup power decision.
 The new cloud EPS write path and interruption reminder are covered offline.
 
+## 2026-12-14
+
+### ingest | Parallel inverter firmware preflight
+
+The [2727 to 2A2B review](60-history/inverter-preflight-2026-12-14.md)
+separates the portal offer from start eligibility. Replaying the live
+parallel warning offline explains why HA can offer an update while refusing
+to start it. No transfer or backup change was attempted.
+
 ## 2026-12-12
 
 ### ingest | Match LOCAL polling groups to endpoint owners (#738)
