@@ -60,7 +60,7 @@ from pylxpweb.constants.registers import (
     get_register_to_param_mapping,
 )
 from pylxpweb.devices import Battery, GenericInverter, MIDDevice
-from pylxpweb.devices.inverters import InverterFamily
+from pylxpweb.devices.inverters import InverterFamily, InverterFeatures
 from pylxpweb.registers.battery import BATTERY_REGISTERS
 from pylxpweb.registers.battery import BY_CLOUD_FIELD as BATTERY_BY_CLOUD_FIELD
 from pylxpweb.registers.gridboss import BY_NAME as GRIDBOSS_BY_NAME
@@ -267,7 +267,9 @@ def _trace_inverter_property(prop: str) -> tuple[frozenset[str], frozenset[str]]
         inverter._energy = recorder if mode == "cloud" else None
         inverter._battery_bank = None
         inverter._transport = None
-        inverter._features = None
+        # Match BaseInverter initialization. Phase-aware properties inspect
+        # the device code before accessing a voltage on either path.
+        inverter._features = InverterFeatures()
         inverter._client = None
         inverter._model = "CONTRACT"
         inverter.serial_number = "CONTRACT"

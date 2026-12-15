@@ -53,6 +53,30 @@ required — if you can use the EG4 Monitor app, you can use this integration.
 
 ![Integration Screenshot](images/integration.png)
 
+## Updating parallel inverters
+
+Use the firmware entity of **one inverter at a time** in cloud or hybrid
+mode. Confirm the safe order with the installer and plan for an interruption
+when the inverter restarts. Check that no one else is starting an update.
+
+1. Select **Install** for the chosen inverter. If EG4 returns its parallel
+   warning, HA pauses the request. Its standard dialog has no grid-mode field.
+2. Open **Settings > Repairs** within ten minutes. Check the device and both
+   versions. Select exactly one mode and acknowledge the interruption risk.
+   Submitting starts the selected update after fresh cloud checks. Closing
+   the form leaves it pending until expiry. Restarting HA discards the request.
+3. Choose **On-grid** only with utility power available. HA checks reported
+   voltage and frequency, temporarily disables enabled EPS battery backup and
+   attempts to restore it after verifying the transfer has ended and the new
+   firmware is online. A cloud reading can lag a real grid outage.
+   Choose **Off-grid** only for an off-grid system. This path leaves EPS
+   unchanged and stops if the inverter reports grid voltage or frequency.
+4. Follow progress on the update entity. Verify firmware, power delivery and
+   EPS backup on the inverter before updating another unit. If the operation
+   is interrupted, check **Repairs** and the EG4 portal. Confirm the transfer
+   has ended before restoring EPS manually or retrying. HA never resumes an
+   interrupted confirmation automatically.
+
 ## Prerequisites
 
 - **EG4 solar equipment:** at least one EG4 inverter (FlexBOSS, 18kPV, 12kPV, XP)

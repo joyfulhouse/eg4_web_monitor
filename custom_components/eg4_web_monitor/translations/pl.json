@@ -1171,6 +1171,37 @@
     }
   },
   "issues": {
+    "parallel_firmware": {
+      "title": "Zaktualizuj oprogramowanie urządzenia {entity} do wersji {target}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Potwierdź aktualizację oprogramowania układowego",
+            "description": "Oprogramowanie układowe urządzenia {entity} zostanie zaktualizowane z wersji {installed} do wersji {target}. **Ponowne uruchomienie falownika może spowodować przerwę w zasilaniu.** Ustal z instalatorem, w jakiej kolejności bezpiecznie aktualizować falowniki połączone równolegle.\n\nWybierz dokładnie jeden tryb.\n\nWybierz **tryb sieciowy** tylko wtedy, gdy sieć dostarcza energię. Integracja tymczasowo wyłącza zasilanie awaryjne EPS i próbuje je przywrócić, gdy proces aktualizacji przejdzie w stan bezczynności. Następnie sprawdź ręcznie, czy zasilanie awaryjne działa.\n\nW **trybie wyspowym** ustawienia zasilania awaryjnego EPS pozostają bez zmian.\n\nPo przesłaniu formularza rozpocznie się tylko wybrana aktualizacja.",
+            "data": {
+              "on_grid": "Tryb sieciowy",
+              "off_grid": "Tryb wyspowy",
+              "acknowledge": "Rozumiem i akceptuję ryzyko przerwy w zasilaniu."
+            }
+          }
+        },
+        "error": {
+          "choose_mode": "Wybierz dokładnie jeden tryb.",
+          "confirm_risk": "Aby kontynuować, musisz wyraźnie zaakceptować ryzyko przerwy w zasilaniu."
+        },
+        "abort": {
+          "expired": "Żądanie wygasło. Ponownie wybierz **Zainstaluj**."
+        }
+      }
+    },
+    "parallel_firmware_recovery": {
+      "title": "Sprawdź aktualizację oprogramowania urządzenia {entity}",
+      "description": "Aktualizacja oprogramowania układowego urządzenia {entity} została przerwana lub nie udało się zweryfikować jej wyniku. **Zanim podejmiesz jakiekolwiek działania, upewnij się, że przesyłanie oprogramowania się zakończyło.** Następnie sprawdź wersję oprogramowania na falowniku. Sprawdź zasilanie awaryjne EPS i w razie potrzeby przywróć je ręcznie."
+    },
+    "parallel_firmware_failed": {
+      "title": "Nie udało się zaktualizować oprogramowania urządzenia {entity}",
+      "description": "Aktualizacja oprogramowania układowego urządzenia {entity} nie powiodła się. Przed ponowną próbą sprawdź stan aktualizacji w portalu EG4."
+    },
     "overlapping_entries": {
       "title": "Kilka wpisów EG4 korzysta z tego samego urządzenia",
       "description": "Duplikaty encji mogą zostać pominięte, a odczyty grup równoległych mogą być niepełne.\n\n{conflicts}\n\nWykonaj kopię zapasową Home Assistant. W **Ustawienia > Urządzenia i usługi > EG4 Web Monitor** porównaj wpisy według numeru seryjnego. Zalecany jest jeden wpis na instalację. Aby połączyć dostęp lokalny i chmurowy, użyj opcji **Skonfiguruj ponownie** we wpisie chmurowym i dodaj urządzenia lokalne, gdy nie są już powiązane z innymi wpisami. Przed zmianami sprawdź identyfikatory encji i automatyzacje. Niczego nie zmieniono automatycznie. Wyłączenie wpisu nie zwalnia jego numerów seryjnych."

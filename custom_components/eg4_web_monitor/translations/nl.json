@@ -1171,6 +1171,37 @@
     }
   },
   "issues": {
+    "parallel_firmware": {
+      "title": "Firmware van {entity} bijwerken naar versie {target}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Firmware-update bevestigen",
+            "description": "Je gaat de firmware van {entity} bijwerken van versie {installed} naar versie {target}. **Bij het opnieuw opstarten van de omvormer kan de stroom uitvallen.** Overleg met je installateur in welke volgorde je de parallel geschakelde omvormers veilig kunt bijwerken.\n\nKies precies één modus.\n\nKies **Netgekoppeld** alleen als er netspanning is. De integratie schakelt de EPS-noodstroomvoorziening tijdelijk uit en probeert die weer in te schakelen zodra het updateproces inactief is. Controleer daarna zelf of de noodstroomvoorziening werkt.\n\nIn de modus **Los van het net** blijft de EPS-noodstroomvoorziening ongewijzigd.\n\nAls je het formulier verzendt, start alleen de geselecteerde update.",
+            "data": {
+              "on_grid": "Netgekoppeld",
+              "off_grid": "Los van het net",
+              "acknowledge": "Ik begrijp en aanvaard het risico op stroomuitval."
+            }
+          }
+        },
+        "error": {
+          "choose_mode": "Kies precies één modus.",
+          "confirm_risk": "Je moet het risico op stroomuitval uitdrukkelijk aanvaarden om door te gaan."
+        },
+        "abort": {
+          "expired": "Dit verzoek is verlopen. Kies opnieuw **Installeren**."
+        }
+      }
+    },
+    "parallel_firmware_recovery": {
+      "title": "Firmware-update van {entity} controleren",
+      "description": "De firmware-update van {entity} is onderbroken of kon niet worden geverifieerd. **Controleer voordat je iets doet of de firmwareoverdracht is beëindigd.** Controleer vervolgens de firmwareversie op de omvormer. Controleer de EPS-noodstroomvoorziening en herstel die zo nodig handmatig."
+    },
+    "parallel_firmware_failed": {
+      "title": "Firmware-update van {entity} mislukt",
+      "description": "De firmware-update van {entity} is mislukt. Controleer de status van de update in het EG4-portaal voordat je het opnieuw probeert."
+    },
     "overlapping_entries": {
       "title": "Meerdere EG4-configuraties gebruiken hetzelfde apparaat",
       "description": "Dubbele entiteiten kunnen worden genegeerd en meetwaarden van parallelle groepen kunnen onvolledig zijn.\n\n{conflicts}\n\nMaak een back-up van Home Assistant. Vergelijk in **Instellingen > Apparaten en diensten > EG4 Web Monitor** de configuraties per serienummer. Gebruik bij voorkeur één configuratie per installatie. Kies voor zowel lokale als cloudtoegang **Opnieuw configureren** bij de cloudconfiguratie en voeg lokale apparaten toe zodra ze niet meer aan een andere configuratie zijn gekoppeld. Controleer vooraf de entiteits-ID’s en automatiseringen. Er is niets automatisch gewijzigd. Een configuratie uitschakelen geeft de serienummers niet vrij."

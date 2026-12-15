@@ -34,6 +34,13 @@ Updated the data-semantics owner against `895cbe20` and recorded the separate
 runtime versus registry finding in #740. The library decoder needs a future
 published version before the pinned integration can accept those frames.
 
+### ingest | Parallel firmware confirmation (#762)
+
+The [firmware entity](10-integration/controls-and-writes.md#8-firmware-update-entity)
+now has an operator decision between the standard Install request and the
+confirmed runner. Generic busy advice obscured the backup power decision.
+The new cloud EPS write path and interruption reminder are covered offline.
+
 ## 2026-12-12
 
 ### ingest | Match LOCAL polling groups to endpoint owners (#738)
