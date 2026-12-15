@@ -40,7 +40,6 @@ from .const import (
     PARAM_FUNC_ON_GRID_ALWAYS_ON,
     PARAM_FUNC_PV_SELL_TO_GRID_EN,
     PARAM_FUNC_RUN_WITHOUT_GRID,
-    PARAM_SNA_QUICK_CHARGE_MINUTE,
     QUICK_CHARGE_DURATION_DEFAULT,
     WORKING_MODES,
 )
@@ -48,12 +47,12 @@ from .coordinator import EG4DataUpdateCoordinator
 from .control_discovery import setup_control_entity_discovery
 from .smart_port_options import create_port_option_entities
 from .utils import (
-    async_write_with_cloud_fallback,
     flag_offgrid_control_suppression,
     is_family_control_supported,
     is_offgrid_family,
-    is_positively_non_offgrid_family,
     is_supported_control_model,
+    quick_charge_transaction,
+    uses_h233_quick_charge,
     supports_grid_sellback,
     uses_h234_quick_charge,
 )
@@ -484,111 +483,32 @@ class EG4QuickChargeSwitch(EG4BaseSwitch):
         self._pending_since: float = 0.0
 
     def _uses_local_h234(self) -> bool:
-        """True when this unit is driven by local H234 writes (CCAA firmware)."""
-        return uses_h234_quick_charge(
-            self._device_data
-        ) and self.coordinator.has_local_transport(self._serial)
-
-    async def _write_h234(
-        self, minutes: int, cloud_write: Callable[[], Awaitable[bool]]
-    ) -> bool:
-        """Write H234 locally, falling back to the cloud endpoint in HYBRID.
-
-        Holds the per-serial quick-charge lock across both routes, so a stop
-        cannot land between the duration number's live check and its write
-        (which would start the charge again).
-        """
-
-        async def cloud() -> None:
-            if not await cloud_write():
-                raise HomeAssistantError(
-                    f"The cloud rejected the quick charge command for {self._serial}"
-                )
-
-        async with self.coordinator.control_transaction_lock(
-            self._serial, "quick_charge"
-        ):
-            await async_write_with_cloud_fallback(
-                self.coordinator,
-                self._serial,
-                "quick charge",
-                local_write=lambda: self.coordinator.write_named_parameter(
-                    PARAM_SNA_QUICK_CHARGE_MINUTE, minutes, serial=self._serial
-                ),
-                cloud_write=cloud,
-            )
-        return True
-
-    async def _h234_enable_quick_charge(
-        self, minute: int = QUICK_CHARGE_DURATION_DEFAULT
-    ) -> bool:
-        """Start quick charge by writing the duration to H234."""
-        return await self._write_h234(
-            minute, lambda: self._cloud_enable_quick_charge(minute)
+        """Reserve the single-register path for the verified LOCAL dongle."""
+        return (
+            uses_h234_quick_charge(self._device_data)
+            and not self.coordinator.has_http_api()
+            and self.coordinator.quick_charge_dongle(self._serial) is not None
         )
 
+    async def _h234_enable_quick_charge(self, minute: int) -> bool:
+        if type(minute) is not int or minute < 1:
+            raise HomeAssistantError("Invalid Quick Charge start duration")
+        return await self.coordinator.write_quick_charge_dongle(self._serial, minute)
+
     async def _h234_disable_quick_charge(self) -> bool:
-        """Stop quick charge by writing 0 to H234."""
-        return await self._write_h234(0, self._cloud_disable_quick_charge)
+        return await self.coordinator.write_quick_charge_dongle(self._serial, 0)
 
     def _prefers_cloud_control(self) -> bool:
-        """True when quick charge must be driven via the cloud endpoints.
-
-        CCAA units with a local transport use H234 instead and are routed
-        before this check (``_uses_local_h234``).
-
-        The EG4_OFFGRID family has no proven local H233 route (see
-        the lineage-scoped H233 verdicts on ``_offgrid_without_cloud``), so
-        pylxpweb's local-first enable/disable must not run there. FAILS
-        CLOSED (#570 review round 4, extending the tribunal polarity):
-        only a positively resolved non-off-grid family keeps the local
-        route with a cloud client configured — a missing/UNKNOWN family
-        might be a 6000XP, and on the CCAA lineage the local H233 write is
-        ACCEPTED and stored with unproven bit-0 semantics, so "the cloud
-        fallback works" is no safety net: a silently-ACKed write never
-        falls back (#476 mechanism). An earlier revision gated on positive
-        off-grid identification only, which left unresolved families on
-        the local-first path; that predates the CCAA firmware verdict.
-        Resolved non-off-grid families keep the local-first behavior
-        (register 233 works there).
-
-        On a cloud-less off-grid/unresolved install there is NO working
-        route at all (no proven local H233 route, no cloud client), so the
-        switch is unavailable and toggles raise — see ``available`` and
-        ``_async_set_quick_charge`` (#558).
-        """
+        """Off-grid and unresolved HYBRID units always use cloud commands."""
         return (
-            not is_positively_non_offgrid_family(self._device_data)
+            not uses_h233_quick_charge(self._device_data)
             and self.coordinator.has_http_api()
         )
 
     def _offgrid_without_cloud(self) -> bool:
-        """True when this device has no known-safe quick-charge route (#558).
-
-        CCAA units with a local transport do have one: H234 alone
-        (``_uses_local_h234``). Otherwise the off-grid family has no proven
-        local quick-charge mechanism through H233 —
-        firmware-verified per lineage (fw-verify-offgrid-writes, verdicts
-        on PR #569): CEAA (12000XP lineage) REJECTS the H233 activation
-        write, firmware-proven (reader/writer jump H229→H234; unmatched →
-        ILLEGAL DATA ADDRESS — proves #296); CCAA (6000XP lineage)
-        IMPLEMENTS the address, but only bits 1–2 are packed toward the
-        DSP and no bit-0 quick-charge consumer was found, so its H233
-        write semantics are unproven. Either way pylxpweb's local-first
-        H233 write has no proven effect, and without a cloud client there
-        is no fallback: every toggle would burn a doomed-or-unproven
-        Modbus write plus a warning and then fail. Family gate
-        (``is_positively_non_offgrid_family``), never model substrings;
-        FAILS CLOSED (tribunal round 1 on #558): a missing/UNKNOWN family
-        might be a 12000XP/6000XP, so only a positively resolved
-        non-off-grid family keeps the local H233 route on a cloud-less
-        install. With a cloud client, off-grid AND unresolved families go
-        cloud-direct (``_prefers_cloud_control``, #570 review round 4) —
-        "the local-first fallback works" was never a safety net on CCAA,
-        where the H233 write is silently ACCEPTED with unproven semantics.
-        """
+        """CEAA rejects H233. CCAA accepts it with unproven semantics (#558)."""
         return (
-            not is_positively_non_offgrid_family(self._device_data)
+            not uses_h233_quick_charge(self._device_data)
             and not self.coordinator.has_http_api()
             and not self._uses_local_h234()
         )
@@ -717,32 +637,24 @@ class EG4QuickChargeSwitch(EG4BaseSwitch):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on quick charge using the stored duration preference."""
-        minute = self.coordinator._quick_charge_minutes.get(
-            self._serial, QUICK_CHARGE_DURATION_DEFAULT
-        )
-        await self._async_set_quick_charge(True, enable_kwargs={"minute": minute})
+        await self._async_set_quick_charge(True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off quick charge."""
         await self._async_set_quick_charge(False)
 
-    async def _async_set_quick_charge(
-        self, turn_on: bool, enable_kwargs: dict[str, Any] | None = None
-    ) -> None:
-        """Run the enable/disable action and arm the post-write retention.
+    async def _async_set_quick_charge(self, turn_on: bool) -> None:
+        """Serialize route selection, preference lookup and command retention."""
+        async with quick_charge_transaction(self.coordinator, self._serial):
+            await self._set_quick_charge_locked(turn_on)
 
-        pylxpweb's enable/disable prefer the local transport — the start
-        writes the reg 233 activation together with the reg 234 duration
-        (the stored preference) in one contiguous frame, falling back to
-        cloud on failure (HYBRID). On the EG4_OFFGRID family that local
-        write has no proven effect — firmware-rejected on CEAA, unproven
-        semantics on CCAA (see ``_offgrid_without_cloud``) — so the
-        cloud-direct callables are used instead (#296), or H234 alone on
-        CCAA units with a local transport. On success the
-        commanded state is retained until a status read fresher than the
-        write confirms either state (see ``is_on``); a failed action clears
-        any prior hold and re-raises.
-        """
+    async def _set_quick_charge_locked(self, turn_on: bool) -> None:
+        """Select one route. H234 starts must never fall through to H233."""
+        enable_kwargs = {
+            "minute": self.coordinator._quick_charge_minutes.get(
+                self._serial, QUICK_CHARGE_DURATION_DEFAULT
+            )
+        }
         # Defense in depth behind the ``available`` gate (#558): HA service
         # calls can still target an unavailable entity, and pylxpweb's
         # local-first enable would fire the H233 write (rejected on CEAA,
@@ -756,14 +668,19 @@ class EG4QuickChargeSwitch(EG4BaseSwitch):
                 "(issue #558)"
             )
 
-        enable_method: str | Callable[..., Awaitable[bool]] = "enable_quick_charge"
-        disable_method: str | Callable[..., Awaitable[bool]] = "disable_quick_charge"
+        enable_method: str | Callable[..., Awaitable[bool]]
+        disable_method: str | Callable[..., Awaitable[bool]]
         if self._uses_local_h234():
             enable_method = self._h234_enable_quick_charge
             disable_method = self._h234_disable_quick_charge
         elif self._prefers_cloud_control():
             enable_method = self._cloud_enable_quick_charge
             disable_method = self._cloud_disable_quick_charge
+        elif uses_h233_quick_charge(self._device_data):
+            enable_method = "enable_quick_charge"
+            disable_method = "disable_quick_charge"
+        else:
+            raise HomeAssistantError("Quick Charge connection changed")
 
         self._pending_state = None
         await self._execute_switch_action(
