@@ -26,6 +26,14 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-15
 
+### ingest | Bound the CCAA Quick Charge exception (#745)
+
+The 2026-12-14 lock cannot exclude a stop by another controller. A later duration
+write could restart charging. [Controls](10-integration/controls-and-writes.md#24-the-h233-exposure-this-makes-visible)
+now reserves that command for explicit switch actions and avoids replay on ACK loss.
+[Status](10-integration/data-semantics.md) and [evidence](40-hardware/registers.md#h234-on-ccaa-firmware)
+separate the one owner's capture from offline checks at `4b05642`.
+
 ### ingest | Separate inverter sensor inference from write eligibility (#760, #740)
 
 The #760 samples agree with portal EPS R and contradict a split-phase

@@ -86,6 +86,7 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/740
 verified-against:
+  # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Sections 2.1 and 2.2 control eligibility updated at
   # 895cbe20b20c5ac65a02f0fbcc7fc24e83adc88b with pylxpweb b18.
   # Section 4.2.3 guard events only: #666/#694 verified at
@@ -435,7 +436,7 @@ If an echoed grade disagrees with the ledger, the ledger is right and this table
 | AC Charge SOC Limit is gated off `EG4_OFFGRID` with a one-shot Repairs issue | H67 is the AC-charge stop SOC on **grid-tied only**; off-grid rejects the control | `portal-correlated` — [H67 row](../40-hardware/registers.md) |
 | AC Charge Start Battery SOC exists as the off-grid equivalent | H160, AC-charge start SOC, off-grid plus hybrid read scope | `portal-correlated` — [H160 row](../40-hardware/registers.md) |
 | AC Charge End Battery SOC is created on `EG4_OFFGRID`; since PR #569 its write is **routed cloud-only** there and on unresolved families (pure-LOCAL raises) — see the routing note below | H161 mapping is `firmware-proven` on the decoded CEAA/CCAA images (#570); **LOCAL writability is still unresolved** — no live off-grid write exists, and both tested grid-tied hybrids are inert. The owner says explicitly: do not treat H161 as a safe local write | Owner rows: [H161](../40-hardware/registers.md); conflict preserved as [C6/C7](../60-history/open-contradictions.md) |
-| Quick Charge status **and** control are cloud-routed on off-grid families, except CCAA units with a local transport, which use [H234 alone](../40-hardware/registers.md#h234-on-ccaa-firmware); since PR #569 the switch **fails closed** — pure-LOCAL off-grid/unresolved entries get an unavailable switch instead of the doomed local H233 write; see the note below | H233 is rejected on the decoded CEAA image (`firmware-proven`, jump H229→H234 → ILLEGAL DATA ADDRESS); CCAA implements the address but has **no traced bit-0 consumer**; the live #296/#308 rejection reports remain `asserted-unverified` (no preserved capture) | Owner rows: [H233 off-grid access boundary](../40-hardware/registers.md#h233-off-grid-access-boundary) |
+| On the matching LOCAL 6000XP, H234 supplies active state (positive minutes) and remaining seconds (minutes × 60). Invalid samples carry forward the previous status if available. HYBRID off-grid status stays cloud-routed. | `verified-against-code` at `4b05642`, `coordinator_mixins.py` → `_read_quick_charge_status` and `_fetch_quick_charge_status` | [Control eligibility](controls-and-writes.md#24-the-h233-exposure-this-makes-visible) |
 | Generator Power and its two siblings are suppressed on `EG4_OFFGRID` (purged, with a Repairs issue) and kept on `EG4_HYBRID` | The owner splits I123 **by decoded image, not by family**: on the decoded 12000XP off-grid image it is an ARM-initialization counter, not generator power; on the decoded 18kPV/FlexBOSS hybrid image it is genuine GEN-port power; on **6000XP the meaning is unresolved** with no validated image | `firmware-proven` (12000XP off-grid), `firmware-proven` (hybrid), `asserted-unverified` (6000XP) — [I123 rows](../40-hardware/registers.md) |
 | The Off-Grid/green switch writes bit 14 of H110 | H110 b14 is Green/Off-Grid Mode on the **tested 18kPV hybrid unit**; for 12000XP/6000XP it is a layout inference awaiting a family-specific capture. H110 b8 is **UNKNOWN** and was the wrong bit (#476) | `hardware-toggle-proven` (tested 18kPV), `lineage-inferred` (12000XP/6000XP) — [H110 rows](../40-hardware/registers.md); refutation recorded as **S2** in [../60-history/superseded-claims.md](../60-history/superseded-claims.md) |
 
@@ -505,9 +506,9 @@ Grades for the **left** column — that these gates, purges and routings exist i
 >
 > | Fact | Grade |
 > |---|---|
-> | With a cloud client, off-grid AND unresolved families go cloud-direct: `_prefers_cloud_control` is `not is_positively_non_offgrid_family(...) and has_http_api()` (#570 audit review round 4, this change set — the earlier positive-off-grid-only gate left unresolved families on pylxpweb's local-first path, unsafe on CCAA where the H233 write is silently accepted) | part of the PR #600 change set — `switch.py` → `EG4QuickChargeSwitch._prefers_cloud_control` |
-> | Without a cloud client the switch **fails closed**: only a positively resolved non-off-grid family keeps the local H233 route; off-grid/unresolved entries get an unavailable switch, and a forced service call raises before pylxpweb is reached | `verified-against-code` at `e9853eb` — `switch.py` → `_offgrid_without_cloud` availability gate and `is_positively_non_offgrid_family` |
-> | The firmware basis is lineage-scoped: CEAA rejects the H233 address outright; CCAA implements it but no bit-0 quick-charge consumer was traced — neither lineage has a proven local route through H233. CCAA has one through [H234 alone](../40-hardware/registers.md#h234-on-ccaa-firmware), which is checked before the two gates above | grades owned by the [H233 off-grid access boundary](../40-hardware/registers.md#h233-off-grid-access-boundary) |
+> | Off-grid Quick Charge keeps the cloud route when available. The LOCAL exception uses H234 alone. | [Control routes at `4b05642`](controls-and-writes.md#24-the-h233-exposure-this-makes-visible) |
+> | On the matching CCAA unit the duration number displays a start preference even while charging. Quick Charge Remaining shows the countdown. | `verified-against-code` at `4b05642`, `number.py` → `QuickChargeDurationNumber.native_value` |
+> | The CEAA image rejects H233. The CCAA image implements the address with unresolved bit-0 semantics. | [H233 off-grid access boundary](../40-hardware/registers.md#h233-off-grid-access-boundary) |
 >
 > The pre-#569 exposure — pure-LOCAL off-grid attempting the firmware-rejected write — is
 > history; it is preserved in the keeper's boundary section and
@@ -517,7 +518,7 @@ Grades for the **left** column — that these gates, purges and routings exist i
 > "Returns ILLEGAL DATA ADDRESS on the off-grid units we tested" and "no off-grid inverter has this
 > register" are different claims, and only the first has ever been observed here. The distinction is
 > binding under README's negative-claims rule. The integration's response — routing Quick Charge via
-> the cloud on off-grid families — is deliberately *broader* than the evidence, because the cost of
+> the cloud on off-grid families outside the #745 LOCAL exception — is deliberately *broader* than the evidence, because the cost of
 > over-routing is a slower control path while the cost of under-routing is a control that silently
 > fails on unsurveyed hardware. Widening the **claim** to match the gate would be the error.
 > Both the [H233 off-grid access boundary row](../40-hardware/registers.md#h233-off-grid-access-boundary)
