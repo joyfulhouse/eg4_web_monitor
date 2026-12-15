@@ -3,7 +3,8 @@
 import logging
 import re
 import zoneinfo
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Protocol
 
 from homeassistant.core import HomeAssistant, callback
@@ -11,6 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_6000XP
 from pylxpweb.exceptions import LuxpowerError
 
 from . import repair_registry as ir
@@ -412,16 +414,66 @@ def is_positively_non_offgrid_family(device_data: dict[str, Any]) -> bool:
     )
 
 
-def uses_h234_quick_charge(device_data: dict[str, Any]) -> bool:
-    """True when holding register 234 alone drives quick charge on this unit.
+# The largest captured CCAA start was 60 minutes (#745).
+CCAA_START_MAX = 60
 
-    On the CCAA firmware lineage (6000XP) writing minutes to H234 starts a
-    charge, the register counts down, and writing 0 stops it. H233 is not
-    involved. This is hardware evidence for CCAA only, so it fails closed: the
-    family must be EG4_OFFGRID and the firmware code must start with ``ccaa``.
-    """
-    firmware = str(device_data.get("firmware_version") or "")
-    return is_offgrid_family(device_data) and firmware.lower().startswith("ccaa")
+
+@asynccontextmanager
+async def quick_charge_transaction(
+    coordinator: "EG4DataUpdateCoordinator", serial: str
+) -> AsyncIterator[None]:
+    """A queued action must never migrate to another device or write path."""
+
+    def identity() -> tuple[Any, ...]:
+        device = (coordinator.data or {}).get("devices", {}).get(serial, {})
+        features = device.get("features") or {}
+        inverter = coordinator.get_inverter_object(serial)
+        if device.get("serial", serial) != serial or device.get("error"):
+            raise HomeAssistantError("Quick Charge device identity unavailable")
+        return (
+            features.get("inverter_family"),
+            features.get("device_type_code"),
+            features.get("family_source"),
+            device.get("model"),
+            device.get("firmware_version"),
+            inverter,
+            getattr(inverter, "transport", None),
+            coordinator.has_http_api(),
+        )
+
+    before = identity()
+    async with coordinator.control_transaction_lock(serial, "quick_charge"):
+        if identity() != before:
+            raise HomeAssistantError("Quick Charge device changed while waiting")
+        yield
+
+
+def uses_h233_quick_charge(device_data: dict[str, Any]) -> bool:
+    """A stale hybrid family must never override XP identity (#739)."""
+    firmware = str(device_data.get("firmware_version") or "").strip().lower()
+    model = str(device_data.get("model") or "").upper()
+    return (
+        is_positively_non_offgrid_family(device_data)
+        and not firmware.startswith(("ccaa", "ceaa"))
+        and not re.search(r"\d+K?XP\b", model)
+    )
+
+
+def uses_h234_quick_charge(device_data: dict[str, Any]) -> bool:
+    """Match the reported 6000XP only. A write also requires live bus checks."""
+    features = device_data.get("features")
+    firmware = device_data.get("firmware_version")
+    model = device_data.get("model")
+    return (
+        isinstance(features, dict)
+        and is_offgrid_family(device_data)
+        and is_supported_control_model(device_data)
+        and features.get("device_type_code") == DEVICE_TYPE_CODE_SNA_6000XP
+        and isinstance(model, str)
+        and model.upper() in {"6000XP", "EG4-6000XP", "EG4-6KXP", "6KXP"}
+        and isinstance(firmware, str)
+        and firmware.lower() in {"ccaa-1515", "ccaa-1e1515"}
+    )
 
 
 def is_hybrid_family(device_data: dict[str, Any]) -> bool:

@@ -50,6 +50,7 @@ from .const import (
     DOMAIN,
     INVERTER_FAMILY_EG4_OFFGRID,
     MANUFACTURER,
+    QUICK_CHARGE_DURATION_MAX,
     SENSOR_TYPES,
     operating_state_slug,
 )
@@ -99,7 +100,7 @@ from .coordinator_mappings import (
 from .utils import (
     _resolve_chart_day_timezone,
     clean_battery_display_name,
-    is_positively_non_offgrid_family,
+    uses_h233_quick_charge,
     normalize_event_row,
     uses_h234_quick_charge,
 )
@@ -1149,7 +1150,6 @@ if TYPE_CHECKING:
             self, inverter: BaseInverter, target: dict[str, Any]
         ) -> None: ...
         async def is_quick_charge_active_live(self, serial: str) -> bool | None: ...
-        async def read_h234_quick_charge_minutes(self, serial: str) -> int | None: ...
         async def _process_inverter_object(
             self, inverter: BaseInverter
         ) -> dict[str, Any]: ...
@@ -1572,12 +1572,11 @@ class DeviceProcessingMixin(_MixinBase):
         (whose pylxpweb paths already use the cloud) and LOCAL-only
         installs (no cloud to prefer).
 
-        CCAA units (``uses_h234_quick_charge``) read H234 before this check
-        and come here only when that read fails. Do not return False for
-        them: the next route is pylxpweb's H233 read, which is wrong on CCAA.
+        HYBRID keeps cloud authority even on CCAA. Only a LOCAL setup
+        uses the reported H234 countdown as the active flag.
         """
         return (
-            not is_positively_non_offgrid_family(device_data)
+            not uses_h233_quick_charge(device_data)
             and self.client is not None
             and getattr(inverter, "transport", None) is not None
         )
@@ -1587,25 +1586,8 @@ class DeviceProcessingMixin(_MixinBase):
     ) -> int | None:
         """Best-effort local read of holding reg 234 (minutes) for off-grid units.
 
-        On CCAA firmware (``uses_h234_quick_charge``) this value is the whole
-        quick-charge state. The rest of this docstring covers the other
-        off-grid/unresolved units.
-
-        The offgrid cloud-status route (#296) bypasses pylxpweb's reg 233+234
-        detail read, so the register read is kept local here to let the Quick
-        Charge Duration number MIRROR the live countdown. This read is
-        MIRROR-ONLY: since the #570 audit the number's setter does NOT write
-        reg 234 on off-grid/unresolved families — the live-adjust branch is
-        gated on ``is_positively_non_offgrid_family`` and those families
-        store the start preference instead (see
-        ``QuickChargeDurationNumber.async_set_native_value``). Do NOT
-        "restore" read/write symmetry by pointing the setter back at this
-        register — that reopens the ungated off-grid local write the #570
-        review closed (H234 has no write evidence outside CCAA; the off-grid
-        rejection evidence is CEAA-scoped and never covered H234 anyway).
-        Only reg 233 is proven firmware-rejected on the CEAA lineage; if reg
-        234 turns out equally unsupported this read fails and returns None,
-        and the number falls back to the stored cloud-start preference.
+        The matching LOCAL 6000XP uses this for status. On other units
+        this is a read-only mirror. It never authorizes a duration write.
 
         Skipped while the transport link is down: a raw ``read_parameters``
         on an attached-but-dead link is the multi-minute pymodbus hang class
@@ -1635,7 +1617,11 @@ class DeviceProcessingMixin(_MixinBase):
         try:
             regs = await capability.read_parameters(234, 1)
             raw = regs.get(234)
-            return int(raw) if raw is not None else None
+            return (
+                raw
+                if type(raw) is int and 0 <= raw <= QUICK_CHARGE_DURATION_MAX
+                else None
+            )
         except Exception as e:
             _LOGGER.debug(
                 "Could not read holding reg 234 for %s: %s (Quick Charge "
@@ -1664,11 +1650,10 @@ class DeviceProcessingMixin(_MixinBase):
         """
         quick_charge_minute: int | None = None
         client = self.client
-        h234_only = (
-            uses_h234_quick_charge(device_data)
-            and getattr(inverter, "transport", None) is not None
-        )
+        h234_only = client is None and uses_h234_quick_charge(device_data)
         if h234_only:
+            if device_data.get("serial") != inverter.serial_number:
+                raise HomeAssistantError("Quick Charge serial mismatch")
             minutes = await self._read_offgrid_quick_charge_minute(inverter)
             if minutes is not None:
                 return {
@@ -1679,9 +1664,7 @@ class DeviceProcessingMixin(_MixinBase):
                     "quickChargeMinute": minutes,
                     "fetched_at": time.monotonic(),
                 }
-            if client is None:
-                # The caller carries the previous status forward.
-                raise HomeAssistantError("Could not read holding register 234")
+            raise HomeAssistantError("Could not read holding register 234")
         if client is not None and self._quick_charge_prefers_cloud(
             inverter, device_data
         ):
@@ -1700,7 +1683,7 @@ class DeviceProcessingMixin(_MixinBase):
             # write reg 234 on off-grid/unresolved families — do not read
             # this comment as write symmetry (see
             # _read_offgrid_quick_charge_minute's warning).
-            if not h234_only:  # already tried above
+            if not uses_h234_quick_charge(device_data):
                 quick_charge_minute = await self._read_offgrid_quick_charge_minute(
                     inverter
                 )
@@ -1763,8 +1746,8 @@ class DeviceProcessingMixin(_MixinBase):
         Transport-aware via pylxpweb: cloud reads getStatusInfo; LOCAL/HYBRID
         reads registers 233 (active) + 234 (remaining minutes) — except the
         EG4_OFFGRID family in HYBRID, which reads the cloud endpoint because
-        register 233 is firmware-rejected there (#296). CCAA units with a
-        transport read register 234 alone. Shared by the
+        register 233 is firmware-rejected there (#296). Matching LOCAL CCAA units
+        read register 234 alone. Shared by the
         HTTP/HYBRID (`_process_inverter_object`) and LOCAL
         (`_process_single_local_device`) paths so the Quick Charge switch and
         remaining sensor work in every mode. Carries the previous value
@@ -2339,40 +2322,8 @@ class DeviceProcessingMixin(_MixinBase):
         target["last_event_detail"] = event
         _LOGGER.debug("Last event for %s: %s", serial, event)
 
-    async def read_h234_quick_charge_minutes(self, serial: str) -> int | None:
-        """Read the live H234 countdown (CCAA units), or None if unknown.
-
-        Local only, with no cloud fallback: on CCAA an H234 write starts a
-        charge, so a caller must not act on a stale cloud "active".
-        """
-        inverter = self.get_inverter_object(serial)
-        if inverter is None or getattr(inverter, "transport", None) is None:
-            return None
-        return await self._read_offgrid_quick_charge_minute(inverter)
-
     async def is_quick_charge_active_live(self, serial: str) -> bool | None:
-        """Return whether a quick charge is running *right now* for ``serial``.
-
-        Bypasses the throttled status cache, so a caller acting on the current
-        state is not misled right after the switch toggles or a charge expires.
-        The source depends on the unit:
-
-        - CCAA firmware with a local transport: holding register 234 > 0, with
-          no cloud fallback;
-        - off-grid/unresolved with a cloud client: cloud getStatusInfo;
-        - otherwise: the inverter's own detail/status read (holding register
-          233 bit 0 on a local transport).
-
-        The Quick Charge Duration write (register 234) depends on this: an idle
-        write is rejected on the H233 paired-frame families (#251) but *starts*
-        a charge on CCAA.
-
-        Returns ``True``/``False`` for a *confirmed* live state. Returns
-        ``None`` when the state cannot be determined (no inverter object, or the
-        read failed): callers must treat ``None`` as "unknown" and surface it
-        rather than silently assume idle, otherwise a live duration adjust that
-        actually failed would be reported as success.
-        """
+        """Read current status, bypassing the throttle. Unknown returns None."""
         inverter = self.get_inverter_object(serial)
         if inverter is None:
             return None
@@ -2381,11 +2332,13 @@ class DeviceProcessingMixin(_MixinBase):
             device_data: dict[str, Any] = (
                 (self.data or {}).get("devices", {}).get(serial, {})
             )
-            if (
-                uses_h234_quick_charge(device_data)
-                and getattr(inverter, "transport", None) is not None
-            ):
-                minutes = await self.read_h234_quick_charge_minutes(serial)
+            if client is None and uses_h234_quick_charge(device_data):
+                if (
+                    device_data.get("serial") != serial
+                    or inverter.serial_number != serial
+                ):
+                    return None
+                minutes = await self._read_offgrid_quick_charge_minute(inverter)
                 return None if minutes is None else minutes > 0
             if client is not None and self._quick_charge_prefers_cloud(
                 inverter, device_data
