@@ -22,6 +22,10 @@ sources:
   - resource: custom_components/eg4_web_monitor/switch.py
   - resource: custom_components/eg4_web_monitor/time.py
   - resource: custom_components/eg4_web_monitor/update.py
+  - resource: custom_components/eg4_web_monitor/repairs.py
+  - resource: custom_components/eg4_web_monitor/parallel_firmware.py
+  - resource: tests/test_parallel_firmware.py
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/425
   - resource: custom_components/eg4_web_monitor/control_discovery.py
   - resource: memory/cloud-raw-register-write-broken.md
   - resource: memory/issue-476-green-mode-bit14.md
@@ -62,7 +66,8 @@ verified-against:
 # PeakShavingNumber routing claims and direct-library-call examples verified in the PR #707 change set on 2026-11-12.
 # Base: ce50c2509d1cb689a2e90eefc907c1a3a5ae2d7e; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/707.
 # Only those claims use this change-set reference; other claims retain their pins above.
-last-verified: 2026-12-12
+# Section 8 only, at the inline pins below.
+last-verified: 2026-12-15
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -624,11 +629,20 @@ All rows: `verified-against-code`. Repairs detail: [diagnostics-repairs.md](diag
 
 ## 8. Firmware update entity
 
+Section verified at integration `b966b0571fe21b1d21db5574e132a670ef15c355`
+and pylxpweb `43ff0925617871d8eb4aaf92e32d1ce8d693d0e6`. See the
+[operator steps](../../README.md#updating-parallel-inverters).
+
 | Behavior | Evidence |
 |---|---|
-| Module-level `_INSTALL_LOCKS: dict[str, asyncio.Lock]` survive config-entry reloads | `verified-against-code` — `update.py:23-28`, `:100` |
-| `in_progress` reports `True` for the **whole chain** while the lock is held, because coordinator-derived status can flicker idle between components of a multi-step update | `verified-against-code` — `update.py:167-189` |
-| `async_install` runs `run_firmware_update_to_completion()`, always writes state and requests a coordinator refresh in `finally` (best-effort, must not raise), and raises `HomeAssistantError` when `result.success` is false | `verified-against-code` — `update.py:213-285` |
+| The entity holds process-local serial and station locks across a chain. It publishes indeterminate progress and requests refresh on exit. | `verified-against-code` via `update.py` → `EG4FirmwareUpdateEntity._install`, `in_progress`, `update_percentage`. |
+| A successful `warnParallel` stops the runner before the affected component. HA surfaces the pause as a service error. A ten-minute Repairs form accepts a single grid choice and risk acknowledgement once. | `verified-against-code` via pylxpweb `devices/_firmware_update_mixin.py` → `FirmwareUpdateMixin.run_firmware_update_to_completion` and `repairs.py` → `request_confirmation`, `ParallelFirmwareFlow.async_step_confirm`. |
+| On confirmation the update entity starts a background task. Fresh cloud checks guard the offer, grid and status. The on-grid path uses cloud EPS controls and readback. A stored reminder survives interruption. Restart does not authorize writes. | `verified-against-code` via `update.py` → `_confirm` and `parallel_firmware.py` → `ParallelUpdate.run`, `_set_eps`, `check_interruption`. |
+
+The tests in `tests/test_parallel_firmware.py` simulate the cloud. Backup
+continuity, inverter restart and physical restoration remain
+`asserted-unverified` (#762). Other apps and separate HA processes are
+outside the locks.
 
 ## 9. Late control discovery
 
