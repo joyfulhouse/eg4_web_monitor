@@ -2978,6 +2978,15 @@ class DeviceProcessingMixin(_MixinBase):
         # Map inverter properties to sensor keys
         property_map = self._get_inverter_property_map()
         processed["sensors"] = _map_device_properties(inverter, property_map)
+        if local_energy_gap:
+            # pylxpweb withholds cloud counters at the source. Keep these mapped
+            # keys explicitly unknown so HA and diagnostics see the gap.
+            for key in property_map.values():
+                if (
+                    cast(dict[str, Any], SENSOR_TYPES.get(key, {})).get("device_class")
+                    == "energy"
+                ):
+                    processed["sensors"][key] = None
 
         # Friendly operating-state slug decoded from the status code (issue
         # #262). Shared decode -> identical to the LOCAL path. None (unknown

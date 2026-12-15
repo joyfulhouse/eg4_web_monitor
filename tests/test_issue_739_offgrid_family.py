@@ -111,6 +111,15 @@ def _local_entry() -> MockConfigEntry:
 # ---------------------------------------------------------------------------
 
 
+async def test_type_38_rating_six_identifies_a_6000xp() -> None:
+    """Discovery must preserve the type-specific 6 kW rating (#740)."""
+    transport = _transport(38)
+    transport.read_parameters = AsyncMock(return_value={0: 0x0AC1, 1: 9})
+    device = await _read_device_info_from_transport(transport, PRIMARY)
+    assert device.model == "EG4-6KXP"
+    assert device.family == "EG4_OFFGRID"
+
+
 async def test_discovery_classifies_type_38_as_offgrid() -> None:
     """Code 38 is stored as EG4_OFFGRID (it was EG4_HYBRID before the fix)."""
     device = await _read_device_info_from_transport(_transport(38), PRIMARY)

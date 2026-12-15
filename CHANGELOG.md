@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.2-beta.2] - 2026-12-14
+
+Requires Home Assistant 2026.11.0 or newer. HACS installs [pylxpweb 0.10.0b18](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b18) with the integration. To roll back, select 3.5.2-beta.1 in HACS and restart Home Assistant.
+
 ### Added
 
 - Downloaded diagnostics now show recent daily energy guard expirations. They distinguish a later Home Assistant sample day from a baseline without acquisition time. Neither proves when a device reset (#666, #694).
@@ -16,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Change a local WiFi dongle or Modbus TCP device's IP address from Reconfigure without removing the device. The new address must return the same device serial before the change is saved (#733).
 
 ### Fixed
+
+- Type 38 with HOLD_MODEL rating 6 now resolves to a 6 kW 6000XP during local discovery (#740). Previously saved names may remain unchanged.
+- HYBRID energy counters stay unavailable without an accepted local reading. Cloud runtime can continue without replacing a local counter with an older cloud value (#702). This does not repair existing statistics.
+- GridBOSS Smart Port cleanup now uses the last accepted state when the fallback cloud reading fails validation.
+- When the portal explicitly reports a lost GridBOSS connection, live measurements and the dependent group CT overlay become unknown (#732).
+- Home Assistant action descriptions no longer reference an unavailable brand placeholder (#731).
 
 - LOCAL now polls devices on the same gateway sequentially even if their configured hostnames differ in case. Previously, separate poll batches could compete for the same connection and time out (#738).
 - Daily energy: Home Assistant saving restore data while a sensor is unavailable no longer lets an unpublished reading suppress the first reading after a missed midnight reset (#666).
@@ -1334,7 +1344,8 @@ The biggest release in the integration's history: 279 commits, 43 beta/RC releas
 
 - Requires `pylxpweb>=0.4.4`
 
-[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.1-beta.17...HEAD
+[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.2...HEAD
+[3.5.2-beta.2]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.1...v3.5.2-beta.2
 [3.5.1-beta.17]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.1-beta.16...v3.5.1-beta.17
 [3.5.0-beta.3]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.0-beta.2...v3.5.0-beta.3
 [3.5.0-beta.2]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.0-beta.1...v3.5.0-beta.2
