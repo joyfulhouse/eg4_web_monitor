@@ -97,7 +97,7 @@ async def test_one_cloud_read_and_four_read_only_port_entities(hass, cloud):
         assert sensor.available
         assert not sensor.entity_registry_enabled_default
         assert sensor.unique_id == f"{SERIAL}_smart_port{port}_cloud_smart_load_enable"
-        assert sensor.device_info["identifiers"] == {
+        assert sensor.device_info.identifiers == {
             (DOMAIN, f"{SERIAL}_smart_port_{port}")
         }
     assert len(coordinator.client.api.control.mock_calls) == 1

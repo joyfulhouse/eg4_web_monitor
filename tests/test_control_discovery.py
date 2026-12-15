@@ -759,6 +759,14 @@ async def test_model_prefixed_leftovers_removed_once_stable_identity_exists(
     hass, caplog, platform, setup, coordinator, key, customisation
 ):
     """A customised or loaded stable entry survives legacy cleanup."""
+    from homeassistant.helpers import area_registry, label_registry
+
+    if customisation == {"area_id": "my_area"}:
+        area = area_registry.async_get(hass).async_create("My Area")
+        customisation = {"area_id": area.id}
+    elif customisation == {"labels": {"my_label"}}:
+        label = label_registry.async_get(hass).async_create("My Label")
+        customisation = {"labels": {label.label_id}}
     entry = _control_entry(hass, platform, coordinator())
     registry = er.async_get(hass)
     legacy = [

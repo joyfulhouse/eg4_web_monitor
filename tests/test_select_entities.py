@@ -477,7 +477,7 @@ class TestSmartPortModeSelect:
         select = EG4SmartPortModeSelect(coordinator, "gb123", device_data, port=3)
         assert select.name == "Smart Port 3 Mode"
         assert select.device_info is not None
-        assert select.device_info["identifiers"] == {(DOMAIN, "gb123")}
+        assert select.device_info.identifiers == {(DOMAIN, "gb123")}
 
     @pytest.mark.asyncio
     async def test_select_option_local(self):
