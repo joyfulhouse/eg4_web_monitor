@@ -198,7 +198,7 @@ class TestPortSensor:
         sensor = _sensor(_statuses("smart_load"), "power_l1")
         assert sensor.unique_id == f"{GB}_smart_port1_power_l1"
         assert sensor.name == "Power L1"
-        assert sensor.device_info["identifiers"] == {(DOMAIN, f"{GB}_smart_port_1")}
+        assert sensor.device_info.identifiers == {(DOMAIN, f"{GB}_smart_port_1")}
 
     def test_neutral_sensor_reads_the_active_mode(self):
         sensors = {
@@ -283,9 +283,9 @@ class TestDevicesAndIds:
         monkeypatch.setattr(coordinator_mixins, "_get_device_id_by_identifier", None)
         info = _Coordinator(None, {GB: _gridboss({})}).get_smart_port_device_info(GB, 2)
         assert info is not None
-        assert info["identifiers"] == {(DOMAIN, f"{GB}_smart_port_2")}
-        assert info["via_device"] == (DOMAIN, GB)
-        assert info["name"] == f"Smart Port 2 {GB}"
+        assert info.identifiers == {(DOMAIN, f"{GB}_smart_port_2")}
+        assert info.via_device == (DOMAIN, GB)
+        assert info.name == f"Smart Port 2 {GB}"
 
     async def test_generated_ids_two_gridboss(self, hass: HomeAssistant):
         """Each GridBOSS's serial is in the ID; nothing collides or is suffixed."""

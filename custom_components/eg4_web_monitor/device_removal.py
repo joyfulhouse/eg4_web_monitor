@@ -494,4 +494,13 @@ async def async_remove_config_entry_device(
         if seen_at is not None and now - seen_at < window:
             return False
 
+    from .model_selection import selections, with_selections
+
+    labels = selections(config_entry)
+    if labels.keys() & set(identifiers):
+        for identifier in identifiers:
+            labels.pop(identifier, None)
+        hass.config_entries.async_update_entry(
+            config_entry, options=with_selections(config_entry, labels)
+        )
     return True

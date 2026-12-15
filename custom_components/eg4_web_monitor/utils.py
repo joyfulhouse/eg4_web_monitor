@@ -3,7 +3,8 @@
 import logging
 import re
 import zoneinfo
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Protocol
 
 from homeassistant.core import HomeAssistant, callback
@@ -11,25 +12,27 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_6000XP
 from pylxpweb.exceptions import LuxpowerError
 
 from . import repair_registry as ir
 
 if TYPE_CHECKING:
+    from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
     from .coordinator import EG4DataUpdateCoordinator
 
 from .const import (
     BATTERY_KEY_PREFIX,
     BATTERY_KEY_SEPARATOR,
     BATTERY_KEY_SHORT_PREFIX,
+    DEVICE_TYPE_GRIDBOSS,
+    DEVICE_TYPE_INVERTER,
     DOMAIN,
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_LXP,
-    INVERTER_FAMILY_UNKNOWN,
     MANUFACTURER,
     MODEL_NAME_FAMILY_FALLBACK,
-    SUPPORTED_INVERTER_MODELS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -108,11 +111,7 @@ def _resolve_chart_day_timezone(coordinator: _StatisticsTimezoneCoordinator) -> 
     return _get_station_timezone(coordinator) or dt_util.DEFAULT_TIME_ZONE
 
 
-# Inverter families whose control/config entities (switches, numbers, selects)
-# the integration knows how to drive. The model-name substring gate
-# (SUPPORTED_INVERTER_MODELS) backstops this for devices whose family is
-# UNKNOWN, but the family is the canonical, string-agnostic signal and is
-# populated in every connection mode (cloud, local, hybrid).
+# Only detected families may grant inverter controls.
 CONTROL_CAPABLE_FAMILIES: frozenset[str] = frozenset(
     {
         INVERTER_FAMILY_EG4_OFFGRID,
@@ -272,6 +271,9 @@ async def async_write_with_cloud_fallback(
     Raises:
         HomeAssistantError: If all available write paths fail, or none exist.
     """
+    target = control_target(coordinator, serial)
+    if target is None:
+        raise HomeAssistantError("Inverter control is no longer supported")
     local_attached = coordinator.has_local_transport(serial)
     cloud_available = cloud_write is not None and coordinator.has_http_api()
     if local_write_blocked_reason is not None:
@@ -298,6 +300,10 @@ async def async_write_with_cloud_fallback(
             except HomeAssistantError:
                 if not cloud_available:
                     raise
+                if control_target(coordinator, serial) != target:
+                    raise HomeAssistantError(
+                        "Control target changed during local write"
+                    )
                 _LOGGER.warning(
                     "Local transport write failed for %s on device %s, "
                     "falling back to cloud API",
@@ -331,30 +337,33 @@ async def async_write_with_cloud_fallback(
     )
 
 
+def control_target(
+    coordinator: "DataUpdateCoordinator[dict[str, Any]]", serial: str
+) -> tuple[str, int | None] | None:
+    """Identify the current write target independently of model labels."""
+    device = (coordinator.data or {}).get("devices", {}).get(serial, {})
+    if device.get("type") == DEVICE_TYPE_GRIDBOSS:
+        return DEVICE_TYPE_GRIDBOSS, None
+    if device.get("type") != DEVICE_TYPE_INVERTER or not is_supported_control_model(
+        device
+    ):
+        return None
+    features = device["features"]
+    return features["inverter_family"], features.get("device_type_code")
+
+
 def is_supported_control_model(device_data: dict[str, Any]) -> bool:
-    """Whether the integration should create control/config entities for a device.
-
-    Switches, numbers, and selects historically gated solely on a substring
-    match of the model name against ``SUPPORTED_INVERTER_MODELS``. That misses
-    cloud ``deviceTypeText`` variants such as ``"SNA-US 15K"`` — a 15 kW
-    EG4_OFFGRID unit (device type code 54) whose name contains none of the
-    known substrings (no ``"xp"``/``"sna"`` token, and ``"15k"`` is not in the
-    set) — so the gate produced an inverter with zero writable entities
-    (GH #259). The detected ``inverter_family`` is the canonical signal and is
-    available in every connection mode, so it backstops the substring check.
-
-    Args:
-        device_data: Device data dictionary with ``model`` and ``features``.
-
-    Returns:
-        True if control/config entities should be created for the device.
-    """
-    model = device_data.get("model", "")
-    model_lower = model.lower() if isinstance(model, str) else ""
-    if any(supported in model_lower for supported in SUPPORTED_INVERTER_MODELS):
-        return True
+    """Require a detected control family. Model names only inform sensors."""
     features = device_data.get("features") or {}
-    return features.get("inverter_family") in CONTROL_CAPABLE_FAMILIES
+    family = features.get("inverter_family")
+    if family not in CONTROL_CAPABLE_FAMILIES or features.get("family_source"):
+        return False
+    if "device_type_code" in features:
+        from pylxpweb.devices.inverters import DEVICE_TYPE_CODE_TO_FAMILY
+
+        code = features["device_type_code"]
+        return type(code) is int and DEVICE_TYPE_CODE_TO_FAMILY.get(code) == family
+    return True
 
 
 # Off-grid XP series model detector: the series uses "<rating>XP" model
@@ -424,9 +433,71 @@ def is_positively_non_offgrid_family(device_data: dict[str, Any]) -> bool:
     """
     features = device_data.get("features") or {}
     family = str(features.get("inverter_family") or "")
-    return bool(family) and family not in (
-        INVERTER_FAMILY_UNKNOWN,
-        INVERTER_FAMILY_EG4_OFFGRID,
+    return (
+        is_supported_control_model(device_data)
+        and family != INVERTER_FAMILY_EG4_OFFGRID
+    )
+
+
+# The largest captured CCAA start was 60 minutes (#745).
+CCAA_START_MAX = 60
+
+
+@asynccontextmanager
+async def quick_charge_transaction(
+    coordinator: "EG4DataUpdateCoordinator", serial: str
+) -> AsyncIterator[None]:
+    """A queued action must never migrate to another device or write path."""
+
+    def identity() -> tuple[Any, ...]:
+        device = (coordinator.data or {}).get("devices", {}).get(serial, {})
+        features = device.get("features") or {}
+        inverter = coordinator.get_inverter_object(serial)
+        if device.get("serial", serial) != serial or device.get("error"):
+            raise HomeAssistantError("Quick Charge device identity unavailable")
+        return (
+            features.get("inverter_family"),
+            features.get("device_type_code"),
+            features.get("family_source"),
+            device.get("model"),
+            device.get("firmware_version"),
+            inverter,
+            getattr(inverter, "transport", None),
+            coordinator.has_http_api(),
+        )
+
+    before = identity()
+    async with coordinator.control_transaction_lock(serial, "quick_charge"):
+        if identity() != before:
+            raise HomeAssistantError("Quick Charge device changed while waiting")
+        yield
+
+
+def uses_h233_quick_charge(device_data: dict[str, Any]) -> bool:
+    """A stale hybrid family must never override XP identity (#739)."""
+    firmware = str(device_data.get("firmware_version") or "").strip().lower()
+    model = str(device_data.get("model") or "").upper()
+    return (
+        is_positively_non_offgrid_family(device_data)
+        and not firmware.startswith(("ccaa", "ceaa"))
+        and not re.search(r"\d+K?XP\b", model)
+    )
+
+
+def uses_h234_quick_charge(device_data: dict[str, Any]) -> bool:
+    """Match the reported 6000XP only. A write also requires live bus checks."""
+    features = device_data.get("features")
+    firmware = device_data.get("firmware_version")
+    model = device_data.get("model")
+    return (
+        isinstance(features, dict)
+        and is_offgrid_family(device_data)
+        and is_supported_control_model(device_data)
+        and features.get("device_type_code") == DEVICE_TYPE_CODE_SNA_6000XP
+        and isinstance(model, str)
+        and model.upper() in {"6000XP", "EG4-6000XP", "EG4-6KXP", "6KXP"}
+        and isinstance(firmware, str)
+        and firmware.lower() in {"ccaa-1515", "ccaa-1e1515"}
     )
 
 

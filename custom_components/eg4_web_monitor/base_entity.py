@@ -51,6 +51,7 @@ from .coordinator import (
 from .utils import (
     async_write_with_cloud_fallback,
     generate_unique_id,
+    control_target,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -893,25 +894,38 @@ class EG4OptimisticEntity(CoordinatorEntity):
     value in its own attribute and decodes its own value type.
     """
 
-    def __init__(self, coordinator: EG4DataUpdateCoordinator) -> None:
+    def __init__(self, coordinator: EG4DataUpdateCoordinator, serial: str) -> None:
         """Initialize the retention bookkeeping.
 
         Args:
             coordinator: The data update coordinator.
+            serial: Device serial for the initial control identity.
         """
         super().__init__(coordinator)
         self._optimistic_retained = False
         self._pre_write_state: Any = None
         self._retention_expires: float = 0.0
         self._retained_action: str = ""
-        # Directly-constructed entities remain supported by default.  Platform
-        # discovery overrides this bit and keeps it current as late model/family
-        # metadata arrives or disappears.
+        self._control_target = control_target(coordinator, serial)
         self._control_discovery_supported = True
 
     def _set_control_discovery_supported(self, supported: bool) -> None:
         """Set whether this entity is in the platform's current candidate set."""
         self._control_discovery_supported = supported
+        if supported:
+            self._control_target = control_target(
+                self.coordinator, self._retention_serial
+            )
+
+    def _require_control_supported(self) -> None:
+        """Reject stale service calls, including calls ahead of rediscovery."""
+        if (
+            not self._control_discovery_supported
+            or self._control_target is None
+            or control_target(self.coordinator, self._retention_serial)
+            != self._control_target
+        ):
+            raise HomeAssistantError("Inverter control is no longer supported")
 
     def _control_device_available(self, expected_type: str = "inverter") -> bool:
         """Return whether a discovered control still has an applicable device.
@@ -970,6 +984,7 @@ class EG4OptimisticEntity(CoordinatorEntity):
         retained value can tell fresh device data from a stale tick. Any
         retention armed by an earlier write is superseded by this one.
         """
+        self._require_control_supported()
         pre_write_state = self._cache_state()
         self._optimistic_retained = False
         self._pre_write_state = None
@@ -1171,7 +1186,7 @@ class EG4BaseNumber(EG4OptimisticEntity):
             coordinator: The data update coordinator.
             serial: The device serial number.
         """
-        super().__init__(coordinator)
+        super().__init__(coordinator, serial)
         self.coordinator: EG4DataUpdateCoordinator = coordinator
         self.serial = serial
         self._optimistic_value: float | None = None
@@ -1264,7 +1279,7 @@ class EG4BaseTime(EG4OptimisticEntity):
             coordinator: The data update coordinator.
             serial: The device serial number.
         """
-        super().__init__(coordinator)
+        super().__init__(coordinator, serial)
         self.coordinator: EG4DataUpdateCoordinator = coordinator
         self.serial = serial
         self._optimistic_value: dt_time | None = None
@@ -1331,7 +1346,7 @@ class EG4BaseSelect(EG4OptimisticEntity, SelectEntity):
             coordinator: The data update coordinator.
             serial: The device serial number.
         """
-        super().__init__(coordinator)
+        super().__init__(coordinator, serial)
         self.coordinator: EG4DataUpdateCoordinator = coordinator
         self._serial = serial
 
@@ -1417,7 +1432,7 @@ class EG4BaseSwitch(EG4OptimisticEntity, SwitchEntity):
             entity_category: Optional entity category (CONFIG, DIAGNOSTIC, etc.).
             translation_key: Localize the entity name via strings.json.
         """
-        super().__init__(coordinator)
+        super().__init__(coordinator, serial)
         self.coordinator: EG4DataUpdateCoordinator = coordinator
         self._serial = serial
 
@@ -1916,13 +1931,20 @@ class EG4BaseSwitch(EG4OptimisticEntity, SwitchEntity):
         # phase, so local_values deliberately stays omitted here; passing it
         # would notify listeners twice and would seed too late to prevent a
         # stale post-write refresh from publishing.
-        await async_write_with_cloud_fallback(
-            self.coordinator,
-            self._serial,
-            action_name,
-            local_write=local_write,
-            cloud_write=cloud_write if cloud_available else None,
-        )
+        try:
+            await async_write_with_cloud_fallback(
+                self.coordinator,
+                self._serial,
+                action_name,
+                local_write=local_write,
+                cloud_write=cloud_write if cloud_available else None,
+            )
+        except HomeAssistantError:
+            # A revoked cloud retry never enters the cloud write envelope.
+            if self._optimistic_state is not None:
+                self._end_retention()
+                self.async_write_ha_state()
+            raise
 
     def _seed_cloud_written_parameter(self, param_key: str, value: bool) -> None:
         """Seed an acknowledged cloud-written FUNC_ bit into the parameter cache.

@@ -44,6 +44,7 @@ sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/issues/272
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/273
 verified-against:
+  # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Re-pinned at the 2026-09-04 beta.16 release cut: eg4_web_monitor main
   # is 1d09823 and pylxpweb tag v0.10.0b9 is f3ced1a. The pylxpweb delta
   # since 80e8221 touches only transport, CI and release files (#326,
@@ -85,7 +86,8 @@ verified-against:
 # Issue #668 subsection rechecked at cb7b6c8 on 2026-10-22; other claims retain their pins.
 # H105 floor evidence rechecked against #713 and the 2026-10-29 #668 comment;
 # earlier code claims retain their existing pins.
-last-verified: 2026-11-11
+# H234-on-CCAA section added 2026-12-09 from an owner capture; other claims retain their pins.
+last-verified: 2026-12-15
 ---
 
 # Register ground truth
@@ -292,7 +294,7 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | H231 | Unknown field; historic peak-shaving/high-word label false | tested hybrid | `portal-correlated` | unresolved | 0 | Single-register reads and quantization contradict the old label; no current semantic is counted. |
 | H232 | Peak-shaving period-2 power, 0.1 kW | `EG4_HYBRID` | `portal-correlated` | current | 1 | `memory/live-write-window-findings.md`; not H231’s high word. |
 | H233 | Shared quick-charge/extended word; individual meanings below | hybrid/LXP local; off-grid boundary below | `verified-against-code` | structural-only | 0 | [`constants/registers.py::REGISTER_TO_PARAM_KEYS[233]`](https://github.com/joyfulhouse/pylxpweb/blob/204b95d/src/pylxpweb/constants/registers.py#L961-L984) defines the structure; semantic grades remain bit- and family-specific. |
-| H234 | Quick-charge duration/setpoint and active remaining time, minutes | supporting inverters | `portal-correlated` | current | 1 | `memory/quick-charge-local-control-registers.md`; paired H233+H234 start observed, but the complete raw before/after and restoration record is absent. **No off-grid write evidence exists** (the H233 boundary below proves nothing about H234). Shipped routing since the [#570 audit adversarial round 1](https://github.com/joyfulhouse/eg4_web_monitor/issues/570) (this change set): the integration's live reg-234 adjust is gated on `is_positively_non_offgrid_family` — off-grid/unresolved families store the start preference (applied as the cloud start's `minute` parameter) instead of writing the register locally. Note the off-grid live-active check is cloud-routed (#296), so no local H233 read ever gated this write. |
+| H234 | Quick-charge duration and remaining minutes | paired start | `portal-correlated` | current | 1 | `memory/quick-charge-local-control-registers.md` lacks complete raw before/after and restoration for the paired start. See [separate CCAA evidence](#h234-on-ccaa-firmware). |
 | H256-H259 | Generator-charge window 1-2 packed times | hybrid plus off-grid | `portal-correlated` | current | 4 | `DATA_MAPPING.md` schedule table. |
 | H269-H274 | Off-grid schedule window 1-3 packed times | `EG4_HYBRID` | `portal-correlated` | current | 6 | `DATA_MAPPING.md` schedule table. |
 
@@ -346,9 +348,18 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | Claim | Scope | Evidence | Status | Durable basis and qualification |
 |---|---|---|---|---|
 | The CEAA (12000XP lineage) holding reader/writer jumps H229→H234; an unmatched H233 access returns ILLEGAL DATA ADDRESS. | decoded CEAA image | `firmware-proven` | current | [`fw-verify-offgrid-writes` verdicts on #570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5273044579) (2026-08-12; image sha256s in the [PR #569 comment](https://github.com/joyfulhouse/eg4_web_monitor/pull/569#issuecomment-5273044416)). Proves the #296 live rejection reports on that lineage. A negative claim proven by disassembly; scoped to the decoded CEAA build. |
-| CCAA (6000XP lineage) **implements** the H233 address (reader `0x08030A2E`; writer stores the low 16 bits), but only bits 1–2 are packed toward the DSP and **no bit-0 quick-charge consumer was found** — no proven local quick-charge route exists on CCAA either. | decoded CCAA image | `firmware-proven` | current; b0 semantics unresolved | Same #570 firmware verdicts. The earlier family-wide "off-grid rejects H233" claim was too broad — it is now lineage-scoped to CEAA. |
+| CCAA (6000XP lineage) **implements** the H233 address (reader `0x08030A2E`; writer stores the low 16 bits), but only bits 1–2 are packed toward the DSP and **no bit-0 quick-charge consumer was found** — no proven local quick-charge route exists through H233. See the separate report on [H234 alone](#h234-on-ccaa-firmware). | decoded CCAA image | `firmware-proven` | current; b0 semantics unresolved | Same #570 firmware verdicts. The earlier family-wide "off-grid rejects H233" claim was too broad — it is now lineage-scoped to CEAA. |
 | Live LOCAL FC03/FC06 access to H233 returned ILLEGAL DATA ADDRESS. | tested `EG4_OFFGRID` units (#296/#308 reports) | `asserted-unverified` | current | [`DATA_MAPPING.md`](../../docs/DATA_MAPPING.md#extended-function-enable-2-register-233) and [bug postmortems #296/#308](../60-history/bug-postmortems.md) record the rejection; no preserved raw request/exception-response capture exists, so the live reports stay at this grade (the firmware proof above stands on the disassembly, not on them). |
-| Shipped routing: the Quick Charge switch **fails closed in every configuration** — only a positively resolved non-off-grid family keeps the local H233 route. Cloud-less off-grid/unresolved units get an unavailable switch and a forced service call raises before pylxpweb is reached (PR #569, 2026-08-13); with a cloud client, off-grid AND unresolved families go cloud-direct (#570 audit review round 4 — an unresolved unit might be a CCAA 6000XP, where the local H233 write is silently ACCEPTED with unproven bit-0 semantics, so a cloud fallback is no safety net). | current integration | `verified-against-code` | current | [PR #569](https://github.com/joyfulhouse/eg4_web_monitor/pull/569) (merged; `switch.py` → `_offgrid_without_cloud` availability gate) for the cloud-less half; the cloud-present unresolved half is part of the [#570 audit](https://github.com/joyfulhouse/eg4_web_monitor/issues/570) change set (`switch.py` → `_prefers_cloud_control`, now `not is_positively_non_offgrid_family(...) and has_http_api()`). This superseded the earlier shipped-path exposure this section recorded — pure-LOCAL off-grid toggles no longer attempt the rejected write, and unresolved-family cloud entries no longer attempt the CCAA-silent one. |
+| H233 remains blocked for off-grid quick-charge writes. | current integration | `verified-against-code` | current | [Control gates at `4b05642`](../10-integration/controls-and-writes.md#24-the-h233-exposure-this-makes-visible) |
+
+#### H234 on CCAA firmware
+
+| Claim | Scope | Evidence | Status | Durable basis and qualification |
+|---|---|---|---|---|
+| The cloud "Start Quick Charge" action changed H234 from raw 0 to 60 and no other register in H0-H399; H233 did not change. This covers the Start action only; countdown and stop are graded below. | one tested 6000XP, firmware `ccaa-1E1515` (the local decode of H7-H10 shows `ccaa-1515`) | `hardware-toggle-proven` | current | Owner's capture, recorded in the [2026-12-09 log entry](../log.md). Capture at `cf458dc`, restoration recorded as H234 = 0 written and read back as 0. |
+| A local FC06 write of H234 = 60 while idle is accepted and starts the countdown (read back 60, then 59 a minute later). A local write of 0 stops it. | same unit, over the WiFi dongle | `asserted-unverified` | current | Same log entry. The falling value shows the firmware acted on the write, which a readback alone would not. |
+| Local H234 writes move real power. Starting a 5-minute charge took the battery from -648 W (discharging) to +4804 W; writing 10 while it ran restarted the countdown from 10; writing 0 returned it to -699 W. A 2-minute charge ended by itself and the battery returned to -688 W. | same unit, through this integration in LOCAL mode with no cloud | `asserted-unverified` | current | Owner table at `fcb1547` in [the log](../log.md), with the readings. Physical effect was observed, but the action was this integration's write, not a vendor control, so `hardware-toggle-proven` does not apply. |
+| The local H7–H10 decode omits the leading version byte. A local suffix match cannot establish the full cloud build, and the owner report does not record H19. | scope of #745 | `verified-against-code` | current | pylxpweb 0.10.0b19 `transports/_register_readers.py` → `decode_firmware_from_registers`. Owner observations in `cf458dc` and `fcb1547` (`llmwiki/log.md`). Type 38 is a conservative [write gate](../10-integration/controls-and-writes.md#24-the-h233-exposure-this-makes-visible). |
 
 ## GridBOSS register ledger
 

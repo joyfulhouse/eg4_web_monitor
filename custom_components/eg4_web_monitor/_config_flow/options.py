@@ -67,6 +67,18 @@ from ..const import (
     MIN_SENSOR_UPDATE_INTERVAL,
 )
 
+from ..utils import is_supported_control_model
+from ..model_selection import (
+    MODEL_LABELS,
+    CATALOG,
+    Observation,
+    observe,
+    overlaps,
+    selections,
+    with_selections,
+)
+from ..entry_overlap import _serials
+
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult
 
@@ -159,6 +171,173 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
                 ),
             )
 
+        if user_input is None:
+            return await self.async_step_options_menu()
+        return await self.async_step_settings(user_input)
+
+    async def async_step_options_menu(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        items = ["settings"]
+        if self._candidates():
+            items.append("model_device")
+        if selections(self.config_entry):
+            items.append("model_reset")
+        if len(items) == 1:
+            return await self.async_step_settings()
+        return self.async_show_menu(step_id="options_menu", menu_options=items)
+
+    def _candidates(self) -> dict[str, Observation]:
+        entry = self.config_entry
+        co = getattr(entry, "runtime_data", None)
+        devices = (co.data or {}).get("devices", {}) if co else {}
+        return {
+            serial: obs
+            for serial in devices
+            if _serials([serial])
+            and (obs := observe(entry, serial)) is not None
+            and not overlaps(self.hass, entry, serial)
+        }
+
+    _choices: dict[str, str]
+    _serial: str
+    _observation: Observation
+    _catalog: str
+
+    def _picker(self, step: str, choices: dict[str, str]) -> ConfigFlowResult:
+        if not choices:
+            return self.async_abort(reason="model_changed")
+        self._choices = {str(i): serial for i, serial in enumerate(sorted(choices), 1)}
+        return self.async_show_form(
+            step_id=step,
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required("device"): probatio.In(
+                        {
+                            key: f"{key} · …{serial[-4:]} · {choices[serial]}"
+                            for key, serial in self._choices.items()
+                        }
+                    )
+                }
+            ),
+        )
+
+    def _finish_label(
+        self, serial: str, value: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        hints = selections(self.config_entry)
+        if value is None:
+            hints.pop(serial, None)
+        else:
+            hints[serial] = value
+        return self.async_create_entry(
+            title="", data=with_selections(self.config_entry, hints)
+        )
+
+    async def async_step_model_reset(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Allow removal even while an observation is unavailable or disputed."""
+        if user_input is None:
+            return self._picker(
+                "model_reset",
+                {
+                    serial: CATALOG.get(str(hint.get("catalog")), "?")
+                    if isinstance(hint, dict)
+                    else "?"
+                    for serial, hint in selections(self.config_entry).items()
+                },
+            )
+        return self._finish_label(self._choices[user_input["device"]], None)
+
+    async def async_step_model_device(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        candidates = self._candidates()
+        if user_input is None:
+            return self._picker(
+                "model_device",
+                {
+                    serial: f"{self.config_entry.data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_HTTP)} · H19 {obs.h19} · {obs.firmware}"
+                    for serial, obs in candidates.items()
+                },
+            )
+        self._serial = self._choices[user_input["device"]]
+        if self._serial not in candidates:
+            return self.async_abort(reason="model_changed")
+        self._observation = candidates[self._serial]
+        return await self.async_step_model_label()
+
+    def _details(self) -> dict[str, str]:
+        obs = self._observation
+        hint = selections(self.config_entry).get(self._serial)
+        label = (
+            CATALOG.get(str(hint.get("catalog"))) if isinstance(hint, dict) else None
+        )
+        return {
+            "device": f"…{self._serial[-4:]} · {self.config_entry.data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_HTTP)}",
+            "identity": f"H19 {obs.h19} (0x{obs.h19:04X}) · HOLD_MODEL {obs.words or '—'} · {obs.firmware}",
+            "phase": f"{obs.family} · {obs.phase} ({obs.source})",
+            "current": f"{obs.detected} → {label or '—'}",
+        }
+
+    async def async_step_model_label(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is None:
+            options = ["automatic"]
+            if not self._observation.automatic:
+                options.extend(CATALOG)
+            return self.async_show_form(
+                step_id="model_label",
+                description_placeholders=self._details(),
+                data_schema=probatio.Schema(
+                    {
+                        probatio.Required("label", default="automatic"): SelectSelector(
+                            SelectSelectorConfig(
+                                options=options,
+                                translation_key="model_label",
+                                mode=SelectSelectorMode.DROPDOWN,
+                            )
+                        )
+                    }
+                ),
+            )
+        self._catalog = user_input["label"]
+        if self._catalog == "automatic":
+            return self._finish_label(self._serial, None)
+        if self._observation.automatic or self._catalog not in CATALOG:
+            return self.async_abort(reason="model_changed")
+        return await self.async_step_model_confirm()
+
+    async def async_step_model_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return self.async_show_menu(
+            step_id="model_confirm",
+            menu_options=["model_save", "model_cancel"],
+            description_placeholders={
+                **self._details(),
+                "label": CATALOG[self._catalog],
+            },
+        )
+
+    async def async_step_model_cancel(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return self.async_abort(reason="model_cancelled")
+
+    async def async_step_model_save(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if self._candidates().get(self._serial) != self._observation:
+            return self.async_abort(reason="model_changed")
+        return self._finish_label(self._serial, self._observation.record(self._catalog))
+
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Handle ordinary settings independently of display-only actions."""
         errors: dict[str, str] = {}
         if user_input is not None:
             # Only write the regime when the user actually CHANGED a picker
@@ -189,7 +368,10 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
                     self.config_entry.entry_id,
                     user_input,
                 )
-                return self.async_create_entry(title="", data=user_input)
+                options = dict(user_input)
+                if MODEL_LABELS in self.config_entry.options:
+                    options[MODEL_LABELS] = self.config_entry.options[MODEL_LABELS]
+                return self.async_create_entry(title="", data=options)
 
         connection_type = self.config_entry.data.get(
             CONF_CONNECTION_TYPE, CONNECTION_TYPE_HTTP
@@ -405,7 +587,9 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         """Return the first inverter serial in the station, or None."""
         coordinator = self.config_entry.runtime_data
         for serial, device_data in (coordinator.data or {}).get("devices", {}).items():
-            if device_data.get("type") == DEVICE_TYPE_INVERTER:
+            if device_data.get(
+                "type"
+            ) == DEVICE_TYPE_INVERTER and is_supported_control_model(device_data):
                 return str(serial)
         return None
 
@@ -447,7 +631,9 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         discharge_mode = user_input.get(CONF_DISCHARGE_CONTROL_MODE, CONTROL_MODE_SOC)
         coordinator = self.config_entry.runtime_data
         for serial, device_data in (coordinator.data or {}).get("devices", {}).items():
-            if device_data.get("type") != DEVICE_TYPE_INVERTER:
+            if device_data.get(
+                "type"
+            ) != DEVICE_TYPE_INVERTER or not is_supported_control_model(device_data):
                 continue
             params = (coordinator.data or {}).get("parameters", {}).get(serial, {})
             if (

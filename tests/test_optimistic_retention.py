@@ -101,6 +101,7 @@ def _coordinator(
         "devices": {
             SERIAL: {
                 "type": device_type,
+                "features": {"inverter_family": "EG4_HYBRID"},
                 "model": "FlexBOSS21",
                 "sensors": sensors or {},
             }

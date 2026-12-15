@@ -36,6 +36,7 @@ from .time import (
 from .utils import (
     generate_unique_id,
     is_offgrid_family,
+    is_supported_control_model,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -230,6 +231,8 @@ def _new_clear_schedule_buttons(
         return [], known
     entities: list[EG4ClearScheduleButton] = []
     for serial, spec in offgrid_schedule_devices(coordinator):
+        if not is_supported_control_model(coordinator.data["devices"][serial]):
+            continue
         if (serial, spec.key) in known:
             continue
         known.add((serial, spec.key))
@@ -539,7 +542,11 @@ class EG4ClearScheduleButton(EG4DeviceEntity, ButtonEntity):
         device_data = (
             (self.coordinator.data or {}).get("devices", {}).get(self._serial, {})
         )
-        return is_offgrid_family(device_data)
+        return (
+            device_data.get("type") == "inverter"
+            and is_offgrid_family(device_data)
+            and is_supported_control_model(device_data)
+        )
 
     async def async_press(self) -> None:
         """Write 00:00 to every window boundary of the schedule via the cloud.
@@ -559,6 +566,8 @@ class EG4ClearScheduleButton(EG4DeviceEntity, ButtonEntity):
         Raises:
             HomeAssistantError: If a write fails, or no cloud client exists.
         """
+        if not self.available:
+            raise HomeAssistantError("Schedule clearing is unavailable")
         # One pass over schedule_boundary_params yields both the cloud field
         # writes and the registers to lock — the register arithmetic has a
         # single source.
@@ -587,6 +596,8 @@ class EG4ClearScheduleButton(EG4DeviceEntity, ButtonEntity):
         written = 0
         for param in writes:
             try:
+                if not self.available:
+                    raise HomeAssistantError("Schedule clearing is unavailable")
                 result = await client.api.control.write_parameter(
                     self._serial, param, "0"
                 )

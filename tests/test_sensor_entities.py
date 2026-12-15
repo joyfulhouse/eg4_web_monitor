@@ -393,7 +393,9 @@ class TestCreateInverterSensors:
         """Supported model + cloud API gets the Quick Charge Remaining sensor."""
         coordinator = _mock_coordinator(devices={})
         coordinator.has_http_api = MagicMock(return_value=True)
-        device_data = _inverter_device(sensors={})
+        device_data = _inverter_device(
+            sensors={}, features={"inverter_family": "EG4_HYBRID"}
+        )
 
         inverter_entities, _ = _create_inverter_sensors(
             coordinator, "INV001", device_data
@@ -409,7 +411,9 @@ class TestCreateInverterSensors:
         coordinator = _mock_coordinator(devices={})
         coordinator.has_http_api = MagicMock(return_value=False)
         coordinator.has_configured_local_transport = MagicMock(return_value=True)
-        device_data = _inverter_device(sensors={})
+        device_data = _inverter_device(
+            sensors={}, features={"inverter_family": "EG4_HYBRID"}
+        )
 
         inverter_entities, _ = _create_inverter_sensors(
             coordinator, "INV001", device_data
@@ -475,6 +479,7 @@ class TestQuickChargeDiscovery:
         self, hass, caplog, key_present
     ):
         device = _inverter_device(
+            features={"inverter_family": "EG4_HYBRID"},
             sensors={"quick_charge_remaining": 999} if key_present else {},
         )
         coordinator = _mock_coordinator(devices={"INV001": device})
@@ -522,6 +527,7 @@ class TestQuickChargeDiscovery:
         self, hass, model, key_present, transport
     ):
         device = _inverter_device(
+            features={"inverter_family": "EG4_HYBRID"},
             model=model,
             sensors={"quick_charge_remaining": 999} if key_present else {},
         )
@@ -571,6 +577,7 @@ class TestQuickChargeDiscovery:
 
         coordinator.data["devices"]["INV001"] = device
         device["model"] = "FlexBOSS21"
+        device["features"] = {"inverter_family": "EG4_HYBRID"}
         coordinator.has_http_api.return_value = True
         device["quick_charge_status"] = {"remainTimeBeforeQuickChargeStop": 598}
         callback = next(

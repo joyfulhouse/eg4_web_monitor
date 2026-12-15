@@ -21,12 +21,14 @@ sources:
   - resource: tests/test_config_flow_scan.py
   - resource: eg4_web_monitor issue #275
   - resource: eg4_web_monitor issue #574
+  - resource: custom_components/eg4_web_monitor/model_selection.py
 verified-against: c411499
+# Section 9 label steps verified at d5ce6bf.
 # Address-only reconfiguration in section 6 verified in the #733 change set.
 # Physical-device conversion subsection reverified at 9ea6c83.
 # Direct battery sections verified against 7bbb0b2 on 2026-10-20.
 # Schema API row and paragraph verified against 9ae5cde on 2026-10-20.
-last-verified: 2026-12-12
+last-verified: 2026-12-15
 see-also:
   - architecture.md
   - ../00-orientation/repo-map.md
@@ -316,8 +318,15 @@ All rows: `verified-against-code`.
 
 ## 9. Options flow (`_config_flow/options.py`)
 
-Single `init` step (`async_step_init`, `:119`). Fields shown depend on connection type and
-configured transport types.
+`verified-against-code` at `d5ce6bf`. `async_step_init` can also offer
+**Inverter model**. The `model_device`, `model_label`, `model_confirm`
+and `model_save` steps in `_config_flow/options.py` handle per-device labels.
+`model_selection.py` checks live identity and ownership. A display choice
+cannot supply a missing control family. See [selection and
+reset](../../docs/analysis/manual-model-selection-v1.md).
+
+The ordinary settings form depends on connection type and transport types.
+The field table retains its historical pin.
 
 | Field group | Shown when | Cite |
 |---|---|---|

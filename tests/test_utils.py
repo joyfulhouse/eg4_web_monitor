@@ -37,6 +37,11 @@ from custom_components.eg4_web_monitor.utils import (
 async def test_cloud_write_errors_are_normalized(error_type):
     """Known library failures cross the shared write boundary as HA errors."""
     coordinator = MagicMock()
+    coordinator.data = {
+        "devices": {
+            "INV1": {"type": "inverter", "features": {"inverter_family": "EG4_HYBRID"}}
+        }
+    }
     coordinator.has_local_transport.return_value = True
     coordinator.has_http_api.return_value = True
     coordinator.is_transport_link_down.return_value = True
@@ -63,6 +68,11 @@ async def test_cloud_write_errors_are_normalized(error_type):
 async def test_cloud_write_unrelated_errors_preserve_identity(error):
     """Do not relabel already translated errors or hide programming failures."""
     coordinator = MagicMock()
+    coordinator.data = {
+        "devices": {
+            "INV1": {"type": "inverter", "features": {"inverter_family": "EG4_HYBRID"}}
+        }
+    }
     coordinator.has_local_transport.return_value = False
     coordinator.has_http_api.return_value = True
     with pytest.raises(type(error)) as caught:
@@ -213,18 +223,18 @@ class TestCreateDeviceInfo:
         """Test inverter device info creation."""
         info = create_device_info("1234567890", "FlexBOSS21")
 
-        assert info["identifiers"] == {("eg4_web_monitor", "1234567890")}
-        assert info["name"] == "FlexBOSS21 1234567890"
-        assert info["manufacturer"] == "EG4 Electronics"
-        assert info["model"] == "FlexBOSS21"
-        assert info["serial_number"] == "1234567890"
+        assert info.identifiers == {("eg4_web_monitor", "1234567890")}
+        assert info.name == "FlexBOSS21 1234567890"
+        assert info.manufacturer == "EG4 Electronics"
+        assert info.model == "FlexBOSS21"
+        assert info.serial_number == "1234567890"
 
     def test_gridboss_device(self):
         """Test GridBOSS device info creation."""
         info = create_device_info("9876543210", "GridBOSS")
 
-        assert info["name"] == "GridBOSS 9876543210"
-        assert info["model"] == "GridBOSS"
+        assert info.name == "GridBOSS 9876543210"
+        assert info.model == "GridBOSS"
 
 
 class TestGenerateUniqueId:
@@ -244,13 +254,9 @@ class TestGenerateUniqueId:
 class TestIsSupportedControlModel:
     """Test is_supported_control_model — the control/config entity gate (#259)."""
 
-    def test_model_substring_match(self):
-        """A model whose name contains a known substring is supported."""
-        assert is_supported_control_model({"model": "12000XP"}) is True
-        assert is_supported_control_model({"model": "FlexBOSS21"}) is True
-        assert is_supported_control_model({"model": "18kPV"}) is True
-        # SNA-US 12K accidentally matches "12k" — still supported.
-        assert is_supported_control_model({"model": "SNA-US 12K"}) is True
+    def test_model_substring_cannot_grant_controls(self):
+        for model in ("12000XP", "FlexBOSS21", "18kPV", "SNA-US 12K"):
+            assert not is_supported_control_model({"model": model})
 
     def test_sna_15k_falls_back_to_family(self):
         """#259: "SNA-US 15K" matches no substring but is EG4_OFFGRID family.

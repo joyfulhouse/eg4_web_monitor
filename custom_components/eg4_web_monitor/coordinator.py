@@ -32,6 +32,7 @@ else:
     )
 
 from pylxpweb import LuxpowerClient
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_6000XP
 from pylxpweb.devices import Station
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.transports.config import TransportConfig, TransportType
@@ -149,7 +150,13 @@ from .endpoint_bus import (
     get_endpoint_bus_registry,
 )
 from .ha_modbus import build_shared_unit_factory
-from .utils import async_write_with_cloud_fallback
+from .utils import (
+    CCAA_START_MAX,
+    CONTROL_CAPABLE_FAMILIES,
+    async_write_with_cloud_fallback,
+    control_target,
+    uses_h234_quick_charge,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -832,6 +839,7 @@ class EG4DataUpdateCoordinator(
         self._api_semaphore = asyncio.Semaphore(3)
 
         # Consecutive update failure counter for stale data tolerance
+        self.display_models: dict[str, str] = {}
         self._consecutive_update_failures: int = 0
 
         # Read both polling intervals from options
@@ -2098,10 +2106,16 @@ class EG4DataUpdateCoordinator(
             if transport is None:
                 raise RuntimeError("Local transport is not owner-issued")
 
+            target = control_target(self, serial) if serial else None
             async with transport.transaction():
                 if not transport.is_connected:
                     _LOGGER.debug(reconnect_message, *reconnect_args)
                     await transport.async_ensure_connected()
+                # Bus acquisition and reconnect can both outlive discovery.
+                if serial and control_target(self, serial) != target:
+                    raise HomeAssistantError(
+                        "Control target changed before local write"
+                    )
                 await write(transport)
             _LOGGER.debug(success_message, *success_args)
             return True
@@ -2154,6 +2168,64 @@ class EG4DataUpdateCoordinator(
             and self._endpoint_bus_registry.is_retained_capability(capability)
         ]
         return configs[0] if len(configs) == 1 else None
+
+    def quick_charge_dongle(self, serial: str) -> EndpointBusCapability | None:
+        """Resolve one attached, owner-issued LOCAL dongle for the tested unit."""
+        device = (self.data or {}).get("devices", {}).get(serial, {})
+        if (
+            not self.is_local_only()
+            or self.has_http_api()
+            or not self.last_update_success
+            or device.get("error")
+            or device.get("type") != "inverter"
+            or device.get("serial") != serial
+            or not uses_h234_quick_charge(device)
+        ):
+            return None
+        inverter = self.get_inverter_object(serial)
+        config = self._expected_bus_config(serial)
+        if (
+            inverter is None
+            or inverter.serial_number != serial
+            or not isinstance(inverter.transport, EndpointBusCapability)
+            or inverter.transport is not self.get_local_transport(serial)
+            or _device_transport_link_down(inverter)
+            or config is None
+            or config.transport_type != TransportType.WIFI_DONGLE
+        ):
+            return None
+        capability = self._endpoint_bus_registry.validate_capability(
+            inverter.transport, serial=serial, expected_config=config
+        )
+        if (
+            capability is None
+            or self._bus_capability_configs.get(capability) is not config
+        ):
+            return None
+        return capability
+
+    async def write_quick_charge_dongle(self, serial: str, minutes: int) -> bool:
+        """Send one explicit switch command. Never replay an ambiguous start."""
+        if type(minutes) is not int or not 0 <= minutes <= CCAA_START_MAX:
+            raise HomeAssistantError("Local Quick Charge supports up to 60 minutes")
+        dongle: EndpointBusCapability | None = self.quick_charge_dongle(serial)
+        if dongle is None:
+            raise HomeAssistantError("No verified local Quick Charge connection")
+        inverter = self.get_inverter_object(serial)
+        async with dongle.transaction():
+            # Discovery and firmware are cached. Verify the wire target again
+            # under the same endpoint lease used for the single FC06 command.
+            if (
+                await dongle.read_serial_number() != serial
+                or await dongle.read_device_type() != DEVICE_TYPE_CODE_SNA_6000XP
+                or (await dongle.read_firmware_version()).lower() != "ccaa-1515"
+                or self.get_inverter_object(serial) is not inverter
+                or self.quick_charge_dongle(serial) is not dongle
+            ):
+                raise HomeAssistantError("Quick Charge device identity changed")
+            # The named dongle writer retries the entire sequence on ACK loss.
+            # A second H234 write could restart a charge another controller stopped.
+            return await dongle.write_parameters({234: minutes})
 
     async def write_named_parameter(
         self,
@@ -2459,6 +2531,16 @@ class EG4DataUpdateCoordinator(
         self, serial: str, charge_mode: str, discharge_mode: str
     ) -> None:
         """Execute a battery regime write with its logical lock already held."""
+        target = control_target(self, serial)
+        if target is None or target[0] not in CONTROL_CAPABLE_FAMILIES:
+            raise HomeAssistantError(
+                "Battery control mode is unavailable for this inverter"
+            )
+
+        def check_target() -> None:
+            if control_target(self, serial) != target:
+                raise HomeAssistantError("Battery control target changed during write")
+
         charge_voltage = charge_mode == CONTROL_MODE_VOLTAGE
         discharge_voltage = discharge_mode == CONTROL_MODE_VOLTAGE
 
@@ -2467,6 +2549,7 @@ class EG4DataUpdateCoordinator(
                 PARAM_FUNC_BAT_CHARGE_CONTROL, charge_voltage, serial=serial
             )
             try:
+                check_target()
                 await self.write_named_parameter(
                     PARAM_FUNC_BAT_DISCHARGE_CONTROL, discharge_voltage, serial=serial
                 )
@@ -2509,6 +2592,7 @@ class EG4DataUpdateCoordinator(
                     f"Failed to set battery control mode for {serial}"
                 )
             try:
+                check_target()
                 discharge_result = await client.api.control.control_function(
                     serial, PARAM_FUNC_BAT_DISCHARGE_CONTROL, discharge_voltage
                 )

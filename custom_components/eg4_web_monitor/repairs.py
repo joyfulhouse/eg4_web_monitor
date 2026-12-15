@@ -10,12 +10,15 @@ from uuid import uuid4
 import probatio as vol
 from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util.hass_dict import HassKey
 from pylxpweb.models import ParallelFirmwareWarning
 
 from . import repair_registry as ir
 from .const import DOMAIN
+
+_CONFIRM_SECONDS = 600
 
 
 @dataclass
@@ -24,6 +27,7 @@ class PendingUpdate:
 
     placeholders: dict[str, str]
     start: Callable[[bool], None]
+    expires_at: float
     cancel_timer: Callable[[], None]
 
 
@@ -53,7 +57,10 @@ def request_confirmation(
         "target": warning.target_version,
     }
     pending[issue_id] = PendingUpdate(
-        placeholders, start, async_call_later(hass, 600, cancel)
+        placeholders,
+        start,
+        hass.loop.time() + _CONFIRM_SECONDS,
+        async_call_later(hass, _CONFIRM_SECONDS, cancel),
     )
     ir.async_create_issue(
         hass,
@@ -82,6 +89,20 @@ class ParallelFirmwareFlow(RepairsFlow):
         pending = self.hass.data.get(_PENDING, {})
         request = pending.get(self.issue_id)
         if request is None:
+            return self.async_abort(reason="expired")
+        # The timer can run late and an already open form outlives its issue.
+        issue = issue_registry.async_get(self.hass).async_get_issue(
+            DOMAIN, self.issue_id
+        )
+        if (
+            self.hass.loop.time() >= request.expires_at
+            or issue is None
+            or not issue.active
+            or not issue.is_fixable
+            or issue.dismissed_version is not None
+        ):
+            pending.pop(self.issue_id).cancel_timer()
+            ir.async_delete_issue(self.hass, DOMAIN, self.issue_id)
             return self.async_abort(reason="expired")
         errors: dict[str, str] = {}
         if user_input is not None:

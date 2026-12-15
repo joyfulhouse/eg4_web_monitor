@@ -283,6 +283,8 @@ def _schedule_supported(spec: ScheduleTimeSpec, device_data: dict[str, Any]) -> 
     The writeTime families are additionally skipped when the installed
     pylxpweb is too old to provide ``write_time_parameter``.
     """
+    if not is_supported_control_model(device_data):
+        return False
     if spec.write_via_time_api and not _SUPPORTS_WRITE_TIME:
         return False
     if spec.gate == "offgrid":
@@ -291,8 +293,6 @@ def _schedule_supported(spec: ScheduleTimeSpec, device_data: dict[str, Any]) -> 
         return is_hybrid_family(device_data)
     if spec.gate == "hybrid_or_offgrid":
         return is_hybrid_family(device_data) or is_offgrid_family(device_data)
-    if not is_supported_control_model(device_data):
-        return False
     return not (spec.gate == "control_grid_tied" and is_offgrid_family(device_data))
 
 
@@ -663,6 +663,7 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
             (self._cloud_minute_param, value.minute),
         ):
             try:
+                self._require_control_supported()
                 result = await client.api.control.write_parameter(
                     self.serial, param, str(field)
                 )

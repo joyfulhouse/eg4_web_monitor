@@ -25,13 +25,16 @@ from ..const import (
     DEFAULT_SERIAL_PARITY,
     DEFAULT_SERIAL_STOPBITS,
     DEFAULT_SERIAL_TIMEOUT,
+    GRID_TYPE_SINGLE_PHASE,
     GRID_TYPE_SPLIT_PHASE,
     GRID_TYPE_THREE_PHASE,
     INVERTER_FAMILY_DEFAULT_MODELS,
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_LXP,
+    INVERTER_FAMILY_UNKNOWN,
 )
+from ..const.device_types import DEVICE_TYPE_CODE_SNA_PRO_EU
 from ..endpoint_bus import EndpointBusCapability, EndpointBusRegistry
 from .helpers import family_from_device_type_code
 
@@ -151,6 +154,9 @@ def _get_model_from_device_type(device_type_code: int) -> tuple[str, str]:
     # absent from a local copy of the table and fell through to EG4_HYBRID).
     family = family_from_device_type_code(device_type_code)
     if family is None:
+        if device_type_code == DEVICE_TYPE_CODE_SNA_PRO_EU:
+            # Keep b18's transport read map separate from control identity.
+            return ("SNA PRO-EU", INVERTER_FAMILY_UNKNOWN)
         # Codes pylxpweb does not map keep the historical default register map.
         return ("Unknown", INVERTER_FAMILY_EG4_HYBRID)
 
@@ -536,10 +542,11 @@ def detect_grid_type(device: DiscoveredDevice) -> str:
         device: Discovered device information.
 
     Returns:
-        GRID_TYPE_SPLIT_PHASE or GRID_TYPE_THREE_PHASE. The function never
-        returns GRID_TYPE_SINGLE_PHASE since auto-detection cannot distinguish
-        Brazilian single-phase from US split-phase; users select it manually.
+        The phase layout, including single-phase for the #760 capture.
     """
+    if device.device_type_code == DEVICE_TYPE_CODE_SNA_PRO_EU:
+        return GRID_TYPE_SINGLE_PHASE
+
     # Three-phase parallel configuration (role=3 means three-phase master)
     if device.parallel_master_slave == 3:
         return GRID_TYPE_THREE_PHASE

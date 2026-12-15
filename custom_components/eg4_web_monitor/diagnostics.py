@@ -33,6 +33,7 @@ from .const import (
     CONF_PLANT_NAME,
 )
 from .coordinator import EG4DataUpdateCoordinator
+from .model_selection import presentation, selections
 from .battery_bus import BatteryBusCoordinator
 
 TO_REDACT = {
@@ -123,6 +124,7 @@ def _collect_serials(
     entry_data = entry.data
     _walk_serials(dict(entry_data), serials)
     _walk_serials(dict(entry.options), serials)
+    serials.update(selections(entry))
     for key in _SERIAL_ENTRY_KEYS:
         value = entry_data.get(key)
         if value:
@@ -292,6 +294,7 @@ async def async_get_config_entry_diagnostics(
 
     result["coordinator"] = {
         "connection_type": coordinator.connection_type,
+        "model_presentation": _clean(presentation(hass, entry)),
         "last_update_success": coordinator.last_update_success,
         "update_interval": str(coordinator.update_interval),
         "device_count": len((coordinator.data or {}).get("devices", {})),

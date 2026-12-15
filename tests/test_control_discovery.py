@@ -1,6 +1,7 @@
 """Regression tests for late control discovery and stable control identities."""
 
 from datetime import time
+from functools import partial
 import logging
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -356,7 +357,7 @@ def test_parallel_group_unique_ids_include_group_identity() -> None:
         (
             "time",
             async_setup_time,
-            _time_coordinator,
+            partial(_time_coordinator, family="EG4_HYBRID"),
             f"flexboss21_{SERIAL}_ac_charge_start_time_1",
             f"{SERIAL}_ac_charge_start_time_1",
         ),
@@ -423,7 +424,12 @@ def _control_entry(hass, platform: str, coordinator: Any) -> MockConfigEntry:
 
 _LEGACY_CONTROL_CASES = (
     ("number", async_setup_number, _number_coordinator, "ac_charge_power"),
-    ("time", async_setup_time, _time_coordinator, "ac_charge_start_time_1"),
+    (
+        "time",
+        async_setup_time,
+        partial(_time_coordinator, family="EG4_HYBRID"),
+        "ac_charge_start_time_1",
+    ),
 )
 
 
@@ -753,6 +759,14 @@ async def test_model_prefixed_leftovers_removed_once_stable_identity_exists(
     hass, caplog, platform, setup, coordinator, key, customisation
 ):
     """A customised or loaded stable entry survives legacy cleanup."""
+    from homeassistant.helpers import area_registry, label_registry
+
+    if customisation == {"area_id": "my_area"}:
+        area = area_registry.async_get(hass).async_create("My Area")
+        customisation = {"area_id": area.id}
+    elif customisation == {"labels": {"my_label"}}:
+        label = label_registry.async_get(hass).async_create("My Label")
+        customisation = {"labels": {label.label_id}}
     entry = _control_entry(hass, platform, coordinator())
     registry = er.async_get(hass)
     legacy = [

@@ -64,13 +64,12 @@ def _mock_coordinator(
     has_client: bool = True,
     local_only: bool = False,
     parameters: dict | None = None,
-    family: str | None = None,
+    family: str | None = "EG4_HYBRID",
 ) -> MagicMock:
     """Build a mock coordinator for time entity tests.
 
     ``family`` seeds ``features.inverter_family``; None leaves the device
-    featureless (an UNRESOLVED family, which since #570 r5 routes schedule
-    writes cloud-only — local-write tests must pass a resolved family).
+    featureless to exercise unresolved detection.
     """
     coordinator = MagicMock()
     coordinator.has_local_transport = MagicMock(return_value=has_local)
@@ -331,14 +330,11 @@ class TestTimePlatformSetup:
 
     @pytest.mark.asyncio
     async def test_setup_control_capable_model(self, hass):
-        """A supported grid-tied model (no detected family) gets AC charge,
-        forced charge and forced discharge — 18 entities — but NOT AC First
-        (which needs positive EG4_OFFGRID identification)."""
-        coordinator = _mock_coordinator()
-
-        keys = await _setup_keys(hass, coordinator)
-
-        assert keys == _expected_keys("ac_charge", "forced_charge", "forced_discharge")
+        """A model name alone cannot grant schedule writes."""
+        assert (
+            await _setup_keys(hass, _mock_coordinator(model="FlexBOSS21", family=None))
+            == set()
+        )
 
     @pytest.mark.asyncio
     async def test_setup_sna_offgrid_family(self, hass):
@@ -373,7 +369,7 @@ class TestTimePlatformSetup:
             "time", DOMAIN, f"12000xp_{serial}_forced_charge_start_time_1"
         )
 
-        coordinator = _mock_coordinator(model="12000XP")
+        coordinator = _mock_coordinator(model="12000XP", family=None)
         coordinator.data["devices"][serial]["features"] = {
             "inverter_family": "EG4_OFFGRID"
         }
@@ -397,7 +393,7 @@ class TestTimePlatformSetup:
         from custom_components.eg4_web_monitor.const import DOMAIN
 
         serial = "1234567890"
-        coordinator = _mock_coordinator(model="12000XP")
+        coordinator = _mock_coordinator(model="12000XP", family=None)
         coordinator.data["devices"][serial]["features"] = {
             "inverter_family": "EG4_OFFGRID"
         }
@@ -416,7 +412,7 @@ class TestTimePlatformSetup:
     async def test_setup_hybrid_family_gets_writetime_families(self, hass):
         """EG4_HYBRID gets the grid-tied classic set plus all three writeTime
         families (Peak Shaving/Generator/Off-Grid); no AC First (SNA-only)."""
-        coordinator = _mock_coordinator(model="Mystery Model")
+        coordinator = _mock_coordinator(model="Mystery Model", family=None)
         coordinator.data["devices"]["1234567890"]["features"] = {
             "inverter_family": "EG4_HYBRID"
         }
@@ -436,7 +432,7 @@ class TestTimePlatformSetup:
     async def test_setup_lxp_family_no_writetime_families(self, hass):
         """LXP gets only the classic grid-tied set — the writeTime families
         were not verified on LXP, so they fail closed (no AC First either)."""
-        coordinator = _mock_coordinator(model="Mystery Model")
+        coordinator = _mock_coordinator(model="Mystery Model", family=None)
         coordinator.data["devices"]["1234567890"]["features"] = {
             "inverter_family": "LXP"
         }
@@ -447,20 +443,16 @@ class TestTimePlatformSetup:
 
     @pytest.mark.asyncio
     async def test_setup_offgrid_model_without_family_features(self, hass):
-        """A 12000XP model string WITHOUT detected features is control-capable
-        but not positively EG4_OFFGRID/HYBRID: no AC First / writeTime families
-        (all fail closed on unknown family), forced charge and forced
-        discharge stay (suppression also needs positive identification)."""
-        coordinator = _mock_coordinator(model="12000XP")
-
-        keys = await _setup_keys(hass, coordinator)
-
-        assert keys == _expected_keys("ac_charge", "forced_charge", "forced_discharge")
+        """A model name alone cannot grant schedule writes."""
+        assert (
+            await _setup_keys(hass, _mock_coordinator(model="12000XP", family=None))
+            == set()
+        )
 
     @pytest.mark.asyncio
     async def test_setup_unsupported_model_creates_nothing(self, hass):
         """Unknown model with no detected family gets no control entities."""
-        coordinator = _mock_coordinator(model="Mystery Model")
+        coordinator = _mock_coordinator(model="Mystery Model", family=None)
 
         assert await _setup_keys(hass, coordinator) == set()
 
@@ -489,7 +481,7 @@ class TestTimePlatformSetup:
         """Every schedule time entity — classic and writeTime families, every
         window (window 1 included) — is registry-disabled by default (opt-in
         advanced feature; users who enabled a window keep it via the registry)."""
-        coordinator = _mock_coordinator(model="FlexBOSS21")
+        coordinator = _mock_coordinator(model="FlexBOSS21", family=None)
         coordinator.data["devices"]["1234567890"]["features"] = {
             "inverter_family": "EG4_HYBRID"
         }
@@ -1657,13 +1649,30 @@ class TestOffgridScheduleWriteRouting:
     Local packed FC06 schedule writes have no off-grid write evidence (the
     ledger's schedule rows are all `portal-correlated` from CLOUD probes),
     and the clear-schedule button already declares local off-grid schedule
-    writes unsanctioned (#563) — so off-grid AND unresolved families route
+    writes unsanctioned (#563) — so off-grid families route
     the entity write through that schedule's own cloud write path (classic
     families: per-field hour/minute writes; writeTime families such as the
     off-grid Generator Charge schedule: the atomic ``write_time_parameter``
     call — r10/r13); resolved non-off-grid families keep local-first
     (pinned by the local-write tests above via their EG4_HYBRID scaffolds).
     """
+
+    async def test_revoked_cloud_write_stops_after_hour_and_refreshes(self):
+        coordinator = _mock_coordinator(family="EG4_OFFGRID")
+        entity = _entity(coordinator)
+        _prep(entity)
+        write = coordinator.client.api.control.write_parameter
+
+        def revoke(*args):
+            coordinator.data["devices"]["1234567890"]["features"] = {}
+            return MagicMock(success=True)
+
+        write.side_effect = revoke
+        with pytest.raises(HomeAssistantError, match="partially applied"):
+            await entity.async_set_value(time(6, 30))
+        write.assert_awaited_once()
+        coordinator.async_refresh_device_parameters.assert_awaited_once()
+        assert entity._optimistic_value is None
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -1679,6 +1688,12 @@ class TestOffgridScheduleWriteRouting:
         entity = _entity(coordinator, schedule="ac_charge", window=1, is_end=False)
         _prep(entity)
 
+        if family != "EG4_OFFGRID":
+            with pytest.raises(HomeAssistantError, match="no longer supported"):
+                await entity.async_set_value(time(6, 30))
+            coordinator.write_register.assert_not_awaited()
+            coordinator.client.api.control.write_parameter.assert_not_awaited()
+            return
         await entity.async_set_value(time(6, 30))
 
         coordinator.write_register.assert_not_awaited()
@@ -1698,6 +1713,12 @@ class TestOffgridScheduleWriteRouting:
         coordinator = _mock_coordinator(has_local=True, family=family)
         entity = _entity(coordinator, schedule="gen_charge", window=1, is_end=False)
         _prep(entity)
+        if family != "EG4_OFFGRID":
+            with pytest.raises(HomeAssistantError, match="no longer supported"):
+                await entity.async_set_value(time(6, 30))
+            coordinator.write_register.assert_not_awaited()
+            coordinator.client.api.control.write_time_parameter.assert_not_awaited()
+            return
 
         await entity.async_set_value(time(6, 30))
 
@@ -1918,7 +1939,7 @@ class TestWriteTimeFeatureDetection:
 
         monkeypatch.setattr(time_module, "_SUPPORTS_WRITE_TIME", False)
 
-        coordinator = _mock_coordinator(model="FlexBOSS21")
+        coordinator = _mock_coordinator(model="FlexBOSS21", family=None)
         coordinator.data["devices"]["1234567890"]["features"] = {
             "inverter_family": "EG4_HYBRID"
         }

@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "设置",
+          "model_device": "逆变器型号",
+          "model_reset": "恢复自动检测"
+        }
+      },
+      "model_device": {
+        "title": "逆变器型号",
+        "data": {
+          "device": "逆变器型号"
+        }
+      },
+      "model_reset": {
+        "title": "恢复自动检测",
+        "data": {
+          "device": "逆变器型号"
+        }
+      },
+      "model_label": {
+        "title": "逆变器型号",
+        "description": "{device} · {identity}\n\n{phase}\n\n检测结果 → 已保存 · {current}\n\n检测结果优先。标签无法验证硬件，传感器保持不变。即使选择 6000XP 也不会启用分相解码、XP 计划或远程更新。",
+        "data": {
+          "label": "逆变器型号"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\n检测结果 → 已保存 · {current}\n\n检测结果优先。标签无法验证硬件，传感器保持不变。即使选择 6000XP 也不会启用分相解码、XP 计划或远程更新。",
+        "menu_options": {
+          "model_save": "仅用于显示",
+          "model_cancel": "取消"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "无法将电池控制模式应用到逆变器。请检查设备连接后重试。"
+    },
+    "abort": {
+      "model_changed": "设备标识或固件已更改",
+      "model_cancelled": "取消"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "保守（兼容所有固件）",
         "fast": "快速（120 个寄存器，需要较新的采集棒固件）"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "自动",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "交流充电开关已从 {model} {serial} 移除",
       "description": "**交流充电模式**开关已从 **{serial}**（{model}）移除。\n\n在 EG4 离网逆变器（SNA 系列）上，交流充电是一种由计划定义的工作模式：EG4 门户提供交流充电时间窗口，但没有总开关，而且关闭该开关后已配置的计划仍然原样保留（#563）。对离网版本固件的分析说明了原因：该开关背后的功能位（保持寄存器 21，位 7）会被存储且可读取，但充电逻辑从不使用它——因此在该系列产品上，此开关无法启动或停止任何功能。\n\n替代方案：使用**交流充电开始/结束时间**实体（默认禁用——请在实体注册表中启用）编辑计划；通过新的**交流充电计划已启用**二进制传感器查看是否配置了时间窗口。如需一步将所有窗口重置为 00:00–00:00，请按下新的**清除交流充电计划**按钮——注意此按钮需要云端访问（HTTP 或混合连接模式），在纯本地连接下不会创建；若无法访问云端，可改用时间实体将每个窗口的开始和结束时间设置为 00:00 来清除计划。该系列产品的**交流优先**也有同样的实体。\n\n请更新引用了已移除开关的自动化或仪表盘。相关证据请参阅 GitHub 上的 issue #563。"
+    },
+    "model_label_missing": {
+      "title": "已暂停显示标签 · {device}",
+      "description": "无法识别设备. 设置 → 恢复自动检测"
+    },
+    "model_label_overlap": {
+      "title": "已暂停显示标签 · {device}",
+      "description": "多个所有者. 设置 → 恢复自动检测"
+    },
+    "model_label_invalid": {
+      "title": "已暂停显示标签 · {device}",
+      "description": "未知格式. 设置 → 恢复自动检测"
+    },
+    "model_label_conflict": {
+      "title": "已暂停显示标签 · {device}",
+      "description": "检测冲突. 设置 → 恢复自动检测"
+    },
+    "model_label_changed": {
+      "title": "已暂停显示标签 · {device}",
+      "description": "设备标识或固件已更改. 设置 → 恢复自动检测"
     }
   }
 }

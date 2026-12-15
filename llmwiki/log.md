@@ -26,12 +26,58 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-15
 
+### ingest | Beta.4 model labels, SNA decoding and parallel recovery
+
+The [Options flow](10-integration/config-flow.md) separates presentation
+from write permissions. The [data rules](10-integration/data-semantics.md)
+now cover forced redetection and the transport decoder at pylxpweb fe501a3.
+A timed-out EPS change cannot establish the original state. Updated
+[firmware controls](10-integration/controls-and-writes.md) at d5ce6bf.
+
+### ingest | Bound the CCAA Quick Charge exception (#745)
+
+The 2026-12-14 lock cannot exclude a stop by another controller. A later duration
+write could restart charging. [Controls](10-integration/controls-and-writes.md#24-the-h233-exposure-this-makes-visible)
+now reserves that command for explicit switch actions and avoids replay on ACK loss.
+[Status](10-integration/data-semantics.md) and [evidence](40-hardware/registers.md#h234-on-ccaa-firmware)
+separate the one owner's capture from offline checks at `4b05642`.
+
+### ingest | Separate inverter sensor inference from write eligibility (#760, #740)
+
+The #760 samples agree with portal EPS R and contradict a split-phase
+interpretation. A fallback profile could previously satisfy a control gate.
+Updated the data-semantics owner against `895cbe20` and recorded the separate
+runtime versus registry finding in #740. The library decoder needs a future
+published version before the pinned integration can accept those frames.
+
 ### ingest | Parallel firmware confirmation (#762)
 
 The [firmware entity](10-integration/controls-and-writes.md#8-firmware-update-entity)
 now has an operator decision between the standard Install request and the
 confirmed runner. Generic busy advice obscured the backup power decision.
 The new cloud EPS write path and interruption reminder are covered offline.
+
+## 2026-12-14
+
+### ingest | Parallel inverter firmware preflight
+
+The [2727 to 2A2B review](60-history/inverter-preflight-2026-12-14.md)
+separates the portal offer from start eligibility. Replaying the live
+parallel warning offline explains why HA can offer an update while refusing
+to start it. No transfer or backup change was attempted.
+
+### ingest | CCAA duration adjust serialized with the switch; H234 toggle grade narrowed
+
+Review of PR #745 found that a switch stop could land between the duration number's live check
+and its H234 write, which starts the charge again on CCAA. Both now hold the per-serial
+quick-charge lock, the switch across its cloud fallback too. A lock cannot stop the inverter's
+own countdown, so the number also refuses to write in the last minute and abandons the read and
+write after 30 s. A stop from outside Home Assistant between the two is still not detectable.
+
+In [registers](40-hardware/registers.md#h234-on-ccaa-firmware), the `hardware-toggle-proven`
+row had claimed start, countdown and stop. Only the vendor Start action meets that grade; the
+countdown and stop came from local-client writes, graded in their own rows. Updated
+[controls and writes](10-integration/controls-and-writes.md). Exercised with mocks only.
 
 ## 2026-12-12
 
@@ -132,6 +178,45 @@ pre-write copies can agree and still be stale. See the E1 and E2 regressions in
 [the real-fetch tests](../tests/test_issue_724_link_down_cloud_params.py).
 
 ## 2026-12-09
+
+### ingest | CCAA quick charge confirmed on a 6000XP through the integration
+
+Extended [H234 on CCAA firmware](40-hardware/registers.md#h234-on-ccaa-firmware) with power flow,
+natural expiry and the full firmware version, which the entry below lists as not captured.
+
+Same 6000XP, firmware `ccaa-1E1515`. This change set, before it was merged with
+3.5.2-beta.1 and still on pylxpweb 0.10.0b15, ran in Home Assistant 2026.11.1 in LOCAL mode
+over the WiFi dongle, with no cloud connection. Minutes are H234 as the integration read it.
+Battery power is negative when discharging. Sensors lag by up to one poll (about 40 seconds).
+
+| Action | H234 (minutes) | Battery power |
+|---|---|---|
+| Idle, duration set to 5 | stayed 0 for 100 s | -685 W to -673 W |
+| Switch on | 5, 4, 3 | -648 W to +4804 W |
+| Duration set to 10 while charging | 10, 9, 8 | +4849 W to +4620 W |
+| Switch off | 0 | -699 W |
+| 2-minute charge, no stop sent | 2, 1, 0 | +4828 W, then -688 W |
+
+State of charge rose from 63% to 67%. H234 was 0 before and after. HYBRID fallback to the cloud
+was not exercised on hardware.
+
+### ingest | Local quick charge through H234 on CCAA firmware (6000XP)
+
+Added [H234 on CCAA firmware](40-hardware/registers.md#h234-on-ccaa-firmware) and corrected
+the rows there, in [data semantics](10-integration/data-semantics.md) and in
+[controls and writes](10-integration/controls-and-writes.md) that said no off-grid unit had
+H234 write evidence or a local quick-charge route. Those rows had looked for the route in H233.
+
+Capture supplied by the owner of one 6000XP (H7-H8 = `ccaa`), all values raw. The local writes
+came from a Python client connected directly to the dongle, not from this integration:
+
+- Cloud "Start Quick Charge", diff of H0-H399: H234 0 -> 60, nothing else. H233 unchanged.
+- Local write over the WiFi dongle (TranslatedData, FC06) of H234 = 60: the dongle echoed it,
+  it read back 60, and it read 59 a minute later.
+- Local write of H234 = 0: the charge stopped and it read back 0.
+
+Not captured in this session: the full firmware version, power flow during the locally started charge, and
+natural expiry. Nothing here covers CEAA firmware, so its cloud route is unchanged.
 
 ### ingest | Prepare 3.5.2-beta.1 release cut
 

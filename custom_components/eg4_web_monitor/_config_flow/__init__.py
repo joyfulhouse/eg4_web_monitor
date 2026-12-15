@@ -63,6 +63,7 @@ from .helpers import (
     migrate_legacy_entry,
     timezone_observes_dst,
 )
+from ..model_selection import selections, with_selections
 from .options import EG4OptionsFlow
 from .schemas import (
     build_dongle_schema,
@@ -1909,7 +1910,10 @@ class EG4ConfigFlow(
 
         # Auto-enable data validation when a WiFi dongle is added during
         # reconfigure (if not already explicitly set by the user).
-        new_options = dict(entry.options)
+        labels = selections(entry)
+        for removed in old_serials - self._all_serials:
+            labels.pop(removed, None)
+        new_options = with_selections(entry, labels)
         if self._has_dongle and not entry.options.get(CONF_DATA_VALIDATION):
             new_options[CONF_DATA_VALIDATION] = True
 

@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "Ustawienia",
+          "model_device": "Model falownika",
+          "model_reset": "Wróć do trybu automatycznego"
+        }
+      },
+      "model_device": {
+        "title": "Model falownika",
+        "data": {
+          "device": "Model falownika"
+        }
+      },
+      "model_reset": {
+        "title": "Wróć do trybu automatycznego",
+        "data": {
+          "device": "Model falownika"
+        }
+      },
+      "model_label": {
+        "title": "Model falownika",
+        "description": "{device} · {identity}\n\n{phase}\n\nWykryty → zapisany · {current}\n\nWykrywanie ma priorytet. Etykieta nie potwierdza sprzętu. Czujniki pozostają bez zmian. Nawet 6000XP nie włącza dekodowania fazy dzielonej, harmonogramów XP ani zdalnych aktualizacji.",
+        "data": {
+          "label": "Model falownika"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\nWykryty → zapisany · {current}\n\nWykrywanie ma priorytet. Etykieta nie potwierdza sprzętu. Czujniki pozostają bez zmian. Nawet 6000XP nie włącza dekodowania fazy dzielonej, harmonogramów XP ani zdalnych aktualizacji.",
+        "menu_options": {
+          "model_save": "Użyj tylko do wyświetlania",
+          "model_cancel": "Anuluj"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "Nie udało się zastosować trybu sterowania baterią w falowniku. Sprawdź połączenie urządzenia i spróbuj ponownie."
+    },
+    "abort": {
+      "model_changed": "Zmiana tożsamości lub oprogramowania",
+      "model_cancelled": "Anuluj"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "Konserwatywny (zgodny z każdym firmware)",
         "fast": "Szybki (120 rejestrów, wymaga nowszego firmware dongle)"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "Automatycznie",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "Przełącznik ładowania AC usunięty z {model} {serial}",
       "description": "Przełącznik **Tryb ładowania AC** został usunięty z **{serial}** ({model}).\n\nW falownikach EG4 off-grid (rodzina SNA) ładowanie AC jest trybem pracy definiowanym harmonogramem: portal EG4 oferuje okna czasowe ładowania AC i nie ma głównego przełącznika, a wyłączenie przełącznika pozostawiało skonfigurowany harmonogram nienaruszony (#563). Analiza firmware'u wersji off-grid pokazuje dlaczego: leżący u podstaw bit funkcji (rejestr podtrzymujący 21, bit 7) jest zapisywany i czytelny, ale nigdy nie jest używany przez logikę ładowania — przełącznik nie mógł niczego uruchomić ani zatrzymać w tej rodzinie.\n\nZamiast tego: edytuj harmonogram za pomocą encji **Czas rozpoczęcia/zakończenia ładowania AC** (domyślnie wyłączone — włącz je w rejestrze encji) i obserwuj nowy czujnik binarny **Harmonogram ładowania AC aktywny**, aby sprawdzić, czy skonfigurowano jakieś okno. Aby zresetować wszystkie okna do 00:00–00:00 jednym krokiem, naciśnij nowy przycisk **Wyczyść harmonogram ładowania AC** — pamiętaj, że ten przycisk wymaga dostępu do chmury (tryb połączenia HTTP lub hybrydowy) i nie jest tworzony przy połączeniach wyłącznie lokalnych; bez dostępu do chmury wyczyść harmonogram, ustawiając za pomocą encji czasu czas rozpoczęcia i zakończenia każdego okna na 00:00. Te same encje istnieją dla **AC First** w tej rodzinie.\n\nZaktualizuj automatyzacje lub pulpity odwołujące się do usuniętego przełącznika. Dowody znajdują się w zgłoszeniu #563 na GitHubie."
+    },
+    "model_label_missing": {
+      "title": "Etykieta zawieszona · {device}",
+      "description": "Brak identyfikacji. Ustawienia → Wróć do trybu automatycznego"
+    },
+    "model_label_overlap": {
+      "title": "Etykieta zawieszona · {device}",
+      "description": "Wielu właścicieli. Ustawienia → Wróć do trybu automatycznego"
+    },
+    "model_label_invalid": {
+      "title": "Etykieta zawieszona · {device}",
+      "description": "Nieznany format. Ustawienia → Wróć do trybu automatycznego"
+    },
+    "model_label_conflict": {
+      "title": "Etykieta zawieszona · {device}",
+      "description": "Sprzeczne wykrycie. Ustawienia → Wróć do trybu automatycznego"
+    },
+    "model_label_changed": {
+      "title": "Etykieta zawieszona · {device}",
+      "description": "Zmiana tożsamości lub oprogramowania. Ustawienia → Wróć do trybu automatycznego"
     }
   }
 }

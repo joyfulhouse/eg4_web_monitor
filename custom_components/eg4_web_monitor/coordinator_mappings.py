@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from homeassistant.util import dt as dt_util
 
+from .const.device_types import DEVICE_TYPE_CODE_SNA_PRO_EU
 from .const import (
     BLOCK_SIZE_CONSERVATIVE,
     BLOCK_SIZE_PRESET_REGISTERS,
@@ -190,6 +191,14 @@ def alias_common_voltage_sensors(
         sensors: Mutable sensor dict to update.
         features: Feature flags dict (must contain "supports_three_phase").
     """
+    if features.get("device_type_code") == DEVICE_TYPE_CODE_SNA_PRO_EU:
+        for key in (
+            "eps_voltage_s",
+            "eps_voltage_t",
+            "eps_voltage_l1",
+            "eps_voltage_l2",
+        ):
+            sensors.pop(key, None)
     if features.get("supports_three_phase", False):
         return
     if (v := sensors.get("grid_voltage_r")) is not None:
@@ -1959,6 +1968,10 @@ def _apply_model_family_fallback(
     if features.get("inverter_family") != InverterFamily.UNKNOWN.value:
         return features
 
+    if features.get("device_type_code") == DEVICE_TYPE_CODE_SNA_PRO_EU:
+        _apply_grid_type_override(features, GRID_TYPE_SINGLE_PHASE)
+        return features
+
     fallback = _model_fallback_profile(model)
     if fallback is None:
         return features
@@ -2019,6 +2032,9 @@ def _apply_grid_type_override(features: dict[str, Any], grid_type: str) -> None:
         grid_type: One of GRID_TYPE_SPLIT_PHASE, GRID_TYPE_SINGLE_PHASE,
             or GRID_TYPE_THREE_PHASE.
     """
+    # HYBRID also reapplies stored phase settings after live detection.
+    if features.get("device_type_code") == DEVICE_TYPE_CODE_SNA_PRO_EU:
+        grid_type = GRID_TYPE_SINGLE_PHASE
     if grid_type == GRID_TYPE_SPLIT_PHASE:
         features["grid_type"] = grid_type
         features["supports_split_phase"] = True
@@ -2115,6 +2131,13 @@ def _features_from_family(
 
     from pylxpweb.devices.inverters import InverterFamily, InverterFeatures
 
+    if device_type_code == DEVICE_TYPE_CODE_SNA_PRO_EU:
+        single_phase = _features_dict_from_inverter_features(
+            InverterFeatures.from_device_type_code(device_type_code)
+        )
+        _apply_grid_type_override(single_phase, GRID_TYPE_SINGLE_PHASE)
+        return single_phase
+
     feat = (
         InverterFeatures.from_family(family, device_type_code)
         if family is not None
@@ -2137,6 +2160,7 @@ def _features_from_family(
         # detect that the fallback engaged (Repairs notice for legacy
         # UNKNOWN entries whose create-all sensor set is now pruned).
         features["family_source"] = "model_fallback"
+        features["device_type_code"] = device_type_code
         features["detected_inverter_family"] = (
             str(family_str) if family_str else InverterFamily.UNKNOWN.value
         )
@@ -2149,6 +2173,11 @@ def _features_from_family(
         )
     else:
         features = _features_dict_from_inverter_features(feat)
+        # from_family may synthesize a representative code. A stored
+        # transport default is never sufficient evidence for controls.
+        if device_type_code is None or device_type_code != feat.device_type_code:
+            features["family_source"] = "configured"
+            features["device_type_code"] = device_type_code
 
     # The only integration-specific layer on top of pylxpweb's canonical
     # capabilities: apply the user-selected grid-type override when present.
@@ -2309,7 +2338,12 @@ def _build_transport_configs(
             transport_type_str = item.get("transport_type", "modbus_tcp")
             transport_type = TransportType(transport_type_str)
 
-            inverter_family = _parse_inverter_family(item.get("inverter_family"))
+            # Only the read map uses the legacy hybrid transport default.
+            inverter_family = _parse_inverter_family(
+                INVERTER_FAMILY_EG4_HYBRID
+                if item.get("device_type_code") == DEVICE_TYPE_CODE_SNA_PRO_EU
+                else item.get("inverter_family")
+            )
 
             # Build type-specific kwargs
             extra_kwargs: dict[str, Any] = dict(block_size_kwargs)

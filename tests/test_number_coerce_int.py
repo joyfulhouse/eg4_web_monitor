@@ -85,6 +85,7 @@ async def test_out_of_range_message_is_exact(
     """Out-of-range values preserve the exact validation message."""
     value = min_v - 1 if bound == "min" else max_v + 1
     coordinator = _mock_coordinator(has_local=True)
+    coordinator.data["devices"]["1234567890"]["features"] = {}  # unresolved bounds
     entity = entity_type(coordinator, "1234567890")
     _prep(entity)
 
