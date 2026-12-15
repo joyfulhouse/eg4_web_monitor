@@ -24,6 +24,16 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-15
+
+### ingest | Separate inverter sensor inference from write eligibility (#760, #740)
+
+The #760 samples agree with portal EPS R and contradict a split-phase
+interpretation. A fallback profile could previously satisfy a control gate.
+Updated the data-semantics owner against `895cbe20` and recorded the separate
+runtime versus registry finding in #740. The library decoder needs a future
+published version before the pinned integration can accept those frames.
+
 ## 2026-12-12
 
 ### ingest | Match LOCAL polling groups to endpoint owners (#738)

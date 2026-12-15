@@ -82,7 +82,12 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/659
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/739
   - resource: tests/test_issue_739_offgrid_family.py
+  - resource: tests/test_model_write_safety.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/740
 verified-against:
+  # Sections 2.1 and 2.2 control eligibility updated at
+  # 895cbe20b20c5ac65a02f0fbcc7fc24e83adc88b with pylxpweb b18.
   # Section 4.2.3 guard events only: #666/#694 verified at
   # 138a380ef54de040c722a4f37d8a38da232d89d1 on 2026-12-12.
   # Sections 4.2.4 and 4.3: #659/#702 comparisons and regression tests at
@@ -127,7 +132,7 @@ verified-against:
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
-last-verified: 2026-12-12
+last-verified: 2026-12-15
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -232,9 +237,16 @@ Gating on `model.lower()` substrings produced **zero** control entities for an `
 (a 15 kW EG4_OFFGRID unit, device type code 54) — while an `"SNA-US 12K"` matched by accident on
 `"12k"` and a `"12000XP"` matched on `"xp"`. That is issue #259.
 
-Evidence: `verified-against-code` — `is_supported_control_model` docstring and body,
-`utils.py:273-296`. The fix is a family **backstop**: substring match **OR**
-`features["inverter_family"] in CONTROL_CAPABLE_FAMILIES`.
+`verified-against-code` at `895cbe20`. In `utils.py`,
+`is_supported_control_model` requires a recognized family, rejects configured
+substitutes and model fallback, and checks any supplied raw code against the
+library map. Sensor profiles can still use a model hint. The #760 H19 value
+16390 gets single-phase presentation while its control family stays UNKNOWN.
+`tests/test_model_write_safety.py` covers initial and stale control decisions.
+The [#760 capture](https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7725545883)
+supports I20 as EPS R at 230.1 V (`portal-correlated`). b18 validation can
+still reject the frame before presentation. See the
+[dated integration review](../../docs/analysis/2026-12-15-inverter-gaps.md).
 
 ### 2.1.1 Released recognition acceptance (#612; recognition only for #659)
 
@@ -258,7 +270,7 @@ the installed library's real `HybridInverter.detect_features` and
 `DeviceProcessingMixin._extract_inverter_features`, and invokes number, switch,
 and select platform setup. It covers initial and late discovery, duplicate
 prevention, code-20 `GEN-LB-EU 3.6K` controls, code-2102 off-grid exclusions, and
-an unknown high-byte variant. The consumer gates remain those in
+an unknown high-byte variant. The historical consumer gates were those in
 `is_supported_control_model`, `_create_number_entities`, and
 `_create_switch_entities` at `cb7b6c8`; discovery does not establish physical
 control semantics. Grade: `verified-against-code`.
@@ -296,15 +308,17 @@ directly before coordinator construction with no `await` between them, and
 reconfigure flow opened before the correction cannot write the stale family back
 (PR #742 review). Regressions:
 `tests/test_issue_739_offgrid_family.py`. The reporter's 6000XP and type code
-are `asserted-unverified` hardware observations (issue #739). The `EG4-12KXP`
-model name the same units report is a separate HOLD_MODEL decoding question
-(issue #740).
+are `asserted-unverified` hardware observations (issue #739). The [#740 follow-up](https://github.com/joyfulhouse/eg4_web_monitor/issues/740#issuecomment-7725395601)
+reports correct runtime detection and stale registry metadata on beta.2
+(`asserted-unverified`). At `895cbe20` the local code-38 path and
+`_refresh_6000xp_model` in `coordinator_local.py` target that exact old
+label and preserve user names (`verified-against-code`).
 
 ### 2.2 The gate inventory
 
 | Gate | Semantics | Fails… | Cite |
 |---|---|---|---|
-| `is_supported_control_model()` | model substring in `SUPPORTED_INVERTER_MODELS` **OR** family in `CONTROL_CAPABLE_FAMILIES` | open | `utils.py:273-296` |
+| `is_supported_control_model()` | family and provenance check in §2.1 | closed | `895cbe20` `utils.py` |
 | `is_offgrid_family()` | `family == EG4_OFFGRID` | **open** (False when unknown) — so family-based suppression never removes entities from unidentified hardware | `utils.py:340-348` |
 | `is_hybrid_family()` | `family == EG4_HYBRID` | **closed** (False when unknown) — Generator/Off-Grid/Peak-Shaving schedules were verified on EG4_HYBRID hardware and are only created there | `utils.py:351-359` |
 | `is_family_control_supported()` | per-family `FUNC_` blocklist (`FAMILY_UNSUPPORTED_CONTROL_PARAMS`) | open | `utils.py:165-182`, map at `:156-162` |
