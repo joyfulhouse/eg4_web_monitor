@@ -663,6 +663,7 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
             (self._cloud_minute_param, value.minute),
         ):
             try:
+                self._require_control_supported()
                 result = await client.api.control.write_parameter(
                     self.serial, param, str(field)
                 )

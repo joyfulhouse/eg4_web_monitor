@@ -69,7 +69,13 @@ def _mock_coordinator(
     coordinator.get_live_control_mode = MagicMock(side_effect=_live)
 
     coordinator.data = {
-        "devices": {serial: {"type": "inverter", "model": model}},
+        "devices": {
+            serial: {
+                "type": "inverter",
+                "model": model,
+                "features": {"inverter_family": "EG4_HYBRID"},
+            }
+        },
         "device_info": {serial: {"deviceTypeText4APP": model}},
         "parameters": {serial: parameters or {}},
     }

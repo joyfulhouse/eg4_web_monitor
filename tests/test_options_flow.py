@@ -417,7 +417,15 @@ class TestOptionsBatteryControlMode:
         flow = EG4OptionsFlow.__new__(EG4OptionsFlow)
         coordinator = MagicMock()
         coordinator.data = {
-            "devices": {"INV1": {"type": "inverter"}},
+            "devices": {
+                "INV1": {
+                    "type": "inverter",
+                    "features": {
+                        "inverter_family": "EG4_HYBRID",
+                        "device_type_code": 2092,
+                    },
+                }
+            },
             "parameters": {"INV1": parameters},
         }
         coordinator.get_live_control_mode = MagicMock(
@@ -516,6 +524,37 @@ class TestOptionsBatteryControlMode:
         )
         coordinator.async_write_battery_control_mode.assert_not_called()
         assert str(result["type"]) == "create_entry"
+
+    @pytest.mark.asyncio
+    async def test_mixed_fleet_excludes_model_fallback_from_prefill_and_write(self):
+        from custom_components.eg4_web_monitor.const import CONF_DISCHARGE_CONTROL_MODE
+
+        flow, coordinator = self._make_flow(
+            options={},
+            parameters={
+                "FUNC_BAT_CHARGE_CONTROL": True,
+                "FUNC_BAT_DISCHARGE_CONTROL": True,
+            },
+        )
+        coordinator.data["devices"] = {
+            "UNRESOLVED": {
+                "type": "inverter",
+                "features": {
+                    "inverter_family": "EG4_HYBRID",
+                    "family_source": "model_fallback",
+                },
+            },
+            **coordinator.data["devices"],
+        }
+        coordinator.data["parameters"]["UNRESOLVED"] = coordinator.data["parameters"][
+            "INV1"
+        ]
+        coordinator.async_write_battery_control_mode = AsyncMock()
+        assert flow._first_inverter_serial() == "INV1"
+        await flow._apply_battery_control_mode({CONF_DISCHARGE_CONTROL_MODE: "voltage"})
+        coordinator.async_write_battery_control_mode.assert_awaited_once_with(
+            "INV1", "soc", "voltage"
+        )
 
     @pytest.mark.asyncio
     async def test_changed_picker_applies_regime(self):

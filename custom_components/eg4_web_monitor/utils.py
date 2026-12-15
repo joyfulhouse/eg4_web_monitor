@@ -18,12 +18,15 @@ from pylxpweb.exceptions import LuxpowerError
 from . import repair_registry as ir
 
 if TYPE_CHECKING:
+    from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
     from .coordinator import EG4DataUpdateCoordinator
 
 from .const import (
     BATTERY_KEY_PREFIX,
     BATTERY_KEY_SEPARATOR,
     BATTERY_KEY_SHORT_PREFIX,
+    DEVICE_TYPE_GRIDBOSS,
+    DEVICE_TYPE_INVERTER,
     DOMAIN,
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
@@ -268,6 +271,9 @@ async def async_write_with_cloud_fallback(
     Raises:
         HomeAssistantError: If all available write paths fail, or none exist.
     """
+    target = control_target(coordinator, serial)
+    if target is None:
+        raise HomeAssistantError("Inverter control is no longer supported")
     local_attached = coordinator.has_local_transport(serial)
     cloud_available = cloud_write is not None and coordinator.has_http_api()
     if local_write_blocked_reason is not None:
@@ -294,6 +300,10 @@ async def async_write_with_cloud_fallback(
             except HomeAssistantError:
                 if not cloud_available:
                     raise
+                if control_target(coordinator, serial) != target:
+                    raise HomeAssistantError(
+                        "Control target changed during local write"
+                    )
                 _LOGGER.warning(
                     "Local transport write failed for %s on device %s, "
                     "falling back to cloud API",
@@ -325,6 +335,21 @@ async def async_write_with_cloud_fallback(
     raise HomeAssistantError(
         "No local transport or cloud API available for parameter write."
     )
+
+
+def control_target(
+    coordinator: "DataUpdateCoordinator[dict[str, Any]]", serial: str
+) -> tuple[str, int | None] | None:
+    """Identify the current write target independently of model labels."""
+    device = (coordinator.data or {}).get("devices", {}).get(serial, {})
+    if device.get("type") == DEVICE_TYPE_GRIDBOSS:
+        return DEVICE_TYPE_GRIDBOSS, None
+    if device.get("type") != DEVICE_TYPE_INVERTER or not is_supported_control_model(
+        device
+    ):
+        return None
+    features = device["features"]
+    return features["inverter_family"], features.get("device_type_code")
 
 
 def is_supported_control_model(device_data: dict[str, Any]) -> bool:

@@ -2032,6 +2032,9 @@ def _apply_grid_type_override(features: dict[str, Any], grid_type: str) -> None:
         grid_type: One of GRID_TYPE_SPLIT_PHASE, GRID_TYPE_SINGLE_PHASE,
             or GRID_TYPE_THREE_PHASE.
     """
+    # HYBRID also reapplies stored phase settings after live detection.
+    if features.get("device_type_code") == DEVICE_TYPE_CODE_SNA_PRO_EU:
+        grid_type = GRID_TYPE_SINGLE_PHASE
     if grid_type == GRID_TYPE_SPLIT_PHASE:
         features["grid_type"] = grid_type
         features["supports_split_phase"] = True
@@ -2157,6 +2160,7 @@ def _features_from_family(
         # detect that the fallback engaged (Repairs notice for legacy
         # UNKNOWN entries whose create-all sensor set is now pruned).
         features["family_source"] = "model_fallback"
+        features["device_type_code"] = device_type_code
         features["detected_inverter_family"] = (
             str(family_str) if family_str else InverterFamily.UNKNOWN.value
         )

@@ -37,6 +37,11 @@ from custom_components.eg4_web_monitor.utils import (
 async def test_cloud_write_errors_are_normalized(error_type):
     """Known library failures cross the shared write boundary as HA errors."""
     coordinator = MagicMock()
+    coordinator.data = {
+        "devices": {
+            "INV1": {"type": "inverter", "features": {"inverter_family": "EG4_HYBRID"}}
+        }
+    }
     coordinator.has_local_transport.return_value = True
     coordinator.has_http_api.return_value = True
     coordinator.is_transport_link_down.return_value = True
@@ -63,6 +68,11 @@ async def test_cloud_write_errors_are_normalized(error_type):
 async def test_cloud_write_unrelated_errors_preserve_identity(error):
     """Do not relabel already translated errors or hide programming failures."""
     coordinator = MagicMock()
+    coordinator.data = {
+        "devices": {
+            "INV1": {"type": "inverter", "features": {"inverter_family": "EG4_HYBRID"}}
+        }
+    }
     coordinator.has_local_transport.return_value = False
     coordinator.has_http_api.return_value = True
     with pytest.raises(type(error)) as caught:

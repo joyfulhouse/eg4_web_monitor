@@ -152,7 +152,9 @@ from .endpoint_bus import (
 from .ha_modbus import build_shared_unit_factory
 from .utils import (
     CCAA_START_MAX,
+    CONTROL_CAPABLE_FAMILIES,
     async_write_with_cloud_fallback,
+    control_target,
     uses_h234_quick_charge,
 )
 
@@ -2103,10 +2105,16 @@ class EG4DataUpdateCoordinator(
             if transport is None:
                 raise RuntimeError("Local transport is not owner-issued")
 
+            target = control_target(self, serial) if serial else None
             async with transport.transaction():
                 if not transport.is_connected:
                     _LOGGER.debug(reconnect_message, *reconnect_args)
                     await transport.async_ensure_connected()
+                # Bus acquisition and reconnect can both outlive discovery.
+                if serial and control_target(self, serial) != target:
+                    raise HomeAssistantError(
+                        "Control target changed before local write"
+                    )
                 await write(transport)
             _LOGGER.debug(success_message, *success_args)
             return True
@@ -2517,6 +2525,16 @@ class EG4DataUpdateCoordinator(
         self, serial: str, charge_mode: str, discharge_mode: str
     ) -> None:
         """Execute a battery regime write with its logical lock already held."""
+        target = control_target(self, serial)
+        if target is None or target[0] not in CONTROL_CAPABLE_FAMILIES:
+            raise HomeAssistantError(
+                "Battery control mode is unavailable for this inverter"
+            )
+
+        def check_target() -> None:
+            if control_target(self, serial) != target:
+                raise HomeAssistantError("Battery control target changed during write")
+
         charge_voltage = charge_mode == CONTROL_MODE_VOLTAGE
         discharge_voltage = discharge_mode == CONTROL_MODE_VOLTAGE
 
@@ -2525,6 +2543,7 @@ class EG4DataUpdateCoordinator(
                 PARAM_FUNC_BAT_CHARGE_CONTROL, charge_voltage, serial=serial
             )
             try:
+                check_target()
                 await self.write_named_parameter(
                     PARAM_FUNC_BAT_DISCHARGE_CONTROL, discharge_voltage, serial=serial
                 )
@@ -2567,6 +2586,7 @@ class EG4DataUpdateCoordinator(
                     f"Failed to set battery control mode for {serial}"
                 )
             try:
+                check_target()
                 discharge_result = await client.api.control.control_function(
                     serial, PARAM_FUNC_BAT_DISCHARGE_CONTROL, discharge_voltage
                 )

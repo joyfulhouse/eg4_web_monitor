@@ -1197,6 +1197,7 @@ class QuickChargeDurationNumber(RestoreNumber, EG4BaseNumberEntity):
         inverter = self.coordinator.get_inverter_object(self.serial)
         transport = getattr(inverter, "transport", None)
         active = await self.coordinator.is_quick_charge_active_live(self.serial)
+        self._require_control_supported()
         if (
             active is None
             or transport is None
