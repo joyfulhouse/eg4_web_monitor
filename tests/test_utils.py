@@ -223,18 +223,18 @@ class TestCreateDeviceInfo:
         """Test inverter device info creation."""
         info = create_device_info("1234567890", "FlexBOSS21")
 
-        assert info["identifiers"] == {("eg4_web_monitor", "1234567890")}
-        assert info["name"] == "FlexBOSS21 1234567890"
-        assert info["manufacturer"] == "EG4 Electronics"
-        assert info["model"] == "FlexBOSS21"
-        assert info["serial_number"] == "1234567890"
+        assert info.identifiers == {("eg4_web_monitor", "1234567890")}
+        assert info.name == "FlexBOSS21 1234567890"
+        assert info.manufacturer == "EG4 Electronics"
+        assert info.model == "FlexBOSS21"
+        assert info.serial_number == "1234567890"
 
     def test_gridboss_device(self):
         """Test GridBOSS device info creation."""
         info = create_device_info("9876543210", "GridBOSS")
 
-        assert info["name"] == "GridBOSS 9876543210"
-        assert info["model"] == "GridBOSS"
+        assert info.name == "GridBOSS 9876543210"
+        assert info.model == "GridBOSS"
 
 
 class TestGenerateUniqueId:

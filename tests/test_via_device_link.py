@@ -66,17 +66,17 @@ def test_unregistered_parent_is_unlinked_and_not_cached(
 
     bank = mixin.get_battery_bank_device_info(SERIAL)
     battery = mixin.get_battery_device_info(SERIAL, f"{SERIAL}-01")
-    assert bank is not None and "via_device_id" not in bank
-    assert battery is not None and "via_device_id" not in battery
+    assert bank is not None and "via_device_id" not in bank.as_dict()
+    assert battery is not None and "via_device_id" not in battery.as_dict()
 
     parent_id = "registered-now"
     bank = mixin.get_battery_bank_device_info(SERIAL)
     battery = mixin.get_battery_device_info(SERIAL, f"{SERIAL}-01")
-    assert bank is not None and dict(bank).get("via_device_id") == "registered-now"
+    assert bank is not None and bank.as_dict().get("via_device_id") == "registered-now"
     assert battery is not None
-    assert dict(battery).get("via_device_id") == "registered-now"
+    assert battery.as_dict().get("via_device_id") == "registered-now"
     for info in (bank, battery):
-        assert "via_device" not in info
+        assert "via_device" not in info.as_dict()
 
 
 def test_parallel_group_member_link(monkeypatch: pytest.MonkeyPatch) -> None:
