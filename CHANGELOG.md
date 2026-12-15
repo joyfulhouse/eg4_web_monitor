@@ -21,6 +21,7 @@ Requires Home Assistant 2026.11.0 or newer. HACS installs [pylxpweb 0.10.0b18](h
 
 ### Fixed
 
+- Include the full MIT license in the downloadable component ZIP.
 - Type 38 with HOLD_MODEL rating 6 now resolves to a 6 kW 6000XP during local discovery (#740). Previously saved names may remain unchanged.
 - HYBRID energy counters stay unavailable without an accepted local reading. Cloud runtime can continue without replacing a local counter with an older cloud value (#702). This does not repair existing statistics.
 - GridBOSS Smart Port cleanup now uses the last accepted state when the fallback cloud reading fails validation.
