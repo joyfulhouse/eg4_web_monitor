@@ -106,9 +106,11 @@ async def seeded_inverter(read_path="separate"):
     inv.validate_data = True
     inv.refresh = AsyncMock()
     inv.detect_features = AsyncMock()
-    with patch("pylxpweb.devices.base.time.monotonic", return_value=100):
-        await inv._fetch_energy_http()
-    inv._energy_validation_calls = 10
+    # Warm the HTTP history independently. A 14 kWh jump in 52 seconds
+    # should fail validation even after successful local observations.
+    with patch("pylxpweb.devices.base.time.monotonic", return_value=15060):
+        for _ in range(4):
+            await inv._fetch_energy_http()
     for clock, value in [(15000, 16.5), (15060, 16.6)]:
         inv._transport.read_energy = AsyncMock(return_value=local(value))
         with patch("pylxpweb.devices.base.time.monotonic", return_value=clock):
@@ -150,7 +152,10 @@ async def test_real_library_outage_never_publishes_cloud_energy(
         await inv._fetch_energy_http()
     if fallback == "rejected":
         assert "daily energy spike rejected" in caplog.text
-        assert inv.total_energy_today == 2.6  # Reproduce released-library defect.
+        assert inv._energy.todayYielding == 26
+    assert inv.total_energy_today is None
+    assert inv.total_energy_lifetime is None
+    assert inv.energy_provenance == {}
     # Restore runtime only, as happens when probing recovers before energy.
     inv._record_transport_read_success()
     inv._transport_runtime = InverterRuntimeData(pv_total_power=1234, battery_soc=60)
