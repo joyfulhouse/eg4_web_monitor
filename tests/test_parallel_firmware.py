@@ -13,6 +13,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pylxpweb.devices import HybridInverter
 from pylxpweb.models import (
+    FirmwareDeviceInfo,
     FirmwareUpdateCheck,
     FirmwareUpdateStatus,
     ParallelFirmwareWarning,
@@ -69,9 +70,12 @@ async def rig(hass):
         fwCode=OLD,
         success=True,
         lost=False,
+        statusText="normal",
         hasRuntimeData=True,
         serverTime=datetime.now(UTC).isoformat(),
         vacr=2400,
+        vacs=0,
+        vact=0,
         fac=6000,
     )
     params = SimpleNamespace(
@@ -215,6 +219,7 @@ async def test_no_unnecessary_backup_changes(rig, on_grid):
         "busy",
         "new_offer",
         "lost",
+        "offline",
         "absent_grid",
         "contradiction",
         "denied",
@@ -229,6 +234,8 @@ async def test_preflight_refusals_never_change_eps_or_start(rig, case):
         rig.runtime.fwCode = NEW
     elif case == "lost":
         rig.runtime.lost = True
+    elif case == "offline":
+        rig.runtime.statusText = "Offline"
     elif case == "absent_grid":
         rig.runtime.fac = 0
     elif case == "denied":
@@ -250,6 +257,147 @@ async def test_no_start_when_disable_does_not_read_back(rig):
     with pytest.raises(HomeAssistantError, match="EPS"):
         await rig.parallel.run(rig.client, rig.device, WARNING, True)
     assert not rig.calls
+
+
+@pytest.mark.parametrize("phase", ["vacs", "vact"])
+async def test_off_grid_rejects_voltage_on_other_phases(rig, phase):
+    rig.runtime.vacr = rig.runtime.fac = 0
+    setattr(rig.runtime, phase, 1200)
+    with pytest.raises(HomeAssistantError, match="off-grid"):
+        await rig.parallel.run(rig.client, rig.device, WARNING, False)
+    assert not rig.calls
+
+
+@pytest.mark.parametrize("flag,value", [("midbox", True), ("type6", False)])
+async def test_inconsistent_device_flags_block_eps_changes(rig, flag, value):
+    check = offer(OLD)
+    setattr(check.details, flag, value)
+    rig.firmware.check_firmware_updates.side_effect = None
+    rig.firmware.check_firmware_updates.return_value = check
+    with pytest.raises(HomeAssistantError, match="offer"):
+        await rig.parallel.run(rig.client, rig.device, WARNING, True)
+    assert not rig.calls
+
+
+def transfer(status, ended=True, stop="12:30"):
+    return FirmwareDeviceInfo(
+        inverterSn=SN,
+        startTime="12:00",
+        stopTime=stop,
+        standardUpdate=True,
+        firmware=NEW,
+        firmwareType="PCS",
+        updateStatus=status,
+        isSendStartUpdate=True,
+        isSendEndUpdate=ended,
+        packageIndex=0,
+        updateRate="100%",
+    )
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        transfer("SUCCESS", False, ""),
+        transfer("COMPLETE", True, ""),
+        transfer("UPLOADING"),
+        transfer("unexpected"),
+        transfer("FAILED", False, ""),
+    ],
+)
+async def test_inconsistent_status_is_not_idle(rig, row):
+    rig.status.deviceInfos.extend([transfer("SUCCESS"), row])
+    with pytest.raises(HomeAssistantError, match="eligibility"):
+        await rig.parallel.run(rig.client, rig.device, WARNING, True)
+    assert not rig.calls
+
+
+async def test_terminal_history_allows_idle(rig):
+    rig.status.deviceInfos.extend([transfer("COMPLETE"), transfer("FAILED")])
+    assert await rig.parallel._idle(rig.client)
+
+
+@pytest.mark.parametrize("failure", [TimeoutError, asyncio.CancelledError])
+async def test_uncertain_disable_does_not_clear_marker_on_old_readback(
+    hass, rig, failure
+):
+    rig.control.disable_battery_backup.side_effect = failure
+    with pytest.raises(failure):
+        await rig.parallel.run(rig.client, rig.device, WARNING, True)
+    assert not rig.calls
+    assert await rig.parallel.marker.async_load()
+    assert "parallel_firmware_recovery" in issue_keys(hass)
+
+
+async def test_busy_group_blocks_restore_even_if_status_lags(hass, rig):
+    def eligibility(_):
+        return UpdateEligibilityStatus(
+            success=True, msg="parallelGroupUpdating" if rig.calls else "warnParallel"
+        )
+
+    rig.firmware.check_update_eligibility.side_effect = eligibility
+    with pytest.raises(HomeAssistantError):
+        await rig.parallel.run(rig.client, rig.device, WARNING, True)
+    assert rig.calls == [False]
+    assert await rig.parallel.marker.async_load()
+    assert "parallel_firmware_recovery" in issue_keys(hass)
+
+
+@pytest.mark.parametrize("change", ["grid", "busy", "group_busy", "busy_after_disable"])
+async def test_preparation_rechecks_conditions_before_writes(hass, rig, change):
+    def read(*_):
+        if change == "grid":
+            rig.runtime.fac = 0
+        elif change == "group_busy":
+            rig.firmware.check_update_eligibility.return_value = (
+                UpdateEligibilityStatus(success=True, msg="parallelGroupUpdating")
+            )
+        elif change == "busy" or rig.calls:
+            rig.status.receiving = True
+        return rig.params
+
+    rig.control.read_parameters.side_effect = read
+    with patch("asyncio.sleep", AsyncMock()), pytest.raises(HomeAssistantError):
+        await rig.parallel.run(rig.client, rig.device, WARNING, True)
+    if change == "busy_after_disable":
+        assert rig.calls == [False]
+        assert "parallel_firmware_recovery" in issue_keys(hass)
+    else:
+        assert not rig.calls
+        assert not await rig.parallel.marker.async_load()
+
+
+async def test_disable_timeout_with_confirmed_change_can_restore(hass, rig):
+    def disable(_):
+        rig.params.parameters["FUNC_EPS_EN"] = False
+        raise TimeoutError
+
+    rig.control.disable_battery_backup.side_effect = disable
+    with pytest.raises(TimeoutError):
+        await rig.parallel.run(rig.client, rig.device, WARNING, True)
+    assert rig.calls == [True]
+    assert not await rig.parallel.marker.async_load()
+    assert not issue_keys(hass)
+
+
+@pytest.mark.parametrize("change", ["busy", "group_busy"])
+async def test_activity_during_final_eps_read_blocks_restore(hass, rig, change):
+    def read(*_):
+        if "start" in rig.calls:
+            if change == "busy":
+                rig.status.receiving = True
+            else:
+                rig.firmware.check_update_eligibility.return_value = (
+                    UpdateEligibilityStatus(success=True, msg="parallelGroupUpdating")
+                )
+        return rig.params
+
+    rig.control.read_parameters.side_effect = read
+    with pytest.raises(HomeAssistantError):
+        await rig.parallel.run(rig.client, rig.device, WARNING, True)
+    assert rig.calls == [False, "start"]
+    assert await rig.parallel.marker.async_load()
+    assert "parallel_firmware_recovery" in issue_keys(hass)
 
 
 async def test_refused_start_restores_previous_state(rig):
@@ -311,3 +459,30 @@ async def test_expired_request_cannot_be_submitted(hass):
     assert request not in hass.data[repairs._PENDING]
     assert not issue_keys(hass)
     start.assert_not_called()
+
+
+@pytest.mark.parametrize("case", ["timeout", "deleted", "ignored"])
+async def test_open_form_requires_current_active_issue(hass, case):
+    await repair_registry.async_initialize(hass)
+    start = MagicMock()
+    cancel = repairs.request_confirmation(hass, "update.test", WARNING, start)
+    issue_id = next(iter(hass.data[repairs._PENDING]))
+    flow = repairs.ParallelFirmwareFlow()
+    flow.hass = hass
+    flow.context = {"issue_id": issue_id}
+    assert (await flow.async_step_init())["step_id"] == "confirm"
+    if case == "deleted":
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+    elif case == "ignored":
+        ir.async_get(hass).async_ignore(DOMAIN, issue_id, True)
+    try:
+        # A queued submit can run before a delayed expiry timer.
+        now = hass.loop.time() + (601 if case == "timeout" else 0)
+        with patch.object(hass.loop, "time", return_value=now):
+            result = await flow.async_step_confirm(
+                {"on_grid": True, "acknowledge": True}
+            )
+        assert result.get("reason") == "expired"
+        start.assert_not_called()
+    finally:
+        cancel()
