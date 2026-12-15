@@ -1171,6 +1171,37 @@
     }
   },
   "issues": {
+    "parallel_firmware": {
+      "title": "Mettre à jour le firmware de {entity} vers la version {target}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Confirmer la mise à jour du firmware",
+            "description": "Le firmware de {entity} passera de la version {installed} à la version {target}. **Le redémarrage de l’onduleur peut entraîner une coupure de courant.** Vérifiez avec votre installateur dans quel ordre mettre à jour les onduleurs en parallèle en toute sécurité.\n\nSélectionnez un seul mode.\n\nUtilisez le mode **Raccordé au réseau** uniquement si le réseau fournit du courant. L’intégration désactive temporairement l’alimentation de secours EPS et tente de la rétablir lorsque la mise à jour revient à l’état inactif. Vérifiez ensuite manuellement que l’alimentation de secours fonctionne.\n\nLe mode **Hors réseau** laisse l’alimentation de secours EPS inchangée.\n\nLa validation du formulaire lance uniquement la mise à jour sélectionnée.",
+            "data": {
+              "on_grid": "Raccordé au réseau",
+              "off_grid": "Hors réseau",
+              "acknowledge": "Je comprends et j’accepte le risque de coupure de courant."
+            }
+          }
+        },
+        "error": {
+          "choose_mode": "Sélectionnez un seul mode.",
+          "confirm_risk": "Pour continuer, vous devez accepter explicitement le risque de coupure de courant."
+        },
+        "abort": {
+          "expired": "Cette demande a expiré. Sélectionnez à nouveau **Installer**."
+        }
+      }
+    },
+    "parallel_firmware_recovery": {
+      "title": "Vérifier la mise à jour du firmware de {entity}",
+      "description": "La mise à jour du firmware de {entity} a été interrompue ou n’a pas pu être vérifiée. **Avant toute intervention, vérifiez que le transfert du firmware est terminé.** Confirmez ensuite la version du firmware sur l’onduleur. Vérifiez l’alimentation de secours EPS et rétablissez-la manuellement si nécessaire."
+    },
+    "parallel_firmware_failed": {
+      "title": "Échec de la mise à jour du firmware de {entity}",
+      "description": "La mise à jour du firmware de {entity} a échoué. Vérifiez son état sur le portail EG4 avant de réessayer."
+    },
     "overlapping_entries": {
       "title": "Plusieurs entrées EG4 utilisent le même appareil",
       "description": "Les entités en double peuvent être ignorées et les mesures des groupes en parallèle peuvent être incomplètes.\n\n{conflicts}\n\nSauvegardez Home Assistant. Dans **Paramètres > Appareils et services > EG4 Web Monitor**, comparez les entrées par numéro de série. Privilégiez une entrée par installation. Pour combiner accès local et cloud, choisissez **Reconfigurer** sur l’entrée cloud et ajoutez les appareils locaux lorsqu’ils ne sont plus associés à une autre entrée. Vérifiez les identifiants des entités et les automatisations avant toute modification. Aucun changement automatique n’a été effectué. Désactiver une entrée ne libère pas ses numéros de série."

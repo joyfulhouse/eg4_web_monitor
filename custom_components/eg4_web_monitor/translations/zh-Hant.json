@@ -1171,6 +1171,37 @@
     }
   },
   "issues": {
+    "parallel_firmware": {
+      "title": "將 {entity} 的韌體更新至 {target}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "確認韌體更新",
+            "description": "即將把 {entity} 的韌體從 {installed} 更新至 {target}。**逆變器重新啟動時可能會停電。** 請先向安裝人員確認，依照什麼順序更新並聯的逆變器才安全。\n\n請務必選擇一種模式，且只能選一種。\n\n**併網模式**僅適用於市電正常供電時。整合會暫時停用備援電源（EPS），並在更新作業回到閒置狀態後嘗試恢復。之後請手動確認備援電源是否正常運作。\n\n**離網模式**會保留備援電源（EPS）的原有設定。\n\n送出後只會啟動所選的更新。",
+            "data": {
+              "on_grid": "併網模式",
+              "off_grid": "離網模式",
+              "acknowledge": "我瞭解並接受停電的風險。"
+            }
+          }
+        },
+        "error": {
+          "choose_mode": "請務必選擇一種模式，且只能選一種。",
+          "confirm_risk": "請勾選確認方塊，明確表示接受停電風險後再繼續。"
+        },
+        "abort": {
+          "expired": "要求已過期。請再次選取「安裝」。"
+        }
+      }
+    },
+    "parallel_firmware_recovery": {
+      "title": "請檢查 {entity} 的韌體更新結果",
+      "description": "{entity} 的韌體更新已中斷，或無法驗證更新結果。**採取任何行動前，請務必確認韌體傳輸已結束。** 接著請在逆變器上確認韌體版本。請檢查備援電源（EPS）的狀態，必要時手動恢復。"
+    },
+    "parallel_firmware_failed": {
+      "title": "{entity} 的韌體更新失敗",
+      "description": "{entity} 的韌體更新失敗。請先到 EG4 入口網站查看更新狀態，再重試。"
+    },
     "overlapping_entries": {
       "title": "多個 EG4 設定項目使用同一裝置",
       "description": "重複的實體可能會被忽略，並聯群組的讀值可能不完整。\n\n{conflicts}\n\n請先備份 Home Assistant。在**設定 > 裝置與服務 > EG4 Web Monitor** 中依序號比較各項目。建議每個電站只使用一個項目。如需同時使用雲端及本機存取，請在本機裝置不再關聯其他項目後，透過雲端項目的**重新設定**新增本機裝置。變更前請檢查實體 ID 和自動化。系統未自動變更任何設定。停用項目不會解除序號的關聯。"

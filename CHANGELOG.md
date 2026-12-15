@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.2-beta.3] - 2026-12-15
+
+Requires Home Assistant 2026.11.0 or newer. HACS installs [pylxpweb 0.10.0b19](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b19).
+To roll back the integration, select 3.5.2-beta.2 in HACS and restart HA after confirming the inverter is idle and backup has recovered.
+
+### Fixed
+
+- When EG4 requests a parallel firmware decision, Install now directs the administrator to **Settings > Repairs** (#762). A one-time confirmation selects on-grid or off-grid operation for one inverter and offer. Read the [backup and recovery guidance](README.md#updating-parallel-inverters) before updating. Power may be interrupted. Verify EPS backup manually afterward. Tested with simulated transfers.
+
 ## [3.5.2-beta.2] - 2026-12-14
 
 Requires Home Assistant 2026.11.0 or newer. HACS installs [pylxpweb 0.10.0b18](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b18) with the integration. To roll back, select 3.5.2-beta.1 in HACS and restart Home Assistant.

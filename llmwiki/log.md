@@ -24,6 +24,15 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-15
+
+### ingest | Parallel firmware confirmation (#762)
+
+The [firmware entity](10-integration/controls-and-writes.md#8-firmware-update-entity)
+now has an operator decision between the standard Install request and the
+confirmed runner. Generic busy advice obscured the backup power decision.
+The new cloud EPS write path and interruption reminder are covered offline.
+
 ## 2026-12-12
 
 ### ingest | Match LOCAL polling groups to endpoint owners (#738)

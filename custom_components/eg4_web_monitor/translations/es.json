@@ -1171,6 +1171,37 @@
     }
   },
   "issues": {
+    "parallel_firmware": {
+      "title": "Actualizar el firmware de {entity} a la versión {target}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Confirmar la actualización del firmware",
+            "description": "Vas a actualizar el firmware de {entity} de la versión {installed} a la {target}. **El suministro eléctrico puede interrumpirse al reiniciarse el inversor.** Consulta con tu instalador en qué orden es seguro actualizar los inversores conectados en paralelo.\n\nSelecciona un solo modo.\n\nElige el modo **Con conexión a la red** solo si la red suministra electricidad. La integración desactiva temporalmente la alimentación de respaldo EPS e intenta restablecerla cuando la actualización pasa al estado inactivo. Después, comprueba manualmente que el respaldo funciona.\n\nEn el modo **Sin conexión a la red**, la alimentación de respaldo EPS no cambia.\n\nAl enviar el formulario, solo se inicia la actualización seleccionada.",
+            "data": {
+              "on_grid": "Con conexión a la red",
+              "off_grid": "Sin conexión a la red",
+              "acknowledge": "Entiendo y acepto el riesgo de que se interrumpa el suministro eléctrico."
+            }
+          }
+        },
+        "error": {
+          "choose_mode": "Selecciona un solo modo.",
+          "confirm_risk": "Para continuar, debes aceptar expresamente el riesgo de que se interrumpa el suministro eléctrico."
+        },
+        "abort": {
+          "expired": "La solicitud ha caducado. Vuelve a seleccionar **Instalar**."
+        }
+      }
+    },
+    "parallel_firmware_recovery": {
+      "title": "Revisar la actualización del firmware de {entity}",
+      "description": "La actualización del firmware de {entity} se interrumpió o no se pudo verificar. **Antes de hacer nada, comprueba que la transferencia del firmware haya terminado.** A continuación, confirma la versión del firmware en el inversor. Comprueba la alimentación de respaldo EPS y restablécela manualmente si es necesario."
+    },
+    "parallel_firmware_failed": {
+      "title": "Error al actualizar el firmware de {entity}",
+      "description": "No se pudo actualizar el firmware de {entity}. Consulta el estado de la actualización en el portal de EG4 antes de volver a intentarlo."
+    },
     "overlapping_entries": {
       "title": "Varias entradas de EG4 usan el mismo dispositivo",
       "description": "Es posible que se ignoren entidades duplicadas y que las lecturas de grupos en paralelo sean incompletas.\n\n{conflicts}\n\nHaz una copia de seguridad de Home Assistant. En **Ajustes > Dispositivos y servicios > EG4 Web Monitor**, compara las entradas de cada número de serie. Intenta usar una entrada por planta. Para combinar acceso local y en la nube, usa **Reconfigurar** en la entrada de la nube para añadir dispositivos locales cuando ya no estén vinculados a otra entrada. Revisa los ID de entidad y las automatizaciones antes de hacer cambios. No se modificó nada automáticamente. Desactivar una entrada no libera sus números de serie."

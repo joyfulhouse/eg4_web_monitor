@@ -1171,6 +1171,37 @@
     }
   },
   "issues": {
+    "parallel_firmware": {
+      "title": "Update {entity} to firmware {target}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Confirm firmware update",
+            "description": "Update {entity} from {installed} to {target}. **Power may be interrupted when the inverter restarts.** Ask your installer which order is safe for updating the parallel inverters.\n\nSelect exactly one mode.\n\n**On-grid** requires utility power. The integration temporarily disables EPS backup and attempts to restore it once the update process returns to idle. Manually verify that backup is working afterward.\n\n**Off-grid** leaves EPS backup unchanged.\n\nSubmitting starts only the selected update.",
+            "data": {
+              "on_grid": "On-grid",
+              "off_grid": "Off-grid",
+              "acknowledge": "I understand and accept the risk of a power interruption."
+            }
+          }
+        },
+        "error": {
+          "choose_mode": "Select exactly one mode.",
+          "confirm_risk": "You must explicitly accept the risk of a power interruption to continue."
+        },
+        "abort": {
+          "expired": "This request has expired. Select **Install** again."
+        }
+      }
+    },
+    "parallel_firmware_recovery": {
+      "title": "Check the firmware update for {entity}",
+      "description": "The firmware update for {entity} was interrupted or could not be verified. **Before taking any action, verify that the firmware transfer has ended.** Then confirm the firmware version on the inverter. Check EPS backup and restore it manually if needed."
+    },
+    "parallel_firmware_failed": {
+      "title": "Firmware update failed for {entity}",
+      "description": "The firmware update for {entity} failed. Check the update status in the EG4 portal before retrying."
+    },
     "overlapping_entries": {
       "title": "Multiple EG4 entries claim the same device",
       "description": "Duplicate entities may be ignored and parallel group readings may be incomplete.\n\n{conflicts}\n\nBack up Home Assistant. In **Settings > Devices & services > EG4 Web Monitor**, compare the entries listed for each serial. Aim for one entry per station. For cloud and local access together, use **Reconfigure** on the cloud entry to add local devices once they are no longer claimed elsewhere. Check entity IDs and automations before making changes. Nothing was changed automatically. Disabling an entry does not release its serials."
