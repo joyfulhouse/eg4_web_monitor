@@ -16,7 +16,6 @@ from pylxpweb.models import (
     InverterRuntime,
     ParallelFirmwareWarning,
     UpdateEligibilityMessage,
-    UpdateStatus,
 )
 
 from . import repair_registry as ir
@@ -52,21 +51,31 @@ class ParallelUpdate:
 
     async def _idle(self, client: LuxpowerClient) -> bool:
         status = await client.api.firmware.get_firmware_update_status()
-        return not (
-            status.progressing
-            or status.receiving
-            or status.has_active_updates
-            or any(
-                row.updateStatus
-                in (
-                    UpdateStatus.UNKNOWN,
-                    UpdateStatus.UPLOADING,
-                    UpdateStatus.READY,
-                    UpdateStatus.WAITING,
+        # A missing start flag or an end flag alone cannot establish idle.
+        return (
+            not status.progressing
+            and not status.receiving
+            and all(
+                row.is_complete
+                or (
+                    row.is_failed and row.isSendEndUpdate and bool(row.stopTime.strip())
                 )
-                and not row.isSendEndUpdate
                 for row in status.deviceInfos
             )
+        )
+
+    async def _ready(
+        self, client: LuxpowerClient, *, require_warning: bool = False
+    ) -> bool:
+        # The status feed can lag a busy response from the parallel group.
+        eligibility = await client.api.firmware.check_update_eligibility(self.serial)
+        return (
+            eligibility.success
+            and (
+                eligibility.msg == UpdateEligibilityMessage.WARN_PARALLEL
+                or (not require_warning and eligibility.is_allowed)
+            )
+            and await self._idle(client)
         )
 
     async def _runtime(self, client: LuxpowerClient) -> InverterRuntime:
@@ -83,6 +92,7 @@ class ParallelUpdate:
             or runtime.serialNum != self.serial
             or not -60 <= age <= 300
             or runtime.lost
+            or runtime.statusText.strip().casefold() == "offline"
             or not runtime.hasRuntimeData
         ):
             raise HomeAssistantError("Cannot verify live inverter status")
@@ -118,7 +128,7 @@ class ParallelUpdate:
     async def check_recovery(self, client: LuxpowerClient) -> None:
         """Refuse a subsequent install while a previous EPS change is unresolved."""
         if await self.marker.async_load():
-            if not await self._idle(client) or not await self._eps(client):
+            if not await self._ready(client) or not await self._eps(client):
                 self.report("parallel_firmware_recovery")
                 raise HomeAssistantError(
                     "Check the previous transfer and restore EPS backup first"
@@ -131,6 +141,23 @@ class ParallelUpdate:
             self.hass, DOMAIN, f"parallel_firmware_recovery_{self.serial}"
         )
 
+    async def _restore_eps(
+        self, client: LuxpowerClient, disable_verified: bool
+    ) -> None:
+        """Keep the reminder until an EPS change has been accounted for."""
+        if not await self._ready(client):
+            raise HomeAssistantError("Could not verify idle status to restore EPS")
+        if await self._eps(client):
+            if not disable_verified:
+                # A timed-out disable may apply after this read.
+                self.report("parallel_firmware_recovery")
+                return
+        else:
+            if not await self._ready(client):
+                raise HomeAssistantError("Transfer activity before EPS restore")
+            await self._set_eps(client, True)
+        await self._clear_marker()
+
     async def _verify_mode(
         self, client: LuxpowerClient, warning: ParallelFirmwareWarning, on_grid: bool
     ) -> None:
@@ -141,7 +168,7 @@ class ParallelUpdate:
         if on_grid:
             if not (900 <= runtime.vacr <= 2800 and 4500 <= runtime.fac <= 6500):
                 raise HomeAssistantError("Grid power could not be confirmed")
-        elif runtime.vacr != 0 or runtime.fac != 0:
+        elif any((runtime.vacr, runtime.vacs, runtime.vact, runtime.fac)):
             raise HomeAssistantError("Grid measurements contradict off-grid selection")
 
     async def _verify_completion(self, client: LuxpowerClient, target: str) -> None:
@@ -176,24 +203,26 @@ class ParallelUpdate:
         if (
             not check.success
             or check.details.deviceType != 6
+            or not check.details.type6
+            or check.details.midbox
             or check.details.serialNum != self.serial
             or not offer.update_available
             or offer.installed_version != warning.installed_version
             or offer.latest_version != warning.target_version
         ):
             raise HomeAssistantError("Firmware offer changed. Review the update again")
-        eligibility = await client.api.firmware.check_update_eligibility(self.serial)
-        if (
-            not eligibility.success
-            or eligibility.msg != UpdateEligibilityMessage.WARN_PARALLEL
-            or not await self._idle(client)
-        ):
+        if not await self._ready(client, require_warning=True):
             raise HomeAssistantError("Parallel update eligibility changed")
-        await self._verify_mode(client, warning, on_grid)
         restore = on_grid and await self._eps(client)
+        # Parameter reads can be slow. Take the grid sample after the read
+        # and check the status again before changing EPS or starting a flash.
+        await self._verify_mode(client, warning, on_grid)
+        if on_grid and not await self._ready(client, require_warning=True):
+            raise HomeAssistantError("Transfer activity during firmware preparation")
         # An ambiguous start or timeout may leave a transfer running. Do
         # not send a configuration write until completion is confirmed.
         safe_to_restore = True
+        disable_verified = False
         if restore:
             await self.marker.async_save({"restore_eps": True})
             if not await self.marker.async_load():
@@ -201,7 +230,10 @@ class ParallelUpdate:
         try:
             if restore:
                 await self._set_eps(client, False)
+                disable_verified = True
                 await self._verify_mode(client, warning, on_grid)
+                if not await self._idle(client):
+                    raise HomeAssistantError("Transfer activity after EPS change")
             safe_to_restore = False
             result: FirmwareUpdateRunResult = (
                 await device.run_firmware_update_to_completion(
@@ -217,16 +249,10 @@ class ParallelUpdate:
         finally:
             if restore:
                 try:
-                    if safe_to_restore and await self._idle(client):
-                        if not await self._eps(client):
-                            await self._set_eps(client, True)
-                        await self._clear_marker()
+                    if safe_to_restore:
+                        await self._restore_eps(client, disable_verified)
                     else:
                         self.report("parallel_firmware_recovery")
-                        if safe_to_restore:
-                            raise HomeAssistantError(
-                                "Could not verify idle status to restore EPS"
-                            )
                 except BaseException:
                     self.report("parallel_firmware_recovery")
                     raise
