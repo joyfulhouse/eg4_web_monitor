@@ -1,65 +1,77 @@
-# Manual inverter selection, proposal v1
+# Manual inverter model selection v1
 
-**Status.** Design only, 2026-12-15. The [gap report](2026-12-15-inverter-gaps.md)
-explains the observed devices. This proposal adds no write paths. It gives
-owners of unrecognized inverters a reversible label and, where supported by
-independent evidence, a limited sensor profile while detection catches up.
+Implemented in HA on 2026-12-15. The [gap report](2026-12-15-inverter-gaps.md)
+describes the observations. V1 changes the model displayed on an inverter's
+device page. No additional sensor subset has independent approval for an
+unmapped H19, so the sensor preview always reports unchanged sensors.
 
-## Interaction
+## Options
 
-1. In Options, choose an inverter belonging to this entry. Show masked serial,
-   connection, live raw H19, HOLD_MODEL words when available, firmware, detected
-   family, phase source and current selection. Exclude stations, groups,
-   batteries, GridBOSS, unavailable identities and overlapping owners.
-2. Default to **Automatic**. Offer a curated label list and preview the
-   sensors affected. Explain that selecting 6000XP cannot establish split-phase
-   decoding, grant XP schedules or enable remote updates. Show conflicts
-   alongside the observation. Do not offer writable registers or numeric codes.
-3. Confirm **Use for display only** or cancel. Show an explicit read-only
-   reason and a single **Return to automatic** action. Never test by sending a
-   command. No setting is copied to another inverter, even in a parallel group.
+When an eligible inverter exists, choose **Inverter model** in Options.
+**Settings** opens the existing polling and battery settings form. The
+selector bypasses that form's battery-control submit handler. Battery bus
+entries retain their own flow.
 
-## State and precedence
+Choose a masked inverter, then review connection, H19, available HOLD_MODEL
+words, firmware, family, grid type and source, automatic model and saved
+label. Automatic is the default. Recognized H19 values and the exact
+0x4006 profile have only the automatic choice. For an unmapped code,
+select a catalog label, review the preview and choose **Use for display
+only** or cancel. Confirmation checks the observation and ownership again.
+**Return to automatic** also works for suspended and absent units.
 
-Store a versioned per-serial map in config entry options. Each value contains
-a stable catalog ID, schema version and observed identity at selection
-(raw H19, rating field if meaningful, firmware family and revision). The key
-is scoped to the entry. Keep raw telemetry, transport map, config model,
-family, device registry identifiers, entity IDs and user names intact.
-Diagnostics report detected and effective presentation separately, with
-serials redacted. Do not store addresses or portal payloads.
+## Evidence and precedence
 
-| Observation | Presentation | Write eligibility |
-|---|---|---|
-| Supported live identity | Detected model wins. Retire a matching hint and surface a conflicting one. | Existing exact family and per-control evidence only. |
-| Exact read-only profile, such as 0x4006 | Apply the measured single-phase EPS rules automatically. A conflicting selection cannot change validation. | None from the profile. |
-| Unknown with a stable identity | Optional label. Allow only sensor subsets independently approved for the observed raw identity. Preserve unknown diagnostics. | None. A hint never supplies a missing capability. |
-| Missing or conflicting observation, changed unit or firmware | Suspend the selection, show the reason in Repairs and revert to conservative automatic presentation. | Keep unresolved controls unavailable pending fresh detection. |
+`model_selection.py::observe` requires a successful coordinator cycle, a
+physical inverter with runtime data, a complete library parameter cache
+with HOLD_DEVICE_TYPE_CODE matching the published and library codes, and a
+firmware family and revision. Static LOCAL frames and failed local endpoints
+are marked ineligible. GridBOSS, groups, batteries, invalid serials, link
+loss and conflicting evidence cannot supply a label. The picker checks
+other registry owners, enabled local claims and peer inventories.
 
-Keep the display label out of transport construction, model fallback,
-validation ceilings, register addressing, firmware eligibility and the
-control feature dictionary. Presentation can restrict sensors, never relax
-validation. Derive write decisions from current detected identity, route
-and parameter evidence. Check at discovery and again before each dispatch,
-including local retries, cloud fallback, schedule clears, queued actions,
-service handlers and library setters. A user selection is never a source
-of permission. Do not make a known model's existing permissions depend
-on the selection either.
+The selector reads existing caches. It adds no transport reads or writes.
+Consequently a replacement or firmware change is observable only when the
+underlying integration refreshes that evidence. LOCAL caches firmware for
+the session. A device whose parameter reads remain incomplete stays
+ineligible. HOLD_MODEL words are shown only when available in parameters.
+The rating is a field value, never a power ceiling.
 
-## Lifecycle and acceptance
+| Observation | Result |
+|---|---|
+| Mapped H19, including 38, 20 and 2102 | Keep automatic presentation. Retire a saved label matching the automatic model, warn on conflict. |
+| Exact H19 0x4006 | Keep automatic single-phase EPS handling. No XP permissions. |
+| Unmapped H19 and matching identity | Apply the chosen device model label. Raw unknown/fallback diagnostics remain intact. |
+| Missing, changed or disputed identity, overlap or invalid record | Suspend the label and issue a masked Repairs warning. Reconcile again on coordinator and entry changes. |
 
-Use a local options update and rediscovery. Invalidate stale presentation
-caches, preserve registry identities, and retain historical entities as
-unavailable if the presentation no longer supplies them. Do not remove
-customizations. Reset on explicit removal, reject unknown schema/catalog
-values, and migrate older entries without creating hints. A reload or a
-failed refresh must not promote a stored default to a live observation.
+## Persistence and lifecycle
 
-Test initial setup, cancel, save, restart, reset, duplicate owners, firmware
-change, replacement and late detection for LOCAL, HTTP and HYBRID. Replay
-#760, #740, #612, 2102, nearby unmapped variants and missing reads. Compare
-the available controls and recorded transport calls before and after each
-selection. Require zero added write calls, including a previously enabled
-automation during loss of identification. Verify unrelated peers, energy
-statistics, validation, translations and redacted diagnostics. Roll back by
-ignoring the options key and restoring automatic presentation.
+`entry.options["model_labels"][serial]` holds `version` (1), `catalog`,
+`h19`, `rating` (nullable) and `firmware` (family and revision together).
+Entries without this key stay automatic. No migration or default hint is
+needed. Reset removes the record, as do explicit transport removal during
+reconfiguration and approved device removal. Removing the last record
+removes the option. Unload releases listeners and restores temporary
+registry presentation. Roll back by removing the key and reloading.
+
+Label-only changes bypass the normal entry reload. Reconciliation updates
+the entry-scoped registry model and the coordinator's device-info view,
+invalidating presentation caches. Names, IDs, entity history, statistics,
+transport configuration, automatic model, telemetry and capability
+dictionaries stay unchanged. No sensor disappears as a result of selection.
+Diagnostics include `coordinator.model_presentation` with the automatic
+model, effective label, observed H19 and state. Saved serial keys join
+the normal alias set even if the inverter is absent.
+
+## Verification boundary
+
+`tests/test_model_selection.py` exercises the HA Options manager, direct
+steps, cached LOCAL/HTTP/HYBRID inventories, ownership changes, incomplete
+reads, restart, retirement, firmware and identity changes, diagnostic
+redaction and control isolation. The model safety and control discovery
+suites cover the #760 EPS samples, #740 registry correction and late
+control changes. Tests are offline. They do not establish hardware
+semantics or audit every existing write route. Discovery, retries,
+fallback, services, schedule clears, queued actions and library setters
+remain responsible for their own live authorization. Neither a label nor
+a successful readback can establish that authorization.

@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "Ajustes",
+          "model_device": "Modelo del inversor",
+          "model_reset": "Volver al modo automático"
+        }
+      },
+      "model_device": {
+        "title": "Modelo del inversor",
+        "data": {
+          "device": "Modelo del inversor"
+        }
+      },
+      "model_reset": {
+        "title": "Volver al modo automático",
+        "data": {
+          "device": "Modelo del inversor"
+        }
+      },
+      "model_label": {
+        "title": "Modelo del inversor",
+        "description": "{device} · {identity}\n\n{phase}\n\nDetectado → guardado · {current}\n\nLa detección tiene prioridad. La etiqueta no verifica el equipo ni cambia los sensores. Ni siquiera 6000XP habilita la decodificación de fase dividida, los horarios XP o las actualizaciones remotas.",
+        "data": {
+          "label": "Modelo del inversor"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\nDetectado → guardado · {current}\n\nLa detección tiene prioridad. La etiqueta no verifica el equipo ni cambia los sensores. Ni siquiera 6000XP habilita la decodificación de fase dividida, los horarios XP o las actualizaciones remotas.",
+        "menu_options": {
+          "model_save": "Usar solo para mostrar",
+          "model_cancel": "Cancelar"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "No se pudo aplicar el modo de control de batería al inversor. Compruebe la conexión del dispositivo e inténtelo de nuevo."
+    },
+    "abort": {
+      "model_changed": "Ha cambiado la identidad o el firmware",
+      "model_cancelled": "Cancelar"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "Conservador (compatible con todo firmware)",
         "fast": "Rápido (120 registros, requiere firmware de dongle más reciente)"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "Automático",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "Interruptor de carga AC eliminado de {model} {serial}",
       "description": "El interruptor **Modo de carga AC** se ha eliminado de **{serial}** ({model}).\n\nEn los inversores EG4 off-grid (familia SNA), la carga AC es un modo de trabajo definido por programación: el portal de EG4 ofrece ventanas horarias de carga AC y ningún interruptor maestro, y apagar el interruptor dejaba intacta la programación configurada (#563). El análisis de firmware de la variante off-grid muestra por qué: el bit de función subyacente (registro de retención 21, bit 7) se almacena y es legible, pero la lógica de carga nunca lo utiliza, por lo que el interruptor no podía iniciar ni detener nada en esta familia.\n\nQué usar en su lugar: edite la programación con las entidades **Hora de inicio/fin de carga AC** (desactivadas por defecto — actívelas en el registro de entidades), y observe el nuevo sensor binario **Programación de carga AC activa** para ver si hay alguna ventana configurada. Para restablecer todas las ventanas a 00:00–00:00 en un solo paso, pulse el nuevo botón **Borrar programación de carga AC** — tenga en cuenta que este botón requiere acceso a la nube (modo de conexión HTTP o híbrido) y no se crea en conexiones solo locales; sin acceso a la nube, borre la programación ajustando las horas de inicio y fin de cada ventana a 00:00 con las entidades de tiempo en su lugar. Las mismas entidades existen para **AC First** en esta familia.\n\nActualice cualquier automatización o panel que hiciera referencia al interruptor eliminado. Consulte la evidencia en el issue #563 de GitHub."
+    },
+    "model_label_missing": {
+      "title": "Etiqueta suspendida · {device}",
+      "description": "Identidad no disponible. Ajustes → Volver al modo automático"
+    },
+    "model_label_overlap": {
+      "title": "Etiqueta suspendida · {device}",
+      "description": "Varios propietarios. Ajustes → Volver al modo automático"
+    },
+    "model_label_invalid": {
+      "title": "Etiqueta suspendida · {device}",
+      "description": "Formato desconocido. Ajustes → Volver al modo automático"
+    },
+    "model_label_conflict": {
+      "title": "Etiqueta suspendida · {device}",
+      "description": "Detección incompatible. Ajustes → Volver al modo automático"
+    },
+    "model_label_changed": {
+      "title": "Etiqueta suspendida · {device}",
+      "description": "Ha cambiado la identidad o el firmware. Ajustes → Volver al modo automático"
     }
   }
 }

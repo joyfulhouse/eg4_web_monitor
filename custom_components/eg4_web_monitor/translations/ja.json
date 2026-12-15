@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "設定",
+          "model_device": "インバーターのモデル",
+          "model_reset": "自動に戻す"
+        }
+      },
+      "model_device": {
+        "title": "インバーターのモデル",
+        "data": {
+          "device": "インバーターのモデル"
+        }
+      },
+      "model_reset": {
+        "title": "自動に戻す",
+        "data": {
+          "device": "インバーターのモデル"
+        }
+      },
+      "model_label": {
+        "title": "インバーターのモデル",
+        "description": "{device} · {identity}\n\n{phase}\n\n検出 → 保存済み · {current}\n\n検出結果を優先します。ラベルでは機器を確認できず、センサーも変わりません。6000XP を選んでも単相3線式の解析、XP スケジュール、リモート更新は有効になりません。",
+        "data": {
+          "label": "インバーターのモデル"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\n検出 → 保存済み · {current}\n\n検出結果を優先します。ラベルでは機器を確認できず、センサーも変わりません。6000XP を選んでも単相3線式の解析、XP スケジュール、リモート更新は有効になりません。",
+        "menu_options": {
+          "model_save": "表示のみに使用",
+          "model_cancel": "キャンセル"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "バッテリー制御モードをインバーターに適用できませんでした。デバイスの接続を確認して、もう一度お試しください。"
+    },
+    "abort": {
+      "model_changed": "識別情報またはファームウェアの変更",
+      "model_cancelled": "キャンセル"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "保守的（すべてのファームウェアと互換）",
         "fast": "高速（120レジスタ、新しいドングルファームウェアが必要）"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "自動",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "AC充電スイッチが {model} {serial} から削除されました",
       "description": "**AC充電モード**スイッチは **{serial}**（{model}）から削除されました。\n\nEG4オフグリッドインバーター（SNAファミリー）では、AC充電はスケジュールで定義される 動作モードです。EG4ポータルにはAC充電の時間帯設定はありますが、マスターのオン/オフ スイッチはなく、スイッチをオフにしても設定済みのスケジュールはそのままでした （#563）。オフグリッド向けファームウェアの解析がその理由を示しています。スイッチの 基になる機能ビット（ホールディングレジスタ21、ビット7）は保存され読み取り可能ですが、充電ロジックからは一切使用されておらず、このファミリーではスイッチは何も開始・停止 できませんでした。\n\n代替方法: **AC充電開始/終了時刻**エンティティ（デフォルトでは無効 — エンティティ レジストリで有効化してください）でスケジュールを編集し、新しいバイナリセンサー **AC充電スケジュール有効**で時間帯が設定されているかを確認してください。すべての時間帯を00:00–00:00に一括リセットするには、新しいボタン **AC充電スケジュールをクリア** を押します。ただし、このボタンにはクラウドアクセス（HTTPまたはハイブリッド接続モード）が必要で、ローカルのみの接続では作成されません。クラウドアクセスがない場合は、時刻エンティティですべての時間帯の開始時刻と終了時刻を00:00に設定してスケジュールをクリアしてください。このファミリーでは**ACファースト**にも同じエンティティがあります。\n\n削除されたスイッチを参照していたオートメーションやダッシュボードを更新して ください。根拠はGitHubのissue #563を参照してください。"
+    },
+    "model_label_missing": {
+      "title": "ラベルの適用を停止中 · {device}",
+      "description": "識別情報なし. 設定 → 自動に戻す"
+    },
+    "model_label_overlap": {
+      "title": "ラベルの適用を停止中 · {device}",
+      "description": "複数の所有者. 設定 → 自動に戻す"
+    },
+    "model_label_invalid": {
+      "title": "ラベルの適用を停止中 · {device}",
+      "description": "不明な形式. 設定 → 自動に戻す"
+    },
+    "model_label_conflict": {
+      "title": "ラベルの適用を停止中 · {device}",
+      "description": "検出結果が不一致. 設定 → 自動に戻す"
+    },
+    "model_label_changed": {
+      "title": "ラベルの適用を停止中 · {device}",
+      "description": "識別情報またはファームウェアの変更. 設定 → 自動に戻す"
     }
   }
 }

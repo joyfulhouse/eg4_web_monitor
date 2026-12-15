@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "Configurações",
+          "model_device": "Modelo do inversor",
+          "model_reset": "Voltar ao automático"
+        }
+      },
+      "model_device": {
+        "title": "Modelo do inversor",
+        "data": {
+          "device": "Modelo do inversor"
+        }
+      },
+      "model_reset": {
+        "title": "Voltar ao automático",
+        "data": {
+          "device": "Modelo do inversor"
+        }
+      },
+      "model_label": {
+        "title": "Modelo do inversor",
+        "description": "{device} · {identity}\n\n{phase}\n\nDetectado → salvo · {current}\n\nA detecção tem prioridade. O rótulo não verifica o equipamento. Os sensores não mudam. Nem 6000XP ativa a decodificação de fase dividida, os horários XP ou as atualizações remotas.",
+        "data": {
+          "label": "Modelo do inversor"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\nDetectado → salvo · {current}\n\nA detecção tem prioridade. O rótulo não verifica o equipamento. Os sensores não mudam. Nem 6000XP ativa a decodificação de fase dividida, os horários XP ou as atualizações remotas.",
+        "menu_options": {
+          "model_save": "Usar apenas para exibição",
+          "model_cancel": "Cancelar"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "Não foi possível aplicar o modo de controlo da bateria ao inversor. Verifique a ligação do dispositivo e tente novamente."
+    },
+    "abort": {
+      "model_changed": "Identidade ou firmware alterado",
+      "model_cancelled": "Cancelar"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "Conservador (compatível com todos os firmwares)",
         "fast": "Rápido (120 registros, requer firmware de dongle mais recente)"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "Automático",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "Interruptor de carga AC removido de {model} {serial}",
       "description": "O interruptor **Modo de carga AC** foi removido de **{serial}** ({model}).\n\nNos inversores EG4 off-grid (família SNA), a carga AC é um modo de funcionamento definido por programação: o portal da EG4 oferece janelas horárias de carga AC e nenhum interruptor principal, e desligar o interruptor deixava a programação configurada intacta (#563). A análise de firmware da versão off-grid mostra porquê: o bit de função subjacente (registo de retenção 21, bit 7) é armazenado e legível, mas nunca é utilizado pela lógica de carga — o interruptor não conseguia iniciar nem parar nada nesta família.\n\nO que usar em alternativa: edite a programação com as entidades **Hora de início/fim de carga AC** (desativadas por predefinição — ative-as no registo de entidades) e observe o novo sensor binário **Programação de carga AC ativa** para ver se alguma janela está configurada. Para repôr todas as janelas para 00:00–00:00 num só passo, prima o novo botão **Limpar programação de carga AC** — note que este botão requer acesso à nuvem (modo de ligação HTTP ou híbrido) e não é criado em ligações apenas locais; sem acesso à nuvem, limpe a programação definindo as horas de início e fim de todas as janelas para 00:00 com as entidades de hora. As mesmas entidades existem para **AC First** nesta família.\n\nAtualize qualquer automação ou painel que referenciasse o interruptor removido. Consulte a evidência no issue #563 no GitHub."
+    },
+    "model_label_missing": {
+      "title": "Rótulo suspenso · {device}",
+      "description": "Identidade indisponível. Configurações → Voltar ao automático"
+    },
+    "model_label_overlap": {
+      "title": "Rótulo suspenso · {device}",
+      "description": "Vários proprietários. Configurações → Voltar ao automático"
+    },
+    "model_label_invalid": {
+      "title": "Rótulo suspenso · {device}",
+      "description": "Formato desconhecido. Configurações → Voltar ao automático"
+    },
+    "model_label_conflict": {
+      "title": "Rótulo suspenso · {device}",
+      "description": "Detecção conflitante. Configurações → Voltar ao automático"
+    },
+    "model_label_changed": {
+      "title": "Rótulo suspenso · {device}",
+      "description": "Identidade ou firmware alterado. Configurações → Voltar ao automático"
     }
   }
 }

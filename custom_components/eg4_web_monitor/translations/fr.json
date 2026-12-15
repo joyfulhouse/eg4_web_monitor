@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "Paramètres",
+          "model_device": "Modèle d’onduleur",
+          "model_reset": "Revenir au mode automatique"
+        }
+      },
+      "model_device": {
+        "title": "Modèle d’onduleur",
+        "data": {
+          "device": "Modèle d’onduleur"
+        }
+      },
+      "model_reset": {
+        "title": "Revenir au mode automatique",
+        "data": {
+          "device": "Modèle d’onduleur"
+        }
+      },
+      "model_label": {
+        "title": "Modèle d’onduleur",
+        "description": "{device} · {identity}\n\n{phase}\n\nDétecté → enregistré · {current}\n\nLa détection est prioritaire. Le libellé ne vérifie pas le matériel et les capteurs restent inchangés. Même 6000XP n’active ni le décodage à phase divisée, ni les horaires XP, ni les mises à jour à distance.",
+        "data": {
+          "label": "Modèle d’onduleur"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\nDétecté → enregistré · {current}\n\nLa détection est prioritaire. Le libellé ne vérifie pas le matériel et les capteurs restent inchangés. Même 6000XP n’active ni le décodage à phase divisée, ni les horaires XP, ni les mises à jour à distance.",
+        "menu_options": {
+          "model_save": "Utiliser uniquement pour l’affichage",
+          "model_cancel": "Annuler"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "Impossible d'appliquer le mode de contrôle de batterie à l'onduleur. Vérifiez la connexion de l'appareil et réessayez."
+    },
+    "abort": {
+      "model_changed": "Identité ou micrologiciel modifié",
+      "model_cancelled": "Annuler"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "Conservateur (compatible avec tous les firmwares)",
         "fast": "Rapide (120 registres, nécessite un firmware de dongle récent)"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "Automatique",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "Interrupteur de charge AC supprimé de {model} {serial}",
       "description": "L'interrupteur **Mode de charge AC** a été supprimé de **{serial}** ({model}).\n\nSur les onduleurs EG4 off-grid (famille SNA), la charge AC est un mode de fonctionnement défini par programmation : le portail EG4 propose des plages horaires de charge AC et aucun interrupteur principal, et désactiver l'interrupteur laissait la programmation configurée intacte (#563). L'analyse du firmware de la version off-grid explique pourquoi : le bit de fonction sous-jacent (registre de maintien 21, bit 7) est stocké et lisible, mais n'est jamais utilisé par la logique de charge — l'interrupteur ne pouvait rien démarrer ni arrêter sur cette famille.\n\nÀ la place : modifiez la programmation avec les entités **Heure de début/fin de charge AC** (désactivées par défaut — activez-les dans le registre des entités), et surveillez le nouveau capteur binaire **Programmation de charge AC active** pour savoir si une plage est configurée. Pour ramener chaque plage à 00:00–00:00 en une seule étape, appuyez sur le nouveau bouton **Effacer la programmation de charge AC** — notez que ce bouton nécessite un accès cloud (mode de connexion HTTP ou Hybride) et n'est pas créé sur les connexions locales uniquement ; sans accès cloud, effacez la programmation en réglant l'heure de début et de fin de chaque plage à 00:00 avec les entités horaires. Les mêmes entités existent pour **AC First** sur cette famille.\n\nMettez à jour toute automatisation ou tout tableau de bord qui utilisait l'interrupteur supprimé. Voir le ticket #563 sur GitHub pour les preuves."
+    },
+    "model_label_missing": {
+      "title": "Libellé suspendu · {device}",
+      "description": "Identité indisponible. Paramètres → Revenir au mode automatique"
+    },
+    "model_label_overlap": {
+      "title": "Libellé suspendu · {device}",
+      "description": "Plusieurs propriétaires. Paramètres → Revenir au mode automatique"
+    },
+    "model_label_invalid": {
+      "title": "Libellé suspendu · {device}",
+      "description": "Format inconnu. Paramètres → Revenir au mode automatique"
+    },
+    "model_label_conflict": {
+      "title": "Libellé suspendu · {device}",
+      "description": "Détection contradictoire. Paramètres → Revenir au mode automatique"
+    },
+    "model_label_changed": {
+      "title": "Libellé suspendu · {device}",
+      "description": "Identité ou micrologiciel modifié. Paramètres → Revenir au mode automatique"
     }
   }
 }

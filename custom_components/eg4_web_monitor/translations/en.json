@@ -436,10 +436,49 @@
         "data": {
           "battery_poll_interval": "Polling interval (seconds)"
         }
+      },
+      "options_menu": {
+        "title": "EG4",
+        "menu_options": {
+          "settings": "Settings",
+          "model_device": "Inverter model",
+          "model_reset": "Return to automatic"
+        }
+      },
+      "model_device": {
+        "title": "Inverter model",
+        "data": {
+          "device": "Inverter model"
+        }
+      },
+      "model_reset": {
+        "title": "Return to automatic",
+        "data": {
+          "device": "Inverter model"
+        }
+      },
+      "model_label": {
+        "title": "Inverter model",
+        "description": "{device} · {identity}\n\n{phase}\n\nDetected → saved · {current}\n\nDetection takes priority. A label cannot verify hardware. Sensors stay unchanged. Even 6000XP cannot enable split-phase decoding, XP schedules or remote updates.",
+        "data": {
+          "label": "Inverter model"
+        }
+      },
+      "model_confirm": {
+        "title": "{label}",
+        "description": "{device} · {identity}\n\n{phase}\n\nDetected → saved · {current}\n\nDetection takes priority. A label cannot verify hardware. Sensors stay unchanged. Even 6000XP cannot enable split-phase decoding, XP schedules or remote updates.",
+        "menu_options": {
+          "model_save": "Use for display only",
+          "model_cancel": "Cancel"
+        }
       }
     },
     "error": {
       "control_mode_write_failed": "Failed to apply the battery control mode to the inverter. Check the device connection and try again."
+    },
+    "abort": {
+      "model_changed": "Identity or firmware changed",
+      "model_cancelled": "Cancel"
     }
   },
   "selector": {
@@ -453,6 +492,20 @@
       "options": {
         "conservative": "Conservative (compatible with all firmware)",
         "fast": "Fast (120 registers, requires newer dongle firmware)"
+      }
+    },
+    "model_label": {
+      "options": {
+        "automatic": "Automatic",
+        "xp6": "6000XP",
+        "xp12": "12000XP",
+        "pv12": "12kPV",
+        "pv18": "18kPV",
+        "flex18": "FlexBOSS18",
+        "flex21": "FlexBOSS21",
+        "sna_eu": "SNA PRO-EU 6.5K",
+        "gen_eu": "GEN-LB-EU 3.6K",
+        "lxp": "LXP"
       }
     }
   },
@@ -1257,6 +1310,26 @@
     "offgrid_ac_charge_switch_removed": {
       "title": "AC Charge switch removed from {model} {serial}",
       "description": "The **AC Charge Mode** switch has been removed from **{serial}** ({model}).\n\nOn EG4 off-grid inverters (SNA family), AC Charge is a schedule-defined working mode: EG4's portal offers AC Charge time windows and no master on/off toggle, and turning the switch off left the configured schedule untouched (#563). Firmware analysis of the off-grid build shows why: the switch's backing function bit (holding register 21, bit 7) is stored and readable but never used by the charge logic, so the switch could not start or stop anything on this family.\n\nWhat to use instead: edit the schedule with the **AC Charge Start/End Time** entities (disabled by default — enable them in the entity registry), and watch the new **AC Charge Schedule Active** binary sensor to see whether any window is configured. To reset every window to 00:00–00:00 in one step, press the new **Clear AC Charge Schedule** button — note that this button requires cloud access (HTTP or Hybrid connection mode) and is not created on local-only connections; without cloud access, clear the schedule by setting every window's start and end times to 00:00 with the time entities instead. The same entities exist for **AC First** on this family.\n\nUpdate any automation or dashboard that referenced the removed switch. See issue #563 on GitHub for the evidence."
+    },
+    "model_label_missing": {
+      "title": "Display label suspended · {device}",
+      "description": "Identity unavailable. Settings → Return to automatic"
+    },
+    "model_label_overlap": {
+      "title": "Display label suspended · {device}",
+      "description": "Multiple owners. Settings → Return to automatic"
+    },
+    "model_label_invalid": {
+      "title": "Display label suspended · {device}",
+      "description": "Unknown format. Settings → Return to automatic"
+    },
+    "model_label_conflict": {
+      "title": "Display label suspended · {device}",
+      "description": "Conflicting detection. Settings → Return to automatic"
+    },
+    "model_label_changed": {
+      "title": "Display label suspended · {device}",
+      "description": "Identity or firmware changed. Settings → Return to automatic"
     }
   }
 }

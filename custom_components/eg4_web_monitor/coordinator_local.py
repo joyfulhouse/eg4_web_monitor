@@ -2034,6 +2034,7 @@ class LocalTransportMixin(_MixinBase):
                 "model": model or ("GridBOSS" if is_gridboss else "Unknown"),
                 "serial": serial,
                 "firmware_version": firmware,
+                "identity_unavailable": True,
                 "sensors": sensors,
                 "batteries": {},
                 "features": features,
@@ -2312,6 +2313,15 @@ class LocalTransportMixin(_MixinBase):
         # sync their Repairs issues.  Runs BEFORE the all-failed check so a
         # full-outage cycle still raises/clears the issues (eg4-57g).
         self._sync_transport_link_state(processed)
+
+        # A failed endpoint can retain the previous device dict while a
+        # sibling succeeds. Its identity cannot support a display selection.
+        for serial, available in device_availability.items():
+            if not available and serial in processed["devices"]:
+                processed["devices"][serial] = {
+                    **processed["devices"][serial],
+                    "identity_unavailable": True,
+                }
 
         # Check if we got any device data
         successful_devices = sum(1 for v in device_availability.values() if v)

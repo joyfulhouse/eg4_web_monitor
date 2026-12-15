@@ -839,6 +839,7 @@ class EG4DataUpdateCoordinator(
         self._api_semaphore = asyncio.Semaphore(3)
 
         # Consecutive update failure counter for stale data tolerance
+        self.display_models: dict[str, str] = {}
         self._consecutive_update_failures: int = 0
 
         # Read both polling intervals from options
