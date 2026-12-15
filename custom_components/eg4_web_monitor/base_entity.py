@@ -51,6 +51,7 @@ from .coordinator import (
 from .utils import (
     async_write_with_cloud_fallback,
     generate_unique_id,
+    is_supported_control_model,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -970,6 +971,18 @@ class EG4OptimisticEntity(CoordinatorEntity):
         retained value can tell fresh device data from a stale tick. Any
         retention armed by an earlier write is superseded by this one.
         """
+        device = (
+            (self.coordinator.data or {})
+            .get("devices", {})
+            .get(self._retention_serial, {})
+        )
+        features = device.get("features") or {}
+        if not self._control_discovery_supported or (
+            device.get("type") == "inverter"
+            and ("device_type_code" in features or features.get("family_source"))
+            and not is_supported_control_model(device)
+        ):
+            raise HomeAssistantError("Inverter control is no longer supported")
         pre_write_state = self._cache_state()
         self._optimistic_retained = False
         self._pre_write_state = None

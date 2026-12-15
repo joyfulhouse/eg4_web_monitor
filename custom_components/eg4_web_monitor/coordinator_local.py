@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.exceptions import LuxpowerDeviceError
 from . import repair_registry as ir
+from .const.device_types import DEVICE_TYPE_CODE_SNA_PRO_EU
 from .const import (
     CONF_GRID_TYPE,
     CONF_INCLUDE_AC_COUPLE_PV,
@@ -132,6 +133,15 @@ _MIDBOX_READ_ATTEMPTS = 2
 _MIDBOX_READ_RETRY_DELAY = 0.5
 _MIDBOX_OPTION_RETRY_SECONDS = 120.0
 _MIDBOX_OPTION_WARN_FAILURES = 3
+
+
+def _refresh_6000xp_model(
+    registry: dr.DeviceRegistry, entry_id: str, serial: str
+) -> None:
+    """Correct #740 metadata only on the sole owning entry, preserving user names."""
+    device = registry.async_get_device(identifiers={(DOMAIN, serial)})
+    if device and device.config_entries == {entry_id} and device.model == "EG4-12KXP":
+        registry.async_update_device(device.id, model="EG4-6KXP")
 
 
 def _stale_parallel_member_error(
@@ -1471,7 +1481,13 @@ class LocalTransportMixin(_MixinBase):
                     # the static first refresh — the second poll flipped the
                     # features back and churned phase sensors (#219 review).
                     grid_type_override = config.get(CONF_GRID_TYPE)
-                    if features and grid_type_override:
+                    if features.get("device_type_code") == DEVICE_TYPE_CODE_SNA_PRO_EU:
+                        model = (
+                            inverter.model
+                            if inverter.model.startswith("SNA PRO-EU")
+                            else "SNA PRO-EU"
+                        )
+                    elif features and grid_type_override:
                         _apply_grid_type_override(features, grid_type_override)
                     if include_params and features:
                         _LOGGER.debug(
@@ -1502,6 +1518,16 @@ class LocalTransportMixin(_MixinBase):
                 if runtime_data is None:
                     raise TransportReadError(
                         f"Failed to read runtime data for {serial}"
+                    )
+
+                if (
+                    features.get("device_type_code") == 38
+                    and model == "EG4-12KXP"
+                    and inverter.model == "EG4-6KXP"
+                ):
+                    model = inverter.model
+                    _refresh_6000xp_model(
+                        dr.async_get(self.hass), self.entry.entry_id, serial
                     )
 
                 parallel_number = runtime_data.parallel_number or 0

@@ -1,6 +1,7 @@
 """Regression tests for late control discovery and stable control identities."""
 
 from datetime import time
+from functools import partial
 import logging
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -356,7 +357,7 @@ def test_parallel_group_unique_ids_include_group_identity() -> None:
         (
             "time",
             async_setup_time,
-            _time_coordinator,
+            partial(_time_coordinator, family="EG4_HYBRID"),
             f"flexboss21_{SERIAL}_ac_charge_start_time_1",
             f"{SERIAL}_ac_charge_start_time_1",
         ),
@@ -423,7 +424,12 @@ def _control_entry(hass, platform: str, coordinator: Any) -> MockConfigEntry:
 
 _LEGACY_CONTROL_CASES = (
     ("number", async_setup_number, _number_coordinator, "ac_charge_power"),
-    ("time", async_setup_time, _time_coordinator, "ac_charge_start_time_1"),
+    (
+        "time",
+        async_setup_time,
+        partial(_time_coordinator, family="EG4_HYBRID"),
+        "ac_charge_start_time_1",
+    ),
 )
 
 

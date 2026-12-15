@@ -181,8 +181,7 @@ class TestACChargeSwitchSuppression:
         assert "FUNC_AC_CHARGE" in params
 
     @pytest.mark.asyncio
-    async def test_unresolved_family_keeps_ac_charge_switch(self, hass) -> None:
-        """Suppression needs a positively identified family (fail-open)."""
+    async def test_unresolved_family_blocks_ac_charge_switch(self, hass) -> None:
         coordinator = _switch_coordinator(
             model="12000XP",
             device_data={"features": {"inverter_family": INVERTER_FAMILY_UNKNOWN}},
@@ -198,7 +197,7 @@ class TestACChargeSwitchSuppression:
             for e in entities
             if isinstance(e, EG4WorkingModeSwitch)
         }
-        assert "FUNC_AC_CHARGE" in params
+        assert "FUNC_AC_CHARGE" not in params
 
 
 class TestACChargeSwitchRegistryCleanup:

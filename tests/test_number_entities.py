@@ -100,7 +100,15 @@ def _mock_coordinator(
     coordinator.get_live_control_mode = MagicMock(return_value="soc")
 
     coordinator.data = {
-        "devices": {serial: {"type": "inverter", "model": model}},
+        "devices": {
+            serial: {
+                "type": "inverter",
+                "model": model,
+                "features": {"inverter_family": "EG4_HYBRID"}
+                if model == "FlexBOSS21"
+                else {},
+            }
+        },
         "device_info": {serial: {"deviceTypeText4APP": model}},
         "parameters": {serial: parameters or {}},
     }
@@ -226,21 +234,7 @@ class TestNumberPlatformSetup:
 
     @pytest.mark.asyncio
     async def test_async_setup_entry_with_inverter(self, hass):
-        """FlexBOSS creates 33 number entities.
-
-        14 always-on controls + six peak-shaving rows + the
-        forced-discharge pair + AC Charge SOC Limit + grid sell + start
-        discharge threshold + Quick
-        Charge Duration (HTTP-only) + the two cloud-only AC Couple SOC
-        window numbers (GH #352, cloud client present, family-neutral) + the
-        five cloud-only Smart Load panel numbers (GH #499, same gate). The
-        reg-117 start CHARGE threshold is absent: no local transport and the
-        register has no cloud param name (GH #272). The reg-160 AC Charge
-        Start Battery SOC is absent too: this fixture carries no positive
-        family detection and the entity's grid-tied gate is the fails-closed
-        is_hybrid_family() (PR #488 review item 2) — the EG4_HYBRID shape is
-        covered by test_async_setup_entry_hybrid_family_ac_charge_window.
-        """
+        """Detected hybrid includes the H160 start threshold and omits local-only H117."""
         coordinator = _mock_coordinator()
         entry = MagicMock()
         entry.runtime_data = coordinator
@@ -250,7 +244,7 @@ class TestNumberPlatformSetup:
         await async_setup_entry(hass, entry, lambda e, **kw: entities.extend(e))
 
         # The total includes all six daily Grid Peak Shaving rows.
-        assert len(entities) == 33
+        assert len(entities) == 34
         type_names = [type(e).__name__ for e in entities]
         assert type_names.count("PeakShavingNumber") == 6
         assert "ACChargePowerNumber" in type_names
@@ -285,12 +279,7 @@ class TestNumberPlatformSetup:
         assert "StopDischargeVoltageNumber" in type_names
         # Reg 67 keeps working on grid-tied families (GH #331)
         assert "ACChargeSOCLimitNumber" in type_names
-        # The reg-160 Start entity requires a POSITIVE EG4_HYBRID family
-        # detection (fails-closed is_hybrid_family(), PR #488 review item
-        # 2); this fixture has none, so neither window entity is created.
-        # Reg 161 (End) is never created on grid-tied at all (the #332 note
-        # records it read-only there; pylxpweb pairs 160 with reg 67).
-        assert "ACChargeStartBatterySOCNumber" not in type_names
+        assert "ACChargeStartBatterySOCNumber" in type_names
         assert "ACChargeEndBatterySOCNumber" not in type_names
         # The AC Couple SOC window is NOT family-gated (GH #352 evidence
         # spans grid-tied hardware) — created whenever a cloud client exists
@@ -384,6 +373,9 @@ class TestNumberPlatformSetup:
     async def test_async_setup_entry_with_xp(self, hass):
         """XP device creates number entities, minus grid sell back (GH #135)."""
         coordinator = _mock_coordinator(model="12000XP")
+        coordinator.data["devices"]["1234567890"]["features"] = {
+            "inverter_family": "EG4_OFFGRID"
+        }
         entry = MagicMock()
         entry.runtime_data = coordinator
 
@@ -474,6 +466,9 @@ class TestNumberPlatformSetup:
         transport (the cloud API has no parameter name for reg 117).
         """
         coordinator = _mock_coordinator(model="LXP-LB-EU 12k", has_local=True)
+        coordinator.data["devices"]["1234567890"]["features"] = {
+            "inverter_family": "LXP"
+        }
         serial = "1234567890"
         coordinator.data["devices"][serial]["features"] = {"inverter_family": "LXP"}
         entry = MagicMock()
@@ -2222,8 +2217,7 @@ class TestOffgridGridTiedNumberSuppression:
         assert "QuickChargeDurationNumber" in type_names
 
     @pytest.mark.asyncio
-    async def test_xp_model_without_family_fails_open(self, hass):
-        """Model name alone must not suppress — positive family ID required."""
+    async def test_xp_model_without_family_cannot_grant_controls(self, hass):
         coordinator = _mock_coordinator(model="12000XP")
         entry = MagicMock()
         entry.runtime_data = coordinator
@@ -2232,28 +2226,7 @@ class TestOffgridGridTiedNumberSuppression:
         await repair_registry.async_initialize(hass)
         await async_setup_entry(hass, entry, lambda e, **kw: entities.extend(e))
 
-        type_names = [type(e).__name__ for e in entities]
-        assert "ForcedDischargePowerNumber" in type_names
-        assert "ForcedDischargeSOCLimitNumber" in type_names
-        # Fail-open keeps the reg-67 AC Charge SOC Limit too (GH #331), but
-        # NOT the reg-160/161 window: the Start entity's grid-tied gate is
-        # the fails-closed is_hybrid_family() (its hardware evidence is one
-        # EG4_HYBRID unit; PR #488 review item 2), so an unidentified family
-        # is excluded, and End is offgrid-only (read-only on grid-tied per
-        # the #332 note).
-        assert "ACChargeSOCLimitNumber" in type_names
-        assert "ACChargeStartBatterySOCNumber" not in type_names
-        assert "ACChargeEndBatterySOCNumber" not in type_names
-        # The AC Couple SOC window has no family gate at all (GH #352) —
-        # cloud client present is enough
-        assert "ACCoupleStartSOCNumber" in type_names
-        assert "ACCoupleEndSOCNumber" in type_names
-        # 14 always-on + six peak-shaving rows + the forced-discharge pair
-        # + AC Charge SOC Limit + Quick Charge Duration + two AC Couple SOC
-        # + five Smart Load panel numbers = 31. The non-off-grid branch
-        # fails open; the XP-model gate omits sell-back and its thresholds.
-        assert len(entities) == 31
-        assert type_names.count("PeakShavingNumber") == 6
+        assert not entities
 
     @pytest.mark.asyncio
     async def test_repairs_issue_for_previously_registered_numbers(self, hass):
@@ -2930,6 +2903,10 @@ class TestACCoupleSOCWindow:
     @staticmethod
     def _coordinator(*, store=None, model="12000XP", **kwargs):
         coordinator = _mock_coordinator(model=model, **kwargs)
+        if model == "12000XP":
+            coordinator.data["devices"]["1234567890"]["features"] = {
+                "inverter_family": "EG4_OFFGRID"
+            }
         if store is not None:
             coordinator.data["devices"]["1234567890"]["ac_couple_soc"] = store
         return coordinator
@@ -3264,6 +3241,10 @@ class TestSmartLoadNumbers:
     @staticmethod
     def _coordinator(*, store=None, model="12000XP", **kwargs):
         coordinator = _mock_coordinator(model=model, **kwargs)
+        if model == "12000XP":
+            coordinator.data["devices"]["1234567890"]["features"] = {
+                "inverter_family": "EG4_OFFGRID"
+            }
         if store is not None:
             coordinator.data["devices"]["1234567890"]["smart_load"] = store
         return coordinator

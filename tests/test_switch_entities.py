@@ -80,7 +80,14 @@ def _mock_coordinator(
     dev_data = device_data if device_data is not None else {}
     data: dict = {
         "devices": {
-            serial: {"type": "inverter", "model": model, **dev_data},
+            serial: {
+                "type": "inverter",
+                "model": model,
+                "features": {"inverter_family": "EG4_HYBRID"}
+                if model == "FlexBOSS21"
+                else {},
+                **dev_data,
+            },
         },
         "parameters": {serial: parameters or {}},
     }
@@ -3280,10 +3287,7 @@ class TestOffgridBatteryBackupGating:
         }
 
     @pytest.mark.asyncio
-    async def test_xp_model_string_only_keeps_working_mode(self, hass):
-        """Family-unknown XP (model string only) fails open for the working
-        mode — the capability map needs a positively identified family. The
-        EPS switch stays suppressed via the legacy model-string fallback."""
+    async def test_xp_model_without_family_cannot_grant_controls(self, hass):
         coordinator = _mock_coordinator(model="12000XP")
         entry = MagicMock()
         entry.runtime_data = coordinator
@@ -3291,14 +3295,7 @@ class TestOffgridBatteryBackupGating:
         entities = []
         await async_setup_entry(hass, entry, lambda e, **kw: entities.extend(e))
 
-        type_names = [type(e).__name__ for e in entities]
-        assert "EG4BatteryBackupSwitch" not in type_names
-        params = {
-            e._mode_config["param"]
-            for e in entities
-            if isinstance(e, EG4WorkingModeSwitch)
-        }
-        assert "FUNC_BATTERY_BACKUP_CTRL" in params
+        assert not entities
 
     @pytest.mark.asyncio
     async def test_offgrid_flags_battery_backup_repairs_issue(self, hass, monkeypatch):

@@ -244,13 +244,9 @@ class TestGenerateUniqueId:
 class TestIsSupportedControlModel:
     """Test is_supported_control_model — the control/config entity gate (#259)."""
 
-    def test_model_substring_match(self):
-        """A model whose name contains a known substring is supported."""
-        assert is_supported_control_model({"model": "12000XP"}) is True
-        assert is_supported_control_model({"model": "FlexBOSS21"}) is True
-        assert is_supported_control_model({"model": "18kPV"}) is True
-        # SNA-US 12K accidentally matches "12k" — still supported.
-        assert is_supported_control_model({"model": "SNA-US 12K"}) is True
+    def test_model_substring_cannot_grant_controls(self):
+        for model in ("12000XP", "FlexBOSS21", "18kPV", "SNA-US 12K"):
+            assert not is_supported_control_model({"model": model})
 
     def test_sna_15k_falls_back_to_family(self):
         """#259: "SNA-US 15K" matches no substring but is EG4_OFFGRID family.

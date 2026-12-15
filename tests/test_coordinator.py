@@ -7298,7 +7298,7 @@ class TestUnknownFamilyModelFallback:
         assert features["family_source"] == "model_fallback"
         assert features["detected_inverter_family"] == "UNKNOWN"
         # A cleanly detected family carries no breadcrumbs (no fallback fired).
-        clean = _features_from_family("EG4_HYBRID", None, model="FlexBOSS21")
+        clean = _features_from_family("EG4_HYBRID", 10284, model="FlexBOSS21")
         assert "family_source" not in clean
 
     def test_live_path_grid_type_override_survives_fallback(self):

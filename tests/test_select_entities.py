@@ -36,7 +36,15 @@ def _mock_coordinator(
     coordinator.async_refresh_device_parameters = AsyncMock()
 
     coordinator.data = {
-        "devices": {serial: {"type": "inverter", "model": model}},
+        "devices": {
+            serial: {
+                "type": "inverter",
+                "model": model,
+                "features": {"inverter_family": "EG4_HYBRID"}
+                if model == "FlexBOSS21"
+                else {},
+            }
+        },
         "parameters": {serial: parameters or {}},
     }
     coordinator.get_device_info = MagicMock(return_value=None)

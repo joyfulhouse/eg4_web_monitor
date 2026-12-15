@@ -331,14 +331,8 @@ class TestTimePlatformSetup:
 
     @pytest.mark.asyncio
     async def test_setup_control_capable_model(self, hass):
-        """A supported grid-tied model (no detected family) gets AC charge,
-        forced charge and forced discharge — 18 entities — but NOT AC First
-        (which needs positive EG4_OFFGRID identification)."""
-        coordinator = _mock_coordinator()
-
-        keys = await _setup_keys(hass, coordinator)
-
-        assert keys == _expected_keys("ac_charge", "forced_charge", "forced_discharge")
+        """A model name alone cannot grant schedule writes."""
+        assert await _setup_keys(hass, _mock_coordinator(model="FlexBOSS21")) == set()
 
     @pytest.mark.asyncio
     async def test_setup_sna_offgrid_family(self, hass):
@@ -447,15 +441,8 @@ class TestTimePlatformSetup:
 
     @pytest.mark.asyncio
     async def test_setup_offgrid_model_without_family_features(self, hass):
-        """A 12000XP model string WITHOUT detected features is control-capable
-        but not positively EG4_OFFGRID/HYBRID: no AC First / writeTime families
-        (all fail closed on unknown family), forced charge and forced
-        discharge stay (suppression also needs positive identification)."""
-        coordinator = _mock_coordinator(model="12000XP")
-
-        keys = await _setup_keys(hass, coordinator)
-
-        assert keys == _expected_keys("ac_charge", "forced_charge", "forced_discharge")
+        """A model name alone cannot grant schedule writes."""
+        assert await _setup_keys(hass, _mock_coordinator(model="12000XP")) == set()
 
     @pytest.mark.asyncio
     async def test_setup_unsupported_model_creates_nothing(self, hass):
