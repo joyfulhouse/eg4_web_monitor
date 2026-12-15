@@ -3,19 +3,25 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 import logging
 from typing import Any, cast
 
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from pylxpweb.models import ParallelFirmwareWarning
 
+from . import repair_registry as ir
+from .const import DOMAIN
 from .coordinator import EG4DataUpdateCoordinator, device_listener_context
+from .parallel_firmware import ParallelUpdate
+from .repairs import request_confirmation
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -25,6 +31,7 @@ _LOGGER = logging.getLogger(__name__)
 # still holds the old entity — both could then reach the update API during
 # backend visibility lag (codex review of the post-beta.1 scan fixes).
 _INSTALL_LOCKS: dict[str, asyncio.Lock] = {}
+_PLANT_LOCKS: dict[str, asyncio.Lock] = {}
 
 
 async def async_setup_entry(
@@ -78,6 +85,54 @@ class EG4FirmwareUpdateEntity(
         # (post-beta.1 scan P2). Shared per-serial via the module registry
         # so a config-entry reload cannot mint a second, independent lock.
         self._install_lock = _INSTALL_LOCKS.setdefault(serial, asyncio.Lock())
+        self._plant_lock = _PLANT_LOCKS.setdefault(
+            str(coordinator.plant_id or serial), asyncio.Lock()
+        )
+        self._cancel_confirmation: Callable[[], None] | None = None
+        self._parallel: ParallelUpdate | None = None
+        self._confirmed_task: asyncio.Task[None] | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Recreate recovery warnings after restart, never the approval."""
+        await super().async_added_to_hass()
+        self._parallel = ParallelUpdate(self.hass, self.entity_id, self._serial)
+        self.async_on_remove(self._cleanup_firmware)
+        await self._parallel.check_interruption()
+
+    @callback
+    def _cleanup_firmware(self) -> None:
+        if self._cancel_confirmation:
+            self._cancel_confirmation()
+        if self._confirmed_task:
+            self._confirmed_task.cancel()
+        self._parallel = None
+
+    @callback
+    def _confirm(self, warning: ParallelFirmwareWarning, on_grid: bool) -> None:
+        """Hand the slow operation back to the update entity after the form."""
+        parallel = self._parallel
+        if parallel is None:
+            return
+
+        async def run() -> None:
+            try:
+                if self.in_progress or not self.available:
+                    raise HomeAssistantError("Inverter busy or unavailable")
+                await self._install(warning, on_grid)
+            except asyncio.CancelledError:
+                parallel.report("parallel_firmware_failed")
+                raise
+            except Exception:
+                _LOGGER.exception(
+                    "Confirmed firmware update failed for %s", self.entity_id
+                )
+                parallel.report("parallel_firmware_failed")
+            finally:
+                self._confirmed_task = None
+
+        self._confirmed_task = self.hass.async_create_background_task(
+            run(), f"EG4 firmware {self.entity_id}", eager_start=False
+        )
 
     @property
     def device_info(self) -> DeviceInfo | None:
@@ -248,11 +303,21 @@ class EG4FirmwareUpdateEntity(
         its own and pressing Install again resumes from the remaining
         components (the orchestrator re-checks before every run).
         """
-        if self._install_lock.locked():
+        if self._confirmed_task is not None:
+            raise HomeAssistantError("A confirmed firmware update is already pending")
+        await self._install(None, False)
+
+    async def _install(
+        self, warning: ParallelFirmwareWarning | None, on_grid: bool
+    ) -> None:
+        if self._install_lock.locked() or self._plant_lock.locked():
             raise HomeAssistantError(
-                f"Firmware update for {self._serial} is already running"
+                "A firmware update is already running at this station"
             )
 
+        if self._cancel_confirmation:
+            self._cancel_confirmation()
+            self._cancel_confirmation = None
         _LOGGER.info("Installing firmware update for %s", self._serial)
 
         # Get device object from coordinator
@@ -263,14 +328,36 @@ class EG4FirmwareUpdateEntity(
             )
 
         try:
-            async with self._install_lock:
+            async with self._install_lock, self._plant_lock:
                 # in_progress derives from the lock, not coordinator data —
                 # publish the transition explicitly, because device-scoped
                 # listener routing (#532) will not re-notify this entity on a
                 # byte-identical device record while the chain runs.
                 if self.hass is not None:
                     self.async_write_ha_state()
-                result = await device.run_firmware_update_to_completion()
+                parallel = self._parallel
+                if parallel is not None:
+                    await parallel.check_recovery(self.coordinator.require_client())
+                if warning is None:
+                    result = await device.run_firmware_update_to_completion()
+                else:
+                    if parallel is None:
+                        raise HomeAssistantError("Firmware confirmation expired")
+                    result = await parallel.run(
+                        self.coordinator.require_client(), device, warning, on_grid
+                    )
+                pending = getattr(result, "parallel_warning", None)
+                if isinstance(pending, ParallelFirmwareWarning) and self._parallel:
+                    if pending.serial_number != self._serial:
+                        raise HomeAssistantError("Unexpected firmware warning target")
+
+                    @callback
+                    def start(grid: bool) -> None:
+                        self._confirm(pending, grid)
+
+                    self._cancel_confirmation = request_confirmation(
+                        self.hass, self.entity_id, pending, start
+                    )
         except Exception as err:
             _LOGGER.error("Failed to run firmware update for %s: %s", self._serial, err)
             raise
@@ -290,12 +377,21 @@ class EG4FirmwareUpdateEntity(
                 )
 
         if not result.success:
+            if self._cancel_confirmation:
+                raise HomeAssistantError(
+                    "Parallel inverter update paused. Open Settings > Repairs "
+                    "within 10 minutes to review backup power and confirm."
+                )
             raise HomeAssistantError(
                 f"Firmware update for {self._serial} did not complete: "
                 f"{result.message} (steps run: {result.steps_run}, "
                 f"current version: {result.final_version or 'unknown'})"
             )
 
+        if self._parallel:
+            ir.async_delete_issue(
+                self.hass, DOMAIN, f"parallel_firmware_failed_{self._serial}"
+            )
         _LOGGER.info(
             "Firmware update for %s complete after %d step(s); version %s",
             self._serial,

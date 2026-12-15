@@ -1171,6 +1171,37 @@
     }
   },
   "issues": {
+    "parallel_firmware": {
+      "title": "将 {entity} 的固件更新至 {target}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "确认固件更新",
+            "description": "即将把 {entity} 的固件从 {installed} 更新至 {target}。**逆变器重启时可能会断电。** 请先与安装人员确认按什么顺序更新并联的逆变器才安全。\n\n请务必选择一种模式，且只能选一种。\n\n**并网模式**仅适用于市电正常供电的情况。集成会暂时停用应急电源（EPS），并在更新任务回到空闲状态后尝试恢复。之后请手动确认应急电源是否正常工作。\n\n**离网模式**会保留应急电源（EPS）的原有设置。\n\n提交后只会启动所选的更新。",
+            "data": {
+              "on_grid": "并网模式",
+              "off_grid": "离网模式",
+              "acknowledge": "我了解并接受断电风险。"
+            }
+          }
+        },
+        "error": {
+          "choose_mode": "请务必选择一种模式，且只能选一种。",
+          "confirm_risk": "请勾选确认框，明确表示接受断电风险后再继续。"
+        },
+        "abort": {
+          "expired": "请求已过期。请再次选择“安装”。"
+        }
+      }
+    },
+    "parallel_firmware_recovery": {
+      "title": "请检查 {entity} 的固件更新结果",
+      "description": "{entity} 的固件更新已中断，或无法验证更新结果。**进行任何操作前，请务必确认固件传输已经结束。** 然后在逆变器上确认固件版本。请检查应急电源（EPS）的状态，必要时手动恢复。"
+    },
+    "parallel_firmware_failed": {
+      "title": "{entity} 的固件更新失败",
+      "description": "{entity} 的固件更新失败。请先在 EG4 门户网站上查看更新状态，再重试。"
+    },
     "overlapping_entries": {
       "title": "多个 EG4 配置条目使用同一设备",
       "description": "重复的实体可能会被忽略，并联组的读数可能不完整。\n\n{conflicts}\n\n请先备份 Home Assistant。在**设置 > 设备与服务 > EG4 Web Monitor** 中按序列号比较各条目。建议每个电站只使用一个条目。如需同时使用云端和本地访问，请在本地设备不再关联其他条目后，通过云端条目的**重新配置**添加本地设备。更改前请检查实体 ID 和自动化。系统未自动更改任何配置。禁用条目不会解除序列号的关联。"
