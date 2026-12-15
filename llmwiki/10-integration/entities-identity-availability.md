@@ -49,7 +49,8 @@ verified-against:
 # Base: ce50c2509d1cb689a2e90eefc907c1a3a5ae2d7e; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/707.
 # Only that claim uses this change-set reference; other claims retain their pins above.
 # Only the cloud Smart Load binary sensor row rechecked in #729 on base f3c01b9.
-last-verified: 2026-12-12
+# Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
+last-verified: 2026-12-15
 see-also:
   - ../60-history/open-contradictions.md
   - data-semantics.md
@@ -250,7 +251,7 @@ the contract rather than simply delegating to the base:
 | Class | Site | What it adds |
 |---|---|---|
 | `EG4ScheduleTimeEntity` | `time.py:320` | `super().available and self.native_value is not None` — **key-presence semantics for a control**, the shape §2.1 attributes to `EG4BatteryBankEntity` |
-| `EG4QuickChargeSwitch` | `switch.py:525` | Unavailable when `_offgrid_without_cloud()` — off-grid (or not positively identified as non-offgrid) with no cloud client, so a toggle would only hit an H233 write that is firmware-rejected or of unproven effect (#558 / #296) |
+| `EG4QuickChargeSwitch` | `switch.py` → `_offgrid_without_cloud` at `4b05642` | Without cloud access the switch requires a supported paired route or the [#745 LOCAL dongle exception](controls-and-writes.md#24-the-h233-exposure-this-makes-visible). Forced service calls check the route again. |
 | `EG4CloudStoreSwitch` | `switch.py:755` | Unavailable while the cloud-store state is absent — first fetch pending, an older pylxpweb lacking the getter, or a family that genuinely lacks the feature |
 | `EG4WorkingModeSwitch` | `switch.py:1387` | Modes flagged `requires_known_state` go **unavailable** while their state key is absent, instead of publishing a fake OFF (#497) |
 | `ACCoupleSOCNumberBase` | `number.py:1766` | Unavailable on an absent value, same known-state rationale |

@@ -22,7 +22,8 @@ verified-against: d8e2027
 # derivation/legend sections now verify at the mainline pin above (the
 # per-claim inline PR #600 / issue #570 citations remain as provenance).
 # The keeper stays authoritative.
-last-verified: 2026-08-30
+# Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
+last-verified: 2026-12-15
 ---
 
 # llmwiki
@@ -245,7 +246,7 @@ inventory.
 | 2. Always-on number entities | `number.py` → the `entities.extend([...])` block commented "Always-on controls"; these are created for **every inverter, with no family gate** |
 | 3. Voltage-limit numbers | `number.py` → `VOLTAGE_NUMBER_SPECS`, expanded one entity per spec in that same block |
 | 4. Router traffic and its bypasses | Grep **three method names** — `write_named_parameter`, `write_raw_parameter`, `write_register` — **matched on the method, not the receiver**, across the control platforms (`number.py`, `switch.py`, `select.py`, `time.py`) **plus `base_entity.py` and `coordinator.py`**, then classify each hit by the traps below |
-| 5. Switch-action routes | Grep `_execute_switch_action(`, then derive the callers with [`10-integration/controls-and-writes.md`](10-integration/controls-and-writes.md) § 2.3, which owns this. **Nothing on the eg4 side discriminates the transport** — not the argument's type, not the branch guard. The routing belongs to the pylxpweb method, read on the runtime class |
+| 5. Switch-action routes | Grep `_execute_switch_action(`, then derive the callers with [`10-integration/controls-and-writes.md`](10-integration/controls-and-writes.md) § 2.3, which owns this. Follow the bound callable too. Quick Charge can reach the local dongle directly through `coordinator.write_quick_charge_dongle` (#745). For named pylxpweb methods, check the runtime class |
 | 6. Direct library calls | Grep `inverter.` for method calls in the control platforms. These reach pylxpweb with **no router and no `_execute_switch_action`** — nothing in the integration marks them as writes |
 | 7. Writes with no entity at all | Grep `coordinator_mixins.py` and the coordinator for background writes. Scheduled and lifecycle code writes device and station settings without any entity to find |
 
@@ -263,7 +264,7 @@ finding a write the then-current method could not see.
 
 | Blind spot | Why the scan misses it | Worked example |
 |---|---|---|
-| **A coordinator-primitive grep cannot see library-mediated writes** | `base_entity.py` → `_execute_switch_action` resolves a pylxpweb method by name and awaits it. The write happens inside the library; no coordinator primitive is touched | `EG4QuickChargeSwitch` passes the string `"enable_quick_charge"` unless `_prefers_cloud_control()` swaps in a cloud callable — on a positively resolved non-off-grid family that string drives pylxpweb's local H233 path, invisible to any coordinator grep. (Historically pure-LOCAL off-grid drove that path too — the exposure PR #569 closed with the fail-closed `_offgrid_without_cloud` availability gate; the blind-spot lesson is unchanged) |
+| **A coordinator-primitive grep cannot see library-mediated writes** | `base_entity.py` → `_execute_switch_action` resolves a pylxpweb method by name and awaits it. The write happens inside the library; no coordinator primitive is touched | `EG4QuickChargeSwitch` passes the string `"enable_quick_charge"` unless a cloud or H234 callable is selected — on a positively resolved non-off-grid family that string drives pylxpweb's local H233 path, invisible to any coordinator grep. (Historically pure-LOCAL off-grid drove that path too — the exposure PR #569 closed with the fail-closed `_offgrid_without_cloud` availability gate; the blind-spot lesson is unchanged) |
 | **An `_execute_switch_action` grep cannot see direct `inverter.<method>()` calls** | Some entities call a device method straight from `async_set_native_value` / `async_select_option`, with neither the router nor the switch-action helper in the chain | `select.py` → `inverter.set_operating_mode(...)`; `number.py` → `inverter.set_grid_peak_shaving_power(power_kw=…)`, which pylxpweb drives **local-first** onto **H206** |
 | **Checking `base.py` cannot see runtime subclass overrides** | Dispatch resolves against the concrete device class, not the base. A base-class reading of a method can be the opposite of what runs | pylxpweb `hybrid.py` → `HybridInverter.enable_pv_sell_to_grid` overrides the base and is explicitly "transport-first" onto register 179 bit 3. **Resolve the actual class before concluding anything** |
 | **Entity-scoped searches cannot see background writes** | Coordinator-owned tasks write with no entity involved, so every entity-first method is blind to them | `coordinator_mixins.py` → `_perform_dst_sync` writes a station setting hourly, enabled by default (`CONF_DST_SYNC` defaults to `True`) |
@@ -327,7 +328,7 @@ keeper; this section reports, it does not award.
 | H110 b14 | Off-Grid / Green Mode switch | Proven on the tested 18kPV, but the switch is created for *every* family and the 12000XP/6000XP row is `lineage-inferred`, status **unresolved** |
 | H227 | System Charge SOC Limit number | `hardware-toggle-proven`, but **scoped to the one tested 18kPV**; status "current on tested unit; **cross-family write risk unresolved**". Created in the always-on block for every inverter that reaches it, with no family gate; since the #570 sweep its **write** routes cloud-only on off-grid/unresolved families (creation remains ungated) |
 | H117 | Start Charge Power Threshold number | `asserted-unverified`, status **unresolved** — the keeper records "no cloud name or validated behavior". Since the #570 sweep (review round 5) the raw write is refused outright on off-grid/unresolved families (no cloud path exists to route to); resolved non-off-grid families keep it |
-| H233 b0 | Quick Charge switch | `portal-correlated` — "paired start/stop observed, but a complete raw before/after and restoration record is absent". The keeper's separate **off-grid access boundary** is now lineage-scoped (#570): CEAA rejection `firmware-proven`, CCAA implements the address but b0 semantics unproven; since PR #569 the switch fails closed on cloud-less off-grid/unresolved entries |
+| H233 b0 | Quick Charge switch | `portal-correlated` — "paired start/stop observed, but a complete raw before/after and restoration record is absent". The keeper's separate **off-grid access boundary** is now lineage-scoped (#570): CEAA rejection `firmware-proven`, CCAA implements the address but b0 semantics unproven; the [#745 LOCAL exception](10-integration/controls-and-writes.md#24-the-h233-exposure-this-makes-visible) bypasses H233 |
 
 Two of these deserve singling out.
 
