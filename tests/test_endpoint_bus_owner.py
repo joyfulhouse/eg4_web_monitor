@@ -300,6 +300,14 @@ async def test_coordinator_poll_control_reconnect_across_entries_and_endpoints()
     poll_coordinator, poll_inverter = _poll_coordinator(poll_capability)
     other_coordinator, other_inverter = _poll_coordinator(independent_capability)
     control_coordinator = SimpleNamespace(
+        data={
+            "devices": {
+                "SYNTH00002": {
+                    "type": "inverter",
+                    "features": {"inverter_family": "EG4_HYBRID"},
+                }
+            }
+        },
         get_local_transport=lambda serial: control_capability,
         _endpoint_bus_registry=registry,
         _expected_bus_config=lambda serial: _config(str(serial)),

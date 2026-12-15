@@ -6,10 +6,8 @@ write evidence is the cloud holdParam path) and a post-write readback is
 structurally incapable of catching a wrong name→register mapping — a
 wrong-but-writable register is firmware-ACKed and reads back exactly the
 value written (#476). Pure-LOCAL off-grid installs get a clear
-HomeAssistantError instead of an unverified local write. The routing gate
-FAILS CLOSED (tribunal round 1): a missing/UNKNOWN family degrades to the
-cloud-only route too — only a positively resolved non-off-grid family
-keeps the local write. EG4_HYBRID keeps the local-first route for reg 160
+HomeAssistantError instead of an unverified local write. Unresolved families cannot write through either route (#764).
+EG4_HYBRID keeps the local-first route for reg 160
 per shipped behavior (the #570 sweep made H160 `hardware-toggle-proven`
 on the tested FlexBOSS21/18kPV hybrids — via the CLOUD named path, so it
 licenses no local write anywhere). AC charge power (reg 66) shares the
@@ -21,7 +19,7 @@ its charge-power semantics remain unverifiable).
 scalar holding register the number platform writes through the local-first
 router lacks a local off-grid delta-test in the llmwiki ledger, so all of
 them (74, 101, 102, 105, 125, 202, 227, 228, 169, 100, 22) share the
-cloud-only routing on EG4_OFFGRID/unresolved families; see
+cloud-only routing on EG4_OFFGRID; see
 TestSweepExtendedProtectedRouting.
 
 Task B — the Quick Charge switch has NO working route on pure-LOCAL
@@ -304,23 +302,19 @@ class TestOffgridACChargeSOCCloudOnlyRouting:
         ],
         ids=["missing-family", "unknown-family", "no-features"],
     )
-    async def test_unresolved_family_fails_closed_to_cloud(self, device_data):
-        """Tribunal round 1: an unidentified unit might BE an off-grid
-        inverter, so protected-register writes degrade to the cloud route —
-        the local write is permitted only for a positively resolved
-        non-off-grid family."""
+    async def test_unresolved_family_cannot_write(self, device_data):
+        """An unidentified unit cannot accept a stale service action."""
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, device_data=device_data
         )
         entity = ACChargeEndBatterySOCNumber(coordinator, SERIAL)
         _prep(entity)
 
-        await entity.async_set_native_value(95)
+        with pytest.raises(HomeAssistantError, match="no longer supported"):
+            await entity.async_set_native_value(95)
 
         coordinator.write_named_parameter.assert_not_awaited()
-        coordinator.client.api.control.write_parameter.assert_awaited_once_with(
-            SERIAL, "HOLD_AC_CHARGE_END_BATTERY_SOC", "95"
-        )
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_unresolved_family_pure_local_write_raises(self):
@@ -335,9 +329,7 @@ class TestOffgridACChargeSOCCloudOnlyRouting:
         entity = ACChargeEndBatterySOCNumber(coordinator, SERIAL)
         _prep(entity)
 
-        with pytest.raises(
-            HomeAssistantError, match=r"register 161.*cloud API only.*558"
-        ):
+        with pytest.raises(HomeAssistantError, match="no longer supported"):
             await entity.async_set_native_value(95)
 
         coordinator.write_named_parameter.assert_not_awaited()
@@ -518,7 +510,10 @@ class TestACChargePowerProtectedRouting:
         _prep(entity)
 
         with pytest.raises(
-            HomeAssistantError, match=r"register 66.*cloud API only.*558"
+            HomeAssistantError,
+            match=r"register 66.*cloud API only.*558"
+            if device_data == OFFGRID_FEATURES
+            else "no longer supported",
         ):
             await entity.async_set_native_value(5.0)
 
@@ -1002,18 +997,18 @@ class TestSweepExtendedProtectedRouting:
         )
 
     @pytest.mark.asyncio
-    async def test_unresolved_family_fails_closed_to_cloud(self):
-        """Tribunal round 1 polarity holds for the extended set: a missing
-        family degrades a sweep-extended register to the cloud route."""
+    async def test_unresolved_family_refuses_both_routes(self):
         coordinator = _mock_coordinator(has_local=True, has_http=True, device_data={})
         entity = BatteryChargeCurrentNumber(coordinator, SERIAL)
         _prep(entity)
 
-        await entity.async_set_native_value(100)
+        with pytest.raises(HomeAssistantError, match="no longer supported"):
+            await entity.async_set_native_value(100)
 
         coordinator.write_named_parameter.assert_not_awaited()
-        inverter = coordinator.get_inverter_object(SERIAL)
-        inverter.set_battery_charge_current.assert_awaited_once_with(current_amps=100)
+        coordinator.get_inverter_object(
+            SERIAL
+        ).set_battery_charge_current.assert_not_awaited()
 
 
 class TestQuickChargeDurationOffgridLiveAdjust:
@@ -1072,59 +1067,25 @@ class TestQuickChargeDurationOffgridLiveAdjust:
         )
 
 
-# ── #570 r5: first-run/unresolved family — fail-open creation, gated writes ──
-
-
 class TestFirstRunUnresolvedProtectedRouting:
-    """#570 review round 5: fail-open CREATION never yields an ungated write.
-
-    Entity creation deliberately fails OPEN (suppression needs positive
-    identification, #259/#219 — a 12000XP model string with an UNRESOLVED
-    family still creates the grid-tied controls, pinned by
-    test_number_entities.test_xp_model_without_family_fails_open). The
-    WRITES of those fail-open-created entities (H67/H82/H83/H103/H116/H117)
-    therefore fail CLOSED on the family, so the first-run window before
-    family resolution cannot produce an unverified local write.
-    """
+    """A stale action cannot write either route before family detection."""
 
     FIRST_RUN = {"features": {"inverter_family": "UNKNOWN"}}
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        ("entity_cls", "value", "cloud_method", "cloud_kwargs"),
+        ("entity_cls", "value", "cloud_method"),
         [
-            (
-                ACChargeSOCLimitNumber,
-                80,
-                "set_ac_charge_soc_limit",
-                {"soc_percent": 80},
-            ),
-            (
-                ForcedDischargePowerNumber,
-                5.0,
-                "set_forced_discharge_power",
-                {"power_kw": 5.0},
-            ),
-            (
-                ForcedDischargeSOCLimitNumber,
-                20,
-                "set_forced_discharge_soc_limit",
-                {"soc_percent": 20},
-            ),
-            (
-                GridSellBackPowerNumber,
-                5.0,
-                "set_feed_in_grid_power_kw",
-                {"power_kw": 5.0},
-            ),
+            (ACChargeSOCLimitNumber, 80, "set_ac_charge_soc_limit"),
+            (ForcedDischargePowerNumber, 5.0, "set_forced_discharge_power"),
+            (ForcedDischargeSOCLimitNumber, 20, "set_forced_discharge_soc_limit"),
+            (GridSellBackPowerNumber, 5.0, "set_feed_in_grid_power_kw"),
         ],
         ids=["h67", "h82", "h83", "h103"],
     )
-    async def test_first_run_unknown_family_write_goes_cloud_never_local(
-        self, entity_cls, value, cloud_method, cloud_kwargs
+    async def test_first_run_unknown_family_write_refused(
+        self, entity_cls, value, cloud_method
     ):
-        """First-run 12000XP model + UNKNOWN family + local transport +
-        cloud: the write lands via the cloud method; no local named write."""
         coordinator = _mock_coordinator(
             has_local=True,
             has_http=True,
@@ -1134,15 +1095,16 @@ class TestFirstRunUnresolvedProtectedRouting:
         entity = entity_cls(coordinator, SERIAL)
         _prep(entity)
 
-        await entity.async_set_native_value(value)
+        with pytest.raises(HomeAssistantError, match="no longer supported"):
+            await entity.async_set_native_value(value)
 
         coordinator.write_named_parameter.assert_not_awaited()
-        inverter = coordinator.get_inverter_object(SERIAL)
-        getattr(inverter, cloud_method).assert_awaited_once_with(**cloud_kwargs)
+        getattr(
+            coordinator.get_inverter_object(SERIAL), cloud_method
+        ).assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_first_run_unknown_family_start_discharge_goes_cloud_named(self):
-        """H116 routes through the reporter-verified cloud named path."""
+    async def test_first_run_unknown_family_start_discharge_refused(self):
         coordinator = _mock_coordinator(
             has_local=True,
             has_http=True,
@@ -1152,12 +1114,11 @@ class TestFirstRunUnresolvedProtectedRouting:
         entity = StartDischargePowerNumber(coordinator, SERIAL)
         _prep(entity)
 
-        await entity.async_set_native_value(100)
+        with pytest.raises(HomeAssistantError, match="no longer supported"):
+            await entity.async_set_native_value(100)
 
         coordinator.write_named_parameter.assert_not_awaited()
-        coordinator.client.api.control.write_parameter.assert_awaited_once_with(
-            SERIAL, "HOLD_P_TO_USER_START_DISCHG", "100"
-        )
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_first_run_unknown_family_raw_h117_write_refused(self):
@@ -1329,20 +1290,21 @@ class TestQuickChargePureLocalOffgrid:
         ],
         ids=["offgrid", "unknown-family", "no-features"],
     )
-    async def test_offgrid_or_unresolved_with_cloud_toggles_cloud_direct(
-        self, device_data
-    ):
-        """#570 review round 4: with a cloud client, off-grid AND
-        unresolved families go cloud-direct — pylxpweb's local-first
-        paired H233/H234 write is never invoked. An unresolved family
-        might be a CCAA 6000XP, where the local H233 write is silently
-        ACCEPTED with unproven bit-0 semantics, so 'the fallback works'
-        was never a safety net there (#476 mechanism)."""
+    async def test_only_resolved_offgrid_toggles_cloud_direct(self, device_data):
         coordinator = _mock_coordinator(
             has_http=True, has_local=True, device_data=device_data
         )
         switch = EG4QuickChargeSwitch(coordinator, SERIAL)
         _prep(switch)
+
+        if device_data != OFFGRID_FEATURES:
+            for action in (switch.async_turn_on, switch.async_turn_off):
+                with pytest.raises(HomeAssistantError, match="no longer supported"):
+                    await action()
+            coordinator.client.api.control.start_quick_charge.assert_not_awaited()
+            coordinator.client.api.control.stop_quick_charge.assert_not_awaited()
+            coordinator.get_inverter_object.assert_not_called()
+            return
 
         await switch.async_turn_on()
         await switch.async_turn_off()
@@ -1442,14 +1404,19 @@ class TestPeakShavingSetOffgridRouting:
         [dict(OFFGRID_FEATURES), dict(UNKNOWN_FEATURES), {}],
         ids=["offgrid", "unknown-family", "no-features"],
     )
-    async def test_offgrid_or_unresolved_writes_cloud_named_never_local(
-        self, spec, device_data
-    ):
+    async def test_only_resolved_offgrid_writes_cloud_named(self, spec, device_data):
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, model="12000XP", device_data=device_data
         )
         entity = self._entity(coordinator, spec.key)
         value = spec.min_value + spec.step
+
+        if device_data != OFFGRID_FEATURES:
+            with pytest.raises(HomeAssistantError, match="no longer supported"):
+                await entity.async_set_native_value(value)
+            coordinator.write_named_parameter.assert_not_called()
+            coordinator.client.api.control.write_parameter.assert_not_called()
+            return
 
         await entity.async_set_native_value(value)
 

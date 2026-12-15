@@ -1220,6 +1220,9 @@ class QuickChargeDurationNumber(RestoreNumber, EG4BaseNumberEntity):
             self.serial
         ) and is_positively_non_offgrid_family(self._device_data):
             active = await self.coordinator.is_quick_charge_active_live(self.serial)
+            self._require_control_supported()
+            if not is_positively_non_offgrid_family(self._device_data):
+                raise HomeAssistantError("Quick Charge control family changed")
             if active is None:
                 raise HomeAssistantError(
                     "Could not read the inverter's Quick Charge state; the "

@@ -501,6 +501,23 @@ class TestClearScheduleButton:
         } == {(SERIAL, f"schedule:{reg}") for reg in range(68, 74)}
 
     @pytest.mark.asyncio
+    async def test_clear_stops_when_family_disappears(self) -> None:
+        from homeassistant.exceptions import HomeAssistantError
+
+        coordinator = _mock_coordinator()
+        write = coordinator.require_client().api.control.write_parameter
+
+        def revoke(*args):
+            coordinator.data["devices"][SERIAL]["features"] = {}
+            return MagicMock(success=True)
+
+        write.side_effect = revoke
+        with pytest.raises(HomeAssistantError, match="MINUTE"):
+            await self._button(coordinator).async_press()
+        write.assert_awaited_once()
+        coordinator.async_refresh_device_parameters.assert_awaited_once_with(SERIAL)
+
+    @pytest.mark.asyncio
     async def test_press_ac_first_uses_ac_first_params(self) -> None:
         coordinator = _mock_coordinator()
         await self._button(coordinator, "ac_first").async_press()

@@ -67,6 +67,8 @@ from ..const import (
     MIN_SENSOR_UPDATE_INTERVAL,
 )
 
+from ..utils import is_supported_control_model
+
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult
 
@@ -405,7 +407,9 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         """Return the first inverter serial in the station, or None."""
         coordinator = self.config_entry.runtime_data
         for serial, device_data in (coordinator.data or {}).get("devices", {}).items():
-            if device_data.get("type") == DEVICE_TYPE_INVERTER:
+            if device_data.get(
+                "type"
+            ) == DEVICE_TYPE_INVERTER and is_supported_control_model(device_data):
                 return str(serial)
         return None
 
@@ -447,7 +451,9 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         discharge_mode = user_input.get(CONF_DISCHARGE_CONTROL_MODE, CONTROL_MODE_SOC)
         coordinator = self.config_entry.runtime_data
         for serial, device_data in (coordinator.data or {}).get("devices", {}).items():
-            if device_data.get("type") != DEVICE_TYPE_INVERTER:
+            if device_data.get(
+                "type"
+            ) != DEVICE_TYPE_INVERTER or not is_supported_control_model(device_data):
                 continue
             params = (coordinator.data or {}).get("parameters", {}).get(serial, {})
             if (

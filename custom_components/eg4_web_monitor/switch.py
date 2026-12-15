@@ -801,6 +801,7 @@ class EG4CloudStoreSwitch(EG4BaseSwitch):
 
     async def _async_set_enabled(self, enabled: bool) -> None:
         """Write the function param through the cloud client."""
+        self._require_control_supported()
         client = self.coordinator.require_client()
         method = getattr(client.api.control, self._cloud_method, None)
         if method is None:

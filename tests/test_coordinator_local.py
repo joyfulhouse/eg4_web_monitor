@@ -1715,6 +1715,21 @@ class TestWriteRawParameter:
     register address through the local transport.
     """
 
+    async def test_reconnect_loses_control_target(self, hass, local_config_entry):
+        local_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        device = {"type": "inverter", "features": {"inverter_family": "EG4_HYBRID"}}
+        coordinator.data = {"devices": {"INV001": device}}
+        transport = make_transport_spec(is_connected=False)
+        transport.async_ensure_connected.side_effect = device.clear
+        coordinator._endpoint_bus_registry.validate_capability = MagicMock(
+            return_value=transport
+        )
+        with patch.object(coordinator, "get_local_transport", return_value=transport):
+            with pytest.raises(HomeAssistantError, match="target changed"):
+                await coordinator.write_raw_parameter(117, 250, serial="INV001")
+        transport.write_parameters.assert_not_awaited()
+
     async def test_writes_raw_register(self, hass, local_config_entry):
         """The raw address/value pair goes straight to transport.write_parameters."""
         local_config_entry.add_to_hass(hass)
@@ -3974,12 +3989,51 @@ class TestBatteryControlModeMethods:
         assert coordinator.get_live_control_mode("INV001", discharge=True) == "soc"
         assert coordinator.get_live_control_mode("UNKNOWN") == "soc"
 
+    def _control_coordinator(self, hass, entry):
+        entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, entry)
+        coordinator.data = {
+            "devices": {
+                "INV001": {
+                    "type": "inverter",
+                    "features": {
+                        "inverter_family": "EG4_HYBRID",
+                        "device_type_code": 2092,
+                    },
+                }
+            }
+        }
+        return coordinator
+
+    async def test_battery_mode_stops_on_revocation_before_second_bit(
+        self, hass, local_config_entry
+    ):
+        coordinator = self._control_coordinator(hass, local_config_entry)
+        coordinator.has_local_transport = MagicMock(return_value=True)
+        coordinator.client = MagicMock()
+        coordinator.note_parameters_written = MagicMock()
+
+        def revoke(*args, **kwargs):
+            coordinator.data["devices"]["INV001"]["features"] = {}
+
+        coordinator.write_named_parameter = AsyncMock(side_effect=revoke)
+        with pytest.raises(HomeAssistantError, match="target changed"):
+            await coordinator.async_write_battery_control_mode(
+                "INV001", "voltage", "soc"
+            )
+        coordinator.write_named_parameter.assert_awaited_once()
+        coordinator.client.api.control.control_function.assert_not_called()
+        with pytest.raises(HomeAssistantError, match="unavailable"):
+            await coordinator.async_write_battery_control_mode(
+                "INV001", "voltage", "soc"
+            )
+        coordinator.write_named_parameter.assert_awaited_once()
+
     async def test_async_write_battery_control_mode_local(
         self, hass, local_config_entry
     ):
         """Local write sets both reg-179 bits via named parameters."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=True)
         coordinator.write_named_parameter = AsyncMock()
 
@@ -3995,8 +4049,7 @@ class TestBatteryControlModeMethods:
         self, hass, local_config_entry
     ):
         """Cloud write uses the atomic function-control API for each bit."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=False)
         result = MagicMock()
         result.success = True
@@ -4013,8 +4066,7 @@ class TestBatteryControlModeMethods:
         self, hass, local_config_entry
     ):
         """Charge/discharge bit pairs are serialized as one logical write."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=True)
         first_charge_started = asyncio.Event()
         release_first_charge = asyncio.Event()
@@ -4069,8 +4121,7 @@ class TestBatteryControlModeMethods:
         self, hass, local_config_entry
     ):
         """Only writes to the same logical resource contend."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
 
         battery = coordinator.control_transaction_lock("INV001", "battery_control_mode")
 
@@ -4088,8 +4139,7 @@ class TestBatteryControlModeMethods:
         self, hass, local_config_entry
     ):
         """Cancellation re-reads because the in-flight discharge is ambiguous."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=True)
         coordinator.note_parameters_written = MagicMock()
 
@@ -4137,8 +4187,7 @@ class TestBatteryControlModeMethods:
         self, hass, local_config_entry
     ):
         """Cloud cancellation after the charge ACK re-reads the mixed regime."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=False)
 
         async def _refresh_under_lock(serial: str) -> None:
@@ -4186,8 +4235,7 @@ class TestBatteryControlModeMethods:
     ):
         """HYBRID: a failed local write falls back to the cloud
         function-control API instead of raising (switch parity)."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=True)
         coordinator.write_named_parameter = AsyncMock(
             side_effect=HomeAssistantError("Failed to write parameter: timeout")
@@ -4208,8 +4256,7 @@ class TestBatteryControlModeMethods:
         self, hass, local_config_entry
     ):
         """LOCAL-only: no cloud client -> the local write error propagates."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=True)
         coordinator.write_named_parameter = AsyncMock(
             side_effect=HomeAssistantError("Failed to write parameter: timeout")
@@ -4228,8 +4275,7 @@ class TestBatteryControlModeMethods:
         the KNOWN-succeeded charge bit is seeded into the parameter cache
         (cloud-path convergence parity) before the error propagates, so
         entities do not revert to the stale pre-write regime."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=True)
         coordinator.write_named_parameter = AsyncMock(
             side_effect=[True, HomeAssistantError("Failed to write: NAK")]
@@ -4253,8 +4299,7 @@ class TestBatteryControlModeMethods:
         device parameters are re-read (best effort) BEFORE the error
         propagates, so entities reflect the actual (mixed) reg-179 regime
         (same pattern as the schedule time partial hour/minute writes)."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=False)
         ok = MagicMock()
         ok.success = True
@@ -4278,8 +4323,7 @@ class TestBatteryControlModeMethods:
     ):
         """A raised exception on the discharge-bit write converges the same
         way (re-read then raise)."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=False)
         ok = MagicMock()
         ok.success = True
@@ -4303,17 +4347,17 @@ class TestBatteryControlModeMethods:
         so the KNOWN-succeeded charge bit is seeded into the cache — the
         failed discharge bit stays untouched (device still holds its old
         value) — while the error still surfaces (codex medium on PR #301)."""
-        local_config_entry.add_to_hass(hass)
-        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        coordinator = self._control_coordinator(hass, local_config_entry)
         coordinator.has_local_transport = MagicMock(return_value=True)
         coordinator.is_transport_link_down = MagicMock(return_value=True)
         coordinator.data = {
+            **coordinator.data,
             "parameters": {
                 "INV001": {
                     "FUNC_BAT_CHARGE_CONTROL": False,
                     "FUNC_BAT_DISCHARGE_CONTROL": False,
                 }
-            }
+            },
         }
         coordinator.async_update_listeners = MagicMock()
         ok = MagicMock()

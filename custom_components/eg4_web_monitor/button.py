@@ -542,8 +542,10 @@ class EG4ClearScheduleButton(EG4DeviceEntity, ButtonEntity):
         device_data = (
             (self.coordinator.data or {}).get("devices", {}).get(self._serial, {})
         )
-        return is_offgrid_family(device_data) and is_supported_control_model(
-            device_data
+        return (
+            device_data.get("type") == "inverter"
+            and is_offgrid_family(device_data)
+            and is_supported_control_model(device_data)
         )
 
     async def async_press(self) -> None:
@@ -594,6 +596,8 @@ class EG4ClearScheduleButton(EG4DeviceEntity, ButtonEntity):
         written = 0
         for param in writes:
             try:
+                if not self.available:
+                    raise HomeAssistantError("Schedule clearing is unavailable")
                 result = await client.api.control.write_parameter(
                     self._serial, param, "0"
                 )
