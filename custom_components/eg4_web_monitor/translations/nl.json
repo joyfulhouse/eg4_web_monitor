@@ -86,7 +86,9 @@
         "description": "De netwerkscan van {scanned_range} heeft geen {brand_name}-apparaten gevonden. U kunt de verbindingsgegevens handmatig invoeren.",
         "menu_options": {
           "local_modbus": "Modbus handmatig invoeren",
-          "local_dongle": "Dongle handmatig invoeren"
+          "local_dongle": "Dongle handmatig invoeren",
+          "reconfigure_add_modbus": "Modbus handmatig invoeren",
+          "reconfigure_add_dongle": "Dongle handmatig invoeren"
         }
       },
       "local_modbus": {
@@ -389,14 +391,15 @@
       "battery_cannot_connect": "Unable to read the battery bridge. Check the host, port, configured unit IDs, and dedicated RS485 connection."
     },
     "abort": {
-      "already_configured": "Dit {brand_name} Web Monitor-station is al geconfigureerd. Elk station vereist een aparte integratie-instantie.",
+      "already_configured": "Deze {brand_name} Web Monitor-installatie is al geconfigureerd in een andere invoer. Om een apparaat aan een bestaande installatie toe te voegen, open die invoer en kies ⋮ → Opnieuw configureren → Lokale apparaten beheren. Geef een aparte lokale installatie een andere naam.",
       "reauth_successful": "Herauthenticatie geslaagd! Uw {brand_name} Web Monitor-integratie is nu opnieuw verbonden.",
       "reconfigure_successful": "Herconfiguratie geslaagd! Uw {brand_name} Web Monitor-instellingen zijn bijgewerkt.",
       "entry_not_found": "Configuratie-invoer niet gevonden. De integratie is mogelijk verwijderd. Voeg deze opnieuw toe via de Integraties-pagina.",
       "serial_already_configured": "Omvormer {serial} is al geconfigureerd in \"{entry_title}\". Verwijder eerst die invoer, of gebruik de herconfiguratiestroom om verbindingstypen te wijzigen.",
       "hybrid_conversion_successful": "De bestaande installatie gebruikt nu lokale en cloudverbindingen.",
       "hybrid_conversion_cancelled": "Omzetten geannuleerd. De bestaande installatie is niet gewijzigd.",
-      "hybrid_merge_conflict": "Deze apparaten horen bij bestaande installaties die niet automatisch kunnen worden samengevoegd. Configureer de bestaande installatie opnieuw of los dubbele vermeldingen op."
+      "hybrid_merge_conflict": "Deze apparaten horen bij bestaande installaties die niet automatisch kunnen worden samengevoegd. Configureer de bestaande installatie opnieuw of los dubbele vermeldingen op.",
+      "station_already_configured": "Dit station is al ingesteld als \"{entry_title}\", dus een nieuwe installatie kan er geen apparaten aan toevoegen. Om een WiFi-dongle of ander lokaal apparaat toe te voegen, sluit dit venster, open \"{entry_title}\", kies ⋮ → Opnieuw configureren → Lokale apparaten beheren → Apparaat toevoegen en daarna Opslaan en sluiten."
     }
   },
   "options": {

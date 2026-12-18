@@ -86,7 +86,9 @@
         "description": "{scanned_range} 네트워크 스캔에서 {brand_name} 장치를 찾을 수 없습니다. 연결 정보를 수동으로 입력할 수 있습니다.",
         "menu_options": {
           "local_modbus": "Modbus 수동 입력",
-          "local_dongle": "동글 수동 입력"
+          "local_dongle": "동글 수동 입력",
+          "reconfigure_add_modbus": "Modbus 수동 입력",
+          "reconfigure_add_dongle": "동글 수동 입력"
         }
       },
       "local_modbus": {
@@ -389,14 +391,15 @@
       "battery_cannot_connect": "Unable to read the battery bridge. Check the host, port, configured unit IDs, and dedicated RS485 connection."
     },
     "abort": {
-      "already_configured": "이 {brand_name} 웹 모니터 발전소는 이미 구성되어 있습니다. 각 발전소에는 별도의 통합 인스턴스가 필요합니다.",
+      "already_configured": "이 {brand_name} 웹 모니터 설치는 이미 다른 항목에 구성되어 있습니다. 기존 설치에 장치를 추가하려면 해당 항목을 열고 ⋮ → 재구성 → 로컬 장치 관리을(를) 선택하세요. 별도의 로컬 전용 설치를 구성하려면 다른 이름을 지정하세요.",
       "reauth_successful": "재인증 성공! {brand_name} 웹 모니터 통합이 다시 연결되었습니다.",
       "reconfigure_successful": "재구성 성공! {brand_name} 웹 모니터 설정이 업데이트되었습니다.",
       "entry_not_found": "구성 항목을 찾을 수 없습니다. 통합이 제거되었을 수 있습니다. 통합 페이지에서 다시 추가하세요.",
       "serial_already_configured": "인버터 {serial}은(는) 이미 \"{entry_title}\"에 구성되어 있습니다. 해당 항목을 먼저 제거하거나 재구성 흐름을 사용하여 연결 유형을 변경하세요.",
       "hybrid_conversion_successful": "기존 설비에서 이제 클라우드 및 로컬 연결을 사용합니다.",
       "hybrid_conversion_cancelled": "전환이 취소되었습니다. 기존 설비는 변경되지 않았습니다.",
-      "hybrid_merge_conflict": "이 장치들은 자동으로 통합할 수 없는 기존 설비에 속합니다. 기존 설비를 재구성하거나 중복 항목을 해결하세요."
+      "hybrid_merge_conflict": "이 장치들은 자동으로 통합할 수 없는 기존 설비에 속합니다. 기존 설비를 재구성하거나 중복 항목을 해결하세요.",
+      "station_already_configured": "이 발전소는 이미 \"{entry_title}\"(으)로 설정되어 있으므로 새 설정으로는 장치를 추가할 수 없습니다. WiFi 동글 또는 다른 로컬 장치를 추가하려면 이 대화 상자를 닫고 \"{entry_title}\"을(를) 연 다음 ⋮ → 재구성 → 로컬 장치 관리 → 장치 추가을(를) 선택하고 저장 및 닫기을(를) 누르세요."
     }
   },
   "options": {

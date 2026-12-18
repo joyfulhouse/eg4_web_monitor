@@ -86,7 +86,9 @@
         "description": "Skanowanie sieci {scanned_range} nie znalazlo urzadzen {brand_name}. Mozesz recznie wprowadzic dane polaczenia.",
         "menu_options": {
           "local_modbus": "Wprowadz Modbus recznie",
-          "local_dongle": "Wprowadz Dongle recznie"
+          "local_dongle": "Wprowadz Dongle recznie",
+          "reconfigure_add_modbus": "Wprowadz Modbus recznie",
+          "reconfigure_add_dongle": "Wprowadz Dongle recznie"
         }
       },
       "local_modbus": {
@@ -389,14 +391,15 @@
       "battery_cannot_connect": "Unable to read the battery bridge. Check the host, port, configured unit IDs, and dedicated RS485 connection."
     },
     "abort": {
-      "already_configured": "Ta stacja {brand_name} Web Monitor jest juz skonfigurowana. Kazda stacja wymaga oddzielnej instancji integracji.",
+      "already_configured": "Ta instalacja {brand_name} Web Monitor jest już skonfigurowana w innym wpisie. Aby dodać urządzenie do istniejącej instalacji, otwórz ten wpis i wybierz ⋮ → Skonfiguruj ponownie → Zarzadzaj urzadzeniami lokalnymi. Aby skonfigurować osobną instalację tylko lokalną, nadaj jej inną nazwę.",
       "reauth_successful": "Ponowne uwierzytelnienie powiodlo sie! Integracja {brand_name} Web Monitor jest teraz ponownie polaczona.",
       "reconfigure_successful": "Rekonfiguracja powiodla sie! Ustawienia {brand_name} Web Monitor zostaly zaktualizowane.",
       "entry_not_found": "Nie znaleziono wpisu konfiguracji. Integracja mogla zostac usunieta. Dodaj ja ponownie ze strony Integracje.",
       "serial_already_configured": "Falownik {serial} jest juz skonfigurowany w \"{entry_title}\". Najpierw usun ten wpis lub uzyj przepływu Rekonfiguracji, aby zmienic typy polaczen.",
       "hybrid_conversion_successful": "Istniejąca instalacja używa teraz połączenia lokalnego i chmurowego.",
       "hybrid_conversion_cancelled": "Anulowano zmianę. Istniejąca instalacja nie została zmieniona.",
-      "hybrid_merge_conflict": "Te urządzenia należą do instalacji, których nie można połączyć automatycznie. Skonfiguruj ponownie istniejącą instalację lub usuń konflikt zduplikowanych wpisów."
+      "hybrid_merge_conflict": "Te urządzenia należą do instalacji, których nie można połączyć automatycznie. Skonfiguruj ponownie istniejącą instalację lub usuń konflikt zduplikowanych wpisów.",
+      "station_already_configured": "Ta stacja jest już skonfigurowana jako \"{entry_title}\", więc nowa konfiguracja nie może dodać do niej urządzeń. Aby dodać dongle WiFi lub inne urządzenie lokalne, zamknij to okno, otwórz \"{entry_title}\", wybierz ⋮ → Skonfiguruj ponownie → Zarzadzaj urzadzeniami lokalnymi → Dodaj urzadzenie, a następnie Zapisz i zamknij."
     }
   },
   "options": {

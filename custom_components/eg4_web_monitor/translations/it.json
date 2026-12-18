@@ -86,7 +86,9 @@
         "description": "La scansione di {scanned_range} non ha trovato dispositivi {brand_name}. Puoi inserire i dettagli di connessione manualmente.",
         "menu_options": {
           "local_modbus": "Inserisci Modbus Manualmente",
-          "local_dongle": "Inserisci Dongle Manualmente"
+          "local_dongle": "Inserisci Dongle Manualmente",
+          "reconfigure_add_modbus": "Inserisci Modbus Manualmente",
+          "reconfigure_add_dongle": "Inserisci Dongle Manualmente"
         }
       },
       "local_modbus": {
@@ -389,14 +391,15 @@
       "battery_cannot_connect": "Unable to read the battery bridge. Check the host, port, configured unit IDs, and dedicated RS485 connection."
     },
     "abort": {
-      "already_configured": "Questa stazione {brand_name} Web Monitor e gia configurata. Ogni stazione richiede un'istanza di integrazione separata.",
+      "already_configured": "Questa installazione {brand_name} Web Monitor è già configurata in un'altra voce. Per aggiungere un dispositivo a un'installazione esistente, apri quella voce e scegli ⋮ → Riconfigura → Gestisci Dispositivi Locali. Per configurare un'installazione solo locale separata, usa un nome diverso.",
       "reauth_successful": "Riautenticazione completata! La tua integrazione {brand_name} Web Monitor e ora riconnessa.",
       "reconfigure_successful": "Riconfigurazione completata! Le tue impostazioni {brand_name} Web Monitor sono state aggiornate.",
       "entry_not_found": "Voce di configurazione non trovata. L'integrazione potrebbe essere stata rimossa. Aggiungila di nuovo dalla pagina Integrazioni.",
       "serial_already_configured": "L'inverter {serial} e gia configurato in \"{entry_title}\". Rimuovi prima quella voce, oppure usa il flusso Riconfigura per cambiare tipo di connessione.",
       "hybrid_conversion_successful": "L’impianto esistente ora usa connessioni locali e cloud.",
       "hybrid_conversion_cancelled": "Conversione annullata. L’impianto esistente non è stato modificato.",
-      "hybrid_merge_conflict": "Questi dispositivi appartengono a impianti che non possono essere uniti automaticamente. Riconfigurare l’impianto esistente o risolvere le voci duplicate."
+      "hybrid_merge_conflict": "Questi dispositivi appartengono a impianti che non possono essere uniti automaticamente. Riconfigurare l’impianto esistente o risolvere le voci duplicate.",
+      "station_already_configured": "Questa stazione è già configurata come \"{entry_title}\", quindi una nuova configurazione non può aggiungervi dispositivi. Per aggiungere un dongle WiFi o un altro dispositivo locale, chiudi questa finestra, apri \"{entry_title}\", scegli ⋮ → Riconfigura → Gestisci Dispositivi Locali → Aggiungi Dispositivo, poi Salva e Chiudi."
     }
   },
   "options": {

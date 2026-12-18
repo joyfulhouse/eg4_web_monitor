@@ -86,7 +86,9 @@
         "description": "Network scan of {scanned_range} found no {brand_name} devices. You can enter connection details manually.",
         "menu_options": {
           "local_modbus": "Enter Modbus Manually",
-          "local_dongle": "Enter Dongle Manually"
+          "local_dongle": "Enter Dongle Manually",
+          "reconfigure_add_modbus": "Enter Modbus Manually",
+          "reconfigure_add_dongle": "Enter Dongle Manually"
         }
       },
       "local_modbus": {
@@ -389,14 +391,15 @@
       "battery_cannot_connect": "Unable to read the battery bridge. Check the host, port, configured unit IDs, and dedicated RS485 connection."
     },
     "abort": {
-      "already_configured": "This {brand_name} Web Monitor station is already configured. Each station requires a separate integration instance.",
+      "already_configured": "This {brand_name} Web Monitor installation is already configured in another entry. To add a device to an existing installation, open that entry and choose ⋮ → Reconfigure → Manage Local Devices. To set up a separate local-only installation, give it a different name.",
       "reauth_successful": "Reauthentication successful! Your {brand_name} Web Monitor integration is now reconnected.",
       "reconfigure_successful": "Reconfiguration successful! Your {brand_name} Web Monitor settings have been updated.",
       "entry_not_found": "Configuration entry not found. The integration may have been removed. Please add it again from the Integrations page.",
       "serial_already_configured": "Inverter {serial} is already configured in \"{entry_title}\". Remove that entry first, or use the Reconfigure flow to change connection types.",
       "hybrid_conversion_successful": "The existing installation now uses cloud and local connections.",
       "hybrid_conversion_cancelled": "Conversion cancelled. The existing installation was not changed.",
-      "hybrid_merge_conflict": "These devices overlap existing installations that cannot be combined automatically. Reconfigure the existing installation, or resolve duplicate entries before trying again."
+      "hybrid_merge_conflict": "These devices overlap existing installations that cannot be combined automatically. Reconfigure the existing installation, or resolve duplicate entries before trying again.",
+      "station_already_configured": "This station is already set up as \"{entry_title}\", so new setup cannot add devices to it. To add a WiFi dongle or other local device, close this dialog, open \"{entry_title}\", choose ⋮ → Reconfigure → Manage Local Devices → Add Device, then Save & Close."
     }
   },
   "options": {

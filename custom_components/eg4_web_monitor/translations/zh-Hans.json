@@ -86,7 +86,9 @@
         "description": "网络扫描 {scanned_range} 未找到 {brand_name} 设备。您可以手动输入连接详情。",
         "menu_options": {
           "local_modbus": "手动输入 Modbus",
-          "local_dongle": "手动输入 Dongle"
+          "local_dongle": "手动输入 Dongle",
+          "reconfigure_add_modbus": "手动输入 Modbus",
+          "reconfigure_add_dongle": "手动输入 Dongle"
         }
       },
       "local_modbus": {
@@ -389,14 +391,15 @@
       "battery_cannot_connect": "Unable to read the battery bridge. Check the host, port, configured unit IDs, and dedicated RS485 connection."
     },
     "abort": {
-      "already_configured": "此 {brand_name} Web Monitor 电站已配置。每个电站需要单独的集成实例。",
+      "already_configured": "此 {brand_name} Web Monitor 安装已在另一个条目中配置。要向现有安装添加设备，请打开该条目并选择 ⋮ → 重新配置 → 管理本地设备。要设置单独的纯本地安装，请使用其他名称。",
       "reauth_successful": "重新验证成功！您的 {brand_name} Web Monitor 集成现已重新连接。",
       "reconfigure_successful": "重新配置成功！您的 {brand_name} Web Monitor 设置已更新。",
       "entry_not_found": "未找到配置条目。集成可能已被移除。请从集成页面重新添加。",
       "serial_already_configured": "逆变器 {serial} 已在 \"{entry_title}\" 中配置。请先移除该条目，或使用重新配置流程更改连接类型。",
       "hybrid_conversion_successful": "现有系统现在同时使用云端和本地连接。",
       "hybrid_conversion_cancelled": "已取消转换。现有系统未更改。",
-      "hybrid_merge_conflict": "这些设备属于无法自动合并的现有系统。请重新配置现有系统，或解决重复条目后重试。"
+      "hybrid_merge_conflict": "这些设备属于无法自动合并的现有系统。请重新配置现有系统，或解决重复条目后重试。",
+      "station_already_configured": "此电站已配置为“{entry_title}”，新设置无法向其添加设备。要添加 WiFi 加密狗或其他本地设备，请关闭此对话框，打开“{entry_title}”，选择 ⋮ → 重新配置 → 管理本地设备 → 添加设备，然后选择 保存并关闭。"
     }
   },
   "options": {
