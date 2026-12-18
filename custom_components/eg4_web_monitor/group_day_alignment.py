@@ -39,12 +39,13 @@ a restart inside a stagger publishes the mixed value. A stagger longer than
 ``MAX_HOLD`` (for example a member clock an hour off) publishes the mixed value
 once the window ends. With a poll interval longer than ``MAX_HOLD``, the
 window has expired by the poll where the last member's reset shows, so that
-reset opens a second window and the group stays unknown one more poll. An expected member that resets without a drop this rule
-sees (all of its counters below ``MIN_RESET_KWH`` with one ticking up in its
-first new-day poll) holds the window to ``MAX_HOLD``, and if such a member
-resets first no window opens. A member whose counters drop mid-day (for
-example a firmware restart clearing them) withholds the group for at most
-``MAX_HOLD``, after which the lower value is published.
+reset opens a second window and the group stays unknown one more poll. An
+expected member that resets without a drop this rule sees (all of its counters
+below ``MIN_RESET_KWH`` with one ticking up in its first new-day poll) holds
+the window to ``MAX_HOLD``, and if such a member resets first no window opens.
+A member whose counters drop mid-day (for example a firmware restart clearing
+them) withholds the group for at most ``MAX_HOLD``, after which the lower value
+is published.
 """
 
 from __future__ import annotations
