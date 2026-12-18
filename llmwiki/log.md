@@ -35,11 +35,15 @@ absence as OFF, and two sibling controls defaulted the same way. The
 that absent parameter state reads unknown. The
 [data-flow owner](10-integration/data-flow-by-mode.md) records the bounded
 targeted retry for a partial block. Previously a partial first read counted as
-loaded until the next periodic refresh. Review of PR #777 tightened three
-points. A read that installed nothing is now a failure even with a block
-cached. Any complete read clears the backoff for the leg it used. A changed
-block is published at once. The entities paragraph now cites the symbols it
-grades. Why the block was missing in the report is not established. A
+loaded until the next periodic refresh. Review of PR #777 tightened this.
+A read that installed nothing is now a failure even with a block cached, and
+a changed block is published at once. Each read now records its own backoff
+outcome as it finishes, against the leg pylxpweb actually used. The first
+review round cleared by a leg guessed before the read. That guess can be
+wrong: the link can drop between the guess and the library's check, or come
+back while a queued read waits for the lock. Recording a batch's outcomes
+after the fact also let an older failure overwrite a newer success. The
+entities paragraph now cites the symbols it grades. Why the block was missing in the report is not established. A
 partial read of registers 0-124 is a hypothesis from the code, not proven.
 
 ### ingest | Battery-bridge master reconstruction diagnostics (pylxpweb #384)

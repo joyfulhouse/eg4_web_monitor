@@ -58,6 +58,7 @@ from .const import (
 )
 from .const.midbox import MIDBOX_REG_SMART_PORT_FUNCTIONS, SMART_PORT_NUMBERS
 from .cloud_requests import (
+    ApiBlockedObservation,
     CloudRequestLimiter,
     SharedCloudRequestBudget,
     SharedFirmwareStatusFlight,
@@ -4832,12 +4833,15 @@ class ParameterManagementMixin(_MixinBase):
         serials: Collection[str] | None = None,
         *,
         outcomes: dict[str, bool] | None = None,
+        background: bool = False,
     ) -> bool:
         """Refresh parameters for all inverter devices when any parameter changes.
 
         ``serials`` limits the refresh to those inverters (the periodic
         refresh passes the ones outside their #734 failure backoff), and
         ``outcomes`` receives True for each inverter whose read completed.
+        ``background`` marks automatic reads, whose failures each inverter's
+        own read records against the leg it used (#734, #765).
 
         Returns:
             True when every inverter's refresh completed; False when any of
@@ -4871,7 +4875,7 @@ class ParameterManagementMixin(_MixinBase):
 
             refresh_tasks = []
             for serial in inverter_serials:
-                task = self._refresh_device_parameters(serial)
+                task = self._refresh_device_parameters(serial, background=background)
                 refresh_tasks.append(task)
 
             results = await asyncio.gather(*refresh_tasks, return_exceptions=True)
@@ -5061,8 +5065,20 @@ class ParameterManagementMixin(_MixinBase):
         *,
         include_runtime_data: bool = False,
         control_readback: bool = False,
+        background: bool = False,
     ) -> bool:
         """Refresh parameters for a specific device using device object.
+
+        This method is the single owner of the #734 per-leg backoff record
+        for a read (#765). A complete read clears the backoff of the leg it
+        actually used, whoever asked for it. A failed read is recorded only
+        when ``background`` marks it automatic; explicit and post-write reads
+        are never gated and never add failures. The leg comes from post-read
+        evidence (:meth:`_parameter_read_leg`), never a pre-read guess:
+        pylxpweb decides local or cloud inside the read, and a concurrent
+        runtime probe can take the link down in between. The record is made
+        with no ``await`` after the read, so it is ordered with the serial's
+        parameter lock and a newer read's result is never overwritten.
 
         ``control_readback`` admits only the awaited local parameter read in
         the endpoint's write class (#738). Reconciliation, publication and any
@@ -5086,6 +5102,10 @@ class ParameterManagementMixin(_MixinBase):
             ("True means the refresh completed") breaks where it matters
             (#485).
         """
+        inverter: Any = None
+        api_blocked: ApiBlockedObservation | None = None
+        fresh_read: Any = None
+        read_succeeded = False
         try:
             inverter = self.get_inverter_object(serial)
             if not inverter:
@@ -5094,9 +5114,6 @@ class ParameterManagementMixin(_MixinBase):
 
             # Include generation capture: a queued failed read must not claim its predecessor.
             async with self._parameter_refresh_locks.setdefault(serial, asyncio.Lock()):
-                # The leg this read takes, captured before the read as the
-                # background callers do (#734 per-leg history, #765).
-                cloud_leg = self._parameter_read_uses_cloud(serial)
                 # #724: the library read generation before this fetch, so a fetch
                 # that installs nothing (every range failed) is not mistaken for
                 # a new observation — the snapshot then still describes the
@@ -5142,7 +5159,6 @@ class ParameterManagementMixin(_MixinBase):
                     self.data["parameters"] = {}
 
                 freshness = freshness_snapshot(inverter)
-                fresh_read: Any = None
                 read_complete = (
                     getattr(inverter, "parameters_complete", True) is not False
                 )
@@ -5203,20 +5219,7 @@ class ParameterManagementMixin(_MixinBase):
                     # sibling's success or a cloud runtime request (Refresh
                     # Data) does not (#734 review).
                     self._note_parameter_reads_unblocked(serial)
-                if (
-                    read_complete
-                    and not api_blocked.blocked
-                    and (not cloud_leg or api_blocked.parameter_successes)
-                ):
-                    # A complete read on a leg clears that leg's automatic
-                    # backoff, whoever asked for it (#765): an explicit Refresh
-                    # or post-write read that succeeded must not leave stale
-                    # failures that later exhaust the incomplete-block retry.
-                    # The cloud leg needs the same own-cloud-read evidence as
-                    # the unblock above; the other leg is never touched.
-                    self._note_background_parameter_result(
-                        serial, ok=True, cloud=cloud_leg
-                    )
+                read_succeeded = read_complete
                 return True
 
             if api_blocked.blocked:
@@ -5235,6 +5238,72 @@ class ParameterManagementMixin(_MixinBase):
         except Exception as e:
             _LOGGER.error("Failed to refresh parameters for device %s: %s", serial, e)
             raise
+        finally:
+            # Synchronous: no await separates the read from this record.
+            self._record_parameter_read(
+                serial,
+                inverter,
+                api_blocked,
+                fresh_read,
+                succeeded=read_succeeded,
+                background=background,
+            )
+
+    def _parameter_read_leg(
+        self,
+        inverter: Any,
+        observation: ApiBlockedObservation,
+        fresh_read: Any,
+    ) -> bool:
+        """Whether a finished read used the cloud leg, from post-read evidence.
+
+        pylxpweb's record of the read that installed values names its reader
+        exactly. A read that installed nothing falls back to what the cloud
+        request boundary saw: any cloud parameter request (or refusal) means
+        the cloud leg ran. Otherwise the local leg ran, except on an inverter
+        with no transport, where the cloud is the only leg.
+        """
+        source = getattr(fresh_read, "source", None)
+        if source == "cloud":
+            return True
+        if source == "local":
+            return False
+        if observation.blocked or observation.parameter_attempts:
+            return True
+        return getattr(inverter, "transport", None) is None
+
+    def _record_parameter_read(
+        self,
+        serial: str,
+        inverter: Any,
+        observation: ApiBlockedObservation | None,
+        fresh_read: Any,
+        *,
+        succeeded: bool,
+        background: bool,
+    ) -> None:
+        """Record one finished parameter read in the #734 per-leg backoff.
+
+        Success clears only the leg used. A cloud success also needs the
+        inverter's own successful cloud parameter request, the same evidence
+        the apiBlocked unblock uses; without it neither leg changes. Failures
+        are recorded for automatic reads only.
+        """
+        if observation is None:
+            # No read ran (unknown inverter, or it raised first). Keep the
+            # #734 attribution for an automatic attempt.
+            if background:
+                self._note_background_parameter_result(
+                    serial, ok=False, cloud=self._parameter_read_uses_cloud(serial)
+                )
+            return
+        cloud = self._parameter_read_leg(inverter, observation, fresh_read)
+        if succeeded and not observation.blocked:
+            if cloud and not observation.parameter_successes:
+                return
+            self._note_background_parameter_result(serial, ok=True, cloud=cloud)
+        elif background:
+            self._note_background_parameter_result(serial, ok=False, cloud=cloud)
 
     def _parameter_block_incomplete(self, serial: str) -> bool:
         """Whether pylxpweb reports ``serial``'s last parameter read partial.
@@ -5342,13 +5411,15 @@ class ParameterManagementMixin(_MixinBase):
             loaded_any = False
             changed: list[str] = []
             for serial in inverter_serials:
-                cloud = self._parameter_read_uses_cloud(serial)
                 previous = (self.data or {}).get("parameters", {}).get(serial)
                 was_present = previous is not None
                 before = dict(previous) if isinstance(previous, dict) else None
                 refreshed = False
                 try:
-                    refreshed = await self._refresh_device_parameters(serial)
+                    # The read records its own backoff outcome (#765).
+                    refreshed = await self._refresh_device_parameters(
+                        serial, background=True
+                    )
                 except Exception as e:
                     _LOGGER.error(
                         "Failed to refresh missing parameters for %s: %s", serial, e
@@ -5375,7 +5446,6 @@ class ParameterManagementMixin(_MixinBase):
                             "the ranges read and retrying with backoff",
                             serial,
                         )
-                self._note_background_parameter_result(serial, ok=complete, cloud=cloud)
 
             self._publish_parameter_updates(changed)
             if loaded_any:
@@ -5636,7 +5706,6 @@ class ParameterManagementMixin(_MixinBase):
             # out; their incomplete flag keeps the refresh re-arming on the
             # #282 floor, so they rejoin as soon as their own delay elapses.
             due: list[str] = []
-            cloud_legs: dict[str, bool] = {}
             for serial, device_data in (self.data or {}).get("devices", {}).items():
                 if device_data.get("type") != "inverter":
                     continue
@@ -5649,16 +5718,12 @@ class ParameterManagementMixin(_MixinBase):
                     if not cloud:
                         self._verify_on_link_recovery.discard(serial)
                     due.append(serial)
-                    cloud_legs[serial] = cloud
             if due:
-                outcomes: dict[str, bool] = {}
-                await self.refresh_all_device_parameters(due, outcomes=outcomes)
-                for serial in due:
-                    self._note_background_parameter_result(
-                        serial,
-                        ok=outcomes.get(serial, False),
-                        cloud=cloud_legs[serial],
-                    )
+                # Each inverter's read records its own backoff outcome against
+                # the leg it used, as soon as it finishes (#765). Recording
+                # here after the whole batch would overwrite a newer read of a
+                # fast-finishing inverter with this batch's older result.
+                await self.refresh_all_device_parameters(due, background=True)
             self._last_parameter_attempt = dt_util.utcnow()
             if verification_only:
                 return

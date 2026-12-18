@@ -18,6 +18,7 @@ Two halves:
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 from types import SimpleNamespace
 from typing import Any
@@ -647,29 +648,46 @@ async def _retry_peer(coordinator) -> None:
     await coordinator._refresh_missing_parameters([PEER], processed)
 
 
-@pytest.mark.parametrize("failure", ["returns_false", "raises"])
-async def test_a_read_that_installed_nothing_is_not_a_success(hass, clock, failure):
-    """A stale block in the cache must not turn a failed read into success."""
-    coordinator, _readers = _pair(hass, f"issue765_nothing_{failure}", peer_failures=0)
+async def test_a_read_that_raised_after_a_complete_read_is_not_a_success(hass, clock):
+    """A stale block in the cache must not turn a failed read into success.
+
+    pylxpweb reports the read complete and the integration then raises
+    before installing it, so only this read's own result tells the truth.
+    """
+    coordinator, _readers = _pair(hass, "issue765_nothing_raises", peer_failures=0)
     coordinator.data["parameters"][PEER] = {"HOLD_SYSTEM_CHARGE_SOC_LIMIT": 100}
-    # pylxpweb's flag still says complete (a read that raised later, or one
-    # with no inverter object): only the return value tells the truth.
-    coordinator._inverter_cache[PEER].parameters_complete = True
     coordinator._note_background_parameter_result(PEER, ok=False, cloud=False)
     publish = MagicMock()
-    refresh = (
-        AsyncMock(return_value=False)
-        if failure == "returns_false"
-        else AsyncMock(side_effect=RuntimeError("reconcile failed"))
-    )
 
     with (
-        patch.object(coordinator, "_refresh_device_parameters", refresh),
+        patch.object(
+            coordinator,
+            "_reconcile_parameter_read",
+            side_effect=RuntimeError("reconcile failed"),
+        ),
         patch.object(coordinator, "_publish_parameter_updates", publish),
     ):
         await _retry_peer(coordinator)
 
+    assert coordinator._inverter_cache[PEER].parameters_complete is True
     assert coordinator._parameter_backoff[PEER].local.failures == 2
+    coordinator.async_request_refresh.assert_not_awaited()
+    publish.assert_called_once_with([])
+
+
+async def test_a_read_with_no_inverter_object_is_not_a_success(hass, clock):
+    """No inverter object: nothing was read, so the cached block proves nothing."""
+    coordinator, _readers = _pair(hass, "issue765_nothing_missing", peer_failures=0)
+    coordinator.data["parameters"][PEER] = {"HOLD_SYSTEM_CHARGE_SOC_LIMIT": 100}
+    coordinator._note_background_parameter_result(PEER, ok=False, cloud=True)
+    del coordinator._inverter_cache[PEER]
+    publish = MagicMock()
+
+    with patch.object(coordinator, "_publish_parameter_updates", publish):
+        await _retry_peer(coordinator)
+
+    # #734 attribution for an inverter without an object: the cloud leg.
+    assert coordinator._parameter_backoff[PEER].cloud.failures == 2
     coordinator.async_request_refresh.assert_not_awaited()
     publish.assert_called_once_with([])
 
@@ -752,3 +770,162 @@ async def test_unchanged_partial_retry_publishes_nothing(hass, clock):
         await _poll(coordinator)
 
     update.assert_not_called()
+
+
+# ── Review round 2 (PR #777): the leg comes from post-read evidence ──
+
+PARAMETER_READ = "/WManage/web/maintain/remoteRead/read"
+
+
+def _ok_limiter() -> Any:
+    from custom_components.eg4_web_monitor.cloud_requests import CloudRequestLimiter
+
+    return CloudRequestLimiter(AsyncMock(return_value={"success": True}), limit=3)
+
+
+def _limited_cloud_client(limiter: Any) -> MagicMock:
+    """A client whose cloud parameter reads pass through a real limiter."""
+
+    async def _read(*_args: Any) -> Any:
+        await limiter.request("POST", PARAMETER_READ)
+        return SimpleNamespace(parameters={PARAM_FUNC_EPS_EN: True})
+
+    client = MagicMock()
+    client.api.control.read_parameters = AsyncMock(side_effect=_read)
+    return client
+
+
+def _both_legs_failed(coordinator, serial: str) -> None:
+    coordinator._note_background_parameter_result(serial, ok=False, cloud=True)
+    coordinator._note_background_parameter_result(serial, ok=False, cloud=True)
+    coordinator._note_background_parameter_result(serial, ok=False, cloud=False)
+
+
+async def test_complete_cloud_read_clears_only_the_cloud_leg(hass, clock):
+    """(a) A complete cloud parameter read through the limiter clears cloud."""
+    coordinator, _readers = _pair(hass, "issue765_cloud_clear", peer_failures=0)
+    client = _limited_cloud_client(_ok_limiter())
+    inverter = coordinator._inverter_cache[PEER]
+    inverter._client = client
+    inverter._local_transport = None
+    _both_legs_failed(coordinator, PEER)
+
+    assert await coordinator.async_refresh_device_parameters(PEER) is True
+
+    assert client.api.control.read_parameters.await_count == 3
+    record = coordinator._parameter_backoff[PEER]
+    assert record.cloud is None
+    assert record.local is not None and record.local.failures == 1
+
+
+async def test_cloud_runtime_success_is_no_evidence_for_the_cloud_leg(hass, clock):
+    """(b) Refresh Data: a cloud runtime success clears no parameter backoff."""
+    limiter = _ok_limiter()
+    coordinator, _readers = _pair(hass, "issue765_runtime_only", peer_failures=0)
+    inverter = coordinator._inverter_cache[PEER]
+    inverter._local_transport = None
+    _both_legs_failed(coordinator, PEER)
+
+    async def _refresh(**_kwargs: Any) -> None:
+        await limiter.request("POST", "/WManage/api/inverter/getInverterRuntime")
+        inverter.parameters = {PARAM_FUNC_EPS_EN: True}
+        inverter.parameters_complete = True
+
+    with patch.object(inverter, "refresh", AsyncMock(side_effect=_refresh)):
+        assert (
+            await coordinator._refresh_device_parameters(
+                PEER, include_runtime_data=True
+            )
+            is True
+        )
+
+    record = coordinator._parameter_backoff[PEER]
+    assert record.cloud is not None and record.cloud.failures == 2
+    assert record.local is not None and record.local.failures == 1
+
+
+async def test_link_down_mid_read_clears_cloud_not_local(hass, clock):
+    """(c) The link drops after any pre-read guess; pylxpweb reads the cloud."""
+    coordinator, readers = _pair(hass, "issue765_mid_read", peer_failures=0)
+    client = _limited_cloud_client(_ok_limiter())
+    inverter = coordinator._inverter_cache[PEER]
+    inverter._client = client
+    _both_legs_failed(coordinator, PEER)
+    assert coordinator._parameter_read_uses_cloud(PEER) is False
+    original = inverter._fetch_parameters
+
+    async def _link_drops_then_read() -> None:
+        # A concurrent runtime probe marks the link down first.
+        inverter._transport_consecutive_failures = 99
+        await original()
+
+    with patch.object(inverter, "_fetch_parameters", _link_drops_then_read):
+        assert await coordinator.async_refresh_device_parameters(PEER) is True
+
+    readers[PEER].assert_not_awaited()
+    assert client.api.control.read_parameters.await_count == 3
+    record = coordinator._parameter_backoff[PEER]
+    assert record.cloud is None
+    assert record.local is not None and record.local.failures == 1
+
+
+async def test_link_recovering_while_queued_keeps_the_cloud_history(hass, clock):
+    """Scenario 2: the loader waits on the lock while the link comes back.
+
+    The read then runs locally. Only the local leg may change; the cloud
+    history the waiting loader would have guessed at stays intact.
+    """
+    coordinator, readers = _pair(hass, "issue765_queued", peer_failures=0)
+    inverter = coordinator._inverter_cache[PEER]
+    inverter._transport_consecutive_failures = 99  # down when queued
+    _both_legs_failed(coordinator, PEER)
+    lock = coordinator._parameter_refresh_locks.setdefault(PEER, asyncio.Lock())
+
+    await lock.acquire()
+    task = hass.async_create_task(_retry_peer(coordinator))
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert not task.done()
+    inverter._transport_consecutive_failures = 0  # link recovers
+    lock.release()
+    await task
+
+    assert readers[PEER].await_count == 2
+    record = coordinator._parameter_backoff[PEER]
+    assert record.local is None
+    assert record.cloud is not None and record.cloud.failures == 2
+
+
+async def test_batch_failure_does_not_overwrite_a_newer_explicit_success(hass, clock):
+    """Scenario 3: the periodic batch outlives a newer read of one member."""
+    coordinator, readers = _pair(hass, "issue765_batch", peer_failures=0)
+    gate = asyncio.Event()
+    peer_reader = readers[PEER]
+    peer_reader.side_effect = OSError("dongle timeout")
+    original_healthy = readers[SERIAL].side_effect
+
+    async def _slow_healthy(start: int, count: int) -> dict[str, Any]:
+        await gate.wait()
+        return await original_healthy(start, count)
+
+    readers[SERIAL].side_effect = _slow_healthy
+
+    batch = hass.async_create_task(coordinator._hourly_parameter_refresh())
+    for _ in range(20):
+        await asyncio.sleep(0)
+        if peer_reader.await_count == 2:
+            break
+    assert peer_reader.await_count == 2 and not batch.done()
+    # The member's own failed read is recorded as it finishes.
+    assert coordinator._parameter_backoff[PEER].local.failures == 1
+
+    # A newer explicit read of that member completes ...
+    peer_reader.side_effect = _local_reader(fail_first_range_times=0).side_effect
+    assert await coordinator.async_refresh_device_parameters(PEER) is True
+    assert PEER not in coordinator._parameter_backoff
+
+    # ... and the batch finishing later must not re-apply the old failure.
+    gate.set()
+    await batch
+    assert PEER not in coordinator._parameter_backoff
+    assert SERIAL not in coordinator._parameter_backoff
