@@ -37,7 +37,9 @@ download, and the service is admin-only like the download.
 [Diagnostics, Repairs, and device removal](10-integration/diagnostics-repairs.md)
 §1.1 also gains the `unavailable` trace phase: the first revision's "link-down"
 replay fed `None` to a healthy device, but a real LOCAL link-down marks the device
-with `error`, HA then never evaluates the value, and nothing was traced.
+with `error`, HA then never evaluates the value, and nothing was traced. The
+second review noted that tracing every coordinator-wide blip would evict the
+entries that matter, so only a device-scoped loss is traced.
 
 ### ingest | Evidence bundle, capture_evidence service and daily guard trace
 

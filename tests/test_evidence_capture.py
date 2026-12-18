@@ -21,7 +21,11 @@ from zoneinfo import ZoneInfo
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Context, SupportsResponse
-from homeassistant.exceptions import ServiceValidationError, Unauthorized
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+)
 from homeassistant.util import dt as dt_util
 from pylxpweb.parameter_freshness import ParameterFreshness
 from pylxpweb.provenance import EnergyProvenance
@@ -248,6 +252,16 @@ async def test_bundle_sections_and_redaction(hass, entry):
         "current": True,
     }
     assert pair["cloud"]["HOLD_P_TO_USER_START_DISCHG"]["current"] is False
+    # Every key carries its value, so a register with no local/cloud pair
+    # (e.g. a cloud-only setting) is still captured.
+    assert params["keys"]["HOLD_P_TO_USER_START_DISCHG"]["value"] == "1.5"
+    assert params["keys"]["HOLD_PTOUSER_START_DISCHARGE"] == {
+        "value": 20,
+        "source": "local",
+        "generation": 2,
+        "register": 116,
+        "current": True,
+    }
 
     raw = bundle["raw_registers"]["SN_3"]
     assert raw["generation"] == 3 and raw["available"] is True
@@ -415,6 +429,53 @@ def test_scrub_finds_serial_in_either_byte_order_across_blocks():
     # A different register space is never joined to the input run.
     assert scrubbed[2] == words[2]
     assert blanked == 5
+
+
+def test_scrub_blanks_a_run_lying_inside_a_serial():
+    layout = [{"register_space": "input", "unit": 1, "start_address": 116, "count": 3}]
+    middle = _ascii_words("SNABCDEFGHIJ", "big")[1:4]  # "ABCDEFGH" only
+    scrubbed, blanked = scrub_register_words(layout, [middle], ["SNABCDEFGHIJ"])
+    assert scrubbed == [[None, None, None]]
+    assert blanked == 3
+
+
+async def test_coordinator_wide_failure_is_not_traced_per_sensor(hass, freezer, entry):
+    """A whole-coordinator blip must not flood the bounded trace."""
+    tz = ZoneInfo("UTC")
+    dt_util.set_default_time_zone(tz)
+    start = datetime(2026, 12, 18, 9, 0, tzinfo=tz)
+    freezer.move_to(start)
+    coordinator, entity, platform, sample = await _daily_entity(hass, entry, tz, start)
+    sample(start, 5.0)
+    await platform.async_add_entities([entity])
+    entity.async_write_ha_state()
+    for _ in range(3):
+        coordinator.async_set_update_error(RuntimeError("portal blip"))
+        assert hass.states.get(entity.entity_id).state == "unavailable"
+        sample(start, 5.0)
+    assert not coordinator.daily_guard_trace
+    await coordinator.async_shutdown()
+
+
+async def test_service_failure_names_only_the_exception_type(hass, entry):
+    entry.runtime_data = _coordinator(hass, entry)
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    assert await async_setup(hass, {})
+    with (
+        patch(
+            "custom_components.eg4_web_monitor.diagnostics.build_evidence",
+            side_effect=RuntimeError("boom 192.0.2.10"),
+        ),
+        pytest.raises(HomeAssistantError, match=r"\(RuntimeError\)$") as err,
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            "capture_evidence",
+            {"config_entry": entry.entry_id},
+            blocking=True,
+            return_response=True,
+        )
+    assert "192.0.2.10" not in str(err.value)
 
 
 def test_scrub_blanks_a_serial_cut_off_by_the_frame_edge():

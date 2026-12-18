@@ -119,6 +119,10 @@ def _parameter_section(
             # Older pylxpweb, no read yet, or the published dict was replaced
             # outside the library: no per-key source can be stated.
             record["freshness"] = None
+            record["keys"] = {
+                str(key): {"value": values[key], "source": None, "current": None}
+                for key in sorted(values, key=str)
+            }
             section[str(serial)] = record
             continue
         last = freshness.last_read
@@ -137,10 +141,11 @@ def _parameter_section(
         for key in sorted(str(name) for name in values):
             observation = freshness.observation(key)
             if observation is None:
-                keys[key] = {"source": None, "current": False}
+                keys[key] = {"value": values.get(key), "source": None, "current": False}
                 continue
             current = freshness.is_current(key)
             keys[key] = {
+                "value": values.get(key),
                 "source": observation.source,
                 "generation": observation.generation,
                 "register": observation.register,
@@ -418,6 +423,12 @@ def scrub_register_words(
                     if stream.endswith(pattern[:size]):
                         spans.append((len(stream) - size, len(stream)))
                         break
+            # A run lying entirely inside one serial (no edge has 4+ bytes of
+            # head or tail, e.g. the middle words only).
+            if len(stream) >= _MIN_EDGE_BYTES and any(
+                stream in pattern for pattern in patterns
+            ):
+                spans.append((0, len(stream)))
             for begin, end in spans:
                 for word in range(begin // 2, (end - 1) // 2 + 1):
                     i, j = positions[word]

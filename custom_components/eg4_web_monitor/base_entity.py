@@ -636,10 +636,16 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
         HA does not evaluate ``native_value`` for an unavailable entity, so a
         LOCAL link-down (device marked with ``error``) would otherwise leave
         no trace entry; the recovery is then recorded by the next
-        publication (#702).
+        publication (#702). Only a device-scoped loss is traced (the device is
+        missing or carries ``error``): a coordinator-wide update failure would
+        write two entries per daily sensor per blip and push the pinned, drop
+        and midnight entries out of the bounded trace, and HA already records
+        that availability change.
         """
-        if self._resets_daily and not self.available:
-            self._trace_phase_change("unavailable", None, None, None)
+        if self._resets_daily and self.coordinator.last_update_success:
+            device = (self.coordinator.data or {}).get("devices", {}).get(self._serial)
+            if device is None or "error" in device:
+                self._trace_phase_change("unavailable", None, None, None)
         super()._handle_coordinator_update()
 
     def _trace_daily_publication(

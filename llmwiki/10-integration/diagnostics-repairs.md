@@ -242,14 +242,13 @@ The diagnostics download gains an `evidence` key (schema
 `eg4_web_monitor.evidence/1`) for inverter/station coordinators, and the
 response-only, admin-only `capture_evidence` service returns the same bundle on
 demand (registered with `async_register_admin_service`, matching the admin-only
-diagnostics download). Both come from `evidence.py` -> `build_evidence`, which reads **only in-memory
-coordinator state**: no device read, no portal request, no write.
+diagnostics download). Both come from `evidence.py` -> `build_evidence`, which reads
+**only in-memory coordinator state**: no device read, no portal request, no write.
 `verified-against-code` — `evidence.py` -> `build_evidence`;
 `tests/test_evidence_capture.py` -> `test_service_is_response_only_and_read_only`,
-`test_service_is_admin_only`. A failure while building the bundle replaces only
-the `evidence` key with `available: false` and the exception type name; the rest
-of the download is unaffected (`diagnostics.py` ->
-`async_get_config_entry_diagnostics`;
+`test_service_is_admin_only`. A failure while building the bundle replaces only the
+`evidence` key with `available: false` and the exception type name; the rest of the
+download is unaffected (`diagnostics.py` -> `async_get_config_entry_diagnostics`;
 `test_evidence_failure_keeps_the_diagnostics_download`).
 
 | Section | Source | Issues it serves |
@@ -258,7 +257,7 @@ of the download is unaffected (`diagnostics.py` ->
 | `devices` | device dict `type`, `model`, `features`, `error`, `cloud_runtime_lost`, `energy_sample_times`, `energy_evidence`, plus firmware/type-code/family sensors when present | #612, #617, #694 |
 | `parallel_groups` | `member_serials`, `member_count`, `available_member_count`, `has_lost_member`, and the group sensors currently `None` | #619, #730 |
 | `parameter_refresh` | `_last_parameter_refresh`, `_last_parameter_attempt`, refresh interval, retry-pending serials | #617, #724, #729 |
-| `parameters` | pylxpweb `ParameterFreshness` for the published dict: last read source, completeness, failed ranges, write-during-read; per-key source/generation/register/current; `source_pairs` for registers present in both local and cloud spellings | #724, #729, #626 |
+| `parameters` | pylxpweb `ParameterFreshness` for the published dict: last read source, completeness, failed ranges, write-during-read; per-key value/source/generation/register/current (value and unknown source when no freshness exists); `source_pairs` for registers present in both local and cloud spellings | #724, #729, #626 |
 | `raw_registers` | each tracked bus capability's `latest_complete_snapshot` frame: generation, poll cycle, block layout and words, an approximate wall time derived from monotonic age | #728, #617, #658, #670 |
 | `daily_guard` | `daily_guard_trace` (below) and the existing expirations | #666, #702, #694 |
 | `entry_overlap` | `entry_overlap.local_claims` / `station_claims` of other enabled entries, intersected with this entry's devices | #730 |
@@ -266,51 +265,60 @@ of the download is unaffected (`diagnostics.py` ->
 `verified-against-code` for every row — the named symbols in `evidence.py`.
 
 **The raw section takes a separate redaction path.** The structured bundle goes
-through the same per-value pipeline as the rest of the download (`diagnostics.py`
--> `_Redactor.clean`). The whole `raw_registers` section does not: its frame
-metadata (start address, count, unit, generation, poll cycle) and words are plain
-integers, and integer aliasing rewrites any integer equal to a numeric plant id to
-`PLANT_1`. Review of #778 reproduced that corruption, including a `TypeError` that
-failed the whole download for plant id `4`. `build_evidence` therefore returns the
-raw section apart from the bundle, keyed by the serial alias (or by position for
-an endpoint without one); it holds no other identifier. `scrub_register_words`
-then blanks (to `null`), against the unredacted layout, every word that carries
-part of a collected serial as ASCII, in either byte order, joining contiguous
-blocks of one register space and unit before matching, plus a serial fragment of
-at least four bytes cut off at the start or end of a run. Endpoint keys (host
-and port) are omitted. `verified-against-code` —
-`tests/test_evidence_capture.py` -> `test_bundle_sections_and_redaction`,
+through the same per-value pipeline as the rest of the download (`diagnostics.py` ->
+`_Redactor.clean`). The whole `raw_registers` section does not: its frame metadata
+(start address, count, unit, generation, poll cycle) and words are plain integers,
+and integer aliasing rewrites any integer equal to a numeric plant id to `PLANT_1`.
+Review of #778 reproduced that corruption, including a `TypeError` that failed the
+whole download for plant id `4`. `build_evidence` therefore returns the raw section
+apart from the bundle, keyed by the serial alias (or by position for an endpoint
+without one); it holds no other identifier. `scrub_register_words` then blanks (to
+`null`), against the unredacted layout, every word that carries part of a collected
+serial as ASCII, in either byte order, joining contiguous blocks of one register
+space and unit before matching, plus a serial fragment of at least four bytes cut
+off at the start or end of a run, and a run of at least four bytes lying wholly
+inside a serial. Endpoint keys (host and port) are omitted. `verified-against-code`
+— `tests/test_evidence_capture.py` -> `test_bundle_sections_and_redaction`,
 `test_plant_id_equal_to_frame_integers_keeps_layout`,
 `test_scrub_finds_serial_in_either_byte_order_across_blocks`,
-`test_scrub_blanks_a_serial_cut_off_by_the_frame_edge`.
+`test_scrub_blanks_a_serial_cut_off_by_the_frame_edge`,
+`test_scrub_blanks_a_run_lying_inside_a_serial`. A failing service call raises an
+error naming only the exception type
+(`test_service_failure_names_only_the_exception_type`).
 
 **Blind spots.** Raw words exist only where the bus owner publishes complete
-snapshots (`bus_owner.eligible`); otherwise the record states
-`snapshots_disabled` or `no_complete_refresh_yet`. Cloud-only entries have no
-register words. The scrub inherits §3.1: a serial the collector did not find is
-not blanked, an identifier stored in registers in any form other than ASCII is
-not recognised, and an edge fragment shorter than four bytes is kept. The frame time is approximate to the poll's duration.
+snapshots (`bus_owner.eligible`); otherwise the record states `snapshots_disabled`
+or `no_complete_refresh_yet`. Cloud-only entries have no register words. The scrub
+inherits §3.1: a serial the collector did not find is not blanked, an identifier
+stored in registers in any form other than ASCII is not recognised, and an edge
+fragment shorter than four bytes is kept. The frame time is approximate to the
+poll's duration.
 
 **Daily guard trace (#666, #702).** `EG4BaseSensor._trace_daily_publication`
-records, for daily-reset sensors only, each change of publication phase —
-`numeric`, `pinned` (the dip guard published its baseline instead of the raw
-value) or `withheld` (no numeric value) — and every published decrease within
-`numeric` (`kind: drop`: a midnight reset or a republished stale value).
-`EG4BaseSensor._handle_coordinator_update` adds the `unavailable` phase, because
-HA does not evaluate `native_value` for an unavailable entity and a LOCAL
-link-down marks the device with `error` (`coordinator_local.py` ->
-`_LOCAL_TRANSPORT_LINK_DOWN_ERROR`). The first phase observed after setup is not
-a transition. Entries carry the previous and new published value, the raw value,
-the LOCAL sample time and how long the previous phase lasted; the deque holds 256
-entries and is cleared whenever the entry is reloaded or HA restarts. The trace observes publication and never feeds back into the guard.
-A departed device's entries report `device: null`, matching the expirations
-rule. `verified-against-code` — `base_entity.py` -> `_trace_daily_publication`;
+records, for daily-reset sensors only, each change of publication phase — `numeric`,
+`pinned` (the dip guard published its baseline instead of the raw value) or
+`withheld` (no numeric value) — and every published decrease within `numeric`
+(`kind: drop`: a midnight reset or a republished stale value).
+`EG4BaseSensor._handle_coordinator_update` adds the `unavailable` phase, because HA
+does not evaluate `native_value` for an unavailable entity and a LOCAL link-down
+marks the device with `error` (`coordinator_local.py` ->
+`_LOCAL_TRANSPORT_LINK_DOWN_ERROR`). Only a device-scoped loss is traced (the device
+is missing or carries `error` while the update itself succeeded): a coordinator-wide
+update failure would add two entries per daily sensor per blip and evict the pinned,
+drop and midnight entries, so it is left to HA's own availability history
+(`test_coordinator_wide_failure_is_not_traced_per_sensor`). The first phase observed
+after setup is not a transition. Entries carry the previous and new published value,
+the raw value, the LOCAL sample time and how long the previous phase lasted; the
+deque holds 256 entries and is cleared whenever the entry is reloaded or HA
+restarts. The trace observes publication and never feeds back into the guard. A
+departed device's entries report `device: null`, matching the expirations rule.
+`verified-against-code` — `base_entity.py` -> `_trace_daily_publication`;
 `tests/test_evidence_capture.py` -> `test_replay_missed_reset_rollover_666`,
 `test_replay_hybrid_outage_702` (LOCAL energy withheld while the device stays
 available), `test_replay_local_link_down_702` (device `error`, unavailable),
-`test_departed_device_in_trace_is_not_exposed`.
-The replays use synthetic samples through real entities; they are not
-production observations and do not establish any device's reset time.
+`test_departed_device_in_trace_is_not_exposed`. The replays use synthetic samples
+through real entities; they are not production observations and do not establish any
+device's reset time.
 
 ## 2. Redaction rules
 

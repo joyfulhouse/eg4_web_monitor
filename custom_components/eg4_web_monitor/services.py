@@ -841,4 +841,12 @@ async def async_capture_evidence_service(
     from .diagnostics import async_capture_evidence  # noqa: PLC0415 - avoids an import cycle
 
     entry = _resolve_entry(hass, call.data["config_entry"])
-    return await async_capture_evidence(hass, entry)
+    try:
+        return await async_capture_evidence(hass, entry)
+    except Exception as err:
+        # Name only the exception type: its message can carry a host or
+        # serial, and this response is meant to be pasted publicly.
+        _LOGGER.warning("capture_evidence failed: %s", type(err).__name__)
+        raise HomeAssistantError(
+            f"Evidence capture failed ({type(err).__name__})"
+        ) from err
