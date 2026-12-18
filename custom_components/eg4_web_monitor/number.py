@@ -2136,24 +2136,41 @@ async def _write_cloud_named_parameter(
             )
 
 
-# Last pylxpweb release whose ``set_inverter_ac_couple_end_soc`` refuses END
-# 101 (it allowed only 0-100 or 255). pylxpweb PR #427 lifts the cap (GH #768).
-_PYLXPWEB_LAST_AC_COUPLE_END_SOC_100_CAP = "0.10.0b20"
+# First pylxpweb release whose ``set_inverter_ac_couple_end_soc`` accepts END
+# 101 (pylxpweb PR #427, GH #768); 0.10.0b20 and earlier allow only 0-100 or
+# 255. Compared with ``>=`` so pre-, post- and local builds of 0.10.0b20 and
+# 0.10.0b21.dev* stay refused.
+_PYLXPWEB_MIN_AC_COUPLE_END_SOC_101 = "0.10.0b21"
 
 
-async def _pylxpweb_accepts_end_soc_101(hass: HomeAssistant) -> bool:
-    """Whether the installed pylxpweb lets AC Couple END 101 through.
+async def _pylxpweb_end_soc_101_refusal(hass: HomeAssistant) -> str | None:
+    """Why AC Couple END 101 cannot be sent, or None when pylxpweb allows it.
 
     Checked before anything is sent so a refused value never reaches the
     optimistic state or the wire. Fails closed: an unreadable or unparsable
     version (e.g. a source checkout without dist-info) refuses 101 rather
-    than guessing. Remove once the manifest pin is newer than the cap.
+    than guessing. Remove once the manifest pin is at or above the minimum.
     """
+    minimum = _PYLXPWEB_MIN_AC_COUPLE_END_SOC_101
     try:
         installed = await hass.async_add_executor_job(version, "pylxpweb")
-        return Version(installed) > Version(_PYLXPWEB_LAST_AC_COUPLE_END_SOC_100_CAP)
-    except (PackageNotFoundError, InvalidVersion):
-        return False
+    except PackageNotFoundError:
+        return (
+            f"cannot confirm the installed pylxpweb is {minimum} or newer "
+            "(installed version unknown)"
+        )
+    try:
+        if Version(installed) >= Version(minimum):
+            return None
+    except InvalidVersion:
+        return (
+            f"cannot confirm the installed pylxpweb is {minimum} or newer "
+            f"(installed version {installed!r} is not a valid version)"
+        )
+    return (
+        f"the installed pylxpweb {installed} is older than {minimum}, "
+        f"the first release that accepts values above {AC_COUPLE_SOC_MAX}%"
+    )
 
 
 class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
@@ -2251,15 +2268,13 @@ class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
                 f"Failed to set {self._label}: pylxpweb is missing "
                 f"{self._cloud_method} (requires >= 0.9.39b2)"
             )
-        if int_value > AC_COUPLE_SOC_MAX and not await _pylxpweb_accepts_end_soc_101(
-            self.hass
-        ):
-            raise HomeAssistantError(
-                f"Failed to set {self._label} to {int_value}%: the installed "
-                f"pylxpweb refuses values above {AC_COUPLE_SOC_MAX}% "
-                f"(needs a release newer than "
-                f"{_PYLXPWEB_LAST_AC_COUPLE_END_SOC_100_CAP}); nothing was sent"
-            )
+        if int_value > AC_COUPLE_SOC_MAX:
+            refusal = await _pylxpweb_end_soc_101_refusal(self.hass)
+            if refusal is not None:
+                raise HomeAssistantError(
+                    f"Failed to set {self._label} to {int_value}%: {refusal}; "
+                    "nothing was sent"
+                )
         _LOGGER.info("Setting %s to %d%% for %s", self._label, int_value, self.serial)
         # No refresh wiring: this control has no parameter-cache refresh to
         # fail — the dedicated store seed below IS its convergence channel,

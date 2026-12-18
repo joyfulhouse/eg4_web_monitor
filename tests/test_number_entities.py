@@ -3105,7 +3105,7 @@ class TestACCoupleSOCWindow:
             self.SERIAL, "end_soc", 95
         )
 
-    _GATE = "custom_components.eg4_web_monitor.number._pylxpweb_accepts_end_soc_101"
+    _GATE = "custom_components.eg4_web_monitor.number._pylxpweb_end_soc_101_refusal"
 
     @pytest.mark.asyncio
     async def test_end_soc_101_cloud_write_seeds_store(self):
@@ -3117,7 +3117,7 @@ class TestACCoupleSOCWindow:
         entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
         _prep(entity)
 
-        with patch(self._GATE, AsyncMock(return_value=True)) as gate:
+        with patch(self._GATE, AsyncMock(return_value=None)) as gate:
             await entity.async_set_native_value(101)
 
         gate.assert_awaited_once()
@@ -3139,8 +3139,8 @@ class TestACCoupleSOCWindow:
         _prep(entity)
 
         with (
-            patch(self._GATE, AsyncMock(return_value=False)),
-            pytest.raises(HomeAssistantError, match="nothing was sent"),
+            patch(self._GATE, AsyncMock(return_value="too old")),
+            pytest.raises(HomeAssistantError, match="101%: too old; nothing was sent"),
         ):
             await entity.async_set_native_value(101)
         write.assert_not_awaited()
@@ -3156,7 +3156,7 @@ class TestACCoupleSOCWindow:
         entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
         _prep(entity)
 
-        with patch(self._GATE, AsyncMock(return_value=False)) as gate:
+        with patch(self._GATE, AsyncMock(return_value="too old")) as gate:
             await entity.async_set_native_value(100)
 
         gate.assert_not_awaited()
@@ -3184,7 +3184,7 @@ class TestACCoupleSOCWindow:
         _prep(entity)
 
         with (
-            patch(self._GATE, AsyncMock(return_value=True)),
+            patch(self._GATE, AsyncMock(return_value=None)),
             pytest.raises(ValidationError),
         ):
             await entity.async_set_native_value(101)
@@ -3196,21 +3196,31 @@ class TestACCoupleSOCWindow:
     @pytest.mark.parametrize(
         ("installed", "expected"),
         [
-            ("0.10.0b20", False),
-            ("0.10.0b19", False),
-            ("0.10.0b21", True),
-            ("0.10.0", True),
-            ("not-a-version", False),
-            (None, False),
+            # Admitted: 0.10.0b21 (the release carrying pylxpweb #427) and later.
+            ("0.10.0b21", None),
+            ("0.10.0b21+local", None),
+            ("0.10.0", None),
+            ("0.10.1", None),
+            # Refused as older: b20 and every PEP 440 variant that sorts
+            # before 0.10.0b21 (a `> 0.10.0b20` test admitted the last three).
+            ("0.10.0b19", "older than 0.10.0b21"),
+            ("0.10.0b20", "older than 0.10.0b21"),
+            ("0.10.0b20+local", "older than 0.10.0b21"),
+            ("0.10.0b20.post1", "older than 0.10.0b21"),
+            ("0.10.0b21.dev0", "older than 0.10.0b21"),
+            # Fail closed, without claiming what the library would do.
+            ("not-a-version", "cannot confirm"),
+            (None, "installed version unknown"),
         ],
     )
     async def test_version_gate(self, installed, expected):
-        """Only a release newer than 0.10.0b20 passes; an unreadable or
-        unparsable version fails closed."""
+        """Only pylxpweb 0.10.0b21 or newer passes; an unreadable or
+        unparsable version fails closed with a message that says so. The
+        metadata read runs in the executor, never on the event loop."""
         from importlib.metadata import PackageNotFoundError
 
         from custom_components.eg4_web_monitor.number import (
-            _pylxpweb_accepts_end_soc_101,
+            _pylxpweb_end_soc_101_refusal,
         )
 
         hass = MagicMock()
@@ -3222,7 +3232,15 @@ class TestACCoupleSOCWindow:
             side_effect=None if installed else PackageNotFoundError("pylxpweb"),
         )
         with patch("custom_components.eg4_web_monitor.number.version", fake_version):
-            assert await _pylxpweb_accepts_end_soc_101(hass) is expected
+            refusal = await _pylxpweb_end_soc_101_refusal(hass)
+
+        hass.async_add_executor_job.assert_awaited_once_with(fake_version, "pylxpweb")
+        if expected is None:
+            assert refusal is None
+        else:
+            assert refusal is not None and expected in refusal
+            if installed is None or installed == "not-a-version":
+                assert "older than" not in refusal
 
     @pytest.mark.asyncio
     async def test_hybrid_write_routes_via_cloud(self):

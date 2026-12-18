@@ -26,6 +26,19 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### lint | AC Couple End SOC code row still described the removed catch (#770 re-review)
+
+The 2026-12-18 lint entry replaced the entity's `ValueError` catch with a
+pylxpweb version check, but the keeper note's `verified-against-code` row in
+[registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768)
+still said the entity turned the library's rejection into an error, which the
+code no longer does. A citation that no longer matches the code is a defect
+even when the outcome looks the same. The row now cites
+`_pylxpweb_end_soc_101_refusal` and `async_set_native_value`. The same review
+moved the gate from "newer than 0.10.0b20" to "0.10.0b21 or newer": under
+PEP 440, `0.10.0b20+local`, `0.10.0b20.post1` and `0.10.0b21.dev0` all sort
+after 0.10.0b20, so the old comparison admitted builds without the fix.
+
 ### lint | Narrow the #768 AC Couple End SOC grades after review
 
 Review of PR #770 found the 2026-12-17 keeper note over-graded two claims.
@@ -95,7 +108,6 @@ parameter readback. Earlier #738 entries covered write and poll alternation
 only, and the readback still queued as a poll. The new note grades the scoped
 promotion against code, and lists the library lock, frame stalls and
 whole-operation turns as hardware-unverified limits.
-
 
 ## 2026-12-15
 
