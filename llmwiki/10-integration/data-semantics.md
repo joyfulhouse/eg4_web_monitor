@@ -148,7 +148,7 @@ verified-against:
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
-# #766 pointer in the #570 gate table only: base cca5e00 plus the #766 change set.
+# #766 pointer in the #570 gate table only: base 392d303 plus the #766 change set.
 last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md

@@ -58,7 +58,7 @@ sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/273
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/766
 verified-against:
-  # #766 H68 rows only: base cca5e00 plus the #766 change set, pylxpweb 0.10.0b20 (fe501a3). Other claims retain their pins.
+  # #766 H68 rows only: base 392d303 plus the #766 change set, pylxpweb 0.10.0b20 (fe501a3). Other claims retain their pins.
   # #766 pylxpweb citations rechecked at v0.10.0b22 (767a08b): SCHEDULE_CONFIGS, pack_time, the H68 row, decode_firmware_from_registers, InverterModelInfo and RegisterDataMixin.write_parameters are unchanged since fe501a3, so those pins stand.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Re-pinned at the 2026-09-04 beta.16 release cut: eg4_web_monitor main

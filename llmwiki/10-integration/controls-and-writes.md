@@ -70,7 +70,7 @@ verified-against:
 # Base: ce50c2509d1cb689a2e90eefc907c1a3a5ae2d7e; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/707.
 # Only those claims use this change-set reference; other claims retain their pins above.
 # Section 8 only, at the inline pins below.
-# #766 H68 exception in the section 1 local_write_blocked_reason row: base cca5e00 plus the #766 change set. Other claims retain their pins.
+# #766 H68 exception in the section 1 local_write_blocked_reason row: base 392d303 plus the #766 change set. Other claims retain their pins.
 last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
