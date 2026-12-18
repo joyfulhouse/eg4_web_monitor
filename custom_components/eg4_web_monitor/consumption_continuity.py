@@ -9,24 +9,45 @@ treats a drop below 90 % of the previous value as a meter reset and adds the
 counter); smaller drops would be pinned by the entity dip guard until the
 corrected counter caught up, flattening weeks of consumption.
 
-Instead, the first eligible publication after the upgrade keeps the restored
-pre-upgrade value as a fixed offset. Growth from then on follows the corrected
+Instead, the first eligible publication after the upgrade keeps the previous
+recorded value as a fixed offset. Growth from then on follows the corrected
 counter, so statistics deltas are right immediately and no reset is recorded.
-The absolute lifetime value stays at the level already recorded in Home
-Assistant. Entities without pre-upgrade restore data (new installs) publish the
-corrected counter with no offset.
+
+State machine, persisted as ``CONTINUITY_STORE_KEY`` in native restore data:
+
+* No record (entity predates #659 or is new): the baseline is the larger of
+  the restored native value and the recorder's latest short-term statistic
+  state, which is what the statistics compiler compares the next state
+  against. No baseline at all means a new entity: offset 0.
+* ``pending_baseline``: the device record's ``consumption_basis`` is
+  unresolved. Published values follow the old formula, and the baseline
+  advances with them so the eventual offset is measured from the last
+  published value.
+* ``offset``: decided once; applied in every connection mode thereafter.
+
+Only ``consumption_basis == offgrid_load`` (set by the LOCAL/HYBRID mappers)
+can produce a non-zero offset. Cloud-only, GridBOSS CT and grid-tied series
+did not change and always decide 0.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
+import logging
 import math
 from typing import Any, override
 
 from homeassistant.components.sensor import SensorExtraStoredData
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util.unit_conversion import EnergyConverter
 
-from .const import INVERTER_FAMILY_EG4_OFFGRID, INVERTER_FAMILY_UNKNOWN
-from .energy_provenance import CONSUMPTION_BASIS_OFFGRID_LOAD
+from .energy_provenance import (
+    CONSUMPTION_BASIS_OFFGRID_LOAD,
+    CONSUMPTION_BASIS_UNRESOLVED,
+)
+
+_LOGGER = logging.getLogger(__name__)
 
 CONTINUITY_SENSOR_KEY = "consumption_lifetime"
 CONTINUITY_STORE_KEY = "eg4_consumption_continuity"
@@ -50,6 +71,16 @@ class ContinuityStoredData(SensorExtraStoredData):
         return data
 
 
+@dataclass(frozen=True)
+class RestoredContinuity:
+    """What restore data established before any baseline fallback."""
+
+    offset: float = 0.0
+    pending: float | None = None
+    # A record exists, so no recorder fallback may replace its decision.
+    recorded: bool = False
+
+
 def finite_number(value: Any) -> float | None:
     """Return a finite float for numeric restore values, else None."""
     if isinstance(value, bool) or not isinstance(value, (int, float, str, Decimal)):
@@ -63,28 +94,30 @@ def finite_number(value: Any) -> float | None:
 
 def restored_continuity(
     data: Mapping[str, Any] | None, native_unit: str | None
-) -> tuple[float, float | None]:
-    """Return ``(offset, pending_legacy_baseline)`` from restored extra data.
+) -> RestoredContinuity:
+    """Read the continuity record, or the pre-#659 native baseline.
 
-    A stored record is authoritative. Restore data without one predates #659,
-    so its native value is the legacy baseline awaiting the first decision.
+    A malformed record is treated as decided with no offset: it can only come
+    from a build that already applied the corrected formula.
     """
     if not data:
-        return 0.0, None
+        return RestoredContinuity()
     stored = data.get(CONTINUITY_STORE_KEY)
     if isinstance(stored, Mapping):
         offset = finite_number(stored.get("offset"))
         if offset is not None and offset >= 0:
-            return offset, None
-        return 0.0, finite_number(stored.get("pending_baseline"))
+            return RestoredContinuity(offset=offset, recorded=True)
+        return RestoredContinuity(
+            pending=finite_number(stored.get("pending_baseline")), recorded=True
+        )
     restored = SensorExtraStoredData.from_dict(dict(data))
     if restored is None or restored.native_unit_of_measurement != native_unit:
-        return 0.0, None
-    return 0.0, finite_number(restored.native_value)
+        return RestoredContinuity()
+    return RestoredContinuity(pending=finite_number(restored.native_value))
 
 
 def continuity_record(offset: float, pending: float | None) -> dict[str, float]:
-    """Serialize the decision (or the still-pending legacy baseline)."""
+    """Serialize the decision (or the still-pending baseline)."""
     if pending is not None:
         return {"pending_baseline": pending}
     return {"offset": offset}
@@ -92,30 +125,64 @@ def continuity_record(offset: float, pending: float | None) -> dict[str, float]:
 
 def decide_offset(
     device: Mapping[str, Any],
-    device_type: str,
     raw: float,
-    legacy_baseline: float,
+    baseline: float,
     *,
     statistics_enabled: bool,
 ) -> float | None:
-    """Return the offset to keep, or None while the decision must wait.
-
-    Inverters wait until their family is resolved, so a transient UNKNOWN poll
-    cannot finalize "no offset" before the off-grid formula is selected. A
-    parallel group decides on its first numeric value: LOCAL groups inherit the
-    member basis in the same cycle that produces their sum.
-    """
-    eligible = device.get("consumption_basis") == CONSUMPTION_BASIS_OFFGRID_LOAD
-    if device_type == "inverter" and not eligible:
-        family = device.get("sensors", {}).get("inverter_family")
-        if family in (None, "", INVERTER_FAMILY_UNKNOWN):
-            return None
-        eligible = family == INVERTER_FAMILY_EG4_OFFGRID
+    """Return the offset to keep, or None while the formula may still change."""
+    basis = device.get("consumption_basis")
+    if basis == CONSUMPTION_BASIS_UNRESOLVED:
+        return None
     if (
-        eligible
+        basis == CONSUMPTION_BASIS_OFFGRID_LOAD
         and statistics_enabled
-        and legacy_baseline > 0
-        and CONTINUITY_MIN_RATIO * legacy_baseline <= raw < legacy_baseline
+        and baseline > 0
+        and CONTINUITY_MIN_RATIO * baseline <= raw < baseline
     ):
-        return legacy_baseline - raw
+        return baseline - raw
     return 0.0
+
+
+async def async_recorded_state(
+    hass: HomeAssistant, entity_id: str | None, native_unit: str | None
+) -> float | None:
+    """Return the latest short-term statistic state in ``native_unit``.
+
+    The sensor statistics compiler detects resets against this value, so it
+    is the baseline when restore data has no numeric value (for example HA
+    stopped while the sensor was unknown). Any failure returns None.
+    """
+    if not entity_id or "recorder" not in hass.config.components:
+        return None
+    # Imported lazily: the recorder (and its SQLAlchemy dependency) is an
+    # optional runtime component, already loaded when the check above passes.
+    from homeassistant.components.recorder import get_instance, statistics
+    from sqlalchemy.exc import SQLAlchemyError
+
+    try:
+
+        def _read() -> tuple[Any, Any]:
+            meta = statistics.get_metadata(hass, statistic_ids={entity_id})
+            rows = statistics.get_last_short_term_statistics(
+                hass, 1, entity_id, False, {"state"}
+            )
+            return meta, rows
+
+        meta, rows = await get_instance(hass).async_add_executor_job(_read)
+        state = finite_number((rows.get(entity_id) or [{}])[0].get("state"))
+        unit = meta[entity_id][1]["unit_of_measurement"] if entity_id in meta else None
+        if state is None or unit is None:
+            return None
+        if unit != native_unit:
+            if (
+                unit not in EnergyConverter.VALID_UNITS
+                or native_unit not in EnergyConverter.VALID_UNITS
+            ):
+                return None
+            state = EnergyConverter.convert(state, unit, native_unit)
+    except (HomeAssistantError, SQLAlchemyError, LookupError, TypeError) as err:
+        # A missing baseline must not block entity setup.
+        _LOGGER.debug("No recorded consumption baseline for %s: %s", entity_id, err)
+        return None
+    return finite_number(state)

@@ -25,6 +25,7 @@ from pytest_homeassistant.common import (
 from custom_components.eg4_web_monitor.const import DOMAIN
 from custom_components.eg4_web_monitor.consumption_continuity import (
     CONTINUITY_STORE_KEY,
+    RestoredContinuity,
     decide_offset,
     restored_continuity,
 )
@@ -158,59 +159,55 @@ def test_diagnostics_evidence_carries_every_formula_operand():
 
 
 @pytest.mark.parametrize(
-    "device,raw,expected",
+    "basis,raw,expected",
     [
-        ({"consumption_basis": "offgrid_load"}, 5259.4, 606.4),
-        ({"sensors": {"inverter_family": "EG4_OFFGRID"}}, 5259.4, 606.4),
+        ("offgrid_load", 5259.4, 606.4),
         # No drop, or a drop larger than any formula change: no offset.
-        ({"consumption_basis": "offgrid_load"}, 5900.0, 0.0),
-        ({"consumption_basis": "offgrid_load"}, 1000.0, 0.0),
-        # Other families never receive an offset.
-        ({"sensors": {"inverter_family": "EG4_HYBRID"}}, 5259.4, 0.0),
-        # An unresolved family must not finalize the decision.
-        ({"sensors": {"inverter_family": "UNKNOWN"}}, 5259.4, None),
-        ({"sensors": {}}, 5259.4, None),
+        ("offgrid_load", 5900.0, 0.0),
+        ("offgrid_load", 1000.0, 0.0),
+        # Series that did not change never receive an offset: grid-tied
+        # balance, and cloud-only / GridBOSS CT records (no basis at all).
+        ("balance", 5259.4, 0.0),
+        (None, 5259.4, 0.0),
+        # An unresolved formula must not finalize the decision.
+        ("unresolved", 5259.4, None),
     ],
 )
-def test_offset_decision(device, raw, expected):
-    offset = decide_offset(
-        device, "inverter", raw, LEGACY_LIFETIME, statistics_enabled=True
-    )
+def test_offset_decision(basis, raw, expected):
+    device = {} if basis is None else {"consumption_basis": basis}
+    offset = decide_offset(device, raw, LEGACY_LIFETIME, statistics_enabled=True)
     if expected is None:
         assert offset is None
     else:
         assert offset == pytest.approx(expected)
 
 
-def test_offset_requires_statistics_and_groups_decide_immediately():
+def test_offset_requires_statistics():
     basis = {"consumption_basis": "offgrid_load"}
-    assert (
-        decide_offset(basis, "inverter", 5259.4, 5865.8, statistics_enabled=False)
-        == 0.0
-    )
-    assert (
-        decide_offset({}, "parallel_group", 5259.4, 5865.8, statistics_enabled=True)
-        == 0.0
-    )
-    assert decide_offset(
-        basis, "parallel_group", 5259.4, 5865.8, statistics_enabled=True
-    ) == pytest.approx(606.4)
+    assert decide_offset(basis, 5259.4, 5865.8, statistics_enabled=False) == 0.0
 
 
 def test_restored_continuity_record_shapes():
     legacy = SensorExtraStoredData(LEGACY_LIFETIME, "kWh").as_dict()
-    assert restored_continuity(legacy, "kWh") == (0.0, LEGACY_LIFETIME)
-    assert restored_continuity(legacy, "Wh") == (0.0, None)
-    assert restored_continuity(None, "kWh") == (0.0, None)
+    assert restored_continuity(legacy, "kWh") == RestoredContinuity(
+        pending=LEGACY_LIFETIME
+    )
+    assert restored_continuity(legacy, "Wh") == RestoredContinuity()
+    assert restored_continuity(None, "kWh") == RestoredContinuity()
+    unknown = SensorExtraStoredData(None, "kWh").as_dict()
+    assert restored_continuity(unknown, "kWh") == RestoredContinuity()
     decided = {**legacy, CONTINUITY_STORE_KEY: {"offset": 606.4}}
-    assert restored_continuity(decided, "kWh") == (606.4, None)
+    assert restored_continuity(decided, "kWh") == RestoredContinuity(
+        offset=606.4, recorded=True
+    )
     pending = {**legacy, CONTINUITY_STORE_KEY: {"pending_baseline": 5000.0}}
-    assert restored_continuity(pending, "kWh") == (0.0, 5000.0)
+    assert restored_continuity(pending, "kWh") == RestoredContinuity(
+        pending=5000.0, recorded=True
+    )
     for bad in ({"offset": "nan"}, {"offset": -1}, {"offset": True}):
-        assert restored_continuity({**legacy, CONTINUITY_STORE_KEY: bad}, "kWh") == (
-            0.0,
-            None,
-        )
+        assert restored_continuity(
+            {**legacy, CONTINUITY_STORE_KEY: bad}, "kWh"
+        ) == RestoredContinuity(recorded=True)
 
 
 def _sensor(hass, device, key="consumption_lifetime", device_type="inverter"):
@@ -340,6 +337,7 @@ async def test_daily_counter_carries_no_offset(hass):
 async def test_grid_tied_family_receives_no_offset(hass):
     hybrid = {
         "type": "inverter",
+        "consumption_basis": "balance",
         "sensors": {"consumption_lifetime": 5259.4, "inverter_family": "EG4_HYBRID"},
     }
     sensor = _sensor(hass, hybrid)

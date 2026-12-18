@@ -481,11 +481,13 @@ inverter's Eload. There is **no single register** for it; it is derived per mode
 
   (regs 31/46-47, 35/54-55, 37/58-59, 36/56-57, 32/48-49). In two 12000XP captures this equalled
   cloud `totalUsage` (5259.4 kWh; daily 2.0 = `todayUsage` 20) and the portal's 4.37 MWh,
-  while the balance read 11.5 % high (DC-side conversion and standby losses). The
-  device record carries `consumption_basis: offgrid_load`. Existing lifetime entities
+  while the balance read 11.5 % high (DC-side conversion and standby losses). LOCAL
+  and transport-attached HYBRID records carry `consumption_basis` (`offgrid_load`,
+  `balance`, or `unresolved` until the family is known). Existing lifetime entities
   keep a one-time continuity offset (`consumption_continuity.py`) so HA records no
-  reset. LOCAL parallel groups that sum such members inherit the basis; the HYBRID
-  group balance is unchanged.
+  reset. LOCAL parallel groups derive their basis from every member and publish
+  unknown consumption while members mix formulas; the HYBRID group balance is
+  unchanged.
 
 > ⚠️ **The balance is an estimate, not a measured usage counter.** In one
 > 2026-06-02 comparison, per-inverter lifetime balances summed to ~10.6 MWh vs.

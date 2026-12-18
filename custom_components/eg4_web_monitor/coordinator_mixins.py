@@ -75,9 +75,9 @@ from .energy_evidence import (
     reconcile_daily_evidence,
 )
 from .energy_provenance import (
-    CONSUMPTION_BASIS_OFFGRID_LOAD,
     OFFGRID_LOAD_KEYS,
     consumption_operand_keys,
+    local_consumption_basis,
     local_daily_sample_times,
     mapped_daily_sample_times,
     same_day_sample_time,
@@ -3051,10 +3051,15 @@ class DeviceProcessingMixin(_MixinBase):
         # Note: GridBOSS uses a different aggregation strategy — CT summation
         # (L1 + L2) via _safe_sum() in MIDRuntimePropertiesMixin, not energy
         # balance.  See pylxpweb _mid_runtime_properties.py for details.
-        consumption_keys = consumption_operand_keys(features.get("inverter_family"))
+        family = features.get("inverter_family")
+        consumption_keys = consumption_operand_keys(family)
         offgrid_load = (
             inverter.transport is not None and consumption_keys is OFFGRID_LOAD_KEYS
         )
+        if inverter.transport is not None:
+            # Cloud-only records carry no basis: their usage series never
+            # changed, so they never receive a continuity offset (#659).
+            processed["consumption_basis"] = local_consumption_basis(family)
         if offgrid_load:
             # EG4_OFFGRID load-side counters from the SAME snapshot LOCAL maps
             # (#659); the EPS/inverter/AC-charge overlay below runs too late.
@@ -3065,7 +3070,6 @@ class DeviceProcessingMixin(_MixinBase):
                 if transport_energy is not None and not local_energy_gap
                 else (None, None)
             )
-            processed["consumption_basis"] = CONSUMPTION_BASIS_OFFGRID_LOAD
         elif inverter.transport is not None:
             sensors = processed["sensors"]
             sensors["consumption"] = _energy_balance(

@@ -7,7 +7,7 @@ from typing import Any, cast
 from homeassistant.util import dt as dt_util
 from pylxpweb.provenance import EnergyProvenance, derived_provenance
 
-from .const import INVERTER_FAMILY_EG4_OFFGRID, SENSOR_TYPES
+from .const import INVERTER_FAMILY_EG4_OFFGRID, INVERTER_FAMILY_UNKNOWN, SENSOR_TYPES
 
 BALANCE_KEYS = ("yield", "discharging", "grid_import", "charging", "grid_export")
 # EG4_OFFGRID load-side consumption (#659): inverter output + EPS output +
@@ -20,8 +20,18 @@ OFFGRID_LOAD_KEYS = (
     "grid_export",
     "ac_charge_energy",
 )
-# Published per device when consumption comes from OFFGRID_LOAD_KEYS.
+# ``consumption_basis`` on a device record names the formula behind a locally
+# derived ``consumption``; the lifetime continuity offset reads only this key
+# (#659). Absent means cloud usage or a GridBOSS CT series, never changed.
 CONSUMPTION_BASIS_OFFGRID_LOAD = "offgrid_load"
+CONSUMPTION_BASIS_BALANCE = "balance"
+# The family is not resolved yet, so the formula may still change.
+CONSUMPTION_BASIS_UNRESOLVED = "unresolved"
+
+
+def family_unresolved(inverter_family: object) -> bool:
+    """Whether a detected family cannot yet select a consumption formula."""
+    return inverter_family in (None, "", INVERTER_FAMILY_UNKNOWN)
 
 
 def consumption_operand_keys(inverter_family: object) -> tuple[str, ...]:
@@ -29,6 +39,32 @@ def consumption_operand_keys(inverter_family: object) -> tuple[str, ...]:
     if inverter_family == INVERTER_FAMILY_EG4_OFFGRID:
         return OFFGRID_LOAD_KEYS
     return BALANCE_KEYS
+
+
+def local_consumption_basis(inverter_family: object) -> str:
+    """Basis of an inverter's locally derived consumption (LOCAL/HYBRID)."""
+    if family_unresolved(inverter_family):
+        return CONSUMPTION_BASIS_UNRESOLVED
+    if consumption_operand_keys(inverter_family) is OFFGRID_LOAD_KEYS:
+        return CONSUMPTION_BASIS_OFFGRID_LOAD
+    return CONSUMPTION_BASIS_BALANCE
+
+
+def group_consumption_basis(member_bases: Iterable[object]) -> str:
+    """Basis of a LOCAL group that sums its members' consumption.
+
+    Any unresolved (or unknown) member keeps the group unresolved: its sum can
+    still step when that member's formula is selected.
+    """
+    bases = list(member_bases)
+    if not bases or any(
+        basis not in (CONSUMPTION_BASIS_OFFGRID_LOAD, CONSUMPTION_BASIS_BALANCE)
+        for basis in bases
+    ):
+        return CONSUMPTION_BASIS_UNRESOLVED
+    if CONSUMPTION_BASIS_OFFGRID_LOAD in bases:
+        return CONSUMPTION_BASIS_OFFGRID_LOAD
+    return CONSUMPTION_BASIS_BALANCE
 
 
 # Mirrors the numeric transport mapper; consumption requires all five operands.

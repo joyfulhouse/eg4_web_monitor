@@ -74,8 +74,10 @@ from .energy_evidence import (
 )
 from .energy_provenance import (
     CONSUMPTION_BASIS_OFFGRID_LOAD,
-    OFFGRID_LOAD_KEYS,
+    CONSUMPTION_BASIS_UNRESOLVED,
     consumption_operand_keys,
+    group_consumption_basis,
+    local_consumption_basis,
     local_daily_sample_times,
     mapped_daily_sample_times,
     aggregate_daily_sample_times,
@@ -946,8 +948,7 @@ class LocalTransportMixin(_MixinBase):
             device_data["consumption_evidence"] = consumption_evidence(energy_data)
             energy_sensors = _build_energy_sensor_mapping(energy_data, family)
             device_data["sensors"].update(energy_sensors)
-            if operands is OFFGRID_LOAD_KEYS:
-                device_data["consumption_basis"] = CONSUMPTION_BASIS_OFFGRID_LOAD
+            device_data["consumption_basis"] = local_consumption_basis(family)
             device_data["energy_sample_times"] = local_daily_sample_times(
                 energy_sensors, energy_data, consumption_keys=operands
             )
@@ -1581,10 +1582,7 @@ class LocalTransportMixin(_MixinBase):
                     )
                     energy_sensors = _build_energy_sensor_mapping(energy_data, family)
                     device_data["sensors"].update(energy_sensors)
-                    if operands is OFFGRID_LOAD_KEYS:
-                        device_data["consumption_basis"] = (
-                            CONSUMPTION_BASIS_OFFGRID_LOAD
-                        )
+                    device_data["consumption_basis"] = local_consumption_basis(family)
                     device_data["energy_sample_times"] = local_daily_sample_times(
                         energy_sensors, energy_data, consumption_keys=operands
                     )
@@ -2774,13 +2772,22 @@ class LocalTransportMixin(_MixinBase):
             if source != "inverter" and not has_mid_device:
                 group_sensors["consumption"] = None
                 group_sensors["consumption_lifetime"] = None
-            elif not has_mid_device and all(
-                member.get("consumption_basis") == CONSUMPTION_BASIS_OFFGRID_LOAD
-                for _, member in group_devices
-            ):
-                # The group sums member consumption, so it inherits the
-                # off-grid load basis and its one-time continuity (#659).
-                pg_device_data["consumption_basis"] = CONSUMPTION_BASIS_OFFGRID_LOAD
+            elif not has_mid_device:
+                # The group sums member consumption, so its series changes
+                # with any member's formula and waits for every member (#659).
+                member_bases = [
+                    member.get("consumption_basis") for _, member in group_devices
+                ]
+                basis = group_consumption_basis(member_bases)
+                pg_device_data["consumption_basis"] = basis
+                if (
+                    basis == CONSUMPTION_BASIS_UNRESOLVED
+                    and CONSUMPTION_BASIS_OFFGRID_LOAD in member_bases
+                ):
+                    # Never publish a sum mixing both formulas: it steps down
+                    # before the continuity decision can absorb the change.
+                    group_sensors["consumption"] = None
+                    group_sensors["consumption_lifetime"] = None
 
             if stale_members:
                 # Error key -> all PG sensor entities go unavailable

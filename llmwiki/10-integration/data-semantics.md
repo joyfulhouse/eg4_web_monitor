@@ -916,20 +916,37 @@ branch of `compile_statistics`). The reporter's 5259.4/5865.8 = 0.897 would add
 about 5.26 MWh in one hour. Smaller drops would be pinned by the §4.2 dip guard
 until the corrected counter caught up (about 42 days for this reporter).
 `consumption_continuity.py` therefore stores a one-time offset on
-`EG4InverterSensor` `consumption_lifetime` entities. When restore data predates
-the change, the device is EG4_OFFGRID (by `consumption_basis` or resolved family),
-statistics are enabled and the corrected value lies in [0.7, 1)× the restored
-value, the offset is restored − corrected. It persists in native restore data as
-`eg4_consumption_continuity` and applies in every mode. An unresolved family
-keeps the legacy baseline pending. New entities and grid-tied families get 0.
-The daily counter has no offset; on the upgrade day a >10 % step is a
-recorder reset that can recount that day's pre-upgrade value once. LOCAL parallel groups whose members all carry
-the basis inherit it; the HYBRID group balance is unchanged. This is not a
+`EG4InverterSensor` `consumption_lifetime` entities, persisted in native restore
+data as `eg4_consumption_continuity`. The decision reads only the device record's
+`consumption_basis`. LOCAL and transport-attached HYBRID inverter records always
+carry it (`local_consumption_basis`). The value is `offgrid_load`, `balance`, or
+`unresolved` while the family is UNKNOWN or missing. LOCAL records hold the family
+only under `features`, never `sensors`, so no decision may read a sensor family.
+Cloud-only and GridBOSS CT series have no basis, never changed, and decide 0.
+
+| State | Behaviour |
+|---|---|
+| No record (pre-change or new entity) | Baseline = max of the restored native value and the recorder's latest short-term statistic `state` (`async_recorded_state`, converted to kWh). That statistic is what the compiler compares the next state against, so an `unknown` shutdown state does not lose the baseline. No baseline means a new entity: offset 0 |
+| Basis `unresolved` | Old-formula values publish unchanged. The pending baseline advances to the highest value published, so the eventual offset starts from what the recorder last saw |
+| Basis `offgrid_load`, statistics enabled, corrected value in [0.7, 1)× baseline | Offset = baseline − corrected, decided once, then applied in every mode |
+| Anything else | Offset 0 |
+
+HA's restore snapshot (periodic and at shutdown, including while unavailable)
+previews this without deciding, advancing or moving the dip-guard baseline. A LOCAL
+parallel group sums its members. It stays `unresolved` while any member is
+unresolved. It publishes unknown consumption while its members mix formulas, so it
+never publishes a partly corrected sum. Its basis is `offgrid_load` once all
+members resolve and any is off-grid. The HYBRID group balance is unchanged (no basis).
+The daily counter has no offset. On the upgrade day a >10 % step is a recorder
+reset that can recount that day's pre-upgrade value once. This is not a
 never-decrease clamp (§4.1): later decreases and >10 % resets still pass.
-Grade: `verified-against-code` (`sensor.py` → `EG4InverterSensor._get_raw_value`
-and `extra_restore_state_data`; `tests/test_issue_659_offgrid_consumption.py` →
-`test_upgrade_keeps_statistics_continuous`, which drives HA's statistics compiler
-with mocked storage: +0.7 kWh with the offset vs +5260.1 kWh without).
+Grade: `verified-against-code` (`sensor.py` → `EG4InverterSensor._continuity_value`,
+`extra_restore_state_data`; `energy_provenance.py` → `local_consumption_basis`,
+`group_consumption_basis`; `coordinator_local.py` → `_process_local_parallel_groups`;
+`tests/test_issue_659_offgrid_consumption.py` → `test_upgrade_keeps_statistics_continuous`:
+HA's statistics compiler with mocked storage records +0.7 kWh with the offset vs
++5260.1 kWh without. `tests/test_issue_659_continuity_review.py` covers each
+review case, including a real recorder for the unknown-shutdown baseline.)
 
 Tradeoff: upgraded lifetime entities stay above the portal by the offset
 (606.4 kWh for this reporter) indefinitely. Statistics already recorded,
