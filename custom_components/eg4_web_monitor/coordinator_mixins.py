@@ -1004,24 +1004,30 @@ def _cached_h19_identity(inverter: Any) -> int | None:
     return code
 
 
+# A detection that cached either value had no type code to resolve (#767).
+_UNIDENTIFIED_CODES: tuple[None, int] = (None, 0)
+_NO_CACHED_CODE = object()
+
+
 async def detect_inverter_features(inverter: "BaseInverter") -> None:
     """Detect features, retrying once if the first detection had no type code (#767).
 
     pylxpweb caches its first detection for the session. If HOLD_DEVICE_TYPE_CODE
-    (H19) was unavailable then, the cache holds code 0 and family UNKNOWN. That
-    happens when the LOCAL creation read of H19 fails, or when the first
-    parameter read loses registers 0-124. ``detect_features()`` then returns the
-    cache forever, so controls stay closed until a restart even after a later
-    parameter read returns H19.
+    (H19) was unavailable then, the cache holds code 0 (or ``None`` when the key
+    was present with no value) and family UNKNOWN. That happens when the LOCAL
+    creation read of H19 fails, or when the first parameter read loses registers
+    0-124. ``detect_features()`` then returns the cache forever, so controls stay
+    closed until a restart even after a later parameter read returns H19.
 
-    When the cache holds code 0 and the parameter cache now holds a usable H19,
+    When the cached code is 0 or ``None`` and the parameter cache now holds a usable H19,
     detection runs again from that value. It uses the same H19-to-family table
     that a restart would use, so it cannot enable controls on weaker evidence
     than a restart. A unit whose H19 actually reads 0 stays UNKNOWN, and its
     controls stay closed.
     """
     await inverter.detect_features()
-    if getattr(inverter, "device_type_code", None) != 0:
+    cached = getattr(inverter, "device_type_code", _NO_CACHED_CODE)
+    if cached is _NO_CACHED_CODE or cached not in _UNIDENTIFIED_CODES:
         return
     code = _cached_h19_identity(inverter)
     if code is None:

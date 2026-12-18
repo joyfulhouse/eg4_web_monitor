@@ -88,7 +88,8 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/767
   - resource: tests/test_issue_767_h19_identity.py
 verified-against:
-  # Section 2.1.3 (#767) only: a3e401c with pylxpweb fe501a3.
+  # Section 2.1.3 (#767) only: discovery and gate claims at 0851b3d; the detection
+  # retry is licensed by PR #771 until re-pinned to its merge commit; pylxpweb fe501a3.
   # Beta.4 changes only: d5ce6bf with pylxpweb fe501a3.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Sections 2.1 and 2.2 control eligibility updated at
@@ -137,7 +138,7 @@ verified-against:
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
-last-verified: 2026-12-17
+last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -327,9 +328,9 @@ label and preserve user names (`verified-against-code`).
 **A stored family is not an identification.** For any code pylxpweb does not
 map, including 0, `_config_flow/discovery.py::_get_model_from_device_type`
 stores model `Unknown` and family `EG4_HYBRID` as the historical default
-register map. §2.1.2's correction leaves unmapped codes alone. The
-`verified-against-code` grade applies at `a3e401c`, and
-`tests/test_issue_767_h19_identity.py` covers the behavior.
+register map. §2.1.2's correction leaves unmapped codes alone
+(`verified-against-code` at `0851b3d`; PR #771 adds
+`tests/test_issue_767_h19_identity.py`, which replays it).
 [#767](https://github.com/joyfulhouse/eg4_web_monitor/issues/767) is an
 LXP 3.6K with firmware AAAA-221D on a dongle in HYBRID. Its entry holds exactly
 that triple plus code 0. Every parameter read in the attached diagnostics has
@@ -371,13 +372,14 @@ whether AAAA-2521 would populate H19.
 
 **Session cache.** At pylxpweb `fe501a3`, `BaseInverter.detect_features` returns
 its first result unless forced. That result has code 0 when the parameter cache
-lacks `HOLD_DEVICE_TYPE_CODE`. `from_modbus_transport` also caches code 0 when
-its single H19 read raises, and sets `_features_detected`. Before `a3e401c`, the
-integration never forced detection, so either path closed controls for the whole
-session (`verified-against-code`, offline repro). At `a3e401c`,
-`coordinator_mixins.detect_inverter_features` is used on the HYBRID, LOCAL and
-background-load paths. When the cache has code 0 and parameters hold a nonzero
-H19 that is not 0xFFFF and not GridBOSS 50, it forces detection once. That uses
+lacks `HOLD_DEVICE_TYPE_CODE`, and `None` when the key is present with no value.
+`from_modbus_transport` also caches code 0 when its single H19 read raises, and
+sets `_features_detected`. At `0851b3d` the integration never forces detection, so
+any of these paths closes controls for the whole session
+(`verified-against-code`, offline repro). PR #771 adds
+`coordinator_mixins.detect_inverter_features` on the HYBRID, LOCAL poll and
+background-load paths. When the cached code is 0 or `None` and parameters hold a
+nonzero H19 that is not 0xFFFF and not GridBOSS 50, it forces detection once. That uses
 the same evidence a restart would. An existing nonzero identity is never
 replaced, and an H19 that reads 0 stays UNKNOWN. The transport register map is
 unchanged, as on the HYBRID path. A library-side fix would avoid caching a

@@ -178,3 +178,156 @@ async def test_hybrid_processing_recovers_and_keeps_h19_zero_closed(hass):
     assert recovered["features"]["inverter_family"] == "LXP"
     assert recovered["features"]["device_type_code"] == 20
     await coord.async_shutdown()
+
+
+async def test_h19_cached_as_none_recovers_from_a_later_read():
+    """A present-but-None H19 caches None, which is still no identification."""
+    inverter = HybridInverter(SimpleNamespace(), SERIAL, "18KPV")
+    inverter.parameters = {"HOLD_DEVICE_TYPE_CODE": None}
+    await detect_inverter_features(inverter)
+    assert inverter.device_type_code is None
+    assert inverter.model_family.value == "UNKNOWN"
+
+    inverter.parameters["HOLD_DEVICE_TYPE_CODE"] = 2092
+    await detect_inverter_features(inverter)
+    assert inverter.model_family.value == "EG4_HYBRID"
+    assert inverter.device_type_code == 2092
+
+
+# ── LOCAL coordinator call sites ────────────────────────────────────
+
+
+LOCAL_SERIAL = "1234567890"
+
+
+def _local_entry():
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.eg4_web_monitor.const import (
+        CONF_CONNECTION_TYPE,
+        CONF_LOCAL_TRANSPORTS,
+        CONNECTION_TYPE_LOCAL,
+        DOMAIN,
+    )
+
+    return MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_CONNECTION_TYPE: CONNECTION_TYPE_LOCAL,
+            CONF_LOCAL_TRANSPORTS: [
+                {
+                    "serial": LOCAL_SERIAL,
+                    "host": "192.0.2.10",
+                    "port": 8000,
+                    "transport_type": "wifi_dongle",
+                    "inverter_family": "EG4_HYBRID",
+                    "device_type_code": 0,
+                    "model": "Unknown",
+                },
+            ],
+        },
+        entry_id="issue_767_local",
+    )
+
+
+def _local_inverter_with_unidentified_cache():
+    """A real inverter whose session cache holds code 0, as after #767 startup."""
+    from tests.conftest import make_transport_spec
+
+    inverter = make_real_inverter(
+        LOCAL_SERIAL,
+        "Unknown",
+        runtime=InverterRuntimeData(
+            pv_total_power=62,
+            battery_soc=45,
+            parallel_number=0,
+            parallel_master_slave=0,
+            parallel_phase=0,
+        ),
+    )
+    inverter._features_detected = True  # what from_modbus_transport leaves
+    inverter._transport = make_transport_spec(is_connected=True)
+    reads = iter(
+        [
+            {"HOLD_PTOUSER_START_DISCHARGE": 100},  # registers 0-124 lost
+            {"HOLD_DEVICE_TYPE_CODE": 20},
+            {"HOLD_DEVICE_TYPE_CODE": 20},
+        ]
+    )
+
+    async def refresh(*args, **kwargs):
+        if kwargs.get("include_parameters"):
+            inverter.parameters = next(reads)
+
+    inverter.refresh = AsyncMock(side_effect=refresh)
+    real_detect = inverter.detect_features
+    inverter.detect_features = AsyncMock(side_effect=real_detect)
+    return inverter
+
+
+def _forced_calls(inverter) -> int:
+    return sum(
+        1
+        for call in inverter.detect_features.await_args_list
+        if call.kwargs.get("force")
+    )
+
+
+async def test_local_poll_path_recovers_once_and_keeps_later_cycles_cached(hass):
+    """``_process_single_local_device`` re-detects once from a later H19 read."""
+    from unittest.mock import patch
+
+    from custom_components.eg4_web_monitor.const import CONF_LOCAL_TRANSPORTS
+    from custom_components.eg4_web_monitor.coordinator import (
+        EG4DataUpdateCoordinator,
+    )
+
+    entry = _local_entry()
+    coordinator = EG4DataUpdateCoordinator(hass, entry)
+    coordinator._local_parameters_loaded = True
+    coordinator._include_params_this_cycle = True
+    inverter = _local_inverter_with_unidentified_cache()
+    coordinator._endpoint_bus_registry.validate_capability = MagicMock(
+        return_value=inverter.transport
+    )
+    coordinator._inverter_cache[LOCAL_SERIAL] = inverter
+    coordinator._firmware_cache[LOCAL_SERIAL] = "AAAA-221D"
+    config = entry.data[CONF_LOCAL_TRANSPORTS][0]
+
+    families = []
+    with patch.object(
+        coordinator,
+        "_read_modbus_parameters",
+        new_callable=AsyncMock,
+        return_value=({}, True),
+    ):
+        for _ in range(3):
+            processed: dict = {"devices": {}, "parameters": {}}
+            await coordinator._process_single_local_device(config, processed, {})
+            features = processed["devices"][LOCAL_SERIAL]["features"]
+            families.append((features["inverter_family"], features["device_type_code"]))
+
+    assert families == [("UNKNOWN", 0), ("LXP", 20), ("LXP", 20)]
+    assert _forced_calls(inverter) == 1
+    await coordinator.async_shutdown()
+
+
+async def test_local_deferred_parameter_load_recovers_once(hass):
+    """``_deferred_local_parameter_load`` uses the same one-shot recovery."""
+    from custom_components.eg4_web_monitor.coordinator import (
+        EG4DataUpdateCoordinator,
+    )
+
+    coordinator = EG4DataUpdateCoordinator(hass, _local_entry())
+    coordinator.async_request_refresh = AsyncMock()
+    inverter = _local_inverter_with_unidentified_cache()
+    coordinator._inverter_cache[LOCAL_SERIAL] = inverter
+
+    await coordinator._deferred_local_parameter_load()
+    assert inverter.model_family.value == "UNKNOWN"
+    await coordinator._deferred_local_parameter_load()
+    assert inverter.model_family.value == "LXP"
+    await coordinator._deferred_local_parameter_load()
+    assert inverter.model_family.value == "LXP"
+    assert _forced_calls(inverter) == 1
+    await coordinator.async_shutdown()
