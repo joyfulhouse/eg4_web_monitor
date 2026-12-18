@@ -234,8 +234,7 @@ tracks the authorized private production acceptance still required by #697.
 
 ### 1.1 Evidence bundle (`evidence` section and `capture_evidence`)
 
-Verified at `fb6d0bd5c2fc88256ba1428d1e18b6bcb3a3b4f5`, the merge of PR #778; the
-cited files are unchanged on `main` at `2cdb45e`.
+Verified at `fb6d0bd5c2fc88256ba1428d1e18b6bcb3a3b4f5`, the merge of PR #778.
 
 The diagnostics download gains an `evidence` key (schema
 `eg4_web_monitor.evidence/1`) for inverter/station coordinators, and the

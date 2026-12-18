@@ -32,8 +32,8 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 §1.1 was licensed by its PR #778 citation until merge, as the page said. #778
 merged as `fb6d0bd`; every cited symbol (`build_evidence`, `_parameter_section`,
 `scrub_register_words`, `_trace_daily_publication`, `_handle_coordinator_update`,
-`_LOCAL_TRANSPORT_LINK_DOWN_ERROR`) exists there, and the cited files are
-unchanged on `main` at `2cdb45e`. Claims unchanged; only the scope note moved.
+`_LOCAL_TRANSPORT_LINK_DOWN_ERROR`) exists there. Claims unchanged; only the
+scope note moved.
 
 ### ingest | Review of #781: no guessed or seed-derived reported values
 
