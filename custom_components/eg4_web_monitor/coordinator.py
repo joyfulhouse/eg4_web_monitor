@@ -2107,7 +2107,9 @@ class EG4DataUpdateCoordinator(
                 raise RuntimeError("Local transport is not owner-issued")
 
             target = control_target(self, serial) if serial else None
+            requested = time.monotonic()
             async with transport.transaction():
+                admitted = time.monotonic()
                 if not transport.is_connected:
                     _LOGGER.debug(reconnect_message, *reconnect_args)
                     await transport.async_ensure_connected()
@@ -2118,6 +2120,14 @@ class EG4DataUpdateCoordinator(
                     )
                 await write(transport)
             _LOGGER.debug(success_message, *success_args)
+            # #738: split a slow control call into bus admission and wire time.
+            _LOGGER.debug(
+                "Local write timing for %s: admitted after %.2f s, "
+                "acknowledged %.2f s later",
+                serial,
+                admitted - requested,
+                time.monotonic() - admitted,
+            )
             return True
 
         except Exception as err:

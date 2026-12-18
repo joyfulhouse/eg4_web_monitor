@@ -27,8 +27,9 @@ verified-against: 9f6d6e2
 # Automatic parameter-read backoff row and its 6.0 relationship verified 2026-12-08 in the PR #736 change set (base 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/736).
 # Endpoint admission only: #738 change set on base 48bb861.
 # LOCAL endpoint grouping only: #738 follow-up on base a2c8ea6.
+# Control readback admission only: #738 readback change set on base cca5e00.
 # Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
-last-verified: 2026-12-12
+last-verified: 2026-12-17
 see-also:
   - ../00-orientation/repo-map.md
   - ../40-hardware/registers.md
@@ -106,6 +107,31 @@ ordering barriers. A poll can renew its admission budget on two completions;
 writes and link probes cannot. This bounds queueing, not time on the wire.
 `tests/test_endpoint_bus_owner.py` exercises cancellation at handoff and
 write priority during a poll. No live latency improvement is inferred.
+
+**Control readback admission (#738).** `verified-against-code` in the #738
+readback change set on `cca5e00`. A local `number.set_value` call does not
+return when the write is acknowledged. It returns after the post-write
+parameter readback, `async_refresh_device_parameters` → pylxpweb
+`_fetch_parameters`: two 125-register reads, 4 holding frames each at
+pylxpweb `fe501a3`. Those reads used to enter the gate as polls, so they
+queued behind every waiting background read. Now
+`_refresh_device_parameters(control_readback=True)` wraps only that awaited
+read in `endpoint_bus.control_admission()`. It alternates with polls like a
+write does, keeps the fixed deadline and never preempts in-flight work.
+Publication and any refresh it schedules run outside the scope.
+The routine poll stays in the poll class. So do the Refresh button and switches that settle
+through a full coordinator refresh (`_refresh_coordinator_data`). Tests:
+`tests/test_endpoint_bus_owner.py` →
+`test_control_readback_alternates_with_poll_backlog`,
+`test_control_admission_is_scoped_and_leaves_polls_renewable`;
+`tests/test_coordinator_local.py` →
+`test_control_readback_promotes_only_the_parameter_read`.
+Known blind spots, `asserted-unverified` on hardware:
+
+- A readback that arrives during a background parameter fetch still waits on
+  pylxpweb's `_parameters_cache_lock`, which the gate cannot see.
+- A stalled frame still holds the endpoint for the transport timeout.
+- Each read operation finishes all its frames before a write can enter.
 
 ### 3.1 The static first refresh — zero Modbus reads, by design
 

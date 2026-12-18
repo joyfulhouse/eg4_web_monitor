@@ -24,6 +24,17 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-17
+
+### ingest | Control readback admission for #738
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) now records that a
+local control call is not complete at its write ACK. It waits for a two-range
+parameter readback. Earlier #738 entries covered write and poll alternation
+only, and the readback still queued as a poll. The new note grades the scoped
+promotion against code, and lists the library lock, frame stalls and
+whole-operation turns as hardware-unverified limits.
+
 ## 2026-12-15
 
 ### ingest | Beta.4 model labels, SNA decoding and parallel recovery

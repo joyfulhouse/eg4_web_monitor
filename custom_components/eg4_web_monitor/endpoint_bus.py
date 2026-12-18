@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 from builtins import BaseExceptionGroup
-from collections.abc import AsyncIterator, Callable, Collection, Coroutine
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Collection, Coroutine, Iterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from enum import StrEnum
@@ -194,6 +194,39 @@ _POLL_OPERATIONS = frozenset(
         "read_named_parameters",
     }
 )
+
+_WRITE_OPERATIONS = frozenset({"write_parameters", "write_named_parameters"})
+
+_CONTROL_ADMISSION: ContextVar[bool] = ContextVar(
+    "eg4_control_admission", default=False
+)
+
+
+@contextmanager
+def control_admission() -> Iterator[None]:
+    """Admit poll-class reads in this context with the write class (#738).
+
+    A control's post-write readback is part of the user's write: the service
+    call awaits it. In the poll class it queued behind every background read
+    already waiting and could renew its deadline while it waited, so one
+    ``number.set_value`` call could take tens of seconds on a slow bus. Reads
+    issued inside this context alternate with polls the way writes already
+    do. They never preempt in-flight work and they keep the fixed write
+    deadline, with no renewals. Polls still get every other turn.
+
+    The flag follows ``contextvars`` semantics, so tasks created inside the
+    block inherit it. Wrap only the awaited readback itself.
+    """
+    token = _CONTROL_ADMISSION.set(True)
+    try:
+        yield
+    finally:
+        _CONTROL_ADMISSION.reset(token)
+
+
+def control_admission_active() -> bool:
+    """Return whether the current context is a control readback."""
+    return _CONTROL_ADMISSION.get()
 
 
 @dataclass(slots=True, eq=False)
@@ -797,10 +830,9 @@ class _EndpointBusOwner:
     ) -> Any:
         """Serialize one operation and detach post-wire cancellation."""
         self._open_record(token)
-        await self._gate.acquire(
-            priority=method in {"write_parameters", "write_named_parameters"},
-            poll=method in _POLL_OPERATIONS,
-        )
+        poll = method in _POLL_OPERATIONS
+        priority = method in _WRITE_OPERATIONS or (poll and _CONTROL_ADMISSION.get())
+        await self._gate.acquire(priority=priority, poll=poll and not priority)
         try:
             record = self._open_record(token)
             operation = cast(

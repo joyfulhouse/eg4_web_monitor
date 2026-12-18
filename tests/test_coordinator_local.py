@@ -34,6 +34,7 @@ from pytest_homeassistant.common import (
 )
 
 from custom_components.eg4_web_monitor import repair_registry
+from custom_components.eg4_web_monitor.endpoint_bus import control_admission_active
 
 from tests.conftest import make_real_inverter, make_real_mid, make_transport_spec
 
@@ -4576,6 +4577,45 @@ class TestLinkDownParameterRefreshGate:
         assert result is True
         down._fetch_parameters.assert_awaited_once_with()
         down.refresh.assert_not_awaited()
+
+    async def test_control_readback_promotes_only_the_parameter_read(
+        self, hass, local_config_entry
+    ):
+        """#738: post-write reads alternate with polls; nothing else does.
+
+        The public refresh settles control writes, so its awaited parameter
+        read runs under endpoint control admission. Publication, and any
+        coordinator refresh it could schedule, run outside that scope. The
+        routine background path stays in the poll class.
+        """
+        local_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        inverter = self._fake_inverter(link_down=False, parameters={"HOLD_X": 1})
+        seen: list[tuple[str, bool]] = []
+
+        async def fetch() -> None:
+            seen.append(("fetch", control_admission_active()))
+
+        inverter._fetch_parameters = AsyncMock(side_effect=fetch)
+        coordinator._inverter_cache = {"INV1": inverter}
+        coordinator.data = {"devices": {"INV1": {"type": "inverter"}}}
+        coordinator.async_request_refresh = AsyncMock()
+        publish = coordinator._publish_device_parameter_update
+
+        def record_publish(serial: str) -> None:
+            seen.append(("publish", control_admission_active()))
+            publish(serial)
+
+        with patch.object(
+            coordinator,
+            "_publish_device_parameter_update",
+            side_effect=record_publish,
+        ):
+            assert await coordinator.async_refresh_device_parameters("INV1")
+            assert await coordinator._refresh_device_parameters("INV1")
+
+        assert seen == [("fetch", True), ("publish", False), ("fetch", False)]
+        assert control_admission_active() is False
 
     async def test_async_refresh_device_parameters_reports_incomplete_fetch(
         self, hass, local_config_entry
