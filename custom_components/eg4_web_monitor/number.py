@@ -5,12 +5,14 @@ import logging
 import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError, version
 from typing import Any, TYPE_CHECKING
 
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from packaging.version import InvalidVersion, Version
 from pylxpweb.exceptions import LuxpowerAPIError
 
 if TYPE_CHECKING:
@@ -118,6 +120,7 @@ from .const import (
     AC_CHARGE_BATTERY_SOC_STEP,
     AC_CHARGE_START_BATTERY_SOC_MAX,
     AC_COUPLE_END_SOC_DISABLED_SENTINEL,
+    AC_COUPLE_END_SOC_MAX,
     AC_COUPLE_SOC_MAX,
     AC_COUPLE_SOC_MIN,
     AC_COUPLE_SOC_STEP,
@@ -2133,6 +2136,43 @@ async def _write_cloud_named_parameter(
             )
 
 
+# First pylxpweb release whose ``set_inverter_ac_couple_end_soc`` accepts END
+# 101 (pylxpweb PR #427, GH #768); 0.10.0b20 and earlier allow only 0-100 or
+# 255. Compared with ``>=`` so pre-, post- and local builds of 0.10.0b20 and
+# 0.10.0b21.dev* stay refused.
+_PYLXPWEB_MIN_AC_COUPLE_END_SOC_101 = "0.10.0b21"
+
+
+async def _pylxpweb_end_soc_101_refusal(hass: HomeAssistant) -> str | None:
+    """Why AC Couple END 101 cannot be sent, or None when pylxpweb allows it.
+
+    Checked before anything is sent so a refused value never reaches the
+    optimistic state or the wire. Fails closed: an unreadable or unparsable
+    version (e.g. a source checkout without dist-info) refuses 101 rather
+    than guessing. Remove once the manifest pin is at or above the minimum.
+    """
+    minimum = _PYLXPWEB_MIN_AC_COUPLE_END_SOC_101
+    try:
+        installed = await hass.async_add_executor_job(version, "pylxpweb")
+    except PackageNotFoundError:
+        return (
+            f"cannot confirm the installed pylxpweb is {minimum} or newer "
+            "(installed version unknown)"
+        )
+    try:
+        if Version(installed) >= Version(minimum):
+            return None
+    except InvalidVersion:
+        return (
+            f"cannot confirm the installed pylxpweb is {minimum} or newer "
+            f"(installed version {installed!r} is not a valid version)"
+        )
+    return (
+        f"the installed pylxpweb {installed} is older than {minimum}, "
+        f"the first release that accepts values above {AC_COUPLE_SOC_MAX}%"
+    )
+
+
 class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
     """Shared behavior for the AC Couple Start/End SOC pair (GH #352).
 
@@ -2165,6 +2205,9 @@ class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
     _store_key: str
     _cloud_method: str
     _label: str
+    # Upper bound for both the slider/write range and the read window. START
+    # is 0-100; END overrides it with 101 (GH #768).
+    _max_value: int = AC_COUPLE_SOC_MAX
 
     @property
     def _stored_value(self) -> int | None:
@@ -2194,14 +2237,16 @@ class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
     def native_value(self) -> float | None:
         """Whole-percent threshold from the dedicated store.
 
-        The END entity's 255 disabled/"never stop" sentinel fails the 0-100
-        range check and reads None (HA cannot render 255 on a 0-100 slider);
-        the sentinel is surfaced via ``disabled_sentinel`` instead.
+        The read window equals the write range (``_max_value``), so END's 101
+        "keep AC coupling after full" value displays as 101 (GH #768). The END
+        entity's 255 disabled/"never stop" sentinel falls outside it and reads
+        None (HA cannot render 255 on a 0-101 slider); the sentinel is
+        surfaced via ``disabled_sentinel`` instead.
         """
         if self._optimistic_value is not None:
             return int(self._optimistic_value)
         value = self._stored_value
-        if value is None or not AC_COUPLE_SOC_MIN <= value <= AC_COUPLE_SOC_MAX:
+        if value is None or not AC_COUPLE_SOC_MIN <= value <= self._max_value:
             return None
         return value
 
@@ -2210,23 +2255,32 @@ class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
         int_value = _coerce_int_in_range(
             value,
             min_v=AC_COUPLE_SOC_MIN,
-            max_v=AC_COUPLE_SOC_MAX,
+            max_v=self._max_value,
             label=self._label,
             require_integer=True,
         )
         client = self.coordinator.require_client()
+        # Pre-send checks run BEFORE the optimistic value is published, so a
+        # refused write never records a phantom old→new→old state transition.
+        method = getattr(client.api.control, self._cloud_method, None)
+        if method is None:
+            raise HomeAssistantError(
+                f"Failed to set {self._label}: pylxpweb is missing "
+                f"{self._cloud_method} (requires >= 0.9.39b2)"
+            )
+        if int_value > AC_COUPLE_SOC_MAX:
+            refusal = await _pylxpweb_end_soc_101_refusal(self.hass)
+            if refusal is not None:
+                raise HomeAssistantError(
+                    f"Failed to set {self._label} to {int_value}%: {refusal}; "
+                    "nothing was sent"
+                )
         _LOGGER.info("Setting %s to %d%% for %s", self._label, int_value, self.serial)
         # No refresh wiring: this control has no parameter-cache refresh to
         # fail — the dedicated store seed below IS its convergence channel,
         # so the write settles immediately (OptimisticWrite defaults to
         # refresh_ok=True) rather than arming retention it could never clear.
         with optimistic_value_context(self, value, self._label):
-            method = getattr(client.api.control, self._cloud_method, None)
-            if method is None:
-                raise HomeAssistantError(
-                    f"Failed to set {self._label}: pylxpweb is missing "
-                    f"{self._cloud_method} (requires >= 0.9.39b2)"
-                )
             result = await method(self.serial, int_value)
             if not result.success:
                 raise HomeAssistantError(f"Failed to set {self._label} to {int_value}%")
@@ -2267,15 +2321,22 @@ class ACCoupleEndSOCNumber(ACCoupleSOCNumberBase):
     """AC Couple End SOC (GH #352, cloud client required).
 
     Battery SOC above which the AC-coupled source on the smart port is
-    disabled. Cloud holdParam ``_12K_HOLD_AC_COUPLE_END_SOC``. Reads of the
-    255 factory disabled/"never stop" sentinel render as unknown with the
-    ``disabled_sentinel`` attribute set — 255 is deliberately NOT writable
-    from the 0-100 slider (restore it from the portal if needed).
+    disabled. Cloud holdParam ``_12K_HOLD_AC_COUPLE_END_SOC``. The slider runs
+    0-101: the Luxpower portal's help text documents 101 as keeping the AC
+    Couple bypass on after a full charge (GH #768). Storage and firmware
+    behaviour at 101 are unverified; there is no family gate, like the rest
+    of this pair, so portal/device rejection stays authoritative. Reads of
+    the 255 disabled/"never stop" sentinel (meaning inferred from factory
+    dumps pairing it with START=100) render as unknown with the
+    ``disabled_sentinel`` attribute set — 255 is
+    deliberately NOT writable from the slider (restore it from the portal if
+    needed).
     """
 
     _store_key = "end_soc"
     _cloud_method = "set_inverter_ac_couple_end_soc"
     _label = "AC couple end SOC"
+    _max_value = AC_COUPLE_END_SOC_MAX
 
     def __init__(self, coordinator: EG4DataUpdateCoordinator, serial: str) -> None:
         """Initialize the number entity."""
@@ -2283,7 +2344,7 @@ class ACCoupleEndSOCNumber(ACCoupleSOCNumberBase):
         self._attr_translation_key = "ac_couple_end_soc"
         self._attr_unique_id = self._stable_control_unique_id("ac_couple_end_soc")
         self._attr_native_min_value = AC_COUPLE_SOC_MIN
-        self._attr_native_max_value = AC_COUPLE_SOC_MAX
+        self._attr_native_max_value = AC_COUPLE_END_SOC_MAX
         self._attr_native_step = AC_COUPLE_SOC_STEP
         self._attr_native_unit_of_measurement = "%"
         self._attr_icon = "mdi:battery-charging-high"
@@ -2296,7 +2357,7 @@ class ACCoupleEndSOCNumber(ACCoupleSOCNumberBase):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Expose the 255 sentinel a 0-100 slider cannot render as a value."""
+        """Expose the 255 sentinel a 0-101 slider cannot render as a value."""
         return {"disabled_sentinel": self._disabled_sentinel_active}
 
 
