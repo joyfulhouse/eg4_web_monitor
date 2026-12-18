@@ -32,7 +32,9 @@ Known blind spots, kept deliberately:
   register 99 is unavailable rather than scaled by a guess. Local raw reads
   (÷10) are unaffected. A captured portal value of
   ``HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF`` next to the portal's displayed value
-  would establish the format.
+  would establish the format; cloud-only users can attach the
+  ``capture_evidence`` bundle (PR #778), whose ``parameters.<serial>.keys``
+  section carries the raw portal value with that PR's per-key values.
 - A cloud value is parsed as an integer string, as :func:`read_setting` does
   for every register-tracked setting. A decimal cloud string such as
   ``"140.0"`` is unavailable rather than reinterpreted.

@@ -893,7 +893,10 @@ The register-99 name follows pylxpweb's canonical `charge_voltage_ref`
 definition. Its association with any portal control, including "Charge
 Voltage Limitation", is **unproven**. To establish the cloud format, a capture
 must pair the raw portal value of `HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF` with the
-value the portal displays. See the
+value the portal displays. Cloud-only users can attach the `capture_evidence`
+bundle ([PR #778](https://github.com/joyfulhouse/eg4_web_monitor/pull/778),
+open at the time of writing): with that PR's per-key values, its
+`parameters.<serial>.keys` section includes the raw portal value. See the
 [register keeper](../llmwiki/40-hardware/registers.md) for the grades.
 
 ### Extended Function Enable (Register 179)
