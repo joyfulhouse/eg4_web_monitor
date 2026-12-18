@@ -1126,7 +1126,15 @@ class EG4BatteryBackupSwitch(EG4BaseSwitch):
 
     @property
     def is_on(self) -> bool | None:
-        """Return True if battery backup is enabled."""
+        """Return True if battery backup is enabled, None when unknown.
+
+        Absent evidence is UNKNOWN, never OFF (#765). With no cloud
+        ``battery_backup_status`` (never fetched for transport-attached
+        inverters) and no ``FUNC_EPS_EN`` in the parameter cache — before
+        the first parameter read, or after a partial read that missed
+        register 21 — the old ``.get("FUNC_EPS_EN", False)`` fallback
+        published a confident OFF. An explicit False is still reported.
+        """
         # Use optimistic state if available (for immediate UI feedback)
         if self._optimistic_state is not None:
             return self._optimistic_state
@@ -1140,7 +1148,10 @@ class EG4BatteryBackupSwitch(EG4BaseSwitch):
                 return bool(enabled)
 
         # Fallback: Check parameter data from coordinator
-        return bool(self._parameter_data.get("FUNC_EPS_EN", False))
+        value = self._parameter_data.get(PARAM_FUNC_EPS_EN)
+        if value is None:
+            return None
+        return bool(value)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -1373,11 +1384,16 @@ class EG4WorkingModeSwitch(EG4BaseSwitch):
         """Whether the parameter cache actually carries this mode's state key.
 
         Distinguishes "the device reports this function OFF" from "no value
-        has ever arrived" — the two the ``.get(param_key, False)`` read below
-        otherwise collapses into a confident False.
+        has arrived" — the two a ``.get(param_key, False)`` read collapsed
+        into a confident False until #765. A key stored as ``None`` carries no
+        state either, so it counts as absent: otherwise a
+        ``requires_known_state`` mode would be available while ``is_on``
+        reports unknown.
         """
         param_key = FUNCTION_PARAM_MAPPING.get(self._mode_config["param"])
-        return bool(param_key) and param_key in self._parameter_data
+        if not param_key:
+            return False
+        return self._parameter_data.get(param_key) is not None
 
     @property
     def available(self) -> bool:
@@ -1403,7 +1419,9 @@ class EG4WorkingModeSwitch(EG4BaseSwitch):
         Still OPT-IN rather than the shared base: the remaining modes are
         family- or capability-gated, and flipping them would change
         long-standing behavior during the pre-first-parameter-read window
-        for no established exposure.
+        for no established exposure. Their STATE no longer defaults to OFF
+        while the key is absent (#765) — they stay available and report
+        unknown — so availability is the only remaining difference.
         """
         if not super().available:
             return False
@@ -1425,12 +1443,12 @@ class EG4WorkingModeSwitch(EG4BaseSwitch):
             )
             return self._optimistic_state
 
-        # Absent state must not read as OFF for modes that opted in — see
-        # available(). Unflagged modes keep the historical False default.
-        if (
-            self._mode_config.get("requires_known_state")
-            and not self._state_key_present
-        ):
+        # Absent state never reads as OFF (#765). Modes that opted into
+        # requires_known_state also go unavailable (see available()); the
+        # others stay available but report unknown instead of the old
+        # ``.get(param_key, False)`` OFF, which a missing or partial
+        # parameter block turned into a confident, wrong state.
+        if not self._state_key_present:
             return None
 
         # Read state from coordinator parameters
@@ -1438,7 +1456,9 @@ class EG4WorkingModeSwitch(EG4BaseSwitch):
             # Map function parameter to parameter register
             param_key = FUNCTION_PARAM_MAPPING.get(self._mode_config["param"])
             if param_key:
-                param_value = self._parameter_data.get(param_key, False)
+                param_value = self._parameter_data.get(param_key)
+                if param_value is None:
+                    return None
                 # Handle both bool and int values
                 if isinstance(param_value, bool):
                     is_enabled = param_value
@@ -1468,7 +1488,8 @@ class EG4WorkingModeSwitch(EG4BaseSwitch):
                 err,
             )
 
-        return False
+        # A failed decode is unknown, not OFF (#765).
+        return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

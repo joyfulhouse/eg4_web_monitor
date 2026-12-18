@@ -26,6 +26,42 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | Missing parameter state and partial-block retry (#765)
+
+After a restart, a HYBRID 18kPV showed EPS off with no `func_eps_en`
+attribute. A later read showed the flag was true. The switch's fallback read
+absence as OFF, and two sibling controls defaulted the same way. The
+[entities owner](10-integration/entities-identity-availability.md) now records
+that absent parameter state reads unknown. The
+[data-flow owner](10-integration/data-flow-by-mode.md) records the bounded
+targeted retry for a partial block. Previously a partial first read counted as
+loaded until the next periodic refresh. Review of PR #777 tightened this.
+A read that installed nothing is now a failure even with a block cached, and
+a changed block is published at once. Each read now records its own backoff
+outcome as it finishes, against the leg pylxpweb actually used. The first
+review round cleared by a leg guessed before the read. That guess can be
+wrong: the link can drop between the guess and the library's check, or come
+back while a queued read waits for the lock. Recording a batch's outcomes
+after the fact also let an older failure overwrite a newer success. A
+third round found that a cloud read failing before any parameter request
+(in authentication) was recorded on the local leg, bypassing the cloud
+backoff. A link down both before and after the read now attributes such a
+read to the cloud. Cancellation no longer records a failure, and the record
+can no longer replace the read's own exception. The entities paragraph now
+cites the symbols it grades. Why the block was missing in the report is not established. A
+partial read of registers 0-124 is a hypothesis from the code, not proven.
+Rebased onto 260ea10 (pylxpweb 0.10.0b22), then e8be518. The library behaviour the
+backoff attribution relies on still holds at v0.10.0b22: `_fetch_parameters`
+routing, `_cloud_fallback_available`, `transport_link_down`, and
+`ControlEndpoints.read_parameters` authenticating before its request. The
+data-flow pins now cite that tag.
+A fourth round found the pre-read leg gate still treated a down link
+without a cloud fallback as cloud, while the record put that skipped read on
+the local leg. The gate now applies the same fallback check. Link-recovery
+verification keeps its own transport-and-link-up predicate, so a skipped read
+cannot discard a pending verification. New tests pin each half of the
+link-state guard and the library fallback predicate.
+
 ### ingest | Battery-bridge master reconstruction diagnostics (pylxpweb #384)
 
 pylxpweb 0.10.0b22 (`v0.10.0b22`, `767a08b`) reports why the EG4 master's own SOC

@@ -213,8 +213,9 @@ class EG4OperatingModeSelect(EG4BaseSelect):
                 # FUNC_SET_TO_STANDBY true = Normal, false = Standby
                 return "Normal" if standby_status else "Standby"
 
-        # Default to Normal if we don't have status information
-        return "Normal"
+        # Unknown until FUNC_SET_TO_STANDBY has been read (#765): a missing
+        # or partial parameter block must not present a confident "Normal".
+        return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

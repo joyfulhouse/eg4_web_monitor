@@ -1429,22 +1429,25 @@ class HTTPUpdateMixin(_MixinBase):
         if "parameters" not in processed:
             processed["parameters"] = {}
 
-        inverters_needing_params = []
-        for serial, device_data in processed["devices"].items():
-            if (
-                device_data.get("type") == "inverter"
-                and serial not in processed["parameters"]
-            ):
-                inverters_needing_params.append(serial)
-
-        if inverters_needing_params:
+        # Missing blocks, plus (bounded, #765) blocks whose read was partial.
+        # Healthy peers are never included.
+        missing_params, incomplete_params = self._inverters_needing_parameter_load(
+            processed
+        )
+        if missing_params:
             _LOGGER.info(
                 "Refreshing parameters for %d new inverters: %s",
-                len(inverters_needing_params),
-                inverters_needing_params,
+                len(missing_params),
+                missing_params,
             )
+        if incomplete_params:
+            _LOGGER.debug(
+                "Retrying incomplete parameter blocks for %s",
+                incomplete_params,
+            )
+        if missing_params or incomplete_params:
             self._schedule_missing_parameter_refresh(
-                inverters_needing_params, processed
+                missing_params + incomplete_params, processed
             )
 
         for device_data in processed.get("devices", {}).values():

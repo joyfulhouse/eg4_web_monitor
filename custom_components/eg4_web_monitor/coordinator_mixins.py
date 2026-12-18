@@ -58,6 +58,7 @@ from .const import (
 )
 from .const.midbox import MIDBOX_REG_SMART_PORT_FUNCTIONS, SMART_PORT_NUMBERS
 from .cloud_requests import (
+    ApiBlockedObservation,
     CloudRequestLimiter,
     SharedCloudRequestBudget,
     SharedFirmwareStatusFlight,
@@ -456,6 +457,13 @@ class ParameterBackoff:
 # How often a setup wait for the first parameter read rechecks whether the
 # loader has stored every inverter's parameters.
 _PARAMETER_WAIT_POLL_SECONDS = 0.25
+
+# Consecutive failed automatic reads after which an inverter whose stored
+# parameter block is INCOMPLETE stops getting targeted early retries and waits
+# for the periodic refresh (#765). Each retry is also spaced by the #734
+# per-leg backoff, so on the local leg this is ~10 minutes of retries and on
+# the cloud leg (doubling) roughly one parameter interval.
+_INCOMPLETE_PARAMETER_RETRY_LIMIT = 5
 
 # Eviction bound for once-published batteries served from cache (#258 review).
 # The carry-forward and the LOCAL round-robin re-serve absorb seconds-to-
@@ -1264,6 +1272,9 @@ if TYPE_CHECKING:
         def _schedule_missing_parameter_refresh(
             self, inverter_serials: list[str], processed_data: dict[str, Any]
         ) -> asyncio.Task[None] | None: ...
+        def _inverters_needing_parameter_load(
+            self, processed: dict[str, Any]
+        ) -> tuple[list[str], list[str]]: ...
 
         # ── BackgroundTaskMixin methods ──
         def _remove_task_from_set(self, task: asyncio.Task[Any]) -> None: ...
@@ -4822,12 +4833,15 @@ class ParameterManagementMixin(_MixinBase):
         serials: Collection[str] | None = None,
         *,
         outcomes: dict[str, bool] | None = None,
+        background: bool = False,
     ) -> bool:
         """Refresh parameters for all inverter devices when any parameter changes.
 
         ``serials`` limits the refresh to those inverters (the periodic
         refresh passes the ones outside their #734 failure backoff), and
         ``outcomes`` receives True for each inverter whose read completed.
+        ``background`` marks automatic reads, whose failures each inverter's
+        own read records against the leg it used (#734, #765).
 
         Returns:
             True when every inverter's refresh completed; False when any of
@@ -4861,7 +4875,7 @@ class ParameterManagementMixin(_MixinBase):
 
             refresh_tasks = []
             for serial in inverter_serials:
-                task = self._refresh_device_parameters(serial)
+                task = self._refresh_device_parameters(serial, background=background)
                 refresh_tasks.append(task)
 
             results = await asyncio.gather(*refresh_tasks, return_exceptions=True)
@@ -5051,8 +5065,20 @@ class ParameterManagementMixin(_MixinBase):
         *,
         include_runtime_data: bool = False,
         control_readback: bool = False,
+        background: bool = False,
     ) -> bool:
         """Refresh parameters for a specific device using device object.
+
+        This method is the single owner of the #734 per-leg backoff record
+        for a read (#765). A complete read clears the backoff of the leg it
+        actually used, whoever asked for it. A failed read is recorded only
+        when ``background`` marks it automatic; explicit and post-write reads
+        are never gated and never add failures. The leg comes from post-read
+        evidence (:meth:`_parameter_read_leg`), never a pre-read guess:
+        pylxpweb decides local or cloud inside the read, and a concurrent
+        runtime probe can take the link down in between. The record is made
+        with no ``await`` after the read, so it is ordered with the serial's
+        parameter lock and a newer read's result is never overwritten.
 
         ``control_readback`` admits only the awaited local parameter read in
         the endpoint's write class (#738). Reconciliation, publication and any
@@ -5076,6 +5102,12 @@ class ParameterManagementMixin(_MixinBase):
             ("True means the refresh completed") breaks where it matters
             (#485).
         """
+        inverter: Any = None
+        api_blocked: ApiBlockedObservation | None = None
+        fresh_read: Any = None
+        read_succeeded = False
+        link_down_before: bool | None = None
+        cancelled = False
         try:
             inverter = self.get_inverter_object(serial)
             if not inverter:
@@ -5103,6 +5135,9 @@ class ParameterManagementMixin(_MixinBase):
                     current_generation if isinstance(current_generation, int) else 0
                 )
 
+                # Link state as the read starts; the record compares it with
+                # the state after, to attribute a read that left no trace.
+                link_down_before = is_transport_link_down(inverter)
                 with observe_api_blocked() as api_blocked:
                     if include_runtime_data:
                         # The explicit device Refresh button promises a full refresh;
@@ -5129,7 +5164,6 @@ class ParameterManagementMixin(_MixinBase):
                     self.data["parameters"] = {}
 
                 freshness = freshness_snapshot(inverter)
-                fresh_read: Any = None
                 read_complete = (
                     getattr(inverter, "parameters_complete", True) is not False
                 )
@@ -5190,6 +5224,7 @@ class ParameterManagementMixin(_MixinBase):
                     # sibling's success or a cloud runtime request (Refresh
                     # Data) does not (#734 review).
                     self._note_parameter_reads_unblocked(serial)
+                read_succeeded = read_complete
                 return True
 
             if api_blocked.blocked:
@@ -5205,9 +5240,199 @@ class ParameterManagementMixin(_MixinBase):
             )
             return False
 
+        except asyncio.CancelledError:
+            # Cancelled while queued on the lock or mid-read: no outcome was
+            # observed, so nothing is recorded (#765 review).
+            cancelled = True
+            raise
         except Exception as e:
             _LOGGER.error("Failed to refresh parameters for device %s: %s", serial, e)
             raise
+        finally:
+            # Synchronous: no await separates the read from this record.
+            if not cancelled:
+                try:
+                    self._record_parameter_read(
+                        serial,
+                        inverter,
+                        api_blocked,
+                        fresh_read,
+                        succeeded=read_succeeded,
+                        background=background,
+                        link_down_before=link_down_before,
+                    )
+                except Exception:
+                    # Bookkeeping must never replace the read's own outcome
+                    # or exception.
+                    _LOGGER.debug(
+                        "Could not record the parameter read outcome for %s",
+                        serial,
+                        exc_info=True,
+                    )
+
+    def _parameter_read_leg(
+        self,
+        inverter: Any,
+        observation: ApiBlockedObservation,
+        fresh_read: Any,
+        *,
+        link_down_before: bool | None,
+    ) -> bool:
+        """Whether a finished read used the cloud leg, from post-read evidence.
+
+        In order of strength:
+
+        1. pylxpweb's record of the read that installed values names its
+           reader exactly.
+        2. Any cloud parameter request (or refusal) seen at the limiter means
+           the cloud leg ran.
+        3. A read that left neither trace: the cloud leg when the inverter has
+           no transport, or when its link was down both before and after the
+           read and a cloud fallback exists. That is how pylxpweb routes it,
+           and the cloud leg can fail before any parameter request is sent,
+           for example in ``_ensure_authenticated``. Otherwise the local leg.
+           A link that changed state during the read stays local; that leg's
+           flat retry floor bounds the cost of a wrong guess.
+        """
+        source = getattr(fresh_read, "source", None)
+        if source == "cloud":
+            return True
+        if source == "local":
+            return False
+        if observation.blocked or observation.parameter_attempts:
+            return True
+        if getattr(inverter, "transport", None) is None:
+            return True
+        return bool(
+            link_down_before
+            and is_transport_link_down(inverter)
+            and self._inverter_has_cloud_fallback(inverter)
+        )
+
+    def _inverter_has_cloud_fallback(self, inverter: Any) -> bool:
+        """Whether pylxpweb can fall back to cloud parameter reads.
+
+        Reads the library's own routing predicate when it is a real bool,
+        otherwise whether this entry has a cloud client.
+        """
+        fallback = getattr(inverter, "_cloud_fallback_available", None)
+        if isinstance(fallback, bool):
+            return fallback
+        return self.client is not None
+
+    def _record_parameter_read(
+        self,
+        serial: str,
+        inverter: Any,
+        observation: ApiBlockedObservation | None,
+        fresh_read: Any,
+        *,
+        succeeded: bool,
+        background: bool,
+        link_down_before: bool | None = None,
+    ) -> None:
+        """Record one finished parameter read in the #734 per-leg backoff.
+
+        Success clears only the leg used. A cloud success also needs the
+        inverter's own successful cloud parameter request, the same evidence
+        the apiBlocked unblock uses; without it neither leg changes. Failures
+        are recorded for automatic reads only.
+        """
+        if observation is None:
+            # No read ran (unknown inverter, or it raised first). Keep the
+            # #734 attribution for an automatic attempt, from the inverter
+            # already looked up: looking it up again could raise here.
+            if background:
+                self._note_background_parameter_result(
+                    serial, ok=False, cloud=self._inverter_read_uses_cloud(inverter)
+                )
+            return
+        cloud = self._parameter_read_leg(
+            inverter, observation, fresh_read, link_down_before=link_down_before
+        )
+        if succeeded and not observation.blocked:
+            if cloud and not observation.parameter_successes:
+                return
+            self._note_background_parameter_result(serial, ok=True, cloud=cloud)
+        elif background:
+            self._note_background_parameter_result(serial, ok=False, cloud=cloud)
+
+    def _parameter_block_incomplete(self, serial: str) -> bool:
+        """Whether pylxpweb reports ``serial``'s last parameter read partial.
+
+        A partial read still installs the ranges that succeeded, so the
+        serial HAS a parameter block — just not all of it. On a first read
+        there is nothing to carry forward, so every key of a failed range is
+        simply absent (#765).
+        """
+        inverter = self.get_inverter_object(serial)
+        return (
+            inverter is not None
+            and getattr(inverter, "parameters_complete", True) is False
+        )
+
+    def _periodic_parameter_refresh_pending(self) -> bool:
+        """Whether the periodic refresh is due, or already retrying early.
+
+        True while ``_last_parameter_refresh`` is unset or older than the
+        parameter interval. In that state ``_should_refresh_parameters``
+        keeps re-running the periodic refresh on the #282 floor, so a
+        targeted retry would only duplicate it.
+        """
+        stamp = self._last_parameter_refresh
+        return (
+            stamp is None
+            or dt_util.utcnow() - stamp >= self._parameter_refresh_interval
+        )
+
+    def _parameter_read_failures(self, serial: str) -> int:
+        """Consecutive failed automatic reads on the leg ``serial`` would use."""
+        backoff = getattr(self, "_parameter_backoff", None)
+        record = backoff.get(serial) if isinstance(backoff, dict) else None
+        if not isinstance(record, ParameterBackoff):
+            return 0
+        leg = record.cloud if self._parameter_read_uses_cloud(serial) else record.local
+        return leg.failures if leg is not None else 0
+
+    def _inverters_needing_parameter_load(
+        self, processed: dict[str, Any]
+    ) -> tuple[list[str], list[str]]:
+        """Split inverters the missing-parameter loader should read (#653, #765).
+
+        Returns ``(missing, incomplete)``:
+
+        * ``missing`` — no parameter block at all (the #653 loader's
+          original remit).
+        * ``incomplete`` — a block exists but pylxpweb reports the read that
+          produced it as partial. Before #765 such a serial counted as
+          loaded, and when the periodic refresh had already been stamped the
+          missing ranges stayed absent until the next periodic refresh
+          (default 60 min). Only offered while the periodic refresh is NOT
+          pending (it retries everyone itself then) and for at most
+          ``_INCOMPLETE_PARAMETER_RETRY_LIMIT`` consecutive failures, so the
+          retry is bounded. It is a read only, and only for that serial:
+          healthy peers are never re-read by it.
+
+        Both lists are still filtered by the #734 per-leg backoff in
+        :meth:`_schedule_missing_parameter_refresh`.
+        """
+        parameters = processed.get("parameters") or {}
+        retry_incomplete = not self._periodic_parameter_refresh_pending()
+        missing: list[str] = []
+        incomplete: list[str] = []
+        for serial, device_data in processed.get("devices", {}).items():
+            if device_data.get("type") != "inverter":
+                continue
+            if serial not in parameters:
+                missing.append(serial)
+            elif (
+                retry_incomplete
+                and self._parameter_block_incomplete(serial)
+                and self._parameter_read_failures(serial)
+                < _INCOMPLETE_PARAMETER_RETRY_LIMIT
+            ):
+                incomplete.append(serial)
+        return missing, incomplete
 
     async def _refresh_missing_parameters(
         self, inverter_serials: list[str], processed_data: dict[str, Any]
@@ -5221,13 +5446,32 @@ class ParameterManagementMixin(_MixinBase):
         request-refresh cooldown then became the cloud polling rate,
         bypassing the configured interval indefinitely (#734).  A failed
         inverter instead backs off (see ``_note_background_parameter_result``).
+
+        A read that installs only part of the block (``parameters_complete``
+        False) is published but recorded as a failed read (#765), so the
+        inverter keeps its backoff-spaced targeted retry instead of counting
+        as loaded. Success is judged from what THIS read did: a False return
+        from ``_refresh_device_parameters`` (or a raise) installed nothing,
+        so a block already in the cache never makes it a success.
+
+        A changed block is published at once in one batched, scoped dispatch.
+        This does no I/O and requests no coordinator refresh. Without it, a
+        retry that recovered some keys but is still partial reached entities
+        only on the next poll.
         """
         try:
             loaded_any = False
+            changed: list[str] = []
             for serial in inverter_serials:
-                cloud = self._parameter_read_uses_cloud(serial)
+                previous = (self.data or {}).get("parameters", {}).get(serial)
+                was_present = previous is not None
+                before = dict(previous) if isinstance(previous, dict) else None
+                refreshed = False
                 try:
-                    await self._refresh_device_parameters(serial)
+                    # The read records its own backoff outcome (#765).
+                    refreshed = await self._refresh_device_parameters(
+                        serial, background=True
+                    )
                 except Exception as e:
                     _LOGGER.error(
                         "Failed to refresh missing parameters for %s: %s", serial, e
@@ -5237,13 +5481,25 @@ class ParameterManagementMixin(_MixinBase):
                     and "parameters" in self.data
                     and serial in self.data["parameters"]
                 )
+                gained = refreshed is True and loaded
+                complete = gained and not self._parameter_block_incomplete(serial)
                 if loaded:
                     processed_data["parameters"][serial] = self.data["parameters"][
                         serial
                     ]
-                    loaded_any = True
-                self._note_background_parameter_result(serial, ok=loaded, cloud=cloud)
+                if gained:
+                    if complete or not was_present:
+                        loaded_any = True
+                    if self.data["parameters"][serial] != before:
+                        changed.append(serial)
+                    if not complete:
+                        _LOGGER.debug(
+                            "Parameter block for %s is incomplete; publishing "
+                            "the ranges read and retrying with backoff",
+                            serial,
+                        )
 
+            self._publish_parameter_updates(changed)
             if loaded_any:
                 await self.async_request_refresh()
         except Exception as e:
@@ -5263,12 +5519,32 @@ class ParameterManagementMixin(_MixinBase):
         """Whether an automatic parameter read for ``serial`` would go to the cloud.
 
         Mirrors pylxpweb's ``_fetch_parameters`` routing: no attached local
-        transport, or one whose link is down, means the cloud leg.
+        transport, or a down link with a cloud fallback, means the cloud leg.
+        A down link without a fallback skips the read, which
+        :meth:`_parameter_read_leg` records on the local leg, so the gate
+        reads that leg too.
+        """
+        return self._inverter_read_uses_cloud(self.get_inverter_object(serial))
+
+    def _inverter_read_uses_cloud(self, inverter: Any) -> bool:
+        """:meth:`_parameter_read_uses_cloud` for an inverter already in hand."""
+        if inverter is None or getattr(inverter, "transport", None) is None:
+            return True
+        return is_transport_link_down(inverter) and self._inverter_has_cloud_fallback(
+            inverter
+        )
+
+    def _parameter_read_goes_local(self, serial: str) -> bool:
+        """Whether a parameter read for ``serial`` would run on its local link.
+
+        True only with a transport attached and its link up. This is what
+        link-recovery verification needs: a down link without a cloud
+        fallback is backed off on the local leg, but it verifies nothing.
         """
         inverter = self.get_inverter_object(serial)
         if inverter is None or getattr(inverter, "transport", None) is None:
-            return True
-        return is_transport_link_down(inverter)
+            return False
+        return not is_transport_link_down(inverter)
 
     def _note_background_parameter_result(
         self, serial: str, *, ok: bool, cloud: bool
@@ -5502,29 +5778,24 @@ class ParameterManagementMixin(_MixinBase):
             # out; their incomplete flag keeps the refresh re-arming on the
             # #282 floor, so they rejoin as soon as their own delay elapses.
             due: list[str] = []
-            cloud_legs: dict[str, bool] = {}
             for serial, device_data in (self.data or {}).get("devices", {}).items():
                 if device_data.get("type") != "inverter":
                     continue
                 if self._background_parameter_read_due(serial):
-                    cloud = self._parameter_read_uses_cloud(serial)
+                    local = self._parameter_read_goes_local(serial)
                     if verification_only and (
-                        cloud or serial not in self._verify_on_link_recovery
+                        not local or serial not in self._verify_on_link_recovery
                     ):
                         continue
-                    if not cloud:
+                    if local:
                         self._verify_on_link_recovery.discard(serial)
                     due.append(serial)
-                    cloud_legs[serial] = cloud
             if due:
-                outcomes: dict[str, bool] = {}
-                await self.refresh_all_device_parameters(due, outcomes=outcomes)
-                for serial in due:
-                    self._note_background_parameter_result(
-                        serial,
-                        ok=outcomes.get(serial, False),
-                        cloud=cloud_legs[serial],
-                    )
+                # Each inverter's read records its own backoff outcome against
+                # the leg it used, as soon as it finishes (#765). Recording
+                # here after the whole batch would overwrite a newer read of a
+                # fast-finishing inverter with this batch's older result.
+                await self.refresh_all_device_parameters(due, background=True)
             self._last_parameter_attempt = dt_util.utcnow()
             if verification_only:
                 return
@@ -5578,7 +5849,7 @@ class ParameterManagementMixin(_MixinBase):
         return any(
             (self.data or {}).get("devices", {}).get(serial, {}).get("type")
             == "inverter"
-            and not self._parameter_read_uses_cloud(serial)
+            and self._parameter_read_goes_local(serial)
             and self._background_parameter_read_due(serial)
             for serial in self._verify_on_link_recovery
         )

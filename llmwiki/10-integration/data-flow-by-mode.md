@@ -15,6 +15,7 @@ sources:
   - resource: custom_components/eg4_web_monitor/coordinator_local.py
   - resource: custom_components/eg4_web_monitor/coordinator.py
   - resource: custom_components/eg4_web_monitor/coordinator_mixins.py
+  - resource: custom_components/eg4_web_monitor/cloud_requests.py
   - resource: joyfulhouse/pylxpweb/src/pylxpweb/devices/inverters/base.py
   - resource: joyfulhouse/pylxpweb/src/pylxpweb/transports/_modbus_base.py
   - resource: joyfulhouse/pylxpweb/src/pylxpweb/transports/_register_data.py
@@ -22,12 +23,14 @@ sources:
   - resource: memory/architecture-patterns.md
   - resource: memory/feedback_eg4-data-model-and-sensor-noise.md
   - resource: memory/consumption-energy-sources.md
-  - resource: eg4_web_monitor issues #83, #233, #653, #734, #738
+  - resource: eg4_web_monitor issues #83, #233, #653, #734, #738, #765
+  - resource: tests/test_issue_765_missing_parameter_block.py
   - resource: tests/test_local_startup_snapshot.py
   - resource: tests/test_hybrid_startup_registry.py
 verified-against:
   eg4_web_monitor: 9f6d6e2
-  # pylxpweb is cited only by the control readback admission note (#738).
+  # This pylxpweb pin backs the control readback admission note (#738); the #765
+# notes below cite their own pylxpweb tag.
   pylxpweb: fe501a3
 # LOCAL static-phase claims below rechecked at f352c23; other sections retain this pin.
 # HYBRID registry-key startup seeding rechecked at f6abc8c.
@@ -36,6 +39,9 @@ verified-against:
 # LOCAL endpoint grouping only: #738 follow-up on base a2c8ea6.
 # Control readback admission only: #738 readback change set on base cca5e00.
 # Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
+# Incomplete-block targeted retry row, and the #765 note in the automatic
+# parameter-read backoff row, only: #765 change set (PR #777) on base e8be518,
+# with the library read routing they rely on checked at pylxpweb v0.10.0b22 (767a08b).
 last-verified: 2026-12-18
 see-also:
   - ../00-orientation/repo-map.md
@@ -286,7 +292,7 @@ what**, and the relationships between them.
 | Parameter refresh interval | How often holding parameters are re-read | `const/config_keys.py` → `DEFAULT_PARAMETER_REFRESH_INTERVAL`, `MIN_/MAX_PARAMETER_REFRESH_INTERVAL` |
 | Modbus block size | Registers per read frame (conservative vs fast preset) | `const/config_keys.py` → `BLOCK_SIZE_CONSERVATIVE`, `BLOCK_SIZE_FAST`, `DEFAULT_MODBUS_BLOCK_SIZE` |
 | Parameter retry floor | Minimum spacing between per-device parameter retries | `coordinator_mixins.py` → the parameter-retry floor constant |
-| Automatic parameter-read backoff | Per-inverter delay after a failed automatic parameter read (missing-parameter load or periodic refresh; explicit and post-write reads are never gated). The cloud and local legs keep independent histories, and a read is gated only by the leg it will use: a cloud-bound read doubles from the retry floor up to the parameter refresh interval, a local-bound read keeps the flat retry floor, and a success clears only its own leg, so local link flaps never reset a cloud backoff (#734) | `coordinator_mixins.py` → `ParameterBackoff`, `LegBackoff`, `_note_background_parameter_result`, `_background_parameter_read_due` |
+| Automatic parameter-read backoff | Per-inverter delay after a failed automatic parameter read (missing-parameter load or periodic refresh; explicit and post-write reads are never gated). The cloud and local legs keep independent histories, and a read is gated only by the leg it will use: a cloud-bound read doubles from the retry floor up to the parameter refresh interval, a local-bound read keeps the flat retry floor, and a success clears only its own leg, so local link flaps never reset a cloud backoff (#734). Since #765 each read records its own outcome as it finishes, against the leg pylxpweb actually used. The evidence, strongest first: the installed read's `source`; any cloud parameter request seen at the limiter; for a read that left neither, the cloud leg when the inverter has no transport, or when its link was down both before and after the read and a cloud fallback exists. The last rule covers a cloud read that fails before any parameter request, for example in authentication. A read whose link changed state and that left no trace is recorded on the local leg, whose flat retry floor bounds a wrong guess. A down link without a cloud fallback makes pylxpweb skip the read; that skip is recorded on the local leg, and the gate before an automatic read consults the same leg, so the gate and the record always name one leg. Link-recovery verification (#724) still waits for a transport whose link is up. A pre-read guess can be wrong, because the link can drop between the guess and the library's own check. A cancelled read records nothing, and a failure while recording never replaces the read's own result or exception. Any complete read clears its leg, including an explicit Refresh or a post-write read; a cloud clear also needs the inverter's own successful cloud parameter request. Only automatic reads record failures, and a batch never records outcomes after the fact, so an older result cannot overwrite a newer one | `coordinator_mixins.py` → `ParameterBackoff`, `LegBackoff`, `_note_background_parameter_result`, `_background_parameter_read_due`, `_record_parameter_read`, `_parameter_read_leg`, `_parameter_read_uses_cloud`, `_parameter_read_goes_local`; `cloud_requests.py` → `ApiBlockedObservation`; #765 library routing at pylxpweb `v0.10.0b22` → `BaseInverter._fetch_parameters` (read `source`, link-down cloud fallback), `BaseDevice._cloud_fallback_available`, `ControlEndpoints.read_parameters` (authenticates before the request) |
 | Battery carry-forward eviction | Age at which a carried battery is dropped | `coordinator_mixins.py` → `BATTERY_CARRY_FORWARD_MAX_AGE` |
 | HYBRID transport battery freshness | Overlay window for transport-sourced batteries | `coordinator_http.py` → the hybrid transport-freshness constant |
 | Cloud side-fetch timeouts and cadences | Quick charge, firmware, battery backup, event log, PV strings, cloud param stores | `coordinator_mixins.py` → the per-fetch timeout/interval constants |
@@ -308,6 +314,7 @@ Whole table: `verified-against-code` — symbols read at `9f6d6e2`.
 | **`None`, never `0.0`, is the "never ran" sentinel** | Monotonic time is host uptime; a `0.0` default throttles the first-ever call on a freshly booted host | `verified-against-code` (`coordinator.py` → `_should_poll_transport`, and the initializer comment on the poll stamps) |
 | **HYBRID MID gating is the dongle interval, not the HTTP interval** | And a degraded MID escalates past it | `verified-against-code` (`coordinator_http.py` → `_should_poll_hybrid_local`, `_async_update_hybrid_data`) |
 | **A background parameter load requests a coordinator refresh only when it loaded something** | Each poll re-schedules the load while an inverter has no parameters. When a failed load also requested a refresh, Home Assistant's 10 s request-refresh cooldown replaced the configured interval as the cloud polling rate (#734) | `verified-against-code` in the [PR #736 change set](https://github.com/joyfulhouse/eg4_web_monitor/pull/736) (`coordinator_mixins.py` → `_refresh_missing_parameters`, `_schedule_missing_parameter_refresh`) |
+| **HTTP/HYBRID: a partial parameter block gets a targeted, bounded retry** | The missing-parameter loader also takes an inverter whose block exists but whose last read pylxpweb reports as partial (`parameters_complete` False). It does so only while the periodic refresh stamp is still fresh, because an unset or expired stamp already re-runs the periodic refresh for every inverter on the retry floor. A partial result, or a read that installed nothing (`_refresh_device_parameters` returned False or raised), counts as a failed automatic read, even when a block is already cached. The #734 per-leg backoff spaces retries, and they stop after `_INCOMPLETE_PARAMETER_RETRY_LIMIT` consecutive failures. A changed block is published at once in one scoped dispatch. A retry that completes the block, or loads a block for the first time, also requests a coordinator refresh (#653); one that is still partial requests none (#734). Healthy peers are not read. Before #765 a partial block counted as loaded, so its missing ranges waited for the next periodic refresh. LOCAL keeps its own per-device `_param_retry_pending` retry and is unchanged | `verified-against-code` in the #765 change set (PR #777) on base `e8be518` (`coordinator_mixins.py` → `_inverters_needing_parameter_load`, `_refresh_missing_parameters`; `coordinator_http.py` → `_process_station_data`); pylxpweb `v0.10.0b22` → `BaseInverter._fetch_parameters` sets `parameters_complete` |
 
 ### 6.1 Two poll-gate rules that have each caused a shipped bug
 

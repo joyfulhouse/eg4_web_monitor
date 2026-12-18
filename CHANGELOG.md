@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Diagnostics for a direct battery bridge now include `master_reconstruction`. Its `outcome` gives the library's reason the master battery's own state of charge and remaining capacity are withheld. Its `missing_units` lists configured batteries that did not answer the last poll, and is filled only when the master answered. The integration still never claims that the configured battery list is complete, so those master values stay unknown and no sensor changes ([pylxpweb #384](https://github.com/joyfulhouse/pylxpweb/issues/384)).
 
+### Fixed
+
+- **EPS Battery Backup** now shows unknown instead of off while its setting has not been read (#765). The same applies to working-mode switches and the Operating Mode select. A setting that reads as off still shows off. In cloud and hybrid setups, an inverter whose parameter read came back partial is re-read on its own within minutes, without waiting for the hourly refresh. Other inverters are not re-read. Tested offline only.
+
 ## [3.5.2-beta.5] - 2026-12-18
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b22](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b22). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.4 and restart Home Assistant.
