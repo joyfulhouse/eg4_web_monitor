@@ -157,6 +157,9 @@ class TestNetworkScanResults:
 
         assert result["step_id"] == "network_scan_empty"
         assert result["type"] == data_entry_flow.FlowResultType.MENU
+        # New setup keeps the onboarding manual-entry steps; reconfigure gets
+        # its own (tests/test_config_flow_existing_installation.py, #725).
+        assert result["menu_options"] == ["local_modbus", "local_dongle"]
 
     async def test_select_modbus_device_prefills_form(self, hass: HomeAssistant):
         """Selecting a Modbus device pre-fills the modbus form."""
