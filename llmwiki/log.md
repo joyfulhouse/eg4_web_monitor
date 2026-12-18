@@ -29,26 +29,34 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 ### ingest | Local H68 write on one 12000XP 15 kW unit (#766)
 
 A reporter captured two things on an `EG4_OFFGRID` 12000XP, 15 kW revision
-(shown in HA as `EG4-15KXP`, firmware string `ceaa-0709`). First, a display edit
-of AC charge start time 1 moved raw H68 `0x000F` → `0x1E0E` → `0x000F`. Second,
-one guarded local FC06 write of H68 showed 14:30 on the unit's own display
-before it was restored. The [keeper](40-hardware/registers.md) now has an H68
-tested-unit row at `hardware-toggle-proven` for the binding and the packing.
-The local write is `asserted-unverified`, the same grade as the #745 local H234
-row. It was our write, not a vendor control, and a front panel is not the
-portal or app that `portal-correlated` requires. The fail-closed schedule
-routing gained one exception, for H68 on a pure-LOCAL entry
-([controls](10-integration/controls-and-writes.md)). A cached pre-check rejects
-config-only and errored frames. The write re-reads serial, H19, H0-H1 and H7-H10
-inside the bus transaction, because in LOCAL mode the published model is the
-entry's stored discovery result and the firmware is cached per session. H69-H73,
-other units, other firmware and HYBRID are unchanged. The H69 "matches HA"
-observation is recorded as circular, because LOCAL HA decodes it with the same
-packing. The H7-H10 row claims the decoded string only; the decoder discards
-two bytes, so the row asserts no build identity. Charging behaviour was not
-tested. Treating the H68 row as rung 1 rests on reading a schedule-time
-control's intended state as the stored time; the keeper flags that judgement
-for review.
+(shown in HA as `EG4-15KXP`, raw H7-H10 `0x6563 0x6161 0x0700 0x0109`). First, a
+display edit of AC charge start time 1 moved raw H68 `0x000F` → `0x1E0E` →
+`0x000F`; only H68 was read. Second, one guarded local FC06 write of H68 showed
+14:30 on the unit's own display before it was restored. The
+[keeper](40-hardware/registers.md) now has an H68 tested-unit row at
+`hardware-toggle-proven` for the binding and the packing. The local write is
+`asserted-unverified`: it was our write, not a vendor control, and a front panel
+is not the portal or app that `portal-correlated` requires.
+
+On the ladder this is rung 2, not rung 1. Rung 1 needs an observed physical
+change and a complete raw delta. Here charging was never observed, and the
+capture read H68 alone. An earlier revision of this PR called it rung 1 by
+treating the stored time as the intended state. That locally weakened the
+ladder, and review rejected it. Rung 2 holds: pylxpweb's schedule definition
+(`SCHEDULE_CONFIGS` base 68, `pack_time`) agrees with the capture. pylxpweb's
+per-register H68 row (`ac_charge_start_hour_1`, 0..23) contradicts it, and the
+keeper records that. #745 is not a precedent for the evidence: it diffed H0-H399
+and observed battery power move. Only the gate's shape is shared.
+
+The fail-closed schedule routing gained one gated exception, for H68 on a
+pure-LOCAL entry ([controls](10-integration/controls-and-writes.md)). A cached
+pre-check rejects config-only and errored frames. The write accepts only packed
+times. It resolves the attachment the way #745 does, and inside the bus
+transaction it re-reads serial, H19, H0-H1 and the raw H7-H10 words. Those are
+compared exactly, because the string decode drops two bytes. It rechecks the
+attachment after the reads and raises on an unacknowledged write. H69-H73, other
+units, other firmware and HYBRID are unchanged. The H69 "matches HA" observation
+is recorded as circular, because LOCAL HA decodes it with the same packing.
 
 Correction: the keeper's audited accounting header still read 348 / 41 proven
 while its own `awk` command printed 456 / 11 `hardware-toggle-proven` at

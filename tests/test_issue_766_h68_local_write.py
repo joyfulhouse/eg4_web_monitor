@@ -34,6 +34,8 @@ from tests.test_offgrid_write_routing import SERIAL, _prep
 
 # HOLD_MODEL low byte bits 5-7 carry the power rating; 7 decodes to 15 kW.
 H0_15KW = 7 << 5
+# The reporter's raw H7-H10 words.
+FW_WORDS = {7: 0x6563, 8: 0x6161, 9: 0x0700, 10: 0x0109}
 BLOCKED = r"register {}\b.*not hardware-verified.*cloud API only.*558"
 
 
@@ -158,7 +160,13 @@ async def local(hass, mock_config_entry, monkeypatch):
     wire = MagicMock(serial=SERIAL)
     wire.read_serial_number = AsyncMock(return_value=SERIAL)
     wire.read_device_type = AsyncMock(return_value=54)
-    wire.read_parameters = AsyncMock(return_value={0: H0_15KW, 1: 0})
+    wire.model_words = {0: H0_15KW, 1: 0}
+    wire.firmware_words = dict(FW_WORDS)
+
+    async def read_parameters(start: int, count: int) -> dict[int, int]:
+        return {0: wire.model_words, 7: wire.firmware_words}[start]
+
+    wire.read_parameters = AsyncMock(side_effect=read_parameters)
     wire.read_firmware_version = AsyncMock(return_value="ceaa-0709")
     wire.write_parameters = AsyncMock(return_value=True)
     coordinator._raw_transport_factory = lambda config: wire
@@ -190,8 +198,18 @@ class TestVerifiedWrite:
         wire.write_parameters.assert_awaited_once_with({68: 0x1E0E})
         wire.read_serial_number.assert_awaited_once()
         wire.read_device_type.assert_awaited_once()
-        wire.read_parameters.assert_awaited_once_with(0, 2)
-        wire.read_firmware_version.assert_awaited_once()
+        assert [c.args for c in wire.read_parameters.await_args_list] == [
+            (0, 2),
+            (7, 4),
+        ]
+        # The lossy string decode is not the identity check.
+        wire.read_firmware_version.assert_not_awaited()
+
+    async def test_firmware_prefix_case_is_ignored(self, local) -> None:
+        _, wire, _, entity = local
+        wire.firmware_words.update({7: 0x4543, 8: 0x4141})  # "CEAA"
+        await entity.async_set_value(time(14, 30))
+        wire.write_parameters.assert_awaited_once_with({68: 0x1E0E})
 
     @pytest.mark.parametrize(
         ("method", "result"),
@@ -199,24 +217,111 @@ class TestVerifiedWrite:
             pytest.param("read_serial_number", "SYNTH00002", id="serial"),
             pytest.param("read_device_type", 38, id="type-38"),
             pytest.param("read_device_type", 2102, id="type-2102"),
-            pytest.param("read_parameters", {0: 6 << 5, 1: 0}, id="12kw-model"),
-            pytest.param("read_parameters", {}, id="model-unreadable"),
-            pytest.param("read_firmware_version", "ceaa-0710", id="firmware"),
-            pytest.param("read_firmware_version", "", id="no-firmware"),
         ],
     )
-    async def test_live_mismatch_never_writes(self, local, method, result) -> None:
+    async def test_live_identity_mismatch_never_writes(
+        self, local, method, result
+    ) -> None:
         _, wire, _, entity = local
         getattr(wire, method).return_value = result
         with pytest.raises(HomeAssistantError, match="identity changed"):
             await entity.async_set_value(time(14, 30))
         wire.write_parameters.assert_not_awaited()
 
-    @pytest.mark.parametrize("change", ["family", "inverter", "cloud", "serial"])
-    async def test_recheck_after_live_reads(self, local, change) -> None:
-        coordinator, wire, _, entity = local
+    @pytest.mark.parametrize(
+        ("model_words", "firmware_words"),
+        [
+            pytest.param({0: 6 << 5, 1: 0}, FW_WORDS, id="12kw-model"),
+            pytest.param({}, FW_WORDS, id="model-unreadable"),
+            pytest.param({0: H0_15KW}, FW_WORDS, id="model-partial"),
+            # Decodes to "ceaa-0709" but is not the reporter's words.
+            pytest.param(
+                {0: H0_15KW, 1: 0},
+                {**FW_WORDS, 9: 0x07FF, 10: 0x9909},
+                id="lossy-decode-match",
+            ),
+            pytest.param(
+                {0: H0_15KW, 1: 0}, {**FW_WORDS, 10: 0x010A}, id="other-dsp-build"
+            ),
+            pytest.param(
+                {0: H0_15KW, 1: 0}, {**FW_WORDS, 7: 0x6363}, id="other-prefix"
+            ),
+            pytest.param({0: H0_15KW, 1: 0}, {7: 0x6563, 8: 0x6161}, id="fw-partial"),
+        ],
+    )
+    async def test_live_register_mismatch_never_writes(
+        self, local, model_words, firmware_words
+    ) -> None:
+        _, wire, _, entity = local
+        wire.model_words = model_words
+        wire.firmware_words = firmware_words
+        with pytest.raises(HomeAssistantError, match="identity changed"):
+            await entity.async_set_value(time(14, 30))
+        wire.write_parameters.assert_not_awaited()
 
-        async def change_target() -> str:
+    @pytest.mark.parametrize(
+        "failing",
+        ["read_serial_number", "read_device_type", "model_words", "firmware_words"],
+    )
+    async def test_live_read_failure_never_writes(self, local, failing) -> None:
+        _, wire, _, entity = local
+        if failing in ("read_serial_number", "read_device_type"):
+            getattr(wire, failing).side_effect = OSError("bus timeout")
+        else:
+
+            async def fail_one(start: int, count: int) -> dict[int, int]:
+                if (start == 0) == (failing == "model_words"):
+                    raise OSError("bus timeout")
+                return {0: wire.model_words, 7: wire.firmware_words}[start]
+
+            wire.read_parameters.side_effect = fail_one
+        with pytest.raises(HomeAssistantError, match="bus timeout"):
+            await entity.async_set_value(time(14, 30))
+        wire.write_parameters.assert_not_awaited()
+
+    async def test_unacknowledged_write_raises(self, local) -> None:
+        _, wire, _, entity = local
+        wire.write_parameters.return_value = False
+        with pytest.raises(HomeAssistantError, match="not acknowledged"):
+            await entity.async_set_value(time(14, 30))
+        wire.write_parameters.assert_awaited_once()
+
+    @pytest.mark.parametrize(
+        "change", ["no-inverter", "inverter-serial", "transport", "link-down"]
+    )
+    async def test_attachment_checked_before_reads(self, local, change) -> None:
+        coordinator, wire, inverter, entity = local
+        if change == "no-inverter":
+            coordinator._inverter_cache.pop(SERIAL)
+        elif change == "inverter-serial":
+            inverter.serial_number = "SYNTH00002"
+        elif change == "transport":
+            inverter.transport = object()
+        else:
+            inverter.transport_link_down = True
+        with pytest.raises(HomeAssistantError):
+            await coordinator.write_ac_charge_start_1_verified(SERIAL, 0x1E0E)
+        wire.read_serial_number.assert_not_awaited()
+        wire.write_parameters.assert_not_awaited()
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            "family",
+            "inverter",
+            "cloud",
+            "serial",
+            "inverter-serial",
+            "transport",
+            "link-down",
+        ],
+    )
+    async def test_recheck_after_live_reads(self, local, change) -> None:
+        coordinator, wire, inverter, entity = local
+
+        async def change_target(start: int, count: int) -> dict[int, int]:
+            if start == 0:
+                return wire.model_words
             device = coordinator.data["devices"][SERIAL]
             if change == "family":
                 device["features"]["family_source"] = "model_fallback"
@@ -224,11 +329,17 @@ class TestVerifiedWrite:
                 coordinator._inverter_cache[SERIAL] = MagicMock(serial_number=SERIAL)
             elif change == "cloud":
                 coordinator.has_http_api = MagicMock(return_value=True)
-            else:
+            elif change == "serial":
                 device["serial"] = "SYNTH00002"
-            return "ceaa-0709"
+            elif change == "inverter-serial":
+                inverter.serial_number = "SYNTH00002"
+            elif change == "transport":
+                inverter.transport = object()
+            else:
+                inverter.transport_link_down = True
+            return wire.firmware_words
 
-        wire.read_firmware_version.side_effect = change_target
+        wire.read_parameters.side_effect = change_target
         with pytest.raises(HomeAssistantError):
             await entity.async_set_value(time(14, 30))
         wire.write_parameters.assert_not_awaited()
@@ -282,9 +393,48 @@ class TestVerifiedWrite:
             await coordinator.write_ac_charge_start_1_verified(SERIAL, 0x1E0E)
         wire.write_parameters.assert_not_awaited()
 
-    @pytest.mark.parametrize("value", [-1, 0x10000, True])
+    @pytest.mark.parametrize(
+        "value",
+        [
+            pytest.param(-1, id="negative"),
+            pytest.param(0x10000, id="over-16-bit"),
+            pytest.param(True, id="bool"),
+            pytest.param(0x0018, id="hour-24"),
+            pytest.param(0x3C00, id="minute-60"),
+            pytest.param(0xFFFF, id="all-ones"),
+        ],
+    )
     async def test_rejects_out_of_range_value(self, local, value) -> None:
         coordinator, wire, _, _ = local
         with pytest.raises(HomeAssistantError, match="Invalid"):
             await coordinator.write_ac_charge_start_1_verified(SERIAL, value)
+        wire.write_parameters.assert_not_awaited()
+
+    async def test_accepts_last_minute_of_day(self, local) -> None:
+        coordinator, wire, _, _ = local
+        assert await coordinator.write_ac_charge_start_1_verified(SERIAL, 0x3B17)
+        wire.write_parameters.assert_awaited_once_with({68: 0x3B17})
+
+    async def test_detached_before_admission_reads_nothing(self, local) -> None:
+        """A target detached while waiting for the bus gets no reads at all."""
+        coordinator, wire, _, _ = local
+        resolve = coordinator.ac_charge_start_1_capability
+        calls = 0
+
+        def detach_after_first(serial: str) -> Any:
+            nonlocal calls
+            calls += 1
+            return resolve(serial) if calls == 1 else None
+
+        coordinator.ac_charge_start_1_capability = detach_after_first
+        with pytest.raises(HomeAssistantError, match="identity changed"):
+            await coordinator.write_ac_charge_start_1_verified(SERIAL, 0x1E0E)
+        wire.read_serial_number.assert_not_awaited()
+        wire.write_parameters.assert_not_awaited()
+
+    async def test_other_local_transport_refuses_at_precheck(self, local) -> None:
+        coordinator, wire, _, _ = local
+        coordinator.get_local_transport = MagicMock(return_value=object())
+        with pytest.raises(HomeAssistantError, match="not verified"):
+            await coordinator.write_ac_charge_start_1_verified(SERIAL, 0x1E0E)
         wire.write_parameters.assert_not_awaited()

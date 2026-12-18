@@ -488,6 +488,20 @@ def uses_h233_quick_charge(device_data: dict[str, Any]) -> bool:
 # reads must return exactly these before the FC06 is sent.
 H68_TESTED_MODEL = "EG4-15KXP"
 H68_TESTED_FIRMWARE = "ceaa-0709"
+# The reporter's raw H7-H10. The string decode drops H9's low byte and H10's
+# high byte, so the live check compares the words themselves.
+H68_TESTED_FIRMWARE_PREFIX = "ceaa"
+H68_TESTED_FIRMWARE_VERSION_WORDS = (0x0700, 0x0109)
+
+
+def is_packed_schedule_time(value: object) -> bool:
+    """A packed schedule word: hour (0-23) low byte, minute (0-59) high byte."""
+    return (
+        type(value) is int
+        and 0 <= value <= 0xFFFF
+        and value & 0xFF <= 23
+        and value >> 8 <= 59
+    )
 
 
 def allows_local_ac_charge_start_1_write(device_data: dict[str, Any]) -> bool:
