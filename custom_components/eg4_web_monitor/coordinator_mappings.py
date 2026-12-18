@@ -24,6 +24,7 @@ from .const import (
     GRID_TYPE_THREE_PHASE,
     INVERTER_FAMILY_DEFAULT_MODELS,
     INVERTER_FAMILY_EG4_HYBRID,
+    INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_LXP,
     INVERTER_FAMILY_UNKNOWN,
     LEGACY_FAMILY_MAP,
@@ -1215,9 +1216,10 @@ def _energy_balance(
     accumulated energy (kWh) instead of instantaneous power (W).
 
     The cloud API's ``totalUsage`` is server-computed and does not correspond
-    to any single Modbus register.  The ``load_energy_total`` register
-    (Erec_all, regs 48-49) is AC charge from grid — NOT consumption.
-    Energy balance is the best local approximation.
+    to any single Modbus register.  ``ac_charge_energy_total`` (Erec_all,
+    regs 48-49) is AC charge from grid — NOT consumption.  The balance is the
+    local estimate for grid-tied families; EG4_OFFGRID uses
+    :func:`offgrid_load_energy` instead (#659).
 
     Returns:
         Consumption in kWh (clamped >= 0), or None if all inputs are None.
@@ -1232,6 +1234,67 @@ def _energy_balance(
         - float(grid_export or 0)
     )
     return max(0.0, result)
+
+
+def offgrid_load_energy(
+    inverter_output: float | None,
+    eps_output: float | None,
+    grid_import: float | None,
+    grid_export: float | None,
+    ac_charge: float | None,
+) -> float | None:
+    """Compute EG4_OFFGRID consumption from load-side counters (#659).
+
+    consumption = Einv + Eeps + Etouser − Etogrid − Erec
+
+    i.e. inverter output + off-grid (EPS) output + grid import − grid export −
+    grid energy rectified into the battery (AC charge).  Two reporter captures
+    of a 12000XP matched the cloud ``todayUsage``/``totalUsage`` with this
+    formula while the DC-side energy balance overstated it by ~11.5 %
+    (conversion and standby losses).  Every operand is required: a missing
+    lifetime term would otherwise publish a large false drop.
+
+    Returns:
+        Consumption in kWh (clamped >= 0), or None if any operand is None.
+    """
+    if (
+        inverter_output is None
+        or eps_output is None
+        or grid_import is None
+        or grid_export is None
+        or ac_charge is None
+    ):
+        return None
+    result = (
+        float(inverter_output)
+        + float(eps_output)
+        + float(grid_import)
+        - float(grid_export)
+        - float(ac_charge)
+    )
+    return max(0.0, result)
+
+
+def offgrid_load_consumption(
+    energy_data: "InverterEnergyData",
+) -> tuple[float | None, float | None]:
+    """Return (today, lifetime) EG4_OFFGRID consumption from one snapshot."""
+    return (
+        offgrid_load_energy(
+            energy_data.inverter_energy_today,
+            energy_data.eps_energy_today,
+            energy_data.grid_import_today,
+            energy_data.grid_export_today,
+            energy_data.ac_charge_energy_today,
+        ),
+        offgrid_load_energy(
+            energy_data.inverter_energy_total,
+            energy_data.eps_energy_total,
+            energy_data.grid_import_total,
+            energy_data.grid_export_total,
+            energy_data.ac_charge_energy_total,
+        ),
+    )
 
 
 def blank_incomplete_group_energy(
@@ -1249,7 +1312,9 @@ def blank_incomplete_group_energy(
                 sensors[consumption] = None
 
 
-def _build_energy_sensor_mapping(energy_data: "InverterEnergyData") -> dict[str, Any]:
+def _build_energy_sensor_mapping(
+    energy_data: "InverterEnergyData", inverter_family: object = None
+) -> dict[str, Any]:
     """Build sensor mapping from energy data object.
 
     This helper extracts energy data from a transport's EnergyData object
@@ -1266,13 +1331,16 @@ def _build_energy_sensor_mapping(energy_data: "InverterEnergyData") -> dict[str,
       from the energy balance because Eload does NOT include grid-direct loads.
       (``ac_charge_energy_*`` carries Erec, the AC-charge-from-grid register.)
 
+      EG4_OFFGRID replaces the balance with :func:`offgrid_load_energy`.
+
     Args:
         energy_data: EnergyData object from pylxpweb transport.
+        inverter_family: Resolved family; selects the consumption formula.
 
     Returns:
         Dictionary mapping sensor keys to values.
     """
-    return {
+    mapping = {
         # Daily energy (kWh)
         "yield": energy_data.pv_energy_today,
         "charging": energy_data.charge_energy_today,
@@ -1334,6 +1402,11 @@ def _build_energy_sensor_mapping(energy_data: "InverterEnergyData") -> dict[str,
         "generator_energy": energy_data.generator_energy_today,
         "generator_energy_lifetime": energy_data.generator_energy_total,
     }
+    if inverter_family == INVERTER_FAMILY_EG4_OFFGRID:
+        mapping["consumption"], mapping["consumption_lifetime"] = (
+            offgrid_load_consumption(energy_data)
+        )
+    return mapping
 
 
 # ---------------------------------------------------------------------------

@@ -12,7 +12,7 @@ from pylxpweb.provenance import EnergyProvenance
 from pylxpweb.transports.data import InverterEnergyData
 
 from .const import SENSOR_TYPES
-from .energy_provenance import BALANCE_KEYS, _INVERTER_FIELDS
+from .energy_provenance import BALANCE_KEYS, OFFGRID_LOAD_KEYS, _INVERTER_FIELDS
 
 
 def _receipt(record: EnergyProvenance | None) -> dict[str, Any]:
@@ -53,7 +53,7 @@ def consumption_evidence(
 
     if isinstance(transport, InverterEnergyData):
         counters: dict[str, Any] = {}
-        for name in (*BALANCE_KEYS, "load_energy", "eps_energy", "ac_charge_energy"):
+        for name in dict.fromkeys((*BALANCE_KEYS, *OFFGRID_LOAD_KEYS, "load_energy")):
             daily = _INVERTER_FIELDS[name]
             for field in (daily, daily.removesuffix("_today") + "_total"):
                 value = getattr(transport, field, None)
@@ -136,6 +136,7 @@ def mapped_daily_evidence(
     property_map: Mapping[str, str],
     *,
     balance: bool = False,
+    consumption_keys: tuple[str, ...] = BALANCE_KEYS,
 ) -> dict[str, Any]:
     """Snapshot exact selected field records; never synthesize acquisition time."""
     provenance = provenance if isinstance(provenance, Mapping) else {}
@@ -146,7 +147,7 @@ def mapped_daily_evidence(
         records["consumption"] = {
             "source": "derived",
             "acquired_at": None,
-            "components": [records.get(key) for key in BALANCE_KEYS],
+            "components": [records.get(key) for key in consumption_keys],
         }
     return {
         key: _evidence(value, records.get(key))
@@ -155,13 +156,19 @@ def mapped_daily_evidence(
     }
 
 
-def local_daily_evidence(sensors: Mapping[str, Any], snapshot: Any) -> dict[str, Any]:
+def local_daily_evidence(
+    sensors: Mapping[str, Any],
+    snapshot: Any,
+    *,
+    consumption_keys: tuple[str, ...] = BALANCE_KEYS,
+) -> dict[str, Any]:
     """Use the same inverter field mapping as the existing daily guard adapter."""
     return mapped_daily_evidence(
         sensors,
         getattr(snapshot, "provenance", {}),
         {field: key for key, field in _INVERTER_FIELDS.items()},
         balance=True,
+        consumption_keys=consumption_keys,
     )
 
 

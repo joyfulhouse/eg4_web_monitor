@@ -5,7 +5,11 @@ import re
 from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorExtraStoredData,
+    SensorStateClass,
+)
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -46,6 +50,15 @@ from .coordinator import (
     DISCOVERY_LISTENER_CONTEXT,
     EG4DataUpdateCoordinator,
     listener_changed_device_items,
+)
+from .consumption_continuity import (
+    CONTINUITY_SENSOR_KEY,
+    ContinuityStoredData,
+    async_recorded_state,
+    continuity_record,
+    decide_offset,
+    finite_number,
+    restored_continuity,
 )
 from .coordinator_mappings import (
     GRIDBOSS_SMART_PORT_DYNAMIC_KEYS,
@@ -896,6 +909,12 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
     """
 
     _consumption_statistics_disabled = False
+    # One-time EG4_OFFGRID lifetime continuity (#659); see
+    # consumption_continuity for the statistics rationale.
+    _continuity_tracked = False
+    _continuity_offset = 0.0
+    _continuity_pending: float | None = None
+    _continuity_preview = False
 
     async def async_added_to_hass(self) -> None:
         """Restore known topology before the first statistics metadata publish.
@@ -912,7 +931,93 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
                 self._consumption_statistics_disabled
                 or entry_has_known_gridboss(self.hass, self.coordinator.entry)
             )
+        if self._sensor_key == CONTINUITY_SENSOR_KEY:
+            # Read before super() publishes the first state, which would
+            # otherwise decide without the pre-upgrade baseline.
+            extra = await self.async_get_last_extra_data()
+            restored = restored_continuity(
+                extra.as_dict() if extra is not None else None,
+                self.native_unit_of_measurement,
+            )
+            self._continuity_offset = restored.offset
+            self._continuity_pending = restored.pending
+            if not restored.recorded:
+                # Pre-#659 entity: the recorder compares the next state with
+                # its last statistic, which survives an unknown shutdown state.
+                recorded = await async_recorded_state(
+                    self.hass, self.entity_id, self.native_unit_of_measurement
+                )
+                candidates = [v for v in (restored.pending, recorded) if v is not None]
+                self._continuity_pending = max(candidates) if candidates else None
+            self._continuity_tracked = True
         await super().async_added_to_hass()
+
+    def _get_raw_value(self) -> Any:
+        """Apply the persisted lifetime-consumption continuity offset."""
+        return self._continuity_value(
+            super()._get_raw_value(), commit=not self._continuity_preview
+        )
+
+    def _continuity_value(self, raw: Any, *, commit: bool) -> Any:
+        """Decide (when committing) and apply the one-time offset (#659).
+
+        ``commit=False`` previews the value for restore snapshots, which HA
+        takes periodically and at shutdown even while the entity is
+        unavailable; a preview never decides or advances the baseline.
+        """
+        if not self._continuity_tracked:
+            return raw
+        value = finite_number(raw) if isinstance(raw, (int, float)) else None
+        if value is None:
+            return raw
+        offset = self._continuity_offset
+        pending = self._continuity_pending
+        if pending is not None:
+            device = (
+                (self.coordinator.data or {}).get("devices", {}).get(self._serial, {})
+            )
+            decided = decide_offset(
+                device,
+                value,
+                pending,
+                statistics_enabled=(
+                    self.state_class == SensorStateClass.TOTAL_INCREASING
+                ),
+            )
+            if decided is None:
+                # Still the old formula: keep the baseline at the highest
+                # value published so the eventual offset starts from it.
+                if commit and value > pending:
+                    self._continuity_pending = value
+                return raw
+            offset = decided
+            if commit:
+                if decided:
+                    _LOGGER.info(
+                        "%s: keeping %.1f kWh lifetime consumption continuity "
+                        "offset after the off-grid formula change (#659)",
+                        self.entity_id,
+                        decided,
+                    )
+                self._continuity_offset = decided
+                self._continuity_pending = None
+        return value + offset if offset else raw
+
+    @property
+    def extra_restore_state_data(self) -> SensorExtraStoredData:
+        """Persist the committed continuity state without deciding it."""
+        if not self._continuity_tracked:
+            return super().extra_restore_state_data
+        self._continuity_preview = True
+        try:
+            value = self._guarded_value(update_baseline=False)
+        finally:
+            self._continuity_preview = False
+        return ContinuityStoredData(
+            value,
+            self.native_unit_of_measurement,
+            continuity_record(self._continuity_offset, self._continuity_pending),
+        )
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any] | None:

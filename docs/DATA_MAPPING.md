@@ -471,6 +471,23 @@ inverter's Eload. There is **no single register** for it; it is derived per mode
 
   with the GridBOSS CT overlay (`ups + load`, `apply_gridboss_overlay`) providing the
   authoritative whole-home figure at the parallel-group level.
+- **LOCAL or locally attached HYBRID EG4_OFFGRID inverter** (#659): load-side
+  counters via `coordinator_mappings.offgrid_load_energy()`, all five required —
+
+  ```
+  consumption = Einv + Eeps + Etouser − Etogrid − Erec
+              = inverter_energy + eps_energy + grid_import − grid_export − ac_charge_energy
+  ```
+
+  (regs 31/46-47, 35/54-55, 37/58-59, 36/56-57, 32/48-49). In two 12000XP captures this equalled
+  cloud `totalUsage` (5259.4 kWh; daily 2.0 = `todayUsage` 20) and the portal's 4.37 MWh,
+  while the balance read 11.5 % high (DC-side conversion and standby losses). LOCAL
+  and transport-attached HYBRID records carry `consumption_basis` (`offgrid_load`,
+  `balance`, or `unresolved` until the family is known). Existing lifetime entities
+  keep a one-time continuity offset (`consumption_continuity.py`) so HA records no
+  reset. LOCAL parallel groups derive their basis from every member and publish
+  unknown consumption while members mix formulas; the HYBRID group balance is
+  unchanged.
 
 > ⚠️ **The balance is an estimate, not a measured usage counter.** In one
 > 2026-06-02 comparison, per-inverter lifetime balances summed to ~10.6 MWh vs.

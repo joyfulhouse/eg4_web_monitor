@@ -69,11 +69,19 @@ from .parameter_settings import freshness_snapshot
 from .energy_evidence import (
     carry_daily_evidence,
     consumption_evidence,
+    local_daily_evidence,
     mapped_daily_evidence,
     overlay_gridboss_evidence,
     reconcile_daily_evidence,
 )
-from .energy_provenance import mapped_daily_sample_times, same_day_sample_time
+from .energy_provenance import (
+    OFFGRID_LOAD_KEYS,
+    consumption_operand_keys,
+    local_consumption_basis,
+    local_daily_sample_times,
+    mapped_daily_sample_times,
+    same_day_sample_time,
+)
 from .coordinator_mappings import (
     CLOUD_SUPPLEMENTAL_LOST_KEYS,
     SMART_PORT_READ_KEY,
@@ -84,6 +92,7 @@ from .coordinator_mappings import (
     _build_energy_sensor_mapping,
     _build_readonly_runtime_diagnostic_mapping,
     _energy_balance,
+    offgrid_load_consumption,
     _features_dict_from_inverter_features,
     _safe_float,
     _supports_three_phase_context,
@@ -3042,7 +3051,26 @@ class DeviceProcessingMixin(_MixinBase):
         # Note: GridBOSS uses a different aggregation strategy — CT summation
         # (L1 + L2) via _safe_sum() in MIDRuntimePropertiesMixin, not energy
         # balance.  See pylxpweb _mid_runtime_properties.py for details.
+        family = features.get("inverter_family")
+        consumption_keys = consumption_operand_keys(family)
+        offgrid_load = (
+            inverter.transport is not None and consumption_keys is OFFGRID_LOAD_KEYS
+        )
         if inverter.transport is not None:
+            # Cloud-only records carry no basis: their usage series never
+            # changed, so they never receive a continuity offset (#659).
+            processed["consumption_basis"] = local_consumption_basis(family)
+        if offgrid_load:
+            # EG4_OFFGRID load-side counters from the SAME snapshot LOCAL maps
+            # (#659); the EPS/inverter/AC-charge overlay below runs too late.
+            # A local energy gap leaves the snapshot absent -> unknown.
+            sensors = processed["sensors"]
+            sensors["consumption"], sensors["consumption_lifetime"] = (
+                offgrid_load_consumption(transport_energy)
+                if transport_energy is not None and not local_energy_gap
+                else (None, None)
+            )
+        elif inverter.transport is not None:
             sensors = processed["sensors"]
             sensors["consumption"] = _energy_balance(
                 sensors.get("yield"),
@@ -3131,14 +3159,29 @@ class DeviceProcessingMixin(_MixinBase):
             processed["sensors"],
             inverter.energy_provenance,
             {**property_map, "energy_today_usage": "load_energy"},
-            balance=inverter.transport is not None,
+            balance=inverter.transport is not None and not offgrid_load,
         )
         processed["energy_evidence"] = mapped_daily_evidence(
             processed["sensors"],
             inverter.energy_provenance,
             property_map,
-            balance=inverter.transport is not None,
+            balance=inverter.transport is not None and not offgrid_load,
         )
+        if offgrid_load:
+            # The property map has no EPS/inverter/AC-charge operands; take the
+            # consumption lineage from the snapshot that produced the value.
+            consumption = {"consumption": processed["sensors"].get("consumption")}
+            processed["energy_sample_times"].pop("consumption", None)
+            processed["energy_sample_times"].update(
+                local_daily_sample_times(
+                    consumption, transport_energy, consumption_keys=consumption_keys
+                )
+            )
+            processed["energy_evidence"].update(
+                local_daily_evidence(
+                    consumption, transport_energy, consumption_keys=consumption_keys
+                )
+            )
         processed["energy_evidence"].update(
             mapped_daily_evidence(
                 {"load_energy": processed["sensors"].get("load_energy")},

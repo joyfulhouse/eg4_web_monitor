@@ -6,6 +6,7 @@ canonical-for:
   - staleness, carry-forward and eviction rules
   - daily-energy diagnostic lineage, eligibility and guard expirations
   - per-inverter consumption source comparisons and receipt evidence
+  - EG4_OFFGRID load-side consumption formula and its lifetime continuity offset
   - direct battery projection, cell-voltage presentation and consumer acceptance boundaries
   - capability gating by inverter_family (never by model-name substring)
   - INVERTER_FAMILY_UNKNOWN as a truthy string
@@ -85,7 +86,12 @@ sources:
   - resource: tests/test_model_write_safety.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/740
+  - resource: tests/test_issue_659_offgrid_consumption.py
+  - resource: custom_components/eg4_web_monitor/consumption_continuity.py
 verified-against:
+  # Section 4.3.3 (#659 off-grid formula and continuity) describes the change set
+  # against base 98b63ca and pylxpweb v0.10.0b20 (fe501a3); licensed per claim
+  # by its inline #659 citation until the change merges.
   # Beta.4 changes only: d5ce6bf with pylxpweb fe501a3.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Sections 2.1 and 2.2 control eligibility updated at
@@ -134,7 +140,7 @@ verified-against:
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
-last-verified: 2026-12-15
+last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -860,7 +866,7 @@ observations and production acceptance belong to the
 
 | Concept | CLOUD | LOCAL / HYBRID | Authoritative when GridBOSS CT consumption is available |
 |---|---|---|---|
-| `consumption` / `consumption_lifetime` | inverter `todayUsage` / `totalUsage` | locally attached inverter: `_energy_balance()` = yield + discharge + grid_import − charge − grid_export | the **parallel-GROUP** value via the GridBOSS CT overlay |
+| `consumption` / `consumption_lifetime` | inverter `todayUsage` / `totalUsage` | locally attached inverter: `_energy_balance()` = yield + discharge + grid_import − charge − grid_export; **EG4_OFFGRID**: `offgrid_load_energy()` = inverter + EPS + grid_import − grid_export − AC charge (§4.3.3) | the **parallel-GROUP** value via the GridBOSS CT overlay |
 | `load_power` | — | reg 170, Modbus-only | — |
 | `total_load_power` | — | Modbus-only | — |
 
@@ -873,16 +879,12 @@ Evidence: `asserted-unverified` for the per-mode source mapping
 |---|---|
 | A divergence of roughly 7 % between a computed value and a counter value is **expected, not a bug** | `asserted-unverified` — `memory/consumption-energy-sources.md` |
 | `hybridPower` has **no Modbus register** — it is cloud-computed and must be derived locally | `portal-correlated` — `memory/consumption-energy-sources.md`; register absence is owned by [../40-hardware/registers.md](../40-hardware/registers.md) |
-| LOCAL and locally attached HYBRID inverters use the balance. Cloud-only inverters use the usage properties. | `verified-against-code` (`coordinator_mixins.py` → `_process_inverter_object`, `coordinator_mappings.py` → `_build_energy_sensor_mapping`) for selection, not physical equivalence |
+| LOCAL and locally attached HYBRID inverters use the balance, except EG4_OFFGRID (§4.3.3). Cloud-only inverters use the usage properties. | `verified-against-code` (`coordinator_mixins.py` → `_process_inverter_object`, `coordinator_mappings.py` → `_build_energy_sensor_mapping`) for selection, not physical equivalence |
 
-**12000XP comparison (#659).** The [report](https://github.com/joyfulhouse/eg4_web_monitor/issues/659)
-provides the five operands for a 3.3 kWh daily and 4,868 kWh lifetime balance.
-The portal screenshot shows 2.5 kWh and 4.37 MWh, not the two raw inverter
-usage fields. PV also differs (4.3 vs 4.2 kWh); the captures do not establish
-a common acquisition. Neither zero local load nor 2,679.8 kWh EPS establishes a replacement
-meter. Grade: `asserted-unverified` for the hardware comparison;
-`verified-against-code` for arithmetic and selection in
-`tests/test_consumption_evidence.py` (synthetic HTTP values).
+**12000XP comparison (#659).** The October report's operands give a 3.3 kWh
+daily and 4,868 kWh lifetime balance against a 2.5 kWh / 4.37 MWh portal
+screenshot that was not a paired sample. EPS alone is not the meter. The
+paired December capture resolved the source; see §4.3.3.
 
 `energy_evidence.py` → `consumption_evidence` copies only the accepted
 inverter HTTP cache's two usage counters (raw tenths of a kWh) and a fixed
@@ -893,6 +895,63 @@ at most six direct component receipts. Older or missing receipts are not
 evidence of concurrent reads, and even equal receipts do not date device
 measurements. Grade: `verified-against-code` (`tests/test_consumption_evidence.py`
 → `test_hybrid_preserves_distinct_cached_usage_and_transport_receipts`).
+
+#### 4.3.3 EG4_OFFGRID consumption uses load-side counters (#659)
+
+Change set against base `98b63ca` with pylxpweb v0.10.0b20 (`fe501a3`),
+licensed per claim by its [#659](https://github.com/joyfulhouse/eg4_web_monitor/issues/659)
+citation until it merges.
+
+| Claim | Grade |
+|---|---|
+| For EG4_OFFGRID with transport energy, LOCAL (`_build_energy_sensor_mapping`) and HYBRID (`_process_inverter_object`, from the same `transport_energy` snapshot) publish `offgrid_load_energy` = `inverter_energy` + `eps_energy` + `grid_import` − `grid_export` − `ac_charge_energy`, unknown if any operand is missing. Other families keep the balance. Daily guard lineage and `energy_evidence` follow the same five operands (`consumption_operand_keys`). | `verified-against-code` (`coordinator_mappings.py` → `offgrid_load_energy`; `energy_provenance.py` → `consumption_operand_keys`; `tests/test_issue_659_offgrid_consumption.py`, `tests/test_consumption_evidence.py`) |
+| On the reporter's 12000XP (firmware `ceaa-0709`), the formula equals the portal counter. 2026-12-15 HYBRID diagnostics: 2.6 + 3125.5 + 2254.3 − 0 − 123.0 = 5259.4 kWh vs cached `totalUsage` 52594 tenths and portal 5.26 MWh. Daily 0 + 0.4 + 2.0 − 0 − 0.4 = 2.0 vs `todayUsage` 20. The cloud receipt was about 4.7 minutes older than the local one. October attachment: 2.1 + 2679.8 + 1777.3 − 0 − 92.0 = 4367.2 kWh vs portal 4.37 MWh. The balance read 5865.8 and 4868.0, both 1.115× the counter. | `portal-correlated`, scoped to one unit and two captures (issue #659 attachments; `getInverterEnergyInfo` `todayUsage`/`totalUsage`) |
+| The balance excess is DC-side conversion and standby loss. | `inferred` from the constant 1.115 ratio. No loss counter was read |
+| Generator-port or AC-coupled sources on off-grid units are represented. | Not established: the reporter had no generator (0 V) and `ac_couple_power` 0. Off-grid regs 124-126 are not energy (registers page) |
+
+**Statistics continuity.** HA's recorder treats a `total_increasing` value below
+0.9× the previous one as a reset and adds the whole new value
+(`homeassistant/components/sensor/recorder.py` → `reset_detected` and the reset
+branch of `compile_statistics`). The reporter's 5259.4/5865.8 = 0.897 would add
+about 5.26 MWh in one hour. Smaller drops would be pinned by the §4.2 dip guard
+until the corrected counter caught up (about 42 days for this reporter).
+`consumption_continuity.py` therefore stores a one-time offset on
+`EG4InverterSensor` `consumption_lifetime` entities, persisted in native restore
+data as `eg4_consumption_continuity`. The decision reads only the device record's
+`consumption_basis`. LOCAL and transport-attached HYBRID inverter records always
+carry it (`local_consumption_basis`). The value is `offgrid_load`, `balance`, or
+`unresolved` while the family is UNKNOWN or missing. LOCAL records hold the family
+only under `features`, never `sensors`, so no decision may read a sensor family.
+Cloud-only and GridBOSS CT series have no basis, never changed, and decide 0.
+
+| State | Behaviour |
+|---|---|
+| No record (pre-change or new entity) | Baseline = max of the restored native value and the recorder's latest short-term statistic `state` (`async_recorded_state`, converted to kWh). That statistic is what the compiler compares the next state against, so an `unknown` shutdown state does not lose the baseline. No baseline means a new entity: offset 0 |
+| Basis `unresolved` | Old-formula values publish unchanged. The pending baseline advances to the highest value published, so the eventual offset starts from what the recorder last saw |
+| Basis `offgrid_load`, statistics enabled, corrected value in [0.7, 1)× baseline | Offset = baseline − corrected, decided once, then applied in every mode |
+| Anything else | Offset 0 |
+
+HA's restore snapshot (periodic and at shutdown, including while unavailable)
+previews this without deciding, advancing or moving the dip-guard baseline. A LOCAL
+parallel group sums its members. It stays `unresolved` while any member is
+unresolved. It publishes unknown consumption while its members mix formulas, so it
+never publishes a partly corrected sum. Its basis is `offgrid_load` once all
+members resolve and any is off-grid. The HYBRID group balance is unchanged (no basis).
+The daily counter has no offset. On the upgrade day a >10 % step is a recorder
+reset that can recount that day's pre-upgrade value once. This is not a
+never-decrease clamp (§4.1): later decreases and >10 % resets still pass.
+Grade: `verified-against-code` (`sensor.py` → `EG4InverterSensor._continuity_value`,
+`extra_restore_state_data`; `energy_provenance.py` → `local_consumption_basis`,
+`group_consumption_basis`; `coordinator_local.py` → `_process_local_parallel_groups`;
+`tests/test_issue_659_offgrid_consumption.py` → `test_upgrade_keeps_statistics_continuous`:
+HA's statistics compiler with mocked storage records +0.7 kWh with the offset vs
++5260.1 kWh without. `tests/test_issue_659_continuity_review.py` covers each
+review case, including a real recorder for the unknown-shutdown baseline.)
+
+Tradeoff: upgraded lifetime entities stay above the portal by the offset
+(606.4 kWh for this reporter) indefinitely. Statistics already recorded,
+including a mode-switch jump, are not rewritten. This does not adjudicate C4
+(GridBOSS group lifetime).
 
 #### 4.3.1 GridBOSS per-inverter consumption is not a resetting meter (#648)
 
