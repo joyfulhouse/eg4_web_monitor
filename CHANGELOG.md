@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Parallel group daily Charging, Discharging, Yield, Grid Import and Grid Export no longer publish a value that mixes two days when the members reset a few seconds apart at midnight. Home Assistant counted that value as an extra meter reset, adding about 10 to 14 kWh per sensor to the Energy dashboard each night on a two-inverter group. The group value now shows unknown until every member has reset. Statistics already recorded are not changed (#779).
 - Local controls that read parameters back after a write, such as number, select and time entities, no longer wait behind queued background reads during that readback. The readback now takes turns with polls, as the write already does. Polling still gets every other turn. A slow or stalled gateway response can still delay a write (#738).
+- **Adding a second dongle through Reconfigure** no longer ends at a duplicate-station error (#725, #726). After an empty network scan, Enter Dongle Manually now stays in Manage Local Devices, so Save & Close adds the device to the existing entry. Starting Add Integration for a station that already has an entry now stops at station selection, names that entry, and points to Reconfigure → Manage Local Devices.
 
 ## [3.5.2-beta.4] - 2026-12-15
 

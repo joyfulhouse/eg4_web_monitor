@@ -39,6 +39,14 @@ graded `asserted-unverified` against #779. It also records the withholding
 rule and its blind spots, graded `verified-against-code`. No reset timezone or
 reset order is inferred.
 
+### ingest | Ignored entries do not own a station for new setup (#725 review)
+
+Review of #775 found that the new early abort, and the older `_create_entry` identity
+check, counted `SOURCE_IGNORE` entries, so a user could be told to reconfigure an
+entry that cannot be reconfigured. Home Assistant's own unique-ID abort exempts
+ignored entries in a user flow. [Config flow](10-integration/config-flow.md) §6.3 and
+§7 record the scoped `include_ignored=False`; reconfigure and setup checks are unchanged.
+
 ### ingest | Pin pylxpweb for the #738 readback note
 
 Review of PR #774 found the 2026-12-17 readback note in
@@ -51,6 +59,18 @@ They are now `verified-against-code`, with their hardware latency effect
 stated separately as unmeasured under #738.
 
 ## 2026-12-17
+
+### ingest | Second dongle via Reconfigure fell into new-setup Finish (#725)
+
+The reporter's "added successfully, then needs a separate integration" was not
+the new-setup duplicate check firing on a user who chose Add Integration. Their
+video shows Reconfigure → Manage Local Devices → Scan (empty) → Enter Dongle
+Manually: the empty-scan menu offered the onboarding steps, which ended at the
+new-setup "Device added" menu, and Finish Setup hit the station identity abort.
+The 2026-12-15 triage reading ("message belongs to Finish Setup") was right about
+the check but not about how the user got there. [Config flow](10-integration/config-flow.md)
+§6.3 now owns the corrected routing, the early `station_already_configured` abort
+for new setup, and the scan's TCP-sweep blind spot.
 
 ### ingest | Control readback admission for #738
 
