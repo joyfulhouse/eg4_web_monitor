@@ -81,7 +81,7 @@ already fixed by #673. No new live test is authorized by this evidence checklist
 The [register keeper](registers.md#sna-pro-eu-65k-holding-evidence-760) owns the
 observations. H19 16390 has no control family. The fix is not to map it to
 `EG4_OFFGRID`: that family also brings split-phase handling and XP-specific
-behavior, including H160/H161 AC-charge windows, H67 suppression and the
+behavior, including H160/H161 AC-charge start/end SOC, H67 suppression and the
 quick-charge routes, none of which is established for this single-phase unit. Support would
 need a dedicated read-only profile first. Each control would then be enabled
 separately, with only what that control's evidence covers. A control must meet
@@ -103,8 +103,11 @@ rung 1 of the README write-access ladder on this exact firmware before it ships:
 5. **Scope.** Record the firmware string with every capture. Evidence from
    CHAA-0606 does not transfer to other firmware.
 
-The H68/H152 minute-byte record covers steps 2 and 3 only in part. It has a raw
-before, after and restore for those two words, but no full dumps and no step 4. The reporter offers
+The H68/H152 minute-byte record covers steps 2 and 3 only in part. It changed
+two settings at once (AC Charge T1 start and AC First T1 start, both to 23:05), so
+it is not a single-control change and cannot say which setting drove which word.
+It has a raw before, after and restore for those two words, but no full dumps and
+no step 4. The reporter offers
 steps 2-4 for AC charge start/end SOC (H160/H161) and AC charge current (H168).
 
 This checklist authorizes no new live test. The owner decides whether to make

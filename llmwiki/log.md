@@ -28,16 +28,17 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ### ingest | SNA PRO-EU holding captures and control evidence bar (#760)
 
-Two reporter captures on CHAA-0606 are now in the
-[register keeper](40-hardware/registers.md#sna-pro-eu-65k-holding-evidence-760).
-The 2026-12-15 schedule capture supplies the missing raw H152-H157 sample and the
-packed H68-H73 layout. Its portal 23:05 change and restore of H68/H152 meets the
-`hardware-toggle-proven` minimum for the minute byte on that unit only. The
-2026-12-18 H0-H255 dump binds AC charge current to H168 and shows that the H120
-word decodes under pylxpweb's five-subfield layout. The
+Two reporter captures on CHAA-0606 are now in the [register
+keeper](40-hardware/registers.md#sna-pro-eu-65k-holding-evidence-760). The
+2026-12-15 schedule capture supplies the missing raw H152-H157 sample and the packed
+H68-H73 layout. Its portal 23:05 change and restore of H68/H152 meets the
+`hardware-toggle-proven` minimum for the minute byte of both words on that unit. It
+changed both settings at once, so which setting maps to which word stays
+`portal-correlated`. The 2026-12-18 H0-H255 dump binds AC charge current to H168 and
+shows that the H120 word decodes under pylxpweb's five-subfield layout. The
 [evidence checklist](40-hardware/open-questions.md#sna-pro-eu-control-evidence-760)
-explains why 16390 is not mapped to `EG4_OFFGRID` and what each control still
-needs. No code changed, and H19 16390 stays read-only.
+explains why 16390 is not mapped to `EG4_OFFGRID` and what each control still needs.
+No code changed, and H19 16390 stays read-only.
 
 ### ingest | Review of #781: no guessed or seed-derived reported values
 
