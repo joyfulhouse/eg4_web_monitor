@@ -1171,6 +1171,16 @@
           "description": "Maximumaantal gebeurtenissen dat per apparaat wordt teruggegeven (standaard: 30)."
         }
       }
+    },
+    "capture_evidence": {
+      "name": "Bewijs vastleggen",
+      "description": "Geeft één geanonimiseerd bewijspakket voor een foutmelding terug: de laatste ruwe registerframes van lokale verbindingen, welke bron (lokaal of cloud) elke instelling leverde, tijdstippen van parameterverversing, het spoor van de dagelijkse energiebeveiliging, de leden van parallelle groepen en andere vermeldingen die dezelfde apparaten claimen. Opgebouwd uit gegevens die al in het geheugen staan; er wordt nooit van een apparaat of het portaal gelezen of ernaar geschreven. Hetzelfde pakket staat in de diagnosedownload.",
+      "fields": {
+        "config_entry": {
+          "name": "Configuratie-item",
+          "description": "Het EG4 Web Monitor-configuratie-item waarvoor bewijs wordt vastgelegd."
+        }
+      }
     }
   },
   "exceptions": {

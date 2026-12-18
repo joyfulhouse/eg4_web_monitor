@@ -1171,6 +1171,16 @@
           "description": "Nombre maximal d'événements renvoyés par appareil (par défaut : 30)."
         }
       }
+    },
+    "capture_evidence": {
+      "name": "Capturer des preuves",
+      "description": "Renvoie un paquet de preuves expurgé pour un rapport de bogue : les dernières trames de registres brutes des connexions locales, la source (locale ou cloud) de chaque paramètre, les horaires d'actualisation des paramètres, la trace de la protection d'énergie journalière, les membres des groupes parallèles et les autres entrées revendiquant les mêmes appareils. Construit à partir des données déjà en mémoire ; il ne lit ni n'écrit jamais sur un appareil ou le portail. Le même paquet figure dans le téléchargement des diagnostics.",
+      "fields": {
+        "config_entry": {
+          "name": "Entrée de configuration",
+          "description": "L'entrée de configuration EG4 Web Monitor pour laquelle capturer des preuves."
+        }
+      }
     }
   },
   "exceptions": {
