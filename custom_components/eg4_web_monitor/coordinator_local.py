@@ -39,6 +39,7 @@ from .coordinator_mixins import (
     _MixinBase,
     apply_gridboss_to_parallel_group,
     compute_total_inverter_power_kw,
+    detect_inverter_features,
     drop_dead_inverter_grid_legs,
     is_transport_link_down,
 )
@@ -72,6 +73,7 @@ from .energy_evidence import (
     aggregate_daily_evidence,
     reconcile_daily_evidence,
 )
+from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .energy_provenance import (
     local_daily_sample_times,
     mapped_daily_sample_times,
@@ -1493,7 +1495,7 @@ class LocalTransportMixin(_MixinBase):
                     # so it never fired (issue #243).
                     if include_params:
                         try:
-                            await inverter.detect_features()
+                            await detect_inverter_features(inverter)
                         except Exception as e:
                             _LOGGER.warning(
                                 "LOCAL: Could not detect features for %s: %s",
@@ -1924,7 +1926,7 @@ class LocalTransportMixin(_MixinBase):
                     ):
                         await inverter.refresh(force=False, include_parameters=True)
                     if hasattr(inverter, "detect_features"):
-                        await inverter.detect_features()
+                        await detect_inverter_features(inverter)
                     loaded += 1
                     _LOGGER.debug(
                         "LOCAL: Background parameter load complete for %s",
@@ -2677,6 +2679,17 @@ class LocalTransportMixin(_MixinBase):
             blank_incomplete_group_energy(
                 group_sensors, [data.get("sensors", {}) for _, data in group_devices]
             )
+            if not stale_members:
+                # A group with an error-marked member is not published, so its
+                # carried values must not become rollover history (#779). A
+                # GridBOSS error, checked below, leaves member counters valid.
+                withhold_staggered_daily_resets(
+                    self._group_day_states.setdefault(
+                        f"parallel_group_{group_name.lower()}", GroupDayState()
+                    ),
+                    group_sensors,
+                    {serial: data.get("sensors", {}) for serial, data in group_devices},
+                )
             group_sample_times = aggregate_daily_sample_times(
                 group_sensors, (data for _, data in group_devices)
             )

@@ -35,6 +35,80 @@ merged as `fb6d0bd`; every cited symbol (`build_evidence`, `_parameter_section`,
 `_LOCAL_TRANSPORT_LINK_DOWN_ERROR`) exists there. Claims unchanged; only the
 scope note moved.
 
+### ingest | 3.5.2-beta.5 moves the pylxpweb pin to 0.10.0b22
+
+The 3.5.2-beta.5 release PR moves `manifest.json` and `tests/requirements-test.txt` to
+pylxpweb 0.10.0b22. This skips 0.10.0b21, which carried only PR #427 (`873c53c`, End
+SOC 101 accepted by `set_inverter_ac_couple_end_soc`). With this pin, the #768 version
+gate in `number.py` admits End SOC 101.
+
+0.10.0b22 adds the transport work merged after b21:
+- #428 (#345): the owned-link release gate is removed in favour of a request settler.
+- #430: battery master-reconstruction diagnostics.
+- #431: transport timing counters.
+- #432: `BatteryModbusTransport(unit_factory=...)`.
+- #434 and #435: bound the settler's wait.
+
+#428 raises the floors of the optional `modbus-connection` extra to `tmodbus>=1.1.0` and
+`modbus-connection[tmodbus]>=4.12.7`. The manifest does not request that extra.
+Home Assistant core's `components/modbus/manifest.json` pins 4.12.7 with tmodbus 1.1.0
+at 2026.11.0 and 2026.11.1, and 4.12.8 at 2026.12.2, so the supported minimum meets the
+floors.
+
+Two checks ran against this pin:
+- **Consumer suite.** Before publication, this repo's full suite at `f61d7fb` passed
+  on pylxpweb main `b5885f8`, the source of `v0.10.0b22` (4951 passed, 10 skipped).
+  After publication, the full suite on the release tree, rebased on `ad28a83`, passed
+  with the PyPI 0.10.0b22 wheel on HA 2026.11.1 (4979 passed, 10 skipped).
+- **Publish and smoke.** Release run 50359213476 first ended `UNCERTAIN`. The verifier
+  read PyPI about 35 s after the upload, and the remote bytes already matched the sealed
+  digests. The runbook rerun of `prepare-pypi` reclassified PyPI as `EXACT_COMPLETE`
+  and skipped the publisher. A clean venv then installed the PyPI wheel (sha256
+  `cc75bbb2de55f3f0e5a3144c51b9dc26793e24d774c77e9a69071b41bafbf689`; sdist
+  `c59db9198c968003c609167caaff3d1333bf7e0871309f45eadee7ff3ec238ca`) and imported
+  it from site-packages. Offline, its setter sent 101 and 255 and raised `ValueError` for
+  102.
+
+Both are consumer checks under the
+[release process](50-operations/release-process.md), not hardware evidence for any
+transport or for 101.
+
+The [GridBOSS](40-hardware/gridboss.md) pin comment called 0.10.0b20 "the manifest
+pin". It is now scoped to the commit where that was true.
+
+### ingest | Staggered parallel member resets at midnight (#779)
+
+A read-only look at production on 3.5.2-beta.4 found the group's daily
+charging and discharging published one mixed-day value at each of three
+midnights. HA saw one member's counters at 0 while the other still showed its
+previous-day total. That added 10–14 kWh per sensor to the recorder sum each night.
+[Data semantics](10-integration/data-semantics.md) assumed missing members were
+the only way a group sum could be wrong: `blank_incomplete_group_energy` checks
+for `None` and nothing else. The page now records the production observation,
+graded `asserted-unverified` against #779. It also records the withholding
+rule and its blind spots, graded `verified-against-code`. Review of #780 showed
+that a per-counter reference missed rollovers on groups whose members carry
+different flows, and forgot a member that reset and then counted up. The rule
+therefore tracks resets per member. A second review round found that one
+counter stepping down blanked the group, and that a 30-minute bound turned a
+misread into a long blackout. A member now resets only when all its sizeable
+counters drop, the hold is bounded at 3 minutes, and readings expire after 15
+minutes. No reset timezone or reset order is inferred.
+
+### ingest | SNA PRO-EU holding captures and control evidence bar (#760)
+
+Two reporter captures on CHAA-0606 are now in the [register
+keeper](40-hardware/registers.md#sna-pro-eu-65k-holding-evidence-760). The
+2026-12-15 schedule capture supplies the missing raw H152-H157 sample and the packed
+H68-H73 layout. Its portal 23:05 change and restore of H68/H152 meets the
+`hardware-toggle-proven` minimum for the minute byte of both words on that unit. It
+changed both settings at once, so which setting maps to which word stays
+`portal-correlated`. The 2026-12-18 H0-H255 dump binds AC charge current to H168 and
+shows that the H120 word decodes under pylxpweb's five-subfield layout. The
+[evidence checklist](40-hardware/open-questions.md#sna-pro-eu-control-evidence-760)
+explains why 16390 is not mapped to `EG4_OFFGRID` and what each control still needs.
+No code changed, and H19 16390 stays read-only.
+
 ### ingest | Review of #781: no guessed or seed-derived reported values
 
 The first H99/H22 sensor version accepted an `int` as cloud form. An
@@ -178,6 +252,19 @@ They are now `verified-against-code`, with their hardware latency effect
 stated separately as unmeasured under #738.
 
 ## 2026-12-17
+
+### ingest | H19 = 0 stays closed; a detection without H19 can recover (#767)
+
+The #767 LXP 3.6K reads H19 = 0 at discovery and on every parameter read. Its
+stored `EG4_HYBRID` is the default register map that discovery stores for unmapped
+codes, not an identification. Its controls had come only from the
+model-name substring that beta.4 removed. That is not a detection regression, so
+no fallback opens controls for it. The fallbacks considered and rejected were the
+stored family, the cloud name, the cloud `dtc` field and an LXP assumption.
+Separately, pylxpweb's first detection was cached for the session even without an
+H19 value, including a missing or `None` value. `detect_inverter_features` now
+retries once from fresh H19 (PR #771). See
+[data semantics §2.1.3](10-integration/data-semantics.md#213-h19--0-and-the-session-detection-cache-767).
 
 ### ingest | AC Couple End SOC accepts 101 (#768)
 

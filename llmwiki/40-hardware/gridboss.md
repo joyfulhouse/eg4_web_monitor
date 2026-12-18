@@ -38,7 +38,7 @@ verified-against:
   eg4_web_monitor: 98b63cad36646cc690c12b269cdd2f223c2fff47
   pylxpweb: fe501a32f485e8f10e4a87f7380408a53a2da302
 # Only the "Generator settings and remote start (#705)" section was checked at
-# these pins (pylxpweb fe501a3 is v0.10.0b20, the manifest pin). Older sections
+# these pins (pylxpweb fe501a3 is v0.10.0b20, the manifest pin at 98b63ca). Older sections
 # retain their original scope: eg4_web_monitor 9f6d6e2, with the reported #629
 # side-effect section and postmortem link rechecked at
 # 8289d6f4558e1aa8779a0a49e6c21816f337ee29. No firmware/portal grade promotion.

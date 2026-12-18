@@ -20,6 +20,9 @@ sources:
   - resource: pylxpweb src/pylxpweb/devices/inverters/base.py
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/419
   - resource: tests/test_parallel_group_energy_continuity.py
+  - resource: tests/test_parallel_group_midnight_alignment.py
+  - resource: custom_components/eg4_web_monitor/group_day_alignment.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/779
   - resource: custom_components/eg4_web_monitor/coordinator_mappings.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/619
   - resource: tests/test_hybrid_energy_fallback.py
@@ -85,7 +88,12 @@ sources:
   - resource: tests/test_model_write_safety.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/740
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/767
+  - resource: tests/test_issue_767_h19_identity.py
 verified-against:
+  # Section 2.1.3 (#767) only: discovery and gate claims at 0851b3d, the beta.3
+  # replay at 24d9dfa (v3.5.2-beta.3); the detection
+  # retry is licensed by PR #771 until re-pinned to its merge commit; pylxpweb fe501a3.
   # Beta.4 changes only: d5ce6bf with pylxpweb fe501a3.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Sections 2.1 and 2.2 control eligibility updated at
@@ -98,6 +106,8 @@ verified-against:
   # Section 4.2.2 restore snapshot replay (#666) verified at
   # 52113e0a12c06172f798af0f0de8147da8f1889a against f3c01b9.
   # Partial-group energy (#619) verified at 23670be0de73d68191b694ca3aee7b3b6bdb754e.
+  # Staggered member resets (#779) verified against the PR #780 change set;
+  # licensed per claim by its inline #779 citation until merged.
   # Other sections retain their pins.
   # Section 2.1.2 describes the issue #739 change set against base
   # 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62 and pylxpweb v0.10.0b15
@@ -134,7 +144,7 @@ verified-against:
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
-last-verified: 2026-12-15
+last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -175,6 +185,54 @@ GridBOSS CT overlays still run afterward. Grade: `verified-against-code`
 `coordinator_mixins.py` → `_process_parallel_group_object`;
 `tests/test_parallel_group_energy_continuity.py` →
 `test_incomplete_group_after_restart_does_not_reset_recorder`).
+
+**Staggered member resets (#779).** Members reset their daily counters on
+their own clocks. On one production HYBRID install, HA saw the two inverters'
+daily counters drop to 0 about ten seconds apart. For one poll the group
+published `0 + <other member's previous-day value>`. HA's recorder counts both
+that drop and the later drop to 0 as meter resets, so the intermediate value was
+added to the sum each night. Grade: `asserted-unverified` (production state
+history and 5-minute statistics, recorded in
+[#779](https://github.com/joyfulhouse/eg4_web_monitor/issues/779)).
+
+LOCAL groups and locally derived HYBRID groups now track the rollover per
+member. Cloud group aggregates (`source == "http"`) are server-computed and
+unchanged. Grade: `verified-against-code` (`group_day_alignment.py` →
+`withhold_staggered_daily_resets`, called from `_process_local_parallel_groups`
+and, for derived provenance only, `_process_parallel_group_object`;
+`tests/test_parallel_group_midnight_alignment.py`).
+
+- **Reset:** each balance counter of the member that was at least
+  `MIN_RESET_KWH` (0.5 kWh) on the previous poll fell below 0.9 of that value.
+  A member with no counter that large resets when each positive counter does.
+  The ratio matches `_RESET_DETECTION_THRESHOLD` in `base_entity.py`. One
+  counter stepping down while the member's others hold is not a reset.
+- **Window:** the first reset opens it. Members with a positive balance counter
+  on the previous poll, or reported for the first time in this poll, are
+  expected to reset.
+- **While open:** every balance counter (`BALANCE_KEYS`) and the dependent
+  consumption are withheld. A member that has reset stays reset while it
+  counts up again.
+- **Close:** the window closes when every expected member still in the group
+  has reset, or after `MAX_HOLD` (3 minutes).
+- **History:** a reading is compared only while it is at most `HISTORY_TTL`
+  (15 minutes) old. Polls with an error-marked (LOCAL) or lost (HYBRID) member
+  are skipped, because that group is not published.
+
+Blind spots:
+- There is no history for the first poll after a restart.
+- A stagger longer than `MAX_HOLD` (for example a member clock an hour off)
+  publishes the mixed value once the window ends.
+- With a poll interval longer than `MAX_HOLD`, the last member's reset opens a
+  second window, so the group stays unknown for one more poll.
+- A member whose counters are all below 0.5 kWh, one of which ticks up in its
+  first new-day poll, shows no drop. If it is expected, the window holds to
+  `MAX_HOLD`. If it resets first, no window opens.
+- A member whose counters drop mid-day withholds the group for at most
+  `MAX_HOLD`. The lower value is then published.
+
+This does not establish which device reset first or why, and no reset timezone
+is inferred.
 
 Reordering known members is not removal. If discovery omits a serial entirely
 or substitutes another, a complete sum for the new set need not be comparable
@@ -318,6 +376,72 @@ reports correct runtime detection and stale registry metadata on beta.2
 (`asserted-unverified`). At `895cbe20` the local code-38 path and
 `_refresh_6000xp_model` in `coordinator_local.py` target that exact old
 label and preserve user names (`verified-against-code`).
+
+### 2.1.3 H19 = 0 and the session detection cache (#767)
+
+**A stored family is not an identification.** For a code pylxpweb does not
+map, including 0, `_config_flow/discovery.py::_get_model_from_device_type`
+stores model `Unknown` and family `EG4_HYBRID` as the historical default
+register map. Two codes have their own branches before that default: 50 stores
+GridBOSS / `MID_DEVICE`, and 16390 (0x4006) stores SNA PRO-EU / `UNKNOWN`. §2.1.2's correction leaves unmapped codes alone
+(`verified-against-code` at `0851b3d`; PR #771 adds
+`tests/test_issue_767_h19_identity.py`, which replays it).
+[#767](https://github.com/joyfulhouse/eg4_web_monitor/issues/767) is an
+LXP 3.6K with firmware AAAA-221D on a dongle in HYBRID. Its entry holds exactly
+that triple plus code 0. Every parameter read in the attached diagnostics has
+H19 = 0, beside coherent neighbors H15-H18 and HOLD_MODEL 0x00011AA6. The unit
+and its readings are `asserted-unverified` reporter data. Because discovery
+and the runtime reads agree on 0, H19 is persistently zero on this unit. A
+partial read or a detection race would not produce that agreement.
+
+**Why controls disappeared.** An offline replay of the reporter's frame through
+`is_supported_control_model` gives these results:
+
+- **beta.3** (`v3.5.2-beta.3`, `24d9dfa`): controls appear in HYBRID through the
+  `"lxp"` model-name substring in the cloud name `LXP 3.6K`, and in the static
+  startup frame built from the stored default. The substring set is
+  `const/diagnostics.py` → `SUPPORTED_INVERTER_MODELS` at that tag.
+- **beta.4 onward** (`0851b3d`): no controls appear for any frame, by the design
+  described in §2.1.
+
+The family was never identified from H19, so this is the intended fail-closed
+behavior, not a detection regression. Each replay is `verified-against-code` at
+the commit named in its bullet.
+The reporter's earlier version and mode are unconfirmed.
+
+**What may not open controls:**
+
+- **The stored family.** It is the unmapped-code default. A genuinely positive
+  stored identification also cannot detect a replaced inverter, a moved dongle
+  or a firmware change. Readback cannot detect a wrong mapping either (#558).
+  Stored families have been wrong in the field before (§2.1.2, #739).
+- **The cloud name.** `LXP 3.6K` is a model-name substring, which §2.1 excludes.
+- **The cloud `dtc` field.** pylxpweb `tests/samples/login.json` at `fe501a3`
+  shows `dtc: 1` for an 18KPV, a FlexBOSS21 and a GridBOSS, whose H19 codes are
+  2092, 10284 and 50. The field does not use H19 numbering, and no mapping to
+  families exists. Its meaning is `asserted-unverified`.
+- **An LXP assumption.** Assuming LXP would still lack register-level write
+  evidence for this firmware (README write-access rule).
+
+The firmware evidence is limited. The repository holds no other AAAA-firmware
+data. The entry stored the same firmware string when it recorded code 0, so a
+firmware change does not explain the 15 December onset. Nothing indicates
+whether AAAA-2521 would populate H19.
+
+**Session cache.** At pylxpweb `fe501a3`, `BaseInverter.detect_features` returns
+its first result unless forced. That result has code 0 when the parameter cache
+lacks `HOLD_DEVICE_TYPE_CODE`, and `None` when the key is present with no value.
+`from_modbus_transport` also caches code 0 when its single H19 read raises, and
+sets `_features_detected`. At `0851b3d` the integration never forces detection, so
+any of these paths closes controls for the whole session
+(`verified-against-code`, offline repro). PR #771 adds
+`coordinator_mixins.detect_inverter_features` on the HTTP/HYBRID path
+(`_process_inverter_object`), the LOCAL poll path and the background-load path. When the cached code is 0 or `None` and parameters hold a
+nonzero H19 that is not 0xFFFF and not GridBOSS 50, it forces detection once. That uses
+the same evidence a restart would. An existing nonzero identity is never
+replaced, and an H19 that reads 0 stays UNKNOWN. The transport register map is
+unchanged, as on the HYBRID path. A library-side fix would avoid caching a
+result without H19, and would require a published pylxpweb release.
 
 ### 2.2 The gate inventory
 

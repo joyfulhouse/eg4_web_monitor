@@ -28,6 +28,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
+from pylxpweb.constants import DEVICE_TYPE_CODE_GRIDBOSS
 from pylxpweb.exceptions import LuxpowerConnectionError
 from pylxpweb.models import MidboxData
 
@@ -74,6 +75,7 @@ from .energy_evidence import (
     reconcile_daily_evidence,
 )
 from .energy_provenance import mapped_daily_sample_times, same_day_sample_time
+from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .coordinator_mappings import (
     CLOUD_SUPPLEMENTAL_LOST_KEYS,
     SMART_PORT_READ_KEY,
@@ -982,6 +984,64 @@ def compute_total_inverter_power_kw(
     return total_kw
 
 
+def _cached_h19_identity(inverter: Any) -> int | None:
+    """Return a usable HOLD_DEVICE_TYPE_CODE from the parameter cache, or None.
+
+    0 means no type code is available. 0xFFFF is a blank register word, and 50
+    is a GridBOSS, which cannot identify an inverter object.
+    """
+    params = getattr(inverter, "parameters", None)
+    if not isinstance(params, dict):
+        return None
+    code = params.get("HOLD_DEVICE_TYPE_CODE")
+    if isinstance(code, str) and code.isdecimal():
+        code = int(code)
+    if (
+        type(code) is not int
+        or not 0 < code < 0xFFFF
+        or code == DEVICE_TYPE_CODE_GRIDBOSS
+    ):
+        return None
+    return code
+
+
+# A detection that cached either value had no type code to resolve (#767).
+_UNIDENTIFIED_CODES: tuple[None, int] = (None, 0)
+_NO_CACHED_CODE = object()
+
+
+async def detect_inverter_features(inverter: "BaseInverter") -> None:
+    """Detect features, retrying once if the first detection had no type code (#767).
+
+    pylxpweb caches its first detection for the session. If HOLD_DEVICE_TYPE_CODE
+    (H19) was unavailable then, the cache holds code 0 (or ``None`` when the key
+    was present with no value) and family UNKNOWN. That happens when the LOCAL
+    creation read of H19 fails, or when the first parameter read loses registers
+    0-124. ``detect_features()`` then returns the cache forever, so controls stay
+    closed until a restart even after a later parameter read returns H19.
+
+    When the cached code is 0 or ``None`` and the parameter cache now holds a usable H19,
+    detection runs again from that value. It uses the same H19-to-family table
+    that a restart would use, so it cannot enable controls on weaker evidence
+    than a restart. A unit whose H19 actually reads 0 stays UNKNOWN, and its
+    controls stay closed.
+    """
+    await inverter.detect_features()
+    cached = getattr(inverter, "device_type_code", _NO_CACHED_CODE)
+    if cached is _NO_CACHED_CODE or cached not in _UNIDENTIFIED_CODES:
+        return
+    code = _cached_h19_identity(inverter)
+    if code is None:
+        return
+    _LOGGER.info(
+        "Re-detecting features for %s: detection had no device type code, "
+        "parameters now report %d",
+        getattr(inverter, "serial_number", "?"),
+        code,
+    )
+    await inverter.detect_features(force=True)
+
+
 def is_transport_link_down(device: Any) -> bool:
     """Check whether a device's attached local transport link is down.
 
@@ -1026,6 +1086,7 @@ if TYPE_CHECKING:
 
         # ── Coordinator private attributes ──
         _inverter_cache: dict[str, BaseInverter]
+        _group_day_states: dict[str, GroupDayState]
         _mid_device_cache: dict[str, Any]
         _firmware_cache: dict[str, str]
         _pv_string_lifetime_year_counts: dict[tuple[str, int], int]
@@ -2884,7 +2945,7 @@ class DeviceProcessingMixin(_MixinBase):
         features: dict[str, Any] = {}
         try:
             if hasattr(inverter, "detect_features"):
-                await inverter.detect_features()
+                await detect_inverter_features(inverter)
                 features = self._extract_inverter_features(inverter)
                 _LOGGER.debug(
                     "Detected features for inverter %s: family=%s, split_phase=%s, "
@@ -3804,15 +3865,30 @@ class DeviceProcessingMixin(_MixinBase):
         if local_energy_gap or not provenance:
             _blank_energy_measurements(processed)
         elif any(record.source == "derived" for record in provenance.values()):
-            blank_incomplete_group_energy(
-                processed["sensors"],
-                [
+            member_sensors = {
+                getattr(inv, "serial_number", str(index)): (
                     _build_energy_sensor_mapping(snapshot)
                     if snapshot is not None
                     else {}
-                    for snapshot in snapshots
-                ],
+                )
+                for index, (inv, snapshot) in enumerate(
+                    zip(group.inverters, snapshots, strict=True)
+                )
+            }
+            blank_incomplete_group_energy(
+                processed["sensors"], list(member_sensors.values())
             )
+            if not any(getattr(inv, "is_lost", False) for inv in group.inverters):
+                # A lost member blanks the group below, so its values must not
+                # become rollover history (#779).
+                withhold_staggered_daily_resets(
+                    self._group_day_states.setdefault(
+                        f"parallel_group_{(getattr(group, 'name', '') or '').lower()}",
+                        GroupDayState(),
+                    ),
+                    processed["sensors"],
+                    member_sensors,
+                )
 
         processed["energy_sample_times"] = mapped_daily_sample_times(
             processed["sensors"], provenance, property_map, balance=has_transport_energy
