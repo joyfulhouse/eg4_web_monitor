@@ -49,6 +49,13 @@ files and an unpinned pylxpweb). It also graded the address → cloud-name mappi
 (`asserted-unverified`), cited the enforcing symbols for the no-write and
 no-cloud-read claims, and copied the `genStatus` method (GET) from the catalogue
 exactly.
+The #773 re-review then scoped the "never invoked" note to the three generator
+endpoints (23 other catalogue READs were live-validated), stated the grep
+derivations and blind spots behind the no-write and no-cloud-read claims,
+corrected the pylxpweb map history (`4304f1a` added 11 entries, `f138f98`
+removed 226, `da810b9` the rest), listed `openapi.yaml` in sources, and called
+`GridBoss_example.md` a sanitized example rather than a device dump. The page
+is re-pinned to eg4_web_monitor 98b63ca, where those greps ran.
 
 ### ingest | pylxpweb 0.10.0b21 carries the AC Couple End SOC 101 change
 
