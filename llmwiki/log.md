@@ -26,6 +26,15 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### repin | Evidence bundle section after the #778 merge
+
+[Diagnostics, Repairs, and device removal](10-integration/diagnostics-repairs.md)
+§1.1 was licensed by its PR #778 citation until merge, as the page said. #778
+merged as `fb6d0bd`; every cited symbol (`build_evidence`, `_parameter_section`,
+`scrub_register_words`, `_trace_daily_publication`, `_handle_coordinator_update`,
+`_LOCAL_TRANSPORT_LINK_DOWN_ERROR`) exists there. Claims unchanged; only the
+scope note moved.
+
 ### ingest | 3.5.2-beta.5 moves the pylxpweb pin to 0.10.0b22
 
 The 3.5.2-beta.5 release PR moves `manifest.json` and `tests/requirements-test.txt` to

@@ -45,9 +45,9 @@ verified-against:
 # The historical limitation retains 77e6c86; the privacy fix retains c006150.
 # The #722 wrapper retains 0b7cbb6; only the Repairs key list and overlap
 # lifecycle were rechecked at 9ba73a8 on 2026-12-12.
-# Section 1.1 (evidence bundle, capture_evidence, daily guard trace) describes
-# the PR #778 change set against base 0851b3d223d92c1ef00f9b55af7e4ba9efb54e21,
-# checked on 2026-12-18; licensed by its inline PR #778 citation until merge.
+# Section 1.1 (evidence bundle, capture_evidence, daily guard trace) and the
+# capture_evidence services row verified at merged
+# fb6d0bd5c2fc88256ba1428d1e18b6bcb3a3b4f5 (PR #778) on 2026-12-18.
 last-verified: 2026-12-12
 see-also:
   - ../50-operations/issue-pipeline.md
@@ -234,9 +234,7 @@ tracks the authorized private production acceptance still required by #697.
 
 ### 1.1 Evidence bundle (`evidence` section and `capture_evidence`)
 
-This subsection describes the change set of PR #778 against base
-`0851b3d223d92c1ef00f9b55af7e4ba9efb54e21`. It is licensed per claim by its inline
-PR #778 citation until that change merges; re-pin it then.
+Verified at `fb6d0bd5c2fc88256ba1428d1e18b6bcb3a3b4f5`, the merge of PR #778.
 
 The diagnostics download gains an `evidence` key (schema
 `eg4_web_monitor.evidence/1`) for inverter/station coordinators, and the
