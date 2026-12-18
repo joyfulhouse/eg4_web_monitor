@@ -98,6 +98,24 @@ def project_battery(data: BatteryData, protocol: str) -> dict[str, Any]:
     return result
 
 
+def master_reconstruction_snapshot(bus: object) -> dict[str, Any] | None:
+    """Copy the library's master reconstruction outcome after one ``read_all``.
+
+    pylxpweb 0.10.0b22 (#384) reports why the master's own SOC and remaining
+    capacity were recovered or withheld. This integration never attests
+    ``topology_complete``, so the outcome is diagnostic only; ``project_battery``
+    still withholds those master values. The attributes are read defensively, so
+    a transport without them, or with values that are not the documented
+    ``str``/``tuple`` (such as a test double), yields None. A non-JSON value never
+    reaches the diagnostics download and is never mistaken for an outcome.
+    """
+    outcome = getattr(bus, "master_reconstruction", None)
+    missing = getattr(bus, "master_reconstruction_missing_units", None)
+    if not isinstance(outcome, str) or not isinstance(missing, tuple):
+        return None
+    return {"outcome": outcome, "missing_units": list(missing)}
+
+
 class BatteryBusCoordinator(DataUpdateCoordinator[dict[int, dict[str, Any]]]):
     """Own one dedicated bridge and publish each responding unit independently."""
 
@@ -106,6 +124,7 @@ class BatteryBusCoordinator(DataUpdateCoordinator[dict[int, dict[str, Any]]]):
         self._poll_lock = asyncio.Lock()
         self._closing = False
         self.unit_ids: list[int] = list(entry.data[CONF_BATTERY_UNITS])
+        self.master_reconstruction: dict[str, Any] | None = None
         self.bus = BatteryModbusTransport(
             host=entry.data[CONF_MODBUS_HOST],
             port=entry.data.get(CONF_MODBUS_PORT, 502),
@@ -134,12 +153,15 @@ class BatteryBusCoordinator(DataUpdateCoordinator[dict[int, dict[str, Any]]]):
             return await self._read_batteries()
 
     async def _read_batteries(self) -> dict[int, dict[str, Any]]:
+        # Describe only the latest poll; a failed read must not keep an old outcome.
+        self.master_reconstruction = None
         try:
             if not self.bus.is_connected:
                 await self.bus.connect()
             batteries = await self.bus.read_all()
         except Exception as err:
             raise UpdateFailed(f"Battery bridge read failed: {err}") from err
+        self.master_reconstruction = master_reconstruction_snapshot(self.bus)
         if not batteries:
             raise UpdateFailed("No configured battery units responded")
         # The pinned library exposes detected protocol objects only in this

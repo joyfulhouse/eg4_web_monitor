@@ -356,6 +356,8 @@ async def async_get_config_entry_diagnostics(
             "last_update_success": coordinator.last_update_success,
             "update_interval": str(coordinator.update_interval),
             "data": _clean(coordinator.data or {}),
+            # Diagnostic only: the integration never attests topology_complete.
+            "master_reconstruction": coordinator.master_reconstruction,
         }
         return result
 

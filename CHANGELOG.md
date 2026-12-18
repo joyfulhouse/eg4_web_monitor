@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Diagnostics for a direct battery bridge now include `master_reconstruction`. It gives the library's reason the master battery's own state of charge and remaining capacity are withheld, and `missing_units`, any configured battery that did not answer the last poll. The integration still never claims that the configured battery list is complete, so those master values stay unknown and no sensor changes ([pylxpweb #384](https://github.com/joyfulhouse/pylxpweb/issues/384)).
+
 ## [3.5.2-beta.5] - 2026-12-18
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b22](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b22). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.4 and restart Home Assistant.

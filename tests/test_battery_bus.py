@@ -23,6 +23,7 @@ from custom_components.eg4_web_monitor.battery_bus import (
     async_unload_battery_entry,
     battery_endpoint,
     close_battery_bus,
+    master_reconstruction_snapshot,
     project_battery,
 )
 from custom_components.eg4_web_monitor._config_flow.battery import parse_unit_ids
@@ -623,3 +624,80 @@ async def test_shutdown_drains_entire_poll_before_endpoint_handoff(hass):
         bus.read_all.assert_awaited_once()
     finally:
         release()
+
+
+async def test_bridge_never_attests_complete_topology(hass):
+    """Configured polling IDs are not a physical inventory (pylxpweb#384)."""
+    coordinator = BatteryBusCoordinator(hass, entry(hass))
+    try:
+        assert coordinator.bus.topology_complete is False
+        assert coordinator.master_reconstruction is None
+    finally:
+        coordinator._release_endpoint()
+
+
+@pytest.mark.parametrize(
+    "bus",
+    [
+        SimpleNamespace(),  # pylxpweb before 0.10.0b22
+        SimpleNamespace(
+            master_reconstruction=None, master_reconstruction_missing_units=()
+        ),
+        SimpleNamespace(master_reconstruction="not_attested"),
+        MagicMock(),
+    ],
+)
+def test_master_reconstruction_snapshot_requires_library_outcome(bus):
+    assert master_reconstruction_snapshot(bus) is None
+
+
+async def test_master_reconstruction_tracks_latest_poll(hass):
+    config_entry = entry(hass)
+    bus = mock_bus()
+    bus.master_reconstruction = "not_attested"
+    bus.master_reconstruction_missing_units = (3,)
+    with patch(
+        "custom_components.eg4_web_monitor.battery_bus.BatteryModbusTransport",
+        return_value=bus,
+    ):
+        coordinator = BatteryBusCoordinator(hass, config_entry)
+    try:
+        await coordinator.async_refresh()
+        assert coordinator.master_reconstruction == {
+            "outcome": "not_attested",
+            "missing_units": [3],
+        }
+        # The master SOC stays withheld whatever the library reports.
+        assert coordinator.data[1]["soc"] is None
+        assert coordinator.data[1]["remaining_capacity"] is None
+        bus.read_all.side_effect = OSError("bridge down")
+        await coordinator.async_refresh()
+        assert coordinator.master_reconstruction is None
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_diagnostics_reports_master_reconstruction(hass):
+    from custom_components.eg4_web_monitor.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    config_entry = entry(hass)
+    bus = mock_bus()
+    bus.master_reconstruction = "no_master"
+    bus.master_reconstruction_missing_units = ()
+    with patch(
+        "custom_components.eg4_web_monitor.battery_bus.BatteryModbusTransport",
+        return_value=bus,
+    ):
+        coordinator = BatteryBusCoordinator(hass, config_entry)
+    config_entry.runtime_data = coordinator
+    try:
+        await coordinator.async_refresh()
+        result = await async_get_config_entry_diagnostics(hass, config_entry)
+        assert result["coordinator"]["master_reconstruction"] == {
+            "outcome": "no_master",
+            "missing_units": [],
+        }
+    finally:
+        await coordinator.async_shutdown()

@@ -26,6 +26,18 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | Battery-bridge master reconstruction diagnostics (pylxpweb #384)
+
+pylxpweb 0.10.0b22 (`v0.10.0b22`, `767a08b`), now the manifest pin, reports why the
+EG4 master's own SOC and remaining capacity were recovered or withheld. The bridge
+now copies that outcome and its missing units into diagnostics. It still does
+**not** pass `topology_complete=True`. The configured unit list is a polling list
+with a default of `1,2,3`, and nothing asks the installer to confirm the physical
+inventory, so claiming completeness needs a product decision first. Recorded in
+[data-semantics](10-integration/data-semantics.md#master-values-and-remaining-acceptance).
+The library sources this cites are byte-identical between `b5885f8` and the tag,
+so the claims are pinned to the tag. No master value is un-suppressed.
+
 ### repin | Evidence bundle section after the #778 merge
 
 [Diagnostics, Repairs, and device removal](10-integration/diagnostics-repairs.md)
