@@ -428,16 +428,14 @@ async def test_user_flow_already_configured(hass: HomeAssistant, mock_api):
         {CONF_PLANT_ID: "123"},
     )
 
-    # cloud_add_local menu
-    assert result["type"] == data_entry_flow.FlowResultType.MENU
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {"next_step_id": "cloud_finish"},
-    )
-
-    # Should abort due to duplicate unique_id
+    # Aborts at station selection, naming the owning entry, before the user
+    # spends time adding devices that Finish Setup could never save (#725).
     assert result["type"] == data_entry_flow.FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert result["reason"] == "station_already_configured"
+    assert (
+        result["description_placeholders"]["entry_title"]
+        == "EG4 Electronics - Test Plant 1"
+    )
 
 
 async def test_user_flow_rejects_legacy_hybrid_for_same_cloud_plant(
@@ -478,14 +476,9 @@ async def test_user_flow_rejects_legacy_hybrid_for_same_cloud_plant(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_PLANT_ID: "123"}
     )
-    assert result["type"] == data_entry_flow.FlowResultType.MENU
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"next_step_id": "cloud_finish"}
-    )
 
     assert result["type"] == data_entry_flow.FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert result["reason"] == "station_already_configured"
 
 
 async def test_plant_selection_flow(hass: HomeAssistant, mock_api):
@@ -625,7 +618,7 @@ async def test_duplicate_station_aborts_for_entry_created_before_fix(
 
     Pre-fix entries could store CONF_PLANT_ID as an int (auto-select path) with a
     unique_id built via f-string. Selecting the same station post-fix must still
-    abort with already_configured, proving the unique_id derivation is unchanged.
+    abort as already configured, proving the unique_id derivation is unchanged.
     """
     MockConfigEntry(
         version=1,
@@ -659,14 +652,8 @@ async def test_duplicate_station_aborts_for_entry_created_before_fix(
         {CONF_PLANT_ID: "12345"},
     )
 
-    assert result["type"] == data_entry_flow.FlowResultType.MENU
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {"next_step_id": "cloud_finish"},
-    )
-
     assert result["type"] == data_entry_flow.FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert result["reason"] == "station_already_configured"
 
 
 async def test_flow_with_custom_base_url(hass: HomeAssistant, mock_api_single_plant):

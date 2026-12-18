@@ -8,6 +8,7 @@ canonical-for:
   - connection-type derivation
   - Modbus discovery error classification
   - unique-id construction, conflict detection, entry migration
+  - adding a device to an existing installation (reconfigure vs new setup)
 sources:
   - resource: custom_components/eg4_web_monitor/battery_bus.py
   - resource: tests/test_battery_bus.py
@@ -19,6 +20,8 @@ sources:
   - resource: tests/conftest.py
   - resource: tests/test_config_flow.py
   - resource: tests/test_config_flow_scan.py
+  - resource: tests/test_config_flow_existing_installation.py
+  - resource: eg4_web_monitor issue #725
   - resource: eg4_web_monitor issue #275
   - resource: eg4_web_monitor issue #574
   - resource: custom_components/eg4_web_monitor/model_selection.py
@@ -28,7 +31,8 @@ verified-against: c411499
 # Physical-device conversion subsection reverified at 9ea6c83.
 # Direct battery sections verified against 7bbb0b2 on 2026-10-20.
 # Schema API row and paragraph verified against 9ae5cde on 2026-10-20.
-last-verified: 2026-12-15
+# Section 6.3 (existing installation, #725) verified in the #725 change set on cca5e00.
+last-verified: 2026-12-17
 see-also:
   - architecture.md
   - ../00-orientation/repo-map.md
@@ -107,7 +111,7 @@ credentials are handled by HA as `data_entry_flow.InvalidData` before login.
 | `class EG4ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN)` | `verified-against-code` — `_config_flow/__init__.py:128-131` |
 | `VERSION = 3` | `verified-against-code` — `:138` |
 | Docstring: *"Replaces the previous 12-mixin architecture with a single class. Connection type is derived from configured data, not chosen upfront."* | `verified-against-code` — `:132-136` |
-| Flow state is plain instance attributes set in `__init__` (cloud state, local-device state, serial state, network-scan state, a `_reconfigure_after_device` context flag) | `verified-against-code` — `:140-176` |
+| Flow state is plain instance attributes set in `__init__` (cloud state, local-device state, serial state, network-scan state, a `_reconfigure_after_device` context flag). Since #725 the reconfigure context is also derived from the flow source (`_is_reconfigure_flow`, `source == SOURCE_RECONFIGURE`); see §6.3 | `verified-against-code` — `:140-176`; `_is_reconfigure_flow` |
 | Options flow accessor: `async_get_options_flow` returns `EG4OptionsFlow()` | `verified-against-code` — `:178-183` |
 
 ## 3. Connection-type derivation
@@ -153,6 +157,12 @@ user (MENU)                                                    :219
 
 Evidence: `verified-against-code` — every `async_step_*` method enumerated from
 `_config_flow/__init__.py` at `c411499`.
+
+Two #725 refinements to this graph (`verified-against-code` in the #725 change set):
+`cloud_credentials` (single plant) and `cloud_station` abort with
+`station_already_configured` when the chosen account+plant already has an entry, so
+`cloud_add_local` is never reached for it. `network_scan_empty` offers `local_modbus` /
+`local_dongle` only in new setup; in reconfigure it offers the reconfigure add steps (§6.3).
 
 ### 4.1 Modbus TCP discovery classifies a standalone battery explicitly
 
@@ -287,6 +297,31 @@ exactly that one additional definition).
 | Refuse when another canonical owner holds the identity | Prevents two entries claiming the same cloud plant | `:1513-1577` |
 
 `verified-against-code`.
+
+### 6.3 Adding a device to an existing installation (#725)
+
+A second dongle (or any local device) for a station that already has an entry is added
+through that entry: **Reconfigure → Manage Local Devices → Add Device**, then **Save &
+Close** (`_update_entry`). New setup (Add Integration) never adds to an existing entry.
+
+| Fact | Evidence |
+|---|---|
+| Before #725, an empty network scan inside reconfigure showed `network_scan_empty` with the *onboarding* steps `local_modbus` / `local_dongle`. Those never set `_reconfigure_after_device`, so after Confirm Device the flow showed the new-setup `local_device_added` menu ("Device #N added"); **Finish Setup** → `local_finish` → `_create_entry` hit the canonical identity check (`find_config_entry_identity_conflicts`) and aborted `already_configured` ("Each station requires a separate integration instance"). Nothing was written; the added device was discarded | `verified-against-code` at `cca5e00` — `_show_scan_empty_menu`, `_build_and_store_device_config`, `_create_entry`. Reporter video on #725 (2026-12-15, 3.5.2-beta.2) shows exactly this sequence: `asserted-unverified` beyond the one system |
+| `_show_scan_empty_menu` now offers `reconfigure_add_modbus` / `reconfigure_add_dongle` in reconfigure | `verified-against-code` — #725 change set; `tests/test_config_flow_existing_installation.py` |
+| Defence in depth: in a reconfigure flow, `local_modbus`, `local_dongle`, `local_serial` and `local_serial_manual` delegate to their `reconfigure_add_*` counterparts (so the #726 ownership preflight and `exclude_entry_id` checks run), and `_build_and_store_device_config` returns to `reconfigure_devices` whenever the flow source is reconfigure, not only when the flag is set | same |
+| New setup for an already-configured account+plant aborts at station selection with `station_already_configured`, naming the owning entry (`entry_title`) and pointing to Reconfigure → Manage Local Devices. `_create_entry` runs the same check again as a backstop (an entry created after station selection) before the unchanged `find_config_entry_identity_conflicts` / `_abort_if_unique_id_configured` guards | same |
+| The generic `already_configured` text (local-name collision, `_update_entry` identity conflict, HA's unique-id abort) no longer says each station needs a separate instance; it points to Reconfigure → Manage Local Devices | `strings.json` → `config.abort.already_configured` |
+| Unchanged: `find_serial_conflict`, `serial_in_other_entry`, `duplicate_serial`, `_physical_device_matches` / `convert_hybrid`, `hybrid_merge_conflict`, and the `_update_entry` identity guards (§6.2). No flow writes another entry except the existing `convert_hybrid` confirmation | same |
+
+**Network scan blind spot.** `pylxpweb.scanner.NetworkScanner` is a unicast TCP-connect
+sweep (ports 502/8000, `ScanConfig.timeout` default 0.5 s, the flow passes 0.5 s,
+concurrency 50, no retry), not a broadcast discovery. Manual dongle discovery uses the
+dongle transport's 10 s connect timeout with 3 attempts. A WiFi dongle that is slow to answer
+ARP/SYN, or that refuses a second TCP client while an entry is polling it, is missed by the
+scan yet reachable manually. `verified-against-code` — pylxpweb 0.10.0b20
+`scanner/scanner.py` → `_probe_port`, `scanner/types.py` → `ScanConfig`,
+`transports/dongle.py` → `DEFAULT_TIMEOUT`; the dongle behaviour itself is
+`asserted-unverified` (#725 log shows `Errno 113` and connect timeouts to an in-use dongle).
 
 ## 7. Identity and migration helpers (`_config_flow/helpers.py`)
 

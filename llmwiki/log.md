@@ -39,6 +39,18 @@ stated separately as unmeasured under #738.
 
 ## 2026-12-17
 
+### ingest | Second dongle via Reconfigure fell into new-setup Finish (#725)
+
+The reporter's "added successfully, then needs a separate integration" was not
+the new-setup duplicate check firing on a user who chose Add Integration. Their
+video shows Reconfigure → Manage Local Devices → Scan (empty) → Enter Dongle
+Manually: the empty-scan menu offered the onboarding steps, which ended at the
+new-setup "Device added" menu, and Finish Setup hit the station identity abort.
+The 2026-12-15 triage reading ("message belongs to Finish Setup") was right about
+the check but not about how the user got there. [Config flow](10-integration/config-flow.md)
+§6.3 now owns the corrected routing, the early `station_already_configured` abort
+for new setup, and the scan's TCP-sweep blind spot.
+
 ### ingest | Control readback admission for #738
 
 [Data flow by mode](10-integration/data-flow-by-mode.md) now records that a
