@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.2-beta.6] - 2026-12-18
+
+Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b22](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b22), the same library as beta.5. Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.5 and restart Home Assistant.
+
 ### Added
 
 - Diagnostics for a direct battery bridge now include `master_reconstruction`. Its `outcome` gives the library's reason the master battery's own state of charge and remaining capacity are withheld. Its `missing_units` lists configured batteries that did not answer the last poll, and is filled only when the master answered. The integration still never claims that the configured battery list is complete, so those master values stay unknown and no sensor changes ([pylxpweb #384](https://github.com/joyfulhouse/pylxpweb/issues/384)).
@@ -1396,7 +1400,8 @@ The biggest release in the integration's history: 279 commits, 43 beta/RC releas
 
 - Requires `pylxpweb>=0.4.4`
 
-[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.5...HEAD
+[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.6...HEAD
+[3.5.2-beta.6]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.5...v3.5.2-beta.6
 [3.5.2-beta.5]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.4...v3.5.2-beta.5
 [3.5.2-beta.4]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.3...v3.5.2-beta.4
 [3.5.2-beta.3]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.2...v3.5.2-beta.3
