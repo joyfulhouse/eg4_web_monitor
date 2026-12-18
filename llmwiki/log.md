@@ -40,6 +40,28 @@ licensed by its PR citation until merge. Raw register words bypass serial
 aliasing (a word can equal a numeric plant id) and are scrubbed of ASCII serials
 instead; that path inherits the §3.1 collection limit, which the page states.
 
+### ingest | Pin pylxpweb for the #738 readback note
+
+Review of PR #774 found the 2026-12-17 readback note in
+[Data flow by mode](10-integration/data-flow-by-mode.md) graded pylxpweb
+internals while the page pinned only eg4_web_monitor. The page now uses the
+two-repository pin, with pylxpweb at fe501a3, and lists the cited library
+files in `sources:`. The blind spots had been graded `asserted-unverified`
+without an artifact, which was wrong: each mechanic is checked against code.
+They are now `verified-against-code`, with their hardware latency effect
+stated separately as unmeasured under #738.
+
+## 2026-12-17
+
+### ingest | Control readback admission for #738
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) now records that a
+local control call is not complete at its write ACK. It waits for a two-range
+parameter readback. Earlier #738 entries covered write and poll alternation
+only, and the readback still queued as a poll. The new note grades the scoped
+promotion against code, and lists the library lock, frame stalls and
+whole-operation turns as hardware-unverified limits.
+
 ## 2026-12-15
 
 ### ingest | Beta.4 model labels, SNA decoding and parallel recovery

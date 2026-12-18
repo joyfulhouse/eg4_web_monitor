@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Capture evidence** (`eg4_web_monitor.capture_evidence`) returns one redacted bundle for a bug report, and the same bundle is now in the diagnostics download under `evidence`. It holds the latest raw register frames from local connections (serial text blanked), which reader (local or cloud) last supplied each setting and where the two disagree, parameter refresh timing, parallel group membership, other entries claiming the same devices, and a daily energy guard trace. It is built from data already in memory and never reads from or writes to a device or the portal. Run it from **Developer tools > Actions** and copy the response, or call it from an automation around the moment you want to record (#666, #694, #702, #724, #730).
 - The daily energy guard trace records when a daily counter was held at its earlier value, became unknown, resumed, or dropped, with the values before and after. It covers the period since Home Assistant started and doesn't change any reading (#666, #702).
 
+### Fixed
+
+- Local controls that read parameters back after a write, such as number, select and time entities, no longer wait behind queued background reads during that readback. The readback now takes turns with polls, as the write already does. Polling still gets every other turn. A slow or stalled gateway response can still delay a write (#738).
+
 ## [3.5.2-beta.4] - 2026-12-15
 
 Requires Home Assistant 2026.11.0 or newer and pylxpweb 0.10.0b20. Restart Home Assistant after installing. This release does not install inverter firmware.
