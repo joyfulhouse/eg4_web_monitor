@@ -26,6 +26,15 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | pylxpweb 0.10.0b21 carries the AC Couple End SOC 101 change
+
+pylxpweb [v0.10.0b21](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b21)
+was published on 2026-12-18 and contains PR #427 (`873c53c`). The
+[registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768)
+code row said the 0.10.0b21 gate minimum was not yet published; it now cites
+the release. The manifest pin still names 0.10.0b20, so HA keeps refusing 101
+until a release bumps it.
+
 ### lint | AC Couple End SOC code row still described the removed catch (#770 re-review)
 
 The 2026-12-18 lint entry replaced the entity's `ValueError` catch with a
