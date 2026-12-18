@@ -5519,16 +5519,32 @@ class ParameterManagementMixin(_MixinBase):
         """Whether an automatic parameter read for ``serial`` would go to the cloud.
 
         Mirrors pylxpweb's ``_fetch_parameters`` routing: no attached local
-        transport, or one whose link is down, means the cloud leg.
+        transport, or a down link with a cloud fallback, means the cloud leg.
+        A down link without a fallback skips the read, which
+        :meth:`_parameter_read_leg` records on the local leg, so the gate
+        reads that leg too.
         """
         return self._inverter_read_uses_cloud(self.get_inverter_object(serial))
 
-    @staticmethod
-    def _inverter_read_uses_cloud(inverter: Any) -> bool:
+    def _inverter_read_uses_cloud(self, inverter: Any) -> bool:
         """:meth:`_parameter_read_uses_cloud` for an inverter already in hand."""
         if inverter is None or getattr(inverter, "transport", None) is None:
             return True
-        return is_transport_link_down(inverter)
+        return is_transport_link_down(inverter) and self._inverter_has_cloud_fallback(
+            inverter
+        )
+
+    def _parameter_read_goes_local(self, serial: str) -> bool:
+        """Whether a parameter read for ``serial`` would run on its local link.
+
+        True only with a transport attached and its link up. This is what
+        link-recovery verification needs: a down link without a cloud
+        fallback is backed off on the local leg, but it verifies nothing.
+        """
+        inverter = self.get_inverter_object(serial)
+        if inverter is None or getattr(inverter, "transport", None) is None:
+            return False
+        return not is_transport_link_down(inverter)
 
     def _note_background_parameter_result(
         self, serial: str, *, ok: bool, cloud: bool
@@ -5766,12 +5782,12 @@ class ParameterManagementMixin(_MixinBase):
                 if device_data.get("type") != "inverter":
                     continue
                 if self._background_parameter_read_due(serial):
-                    cloud = self._parameter_read_uses_cloud(serial)
+                    local = self._parameter_read_goes_local(serial)
                     if verification_only and (
-                        cloud or serial not in self._verify_on_link_recovery
+                        not local or serial not in self._verify_on_link_recovery
                     ):
                         continue
-                    if not cloud:
+                    if local:
                         self._verify_on_link_recovery.discard(serial)
                     due.append(serial)
             if due:
@@ -5833,7 +5849,7 @@ class ParameterManagementMixin(_MixinBase):
         return any(
             (self.data or {}).get("devices", {}).get(serial, {}).get("type")
             == "inverter"
-            and not self._parameter_read_uses_cloud(serial)
+            and self._parameter_read_goes_local(serial)
             and self._background_parameter_read_due(serial)
             for serial in self._verify_on_link_recovery
         )

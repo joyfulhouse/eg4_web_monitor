@@ -55,6 +55,12 @@ backoff attribution relies on still holds at v0.10.0b22: `_fetch_parameters`
 routing, `_cloud_fallback_available`, `transport_link_down`, and
 `ControlEndpoints.read_parameters` authenticating before its request. The
 data-flow pins now cite that tag.
+A fourth round found the pre-read leg gate still treated a down link
+without a cloud fallback as cloud, while the record put that skipped read on
+the local leg. The gate now applies the same fallback check. Link-recovery
+verification keeps its own transport-and-link-up predicate, so a skipped read
+cannot discard a pending verification. New tests pin each half of the
+link-state guard and the library fallback predicate.
 
 ### ingest | Battery-bridge master reconstruction diagnostics (pylxpweb #384)
 

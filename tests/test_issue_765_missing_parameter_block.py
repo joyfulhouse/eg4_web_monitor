@@ -1110,3 +1110,117 @@ async def test_failed_bookkeeping_keeps_the_read_result(hass, clock):
                 await coordinator._refresh_device_parameters(PEER, background=True)
 
     assert boom.call_count == 2
+
+
+# ── Review round 4 (PR #777): the link-state guard and the leg gate agree ──
+
+
+async def test_local_read_whose_link_drops_mid_read_stays_local(hass, clock):
+    """(a) Up when the read starts, down by the end: the read ran locally.
+
+    It leaves no trace, and a cloud fallback exists, so only the
+    before-the-read link state keeps it off the cloud leg.
+    """
+    coordinator, readers = _pair(hass, "issue765_r4_drop", peer_failures=0)
+    inverter = coordinator._inverter_cache[PEER]
+
+    async def _fails_and_marks_link_down(_start: int, _count: int) -> Any:
+        inverter._transport_consecutive_failures = 99
+        raise OSError("dongle timeout")
+
+    readers[PEER].side_effect = _fails_and_marks_link_down
+    assert inverter._cloud_fallback_available is True
+
+    assert await coordinator._refresh_device_parameters(PEER, background=True) is False
+
+    assert readers[PEER].await_count == 2
+    assert inverter.transport_link_down is True
+    record = coordinator._parameter_backoff[PEER]
+    assert record.local is not None and record.local.failures == 1
+    assert record.cloud is None
+
+
+async def test_local_read_after_the_link_recovers_mid_read_stays_local(hass, clock):
+    """(b) Down when the read is queued, up again when pylxpweb routes it.
+
+    The read runs locally and fails without a trace; only the after-the-read
+    link state keeps it off the cloud leg.
+    """
+    coordinator, readers = _pair(hass, "issue765_r4_recover", peer_failures=0)
+    inverter = coordinator._inverter_cache[PEER]
+    inverter._transport_consecutive_failures = 99
+    readers[PEER].side_effect = OSError("dongle timeout")
+    original = inverter._fetch_parameters
+
+    async def _link_recovers_then_read() -> None:
+        inverter._transport_consecutive_failures = 0
+        await original()
+
+    with patch.object(inverter, "_fetch_parameters", _link_recovers_then_read):
+        assert (
+            await coordinator._refresh_device_parameters(PEER, background=True) is False
+        )
+
+    assert readers[PEER].await_count == 2
+    record = coordinator._parameter_backoff[PEER]
+    assert record.local is not None and record.local.failures == 1
+    assert record.cloud is None
+
+
+def _link_down_without_fallback(coordinator) -> Any:
+    """PEER's link is down and pylxpweb has no cloud fallback for it.
+
+    The entry itself still has a cloud client, so the coordinator-side
+    fallback guess would say otherwise; the library's own predicate wins.
+    """
+    inverter = coordinator._inverter_cache[PEER]
+    inverter._client.username = ""
+    inverter._transport_consecutive_failures = 99
+    coordinator.client = MagicMock()
+    assert inverter._cloud_fallback_available is False
+    return inverter
+
+
+async def test_link_down_throughout_without_fallback_stays_local(hass, clock):
+    """(c) pylxpweb skips the read: no cloud request, no local read."""
+    coordinator, readers = _pair(hass, "issue765_r4_nofallback", peer_failures=0)
+    inverter = _link_down_without_fallback(coordinator)
+
+    assert await coordinator._refresh_device_parameters(PEER, background=True) is False
+
+    readers[PEER].assert_not_awaited()
+    inverter._client.api.control.read_parameters.assert_not_awaited()
+    record = coordinator._parameter_backoff[PEER]
+    assert record.local is not None and record.local.failures == 1
+    assert record.cloud is None
+
+
+async def test_gate_reads_the_leg_a_skipped_read_is_recorded_on(hass, clock):
+    """Finding 1: the pre-read gate and the post-read record name one leg."""
+    coordinator, _readers = _pair(hass, "issue765_r4_gate", peer_failures=0)
+    _link_down_without_fallback(coordinator)
+    assert coordinator._parameter_read_uses_cloud(PEER) is False
+
+    await coordinator._refresh_device_parameters(PEER, background=True)
+
+    assert coordinator._parameter_read_failures(PEER) == 1
+    assert coordinator._background_parameter_read_due(PEER) is False
+    clock.now += FLOOR
+    assert coordinator._background_parameter_read_due(PEER) is True
+
+
+async def test_link_down_without_fallback_keeps_pending_link_verification(hass, clock):
+    """A skipped read verifies nothing, so the serial stays in the verify set."""
+    coordinator, readers = _pair(hass, "issue765_r4_verify", peer_failures=0)
+    _link_down_without_fallback(coordinator)
+    coordinator._verify_on_link_recovery = {PEER}
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+
+    assert coordinator._parameter_read_goes_local(PEER) is False
+    assert coordinator._should_refresh_parameters() is False
+    await coordinator._hourly_parameter_refresh()
+
+    readers[PEER].assert_not_awaited()
+    readers[SERIAL].assert_not_awaited()
+    assert coordinator._verify_on_link_recovery == {PEER}
+    assert PEER not in coordinator._parameter_backoff
