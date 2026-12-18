@@ -358,7 +358,7 @@ class TestNewSetupForExistingStation:
 
         assert result["type"] == data_entry_flow.FlowResultType.ABORT
         assert result["reason"] == "station_already_configured"
-        assert result["description_placeholders"]["entry_title"] == ENTRY_TITLE
+        assert result["description_placeholders"] == {"entry_title": ENTRY_TITLE}
         assert len(hass.config_entries.async_entries(DOMAIN)) == 1
         assert dict(entry.data) == before
 
@@ -396,6 +396,43 @@ class TestNewSetupForExistingStation:
 
         assert result["type"] == data_entry_flow.FlowResultType.MENU
         assert result["step_id"] == "cloud_add_local"
+
+    async def test_ignored_entry_does_not_block_new_setup(self, hass: HomeAssistant):
+        """An ignored entry is not an installation the user can reconfigure.
+
+        Home Assistant lets a user-started setup configure over a
+        ``SOURCE_IGNORE`` entry and replaces it, so neither the early abort nor
+        the ``_create_entry`` identity check may point the user at it.
+        """
+        from tests.conftest import create_mock_station
+
+        MockConfigEntry(
+            domain=DOMAIN,
+            title="Ignored station",
+            data={},
+            source=config_entries.SOURCE_IGNORE,
+            unique_id="test@example.com_123",
+        ).add_to_hass(hass)
+
+        stations = [
+            create_mock_station(123, "Test Plant"),
+            create_mock_station(456, "Other Plant"),
+        ]
+        with _mock_luxpower_client(stations=stations):
+            result = await _init_and_select_cloud(hass)
+            result = await _submit_cloud_credentials(hass, result)
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {CONF_PLANT_ID: "123"}
+            )
+            assert result["type"] == data_entry_flow.FlowResultType.MENU
+            assert result["step_id"] == "cloud_add_local"
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {"next_step_id": "cloud_finish"}
+            )
+
+        assert result["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
+        active = hass.config_entries.async_entries(DOMAIN, include_ignore=False)
+        assert [e.unique_id for e in active] == ["test@example.com_123"]
 
     async def test_finish_backstop_refuses_entry_created_meanwhile(
         self, hass: HomeAssistant

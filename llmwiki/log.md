@@ -26,6 +26,14 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | Ignored entries do not own a station for new setup (#725 review)
+
+Review of #775 found that the new early abort, and the older `_create_entry` identity
+check, counted `SOURCE_IGNORE` entries, so a user could be told to reconfigure an
+entry that cannot be reconfigured. Home Assistant's own unique-ID abort exempts
+ignored entries in a user flow. [Config flow](10-integration/config-flow.md) §6.3 and
+§7 record the scoped `include_ignored=False`; reconfigure and setup checks are unchanged.
+
 ### ingest | Pin pylxpweb for the #738 readback note
 
 Review of PR #774 found the 2026-12-17 readback note in

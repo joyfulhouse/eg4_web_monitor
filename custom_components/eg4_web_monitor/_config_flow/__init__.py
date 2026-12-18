@@ -239,6 +239,17 @@ class EG4ConfigFlow(
         """
         return self.source == config_entries.SOURCE_RECONFIGURE
 
+    @property
+    def _include_ignored_entries(self) -> bool:
+        """Whether ignored entries own an identity for this flow.
+
+        Mirrors Home Assistant's ``_abort_if_unique_id_configured``: a
+        user-started setup may configure over an ignored entry, which Home
+        Assistant then replaces. Pointing that user at the ignored entry's
+        Reconfigure would be a dead end.
+        """
+        return self.source != config_entries.SOURCE_USER
+
     def _existing_station_abort(self) -> ConfigFlowResult | None:
         """Abort early when the chosen cloud station already has an entry.
 
@@ -254,16 +265,16 @@ class EG4ConfigFlow(
             "http", username=self._username, plant_id=self._plant_id
         )
         conflicts = find_config_entry_identity_conflicts(
-            self.hass, unique_id, cloud_unique_id=unique_id
+            self.hass,
+            unique_id,
+            cloud_unique_id=unique_id,
+            include_ignored=self._include_ignored_entries,
         )
         if not conflicts:
             return None
         return self.async_abort(
             reason="station_already_configured",
-            description_placeholders={
-                "brand_name": BRAND_NAME,
-                "entry_title": conflicts[0].title,
-            },
+            description_placeholders={"entry_title": conflicts[0].title},
         )
 
     # =========================================================================
@@ -1789,6 +1800,7 @@ class EG4ConfigFlow(
             self.hass,
             unique_id,
             cloud_unique_id=cloud_unique_id,
+            include_ignored=self._include_ignored_entries,
         ):
             return self.async_abort(
                 reason="already_configured",
