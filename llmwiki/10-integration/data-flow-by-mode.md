@@ -14,14 +14,21 @@ sources:
   - resource: custom_components/eg4_web_monitor/coordinator_http.py
   - resource: custom_components/eg4_web_monitor/coordinator_local.py
   - resource: custom_components/eg4_web_monitor/coordinator.py
+  - resource: custom_components/eg4_web_monitor/coordinator_mixins.py
+  - resource: joyfulhouse/pylxpweb/src/pylxpweb/devices/inverters/base.py
+  - resource: joyfulhouse/pylxpweb/src/pylxpweb/transports/_modbus_base.py
+  - resource: joyfulhouse/pylxpweb/src/pylxpweb/transports/_register_data.py
   - resource: custom_components/eg4_web_monitor/const/config_keys.py
   - resource: memory/architecture-patterns.md
   - resource: memory/feedback_eg4-data-model-and-sensor-noise.md
   - resource: memory/consumption-energy-sources.md
-  - resource: eg4_web_monitor issues #83, #233, #653, #734
+  - resource: eg4_web_monitor issues #83, #233, #653, #734, #738
   - resource: tests/test_local_startup_snapshot.py
   - resource: tests/test_hybrid_startup_registry.py
-verified-against: 9f6d6e2
+verified-against:
+  eg4_web_monitor: 9f6d6e2
+  # pylxpweb is cited only by the control readback admission note (#738).
+  pylxpweb: fe501a3
 # LOCAL static-phase claims below rechecked at f352c23; other sections retain this pin.
 # HYBRID registry-key startup seeding rechecked at f6abc8c.
 # Automatic parameter-read backoff row and its 6.0 relationship verified 2026-12-08 in the PR #736 change set (base 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/736).
@@ -29,7 +36,7 @@ verified-against: 9f6d6e2
 # LOCAL endpoint grouping only: #738 follow-up on base a2c8ea6.
 # Control readback admission only: #738 readback change set on base cca5e00.
 # Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
-last-verified: 2026-12-17
+last-verified: 2026-12-18
 see-also:
   - ../00-orientation/repo-map.md
   - ../40-hardware/registers.md
@@ -112,8 +119,9 @@ write priority during a poll. No live latency improvement is inferred.
 readback change set on `cca5e00`. A local `number.set_value` call does not
 return when the write is acknowledged. It returns after the post-write
 parameter readback, `async_refresh_device_parameters` → pylxpweb
-`_fetch_parameters`: two 125-register reads, 4 holding frames each at
-pylxpweb `fe501a3`. Those reads used to enter the gate as polls, so they
+`devices/inverters/base.py` → `_fetch_parameters`: two 125-register
+`read_named_parameters` reads. `transports/_register_data.py` →
+`read_parameters` sends each as 4 holding frames. Those reads used to enter the gate as polls, so they
 queued behind every waiting background read. Now
 `_refresh_device_parameters(control_readback=True)` wraps only that awaited
 read in `endpoint_bus.control_admission()`. It alternates with polls like a
@@ -126,12 +134,20 @@ through a full coordinator refresh (`_refresh_coordinator_data`). Tests:
 `test_control_admission_is_scoped_and_leaves_polls_renewable`;
 `tests/test_coordinator_local.py` →
 `test_control_readback_promotes_only_the_parameter_read`.
-Known blind spots, `asserted-unverified` on hardware:
+Known blind spots. Each mechanic is `verified-against-code` at the pins
+above. Its latency effect on hardware is unmeasured; #738 is open for field
+timing.
 
 - A readback that arrives during a background parameter fetch still waits on
-  pylxpweb's `_parameters_cache_lock`, which the gate cannot see.
-- A stalled frame still holds the endpoint for the transport timeout.
-- Each read operation finishes all its frames before a write can enter.
+  pylxpweb's per-inverter lock. The gate cannot see it:
+  `devices/inverters/base.py` → `_fetch_parameters` holds
+  `_parameters_cache_lock`.
+- A stalled frame still holds the endpoint until the transport gives up:
+  `endpoint_bus.py` → `_TaskReentrantGate.hold_for_wire_task`, and
+  `transports/_modbus_base.py` → `_read_registers` retries.
+- An admitted operation finishes all its frames before a write can enter:
+  the gate admits per capability call, and `transports/_modbus_base.py` →
+  `_op_guard` holds the operation lock across the frames.
 
 ### 3.1 The static first refresh — zero Modbus reads, by design
 

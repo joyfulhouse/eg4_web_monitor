@@ -1191,7 +1191,11 @@ if TYPE_CHECKING:
         def _should_refresh_parameters(self) -> bool: ...
         async def _hourly_parameter_refresh(self) -> None: ...
         async def _refresh_device_parameters(
-            self, serial: str, *, include_runtime_data: bool = False
+            self,
+            serial: str,
+            *,
+            include_runtime_data: bool = False,
+            control_readback: bool = False,
         ) -> bool: ...
         async def _refresh_missing_parameters(
             self, inverter_serials: list[str], processed_data: dict[str, Any]
