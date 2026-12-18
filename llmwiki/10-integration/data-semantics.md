@@ -20,6 +20,9 @@ sources:
   - resource: pylxpweb src/pylxpweb/devices/inverters/base.py
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/419
   - resource: tests/test_parallel_group_energy_continuity.py
+  - resource: tests/test_parallel_group_midnight_alignment.py
+  - resource: custom_components/eg4_web_monitor/group_day_alignment.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/779
   - resource: custom_components/eg4_web_monitor/coordinator_mappings.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/619
   - resource: tests/test_hybrid_energy_fallback.py
@@ -98,6 +101,8 @@ verified-against:
   # Section 4.2.2 restore snapshot replay (#666) verified at
   # 52113e0a12c06172f798af0f0de8147da8f1889a against f3c01b9.
   # Partial-group energy (#619) verified at 23670be0de73d68191b694ca3aee7b3b6bdb754e.
+  # Staggered member resets (#779) verified against the #779 change set on
+  # base 51d8071; licensed per claim by its inline #779 citation until merged.
   # Other sections retain their pins.
   # Section 2.1.2 describes the issue #739 change set against base
   # 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62 and pylxpweb v0.10.0b15
@@ -134,7 +139,7 @@ verified-against:
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
-last-verified: 2026-12-15
+last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -175,6 +180,25 @@ GridBOSS CT overlays still run afterward. Grade: `verified-against-code`
 `coordinator_mixins.py` → `_process_parallel_group_object`;
 `tests/test_parallel_group_energy_continuity.py` →
 `test_incomplete_group_after_restart_does_not_reset_recorder`).
+
+**Staggered member resets (#779).** Members reset their daily counters on
+their own clocks. On one production install, the two inverters reset about ten
+seconds apart, and for one poll the group published `0 + <other member's
+previous-day value>`. HA's recorder counts both that drop and the later drop to
+0 as meter resets, so the intermediate value was added to the sum each night.
+Grade: `asserted-unverified` (production state history and 5-minute statistics,
+recorded in [#779](https://github.com/joyfulhouse/eg4_web_monitor/issues/779)).
+Both group paths now withhold a daily balance counter (`BALANCE_KEYS`) and the
+dependent consumption while at least one member's value has dropped below 90% of
+its value behind the last published sum and another member, last above 0, has
+not. That is the recorder's own reset threshold. Grade: `verified-against-code`
+(`group_day_alignment.py` → `withhold_staggered_daily_resets`, called from
+`_process_local_parallel_groups` and `_process_parallel_group_object`;
+`tests/test_parallel_group_midnight_alignment.py`). Blind spots: no reference
+exists before the first published sum after a restart, a membership change
+starts a new reference, and a member whose counter drops mid-day keeps the group
+withheld until the members agree again. This does not establish which device
+reset first or why, and no reset timezone is inferred.
 
 Reordering known members is not removal. If discovery omits a serial entirely
 or substitutes another, a complete sum for the new set need not be comparable
