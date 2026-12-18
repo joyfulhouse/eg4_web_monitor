@@ -50,7 +50,7 @@ read to the cloud. Cancellation no longer records a failure, and the record
 can no longer replace the read's own exception. The entities paragraph now
 cites the symbols it grades. Why the block was missing in the report is not established. A
 partial read of registers 0-124 is a hypothesis from the code, not proven.
-Rebased onto 260ea10 (pylxpweb 0.10.0b22). The library behaviour the
+Rebased onto 260ea10 (pylxpweb 0.10.0b22), then e8be518. The library behaviour the
 backoff attribution relies on still holds at v0.10.0b22: `_fetch_parameters`
 routing, `_cloud_fallback_available`, `transport_link_down`, and
 `ControlEndpoints.read_parameters` authenticating before its request. The
