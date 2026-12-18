@@ -218,6 +218,8 @@ Blind spots:
 - There is no history for the first poll after a restart.
 - A stagger longer than `MAX_HOLD` (for example a member clock an hour off)
   publishes the mixed value once the window ends.
+- With a poll interval longer than `MAX_HOLD`, the last member's reset opens a
+  second window, so the group stays unknown for one more poll.
 - A member whose counters are all below 0.5 kWh, one of which ticks up in its
   first new-day poll, shows no drop. If it is expected, the window holds to
   `MAX_HOLD`. If it resets first, no window opens.

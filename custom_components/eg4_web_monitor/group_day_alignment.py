@@ -37,7 +37,9 @@ member), so those values never become history.
 Known blind spots: no history exists for the first poll after a restart, so
 a restart inside a stagger publishes the mixed value. A stagger longer than
 ``MAX_HOLD`` (for example a member clock an hour off) publishes the mixed value
-once the window ends. An expected member that resets without a drop this rule
+once the window ends. With a poll interval longer than ``MAX_HOLD``, the
+window has expired by the poll where the last member's reset shows, so that
+reset opens a second window and the group stays unknown one more poll. An expected member that resets without a drop this rule
 sees (all of its counters below ``MIN_RESET_KWH`` with one ticking up in its
 first new-day poll) holds the window to ``MAX_HOLD``, and if such a member
 resets first no window opens. A member whose counters drop mid-day (for
@@ -58,7 +60,7 @@ from .energy_provenance import BALANCE_KEYS
 
 _RESET_RATIO = 0.9
 
-# Ten times a daily counter's 0.1 kWh step. Counters below this are ignored
+# Five times a daily counter's 0.1 kWh step. Counters below this are ignored
 # when a member has a larger one, so a trickle cannot mask a reset.
 MIN_RESET_KWH = 0.5
 
