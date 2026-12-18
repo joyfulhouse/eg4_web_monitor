@@ -26,6 +26,19 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | #778 review: raw frame integers bypass aliasing; unavailable is traced
+
+Independent review of #778 reproduced that the first revision ran the raw
+register section through serial/plant aliasing before scrubbing it, so a plant
+id equal to a block start, count or unit became `PLANT_1`; with plant id `4`
+the whole diagnostics download raised. The section now bypasses aliasing and is
+scrubbed against the unredacted layout, a bundle failure no longer costs the
+download, and the service is admin-only like the download.
+[Diagnostics, Repairs, and device removal](10-integration/diagnostics-repairs.md)
+§1.1 also gains the `unavailable` trace phase: the first revision's "link-down"
+replay fed `None` to a healthy device, but a real LOCAL link-down marks the device
+with `error`, HA then never evaluates the value, and nothing was traced.
+
 ### ingest | Evidence bundle, capture_evidence service and daily guard trace
 
 Filed the evidence-capture change set into `10-integration/diagnostics-repairs.md`

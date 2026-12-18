@@ -23,8 +23,8 @@ What the bundle cannot show, by construction:
   words, only the portal's named parameters.
 - A frame's wall-clock time is derived from its monotonic age at capture
   time, so it is approximate to the poll's duration.
-- The guard trace records publication phase changes since the entry was set
-  up; it does not survive a restart, and HA itself records availability.
+- The guard trace records publication phase changes since the entry was last
+  loaded; a reload or restart clears it.
 """
 
 from __future__ import annotations
@@ -301,13 +301,18 @@ def build_evidence(
     entry: ConfigEntry,
     coordinator: EG4DataUpdateCoordinator,
     alias: Callable[[str], str | None],
-) -> tuple[dict[str, Any], dict[str, list[list[int]]]]:
-    """Build the bundle and its raw register words.
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, list[list[int]]]]:
+    """Build the bundle, the raw register section and its words, separately.
 
     ``alias`` maps a serial to its diagnostics alias, or None when it has
     none; it is applied to fields the redaction pass cannot recognise (trace
-    and endpoint keys). The caller must still redact the bundle and scrub the
-    words before either leaves Home Assistant (``diagnostics._redacted_evidence``).
+    and endpoint keys). The raw register section is returned outside the
+    bundle because it must NOT go through serial/plant aliasing: its block
+    metadata and words are plain integers, and integer aliasing would rewrite
+    any that equal a numeric plant id. It holds no identifier other than its
+    (already aliased) keys. The caller must redact the bundle and scrub the
+    words before anything leaves Home Assistant
+    (``diagnostics._redacted_evidence``).
     """
     captured = dt_util.utcnow()
     monotonic_now = time.monotonic()
@@ -327,14 +332,18 @@ def build_evidence(
         "parallel_groups": _group_section(devices),
         "parameter_refresh": _refresh_section(coordinator),
         "parameters": _parameter_section(coordinator, parameters),
-        "raw_registers": raw_section,
         "daily_guard": {
             "trace": _trace(getattr(coordinator, "daily_guard_trace", ()), alias),
             "expirations": _trace(coordinator.daily_guard_expirations, alias),
         },
         "entry_overlap": _overlap_section(hass, entry, devices),
     }
-    return bundle, words
+    return bundle, raw_section, words
+
+
+# A serial fragment at a frame edge shorter than this is not treated as a
+# serial: two bytes would match ordinary register values constantly.
+_MIN_EDGE_BYTES = 4
 
 
 def _serial_byte_patterns(serials: Iterable[str]) -> list[bytes]:
@@ -356,8 +365,10 @@ def scrub_register_words(
     Inverters store their own serial (and battery modules theirs) as ASCII in
     register words, in either byte order. Contiguous blocks of one register
     space are joined before matching so a serial split across a block
-    boundary is still found. Returns the scrubbed words and how many were
-    blanked.
+    boundary is still found, and a serial cut off by the edge of a run (only
+    its head or tail captured, at least ``_MIN_EDGE_BYTES`` bytes) is blanked
+    too. ``layout`` must be the unredacted block layout. Returns the scrubbed
+    words and how many were blanked.
     """
     patterns = _serial_byte_patterns(serials)
     scrubbed: list[list[int | None]] = [list(block) for block in words]
@@ -391,14 +402,26 @@ def scrub_register_words(
         values = [words[i][j] for i, j in positions]
         for byteorder in ("big", "little"):
             stream = b"".join(value.to_bytes(2, byteorder) for value in values)
+            spans: list[tuple[int, int]] = []
             for pattern in patterns:
                 start = stream.find(pattern)
                 while start != -1:
-                    first, last = start // 2, (start + len(pattern) - 1) // 2
-                    for word in range(first, last + 1):
-                        i, j = positions[word]
-                        if scrubbed[i][j] is not None:
-                            scrubbed[i][j] = None
-                            blanked += 1
+                    spans.append((start, start + len(pattern)))
                     start = stream.find(pattern, start + 1)
+                # A serial cut off by the run's edges: its tail at the start
+                # or its head at the end, down to _MIN_EDGE_BYTES.
+                for size in range(len(pattern) - 1, _MIN_EDGE_BYTES - 1, -1):
+                    if stream.startswith(pattern[-size:]):
+                        spans.append((0, size))
+                        break
+                for size in range(len(pattern) - 1, _MIN_EDGE_BYTES - 1, -1):
+                    if stream.endswith(pattern[:size]):
+                        spans.append((len(stream) - size, len(stream)))
+                        break
+            for begin, end in spans:
+                for word in range(begin // 2, (end - 1) // 2 + 1):
+                    i, j = positions[word]
+                    if scrubbed[i][j] is not None:
+                        scrubbed[i][j] = None
+                        blanked += 1
     return scrubbed, blanked

@@ -288,7 +288,7 @@ The bundle is built from data the integration already holds. It never reads from
 or writes to a device or the portal, so it is safe to call from an automation,
 for example a few minutes before and after local midnight. Raw register frames
 appear only for local connections, and the energy guard trace covers the time
-since Home Assistant last started. Serials are replaced with aliases such as
+since the integration was last loaded. The action requires an administrator account. Serials are replaced with aliases such as
 `SN_1`, and register words that contain a serial are blanked. Check the file
 before posting it publicly, as described below.
 

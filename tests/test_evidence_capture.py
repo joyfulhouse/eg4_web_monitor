@@ -20,8 +20,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import SupportsResponse
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.core import Context, SupportsResponse
+from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.util import dt as dt_util
 from pylxpweb.parameter_freshness import ParameterFreshness
 from pylxpweb.provenance import EnergyProvenance
@@ -305,6 +305,69 @@ async def test_diagnostics_download_carries_the_same_bundle(hass, entry):
     )
 
 
+async def test_service_is_admin_only(hass, entry, hass_read_only_user):
+    """The diagnostics download is admin-only; so is the same bundle here."""
+    entry.runtime_data = _coordinator(hass, entry)
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    assert await async_setup(hass, {})
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "capture_evidence",
+            {"config_entry": entry.entry_id},
+            blocking=True,
+            return_response=True,
+            context=Context(user_id=hass_read_only_user.id),
+        )
+
+
+@pytest.mark.parametrize("plant_id", ["4321", "115", "4", "3", "1", "7"])
+async def test_plant_id_equal_to_frame_integers_keeps_layout(hass, plant_id):
+    """Frame metadata and words are never plant-aliased (review of #778).
+
+    A plant id equal to a block start, count, unit, generation or poll cycle
+    used to be rewritten to PLANT_1, corrupting the layout and the scrub,
+    and with "4" the whole diagnostics download raised.
+    """
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            "connection_type": "hybrid",
+            "plant_id": plant_id,
+            "username": "real_user",
+            "password": "real_pass",
+            "local_transports": [{"serial": SERIAL, "host": "192.0.2.10"}],
+        },
+    )
+    entry.add_to_hass(hass)
+    entry.runtime_data = _coordinator(hass, entry)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    raw = diagnostics["evidence"]["raw_registers"]["SN_3"]
+    assert (raw["generation"], raw["poll_cycle"]) == (3, 7)
+    assert [
+        (block["start_address"], block["count"], block["unit"])
+        for block in raw["blocks"]
+    ] == [(115, 7, 1), (2, 2, 1), (4, 4, 1)]
+    assert raw["blocks"][0]["words"][5:] == [4321, 512]
+    assert raw["words_blanked_for_serials"] == 10
+    assert SERIAL not in json.dumps(diagnostics)
+
+
+async def test_evidence_failure_keeps_the_diagnostics_download(hass, entry):
+    entry.runtime_data = _coordinator(hass, entry)
+    with patch(
+        "custom_components.eg4_web_monitor.diagnostics.build_evidence",
+        side_effect=RuntimeError("boom 192.0.2.10"),
+    ):
+        diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["coordinator"]["device_count"] == 3
+    assert diagnostics["evidence"] == {
+        "schema": EVIDENCE_SCHEMA,
+        "available": False,
+        "reason": "<RuntimeError>",
+    }
+
+
 async def test_service_is_response_only_and_read_only(hass, entry):
     coordinator = _coordinator(hass, entry)
     entry.runtime_data = coordinator
@@ -314,10 +377,9 @@ async def test_service_is_response_only_and_read_only(hass, entry):
         hass.services.supports_response(DOMAIN, "capture_evidence")
         is SupportsResponse.ONLY
     )
-    with (
-        patch.object(coordinator, "async_request_refresh") as refresh,
-        patch.object(coordinator, "write_named_parameters", create=True) as write,
-    ):
+    # The fake capability exposes no read or write method at all, so any
+    # device I/O attempted by the builder would raise rather than pass.
+    with patch.object(coordinator, "async_request_refresh") as refresh:
         response = await hass.services.async_call(
             DOMAIN,
             "capture_evidence",
@@ -326,7 +388,6 @@ async def test_service_is_response_only_and_read_only(hass, entry):
             return_response=True,
         )
     refresh.assert_not_called()
-    write.assert_not_called()
     assert response["schema"] == EVIDENCE_SCHEMA
     assert SERIAL not in json.dumps(response)
 
@@ -354,6 +415,17 @@ def test_scrub_finds_serial_in_either_byte_order_across_blocks():
     # A different register space is never joined to the input run.
     assert scrubbed[2] == words[2]
     assert blanked == 5
+
+
+def test_scrub_blanks_a_serial_cut_off_by_the_frame_edge():
+    layout = [{"register_space": "input", "unit": 1, "start_address": 0, "count": 4}]
+    tail = _ascii_words("SNABCDEFGH", "big")[2:]  # "CDEFGH" at the run start
+    head = _ascii_words("SNABCDEFGH", "big")[:2]  # "SNAB" at the run end
+    scrubbed, _ = scrub_register_words(layout, [[*tail, *head][1:5]], ["SNABCDEFGH"])
+    # "EFGH" leads the run, "SNAB" ends it: both are serial fragments of 4+.
+    assert scrubbed == [[None, None, None, None]]
+    short = scrub_register_words(layout, [[0x4748, 1, 2, 3]], ["SNABCDEFGH"])[0]
+    assert short == [[0x4748, 1, 2, 3]]  # two bytes ("GH") are not a serial
 
 
 # ---------------------------------------------------------------------------
@@ -447,8 +519,13 @@ async def test_replay_missed_reset_rollover_666(hass, freezer, entry, zone):
     await coordinator.async_shutdown()
 
 
-async def test_replay_local_outage_702(hass, freezer, entry):
-    """A link-down gap is withheld and the trace keeps the values around it."""
+async def test_replay_hybrid_outage_702(hass, freezer, entry):
+    """HYBRID: LOCAL energy is withheld while the device stays available.
+
+    This is the shape the #703 fix produces when cloud runtime continues:
+    the daily counter publishes unknown, and the trace keeps the values on
+    both sides of the gap.
+    """
     tz = ZoneInfo("America/Los_Angeles")
     dt_util.set_default_time_zone(tz)
     start = datetime(2026, 10, 26, 15, 10, tzinfo=tz)
@@ -498,6 +575,42 @@ async def test_replay_local_outage_702(hass, freezer, entry):
     kinds = [event["kind"] for event in bundle["daily_guard"]["trace"]]
     assert kinds == ["phase_change", "phase_change", "drop"]
     assert all(event["device"] == "SN_1" for event in bundle["daily_guard"]["trace"])
+    await coordinator.async_shutdown()
+
+
+async def test_replay_local_link_down_702(hass, freezer, entry):
+    """LOCAL: a link-down marks the device with error, so HA publishes
+    unavailable without evaluating the value; the update hook traces it."""
+    tz = ZoneInfo("America/Los_Angeles")
+    dt_util.set_default_time_zone(tz)
+    start = datetime(2026, 10, 26, 17, 13, tzinfo=tz)
+    freezer.move_to(start)
+    coordinator, entity, platform, sample = await _daily_entity(hass, entry, tz, start)
+    sample(start, 20.6)
+    await platform.async_add_entities([entity])
+    entity.async_write_ha_state()
+    device = coordinator.data["devices"][SERIAL]
+    for minutes in (1, 2):
+        freezer.move_to(start + timedelta(minutes=minutes))
+        down = {**device, "error": f"Local transport link down ({minutes})"}
+        coordinator.async_set_updated_data({"devices": {SERIAL: down}})
+        assert hass.states.get(entity.entity_id).state == "unavailable"
+    recovered = start + timedelta(minutes=3)
+    freezer.move_to(recovered)
+    sample(recovered, 20.7)
+    assert hass.states.get(entity.entity_id).state == "20.7"
+
+    trace = [event for _, event in coordinator.daily_guard_trace]
+    assert [(e["from_phase"], e["to_phase"]) for e in trace] == [
+        ("numeric", "unavailable"),
+        ("unavailable", "numeric"),
+    ]
+    down, up = trace
+    assert down["last_published_value"] == 20.6
+    assert down["previous_phase_since"] is not None
+    assert up["last_published_value"] == 20.6
+    assert up["published_value"] == 20.7
+    assert up["previous_phase_evaluations"] == 2
     await coordinator.async_shutdown()
 
 

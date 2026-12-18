@@ -513,8 +513,8 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
     _last_energy_sample_at: datetime | None = None
     # Daily-counter publication phase for the evidence trace (#666, #702):
     # "numeric" (raw value published), "pinned" (dip guard holding the
-    # baseline), "withheld" (no numeric value). None before the first
-    # publication, so the first value never reads as a transition.
+    # baseline), "withheld" (no numeric value), "unavailable". None before
+    # the first publication, so the first value never reads as a transition.
     _trace_phase: str | None = None
     _trace_phase_since: datetime | None = None
     _trace_phase_count: int = 0
@@ -629,12 +629,28 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
                 self._last_energy_sample_at = sample_at
         return value
 
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Trace a daily counter becoming unavailable before HA publishes it.
+
+        HA does not evaluate ``native_value`` for an unavailable entity, so a
+        LOCAL link-down (device marked with ``error``) would otherwise leave
+        no trace entry; the recovery is then recorded by the next
+        publication (#702).
+        """
+        if self._resets_daily and not self.available:
+            self._trace_phase_change("unavailable", None, None, None)
+        super()._handle_coordinator_update()
+
     def _trace_daily_publication(
         self, raw_value: Any, value: Any, sample_at: datetime | None
     ) -> None:
         """Record phase changes of a published daily counter (#666, #702).
 
-        Only transitions are recorded, so a value pinned or withheld for hours
+        Phases: ``numeric`` (raw value published), ``pinned`` (the dip guard
+        published its baseline instead), ``withheld`` (no numeric value) and
+        ``unavailable`` (set from the coordinator update hook). Only
+        transitions are recorded, so a value pinned or withheld for hours
         costs two entries (enter and leave) rather than one per poll, plus
         every published decrease (a reset or a republished stale value). The
         trace observes publication; it never feeds back into the guard.
@@ -647,6 +663,15 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
             phase = "pinned"
         else:
             phase = "numeric"
+        self._trace_phase_change(phase, numeric, raw_numeric, sample_at)
+
+    def _trace_phase_change(
+        self,
+        phase: str,
+        numeric: float | None,
+        raw_numeric: float | None,
+        sample_at: datetime | None,
+    ) -> None:
         previous_phase = self._trace_phase
         now = dt_util.utcnow()
         last = self._trace_last_numeric

@@ -22,6 +22,7 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.storage import Store
 
 from . import repair_registry as ir
@@ -488,7 +489,9 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
         """Handle capture_evidence service call."""
         return await async_capture_evidence_service(hass, call)
 
-    hass.services.async_register(
+    # Admin-only, like the diagnostics download that carries the same bundle.
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_CAPTURE_EVIDENCE,
         handle_capture_evidence,

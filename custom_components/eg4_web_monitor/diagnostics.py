@@ -16,6 +16,7 @@ are added or removed between downloads.
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
@@ -36,6 +37,8 @@ from .coordinator import EG4DataUpdateCoordinator
 from .battery_bus import BatteryBusCoordinator
 from .evidence import EVIDENCE_SCHEMA, build_evidence, scrub_register_words
 from .model_selection import presentation, selections
+
+_LOGGER = logging.getLogger(__name__)
 
 TO_REDACT = {
     "username",
@@ -267,19 +270,21 @@ def _redacted_evidence(
     coordinator: EG4DataUpdateCoordinator,
     redactor: _Redactor,
 ) -> dict[str, Any]:
-    """Redact the evidence bundle, then attach scrubbed raw register words.
+    """Redact the evidence bundle, then attach the scrubbed raw section.
 
-    Raw words bypass serial aliasing on purpose: a word equal to a numeric
-    plant id would otherwise be rewritten to ``PLANT_1``. They are instead
-    scrubbed of any known serial carried as ASCII (evidence.scrub_register_words).
+    The raw register section bypasses serial/plant aliasing on purpose: its
+    block metadata and words are integers, and a value equal to a numeric
+    plant id would otherwise be rewritten to ``PLANT_1`` (corrupting the
+    layout and the scrub that depends on it). Its keys are already aliased;
+    its words are scrubbed of any known serial carried as ASCII, against the
+    unredacted layout (``evidence.scrub_register_words``).
     """
-    bundle, words = build_evidence(
+    bundle, raw_section, words = build_evidence(
         hass, entry, coordinator, lambda serial: redactor.aliases.get(serial.upper())
     )
     cleaned: dict[str, Any] = redactor.clean(bundle)
-    raw = cleaned.get("raw_registers", {})
     for key, block_words in words.items():
-        record = raw.get(key)
+        record = raw_section.get(key)
         if not isinstance(record, dict) or "blocks" not in record:
             continue
         scrubbed, blanked = scrub_register_words(
@@ -288,6 +293,7 @@ def _redacted_evidence(
         for block, values in zip(record["blocks"], scrubbed, strict=True):
             block["words"] = values
         record["words_blanked_for_serials"] = blanked
+    cleaned["raw_registers"] = _jsonable(raw_section)
     return cleaned
 
 
@@ -375,5 +381,15 @@ async def async_get_config_entry_diagnostics(
         },
         "data": _clean(coordinator.data or {}),
     }
-    result["evidence"] = _redacted_evidence(hass, entry, coordinator, redactor)
+    try:
+        result["evidence"] = _redacted_evidence(hass, entry, coordinator, redactor)
+    except Exception as err:  # noqa: BLE001 - the download must survive evidence bugs
+        # The evidence bundle is an addition; it must never cost a reporter
+        # the diagnostics download that worked without it.
+        _LOGGER.warning("Evidence bundle failed: %s", type(err).__name__)
+        result["evidence"] = {
+            "schema": EVIDENCE_SCHEMA,
+            "available": False,
+            "reason": f"<{type(err).__name__}>",
+        }
     return result
