@@ -7,6 +7,7 @@ canonical-for:
   - cloud-only inverter AC Couple End SOC value domain (101 and 255)
 sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/768
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/770
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/427
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/713
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/668#issuecomment-6507853454
@@ -91,8 +92,8 @@ verified-against:
 # H105 floor evidence rechecked against #713 and the 2026-10-29 #668 comment;
 # earlier code claims retain their existing pins.
 # H234-on-CCAA section added 2026-12-09 from an owner capture; other claims retain their pins.
-# AC Couple End SOC keeper note added 2026-12-17 from #768 attachments, verified against the #768
-# change set and pylxpweb fe501a3 (0.10.0b20) plus PR #427; other claims retain their pins.
+# AC Couple End SOC keeper note added 2026-12-17 from #768 attachments, verified against PR #770 (#768)
+# and pylxpweb fe501a3 (0.10.0b20) plus pylxpweb PR #427; other claims retain their pins.
 last-verified: 2026-12-17
 ---
 
@@ -448,7 +449,7 @@ pinned register. This note sits outside the counted ledger.
 | The Luxpower portal's AC Couple End SOC help text reads "In off grid mode, it exits AC couple after SOC reaches End SOC. Set to 101%, allowing the AC Couple bypass to take load after being fully charged". The field shows 101 on the reporter's LXP-LB-BR 10kW. | `portal-correlated` | current for the UI text | [#768](https://github.com/joyfulhouse/eg4_web_monitor/issues/768) screenshot of `na.luxpowertek.com` → Maintain → working mode → Gen Function → AC coupling. Grades the displayed text only, not firmware behaviour. The text describes off-grid mode; on-grid behaviour at 101 is undocumented. The EG4 portal's handling of 101 is unobserved. |
 | The cloud stores 101 for End SOC and the firmware keeps AC coupling running after a full charge. | `asserted-unverified` | unresolved | #768 reporter statement and screenshot. The attached diagnostics hold `end_soc` 100 for that inverter, captured after HA wrote 100, so no getter readback of 101 exists. A portal write of 101, a `get_inverter_ac_couple_soc_limits` readback, and an observed AC-couple state at full SOC would settle it. |
 | END 255 is the factory disabled / "never stop" sentinel, paired with START 100. | `portal-correlated` | current | Four factory-state probe dumps cited in pylxpweb `ControlEndpoints.set_inverter_ac_couple_end_soc`; the #668 row in [the LXP-LB-EU 12K section](#lxp-lb-eu-12k-ac-charge-evidence-668) shows the portal displaying 255. 101 and 255 are distinct stored values. Neither is a renamed form of the other. |
-| The integration writes END 0-101 and displays a stored 101 as 101. 255 reads unknown with `disabled_sentinel: true` and is not writable from the slider. START stays 0-100. No family gate applies. | `verified-against-code` | current after the #768 change set | `const/limits.py` → `AC_COUPLE_END_SOC_MAX`; `number.py` → `ACCoupleSOCNumberBase.native_value` and `ACCoupleEndSOCNumber`. pylxpweb up to 0.10.0b20 rejects 101 before sending it, and the entity turns that into an error naming the library. [pylxpweb PR #427](https://github.com/joyfulhouse/pylxpweb/pull/427) accepts 101; a 101 write needs a release containing it. |
+| The integration writes END 0-101 and displays a stored 101 as 101. 255 reads unknown with `disabled_sentinel: true` and is not writable from the slider. START stays 0-100. No family gate applies. | `verified-against-code` | current after [PR #770](https://github.com/joyfulhouse/eg4_web_monitor/pull/770) | `const/limits.py` → `AC_COUPLE_END_SOC_MAX`; `number.py` → `ACCoupleSOCNumberBase.native_value` and `ACCoupleEndSOCNumber`. pylxpweb up to 0.10.0b20 rejects 101 before sending it, and the entity turns that into an error naming the library. [pylxpweb PR #427](https://github.com/joyfulhouse/pylxpweb/pull/427) accepts 101; a 101 write needs a release containing it. |
 
 ### Four-slot individual-battery ceiling
 
