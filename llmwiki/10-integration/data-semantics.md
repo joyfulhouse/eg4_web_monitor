@@ -90,7 +90,7 @@ sources:
   - resource: custom_components/eg4_web_monitor/consumption_continuity.py
 verified-against:
   # Section 4.3.3 (#659 off-grid formula and continuity) describes the change set
-  # against base cca5e00 and pylxpweb v0.10.0b20 (fe501a3); licensed per claim
+  # against base 98b63ca and pylxpweb v0.10.0b20 (fe501a3); licensed per claim
   # by its inline #659 citation until the change merges.
   # Beta.4 changes only: d5ce6bf with pylxpweb fe501a3.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
@@ -140,7 +140,7 @@ verified-against:
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
-last-verified: 2026-12-17
+last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -898,7 +898,7 @@ measurements. Grade: `verified-against-code` (`tests/test_consumption_evidence.p
 
 #### 4.3.3 EG4_OFFGRID consumption uses load-side counters (#659)
 
-Change set against base `cca5e00` with pylxpweb v0.10.0b20 (`fe501a3`),
+Change set against base `98b63ca` with pylxpweb v0.10.0b20 (`fe501a3`),
 licensed per claim by its [#659](https://github.com/joyfulhouse/eg4_web_monitor/issues/659)
 citation until it merges.
 

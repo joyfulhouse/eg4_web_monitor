@@ -26,6 +26,18 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | Off-grid consumption continuity review (#659)
+
+Review of PR #776 found the continuity state machine read the family from
+`sensors`, where LOCAL records never put it. It also let a LOCAL group decide
+before a member resolved and froze the baseline while old values grew. A restore
+snapshot could decide, and cloud-only records were eligible on family alone. An
+unknown shutdown state left no baseline. The
+[off-grid section](10-integration/data-semantics.md#433-eg4_offgrid-consumption-uses-load-side-counters-659)
+now owns the explicit `consumption_basis` state machine. Its baseline fallback is
+the recorder's latest short-term statistic, which the compiler itself compares
+against. The earlier text graded rules the code did not implement.
+
 ### ingest | pylxpweb 0.10.0b21 carries the AC Couple End SOC 101 change
 
 pylxpweb [v0.10.0b21](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b21)
