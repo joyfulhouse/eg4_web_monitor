@@ -47,8 +47,10 @@ at 2026.11.0 and 2026.11.1, and 4.12.8 at 2026.12.2, so the supported minimum me
 floors.
 
 Two checks ran against this pin:
-- **Consumer suite.** This repo's full suite passed on pylxpweb main `b5885f8`, the
-  source of `v0.10.0b22` (4951 passed, 10 skipped).
+- **Consumer suite.** Before publication, this repo's full suite at `f61d7fb` passed
+  on pylxpweb main `b5885f8`, the source of `v0.10.0b22` (4951 passed, 10 skipped).
+  After publication, the full suite on the release tree, rebased on `ad28a83`, passed
+  with the PyPI 0.10.0b22 wheel on HA 2026.11.1 (4979 passed, 10 skipped).
 - **Publish and smoke.** Release run 50359213476 first ended `UNCERTAIN`. The verifier
   read PyPI about 35 s after the upload, and the remote bytes already matched the sealed
   digests. The runbook rerun of `prepare-pypi` reclassified PyPI as `EXACT_COMPLETE`

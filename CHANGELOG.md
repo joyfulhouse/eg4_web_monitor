@@ -19,7 +19,7 @@ Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b22](https://gith
 
 ### Changed
 
-- pylxpweb 0.10.0b22 changes how local Modbus TCP and serial links that pylxpweb opens itself recover from a dropped or desynchronised connection. If a request is abandoned mid-drop, the next request now waits for it to finish, up to a bounded time, before dialing again ([pylxpweb #345](https://github.com/joyfulhouse/pylxpweb/issues/345)). Links shared through Home Assistant's own Modbus integration are unaffected. If you see new local connection errors after updating, attach the `capture_evidence` bundle to your report.
+- pylxpweb 0.10.0b22 changes how a `modbus-connection` link that pylxpweb opens itself recovers when a request's caller is cancelled, for example an `esphome://` serial link when Home Assistant's Modbus integration does not provide a shared connection. The abandoned request now runs to completion, and the next request waits a bounded time for it. If that time runs out, the next request fails with a read error without dialing, and later requests fail at once until the abandoned request finishes ([pylxpweb #345](https://github.com/joyfulhouse/pylxpweb/issues/345)). Modbus TCP and USB serial links on the default pymodbus backend, and links shared through Home Assistant's Modbus integration, are unaffected. If you see new local connection errors after updating, attach the `capture_evidence` bundle to your report.
 
 ### Fixed
 
@@ -1387,7 +1387,10 @@ The biggest release in the integration's history: 279 commits, 43 beta/RC releas
 
 - Requires `pylxpweb>=0.4.4`
 
-[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.2...HEAD
+[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.5...HEAD
+[3.5.2-beta.5]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.4...v3.5.2-beta.5
+[3.5.2-beta.4]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.3...v3.5.2-beta.4
+[3.5.2-beta.3]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.2...v3.5.2-beta.3
 [3.5.2-beta.2]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.1...v3.5.2-beta.2
 [3.5.1-beta.17]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.1-beta.16...v3.5.1-beta.17
 [3.5.0-beta.3]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.0-beta.2...v3.5.0-beta.3
