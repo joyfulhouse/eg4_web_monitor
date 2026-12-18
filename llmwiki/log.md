@@ -45,6 +45,20 @@ misread into a long blackout. A member now resets only when all its sizeable
 counters drop, the hold is bounded at 3 minutes, and readings expire after 15
 minutes. No reset timezone or reset order is inferred.
 
+### ingest | SNA PRO-EU holding captures and control evidence bar (#760)
+
+Two reporter captures on CHAA-0606 are now in the [register
+keeper](40-hardware/registers.md#sna-pro-eu-65k-holding-evidence-760). The
+2026-12-15 schedule capture supplies the missing raw H152-H157 sample and the packed
+H68-H73 layout. Its portal 23:05 change and restore of H68/H152 meets the
+`hardware-toggle-proven` minimum for the minute byte of both words on that unit. It
+changed both settings at once, so which setting maps to which word stays
+`portal-correlated`. The 2026-12-18 H0-H255 dump binds AC charge current to H168 and
+shows that the H120 word decodes under pylxpweb's five-subfield layout. The
+[evidence checklist](40-hardware/open-questions.md#sna-pro-eu-control-evidence-760)
+explains why 16390 is not mapped to `EG4_OFFGRID` and what each control still needs.
+No code changed, and H19 16390 stays read-only.
+
 ### ingest | Review of #781: no guessed or seed-derived reported values
 
 The first H99/H22 sensor version accepted an `int` as cloud form. An
