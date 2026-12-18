@@ -5106,6 +5106,8 @@ class ParameterManagementMixin(_MixinBase):
         api_blocked: ApiBlockedObservation | None = None
         fresh_read: Any = None
         read_succeeded = False
+        link_down_before: bool | None = None
+        cancelled = False
         try:
             inverter = self.get_inverter_object(serial)
             if not inverter:
@@ -5133,6 +5135,9 @@ class ParameterManagementMixin(_MixinBase):
                     current_generation if isinstance(current_generation, int) else 0
                 )
 
+                # Link state as the read starts; the record compares it with
+                # the state after, to attribute a read that left no trace.
+                link_down_before = is_transport_link_down(inverter)
                 with observe_api_blocked() as api_blocked:
                     if include_runtime_data:
                         # The explicit device Refresh button promises a full refresh;
@@ -5235,33 +5240,59 @@ class ParameterManagementMixin(_MixinBase):
             )
             return False
 
+        except asyncio.CancelledError:
+            # Cancelled while queued on the lock or mid-read: no outcome was
+            # observed, so nothing is recorded (#765 review).
+            cancelled = True
+            raise
         except Exception as e:
             _LOGGER.error("Failed to refresh parameters for device %s: %s", serial, e)
             raise
         finally:
             # Synchronous: no await separates the read from this record.
-            self._record_parameter_read(
-                serial,
-                inverter,
-                api_blocked,
-                fresh_read,
-                succeeded=read_succeeded,
-                background=background,
-            )
+            if not cancelled:
+                try:
+                    self._record_parameter_read(
+                        serial,
+                        inverter,
+                        api_blocked,
+                        fresh_read,
+                        succeeded=read_succeeded,
+                        background=background,
+                        link_down_before=link_down_before,
+                    )
+                except Exception:
+                    # Bookkeeping must never replace the read's own outcome
+                    # or exception.
+                    _LOGGER.debug(
+                        "Could not record the parameter read outcome for %s",
+                        serial,
+                        exc_info=True,
+                    )
 
     def _parameter_read_leg(
         self,
         inverter: Any,
         observation: ApiBlockedObservation,
         fresh_read: Any,
+        *,
+        link_down_before: bool | None,
     ) -> bool:
         """Whether a finished read used the cloud leg, from post-read evidence.
 
-        pylxpweb's record of the read that installed values names its reader
-        exactly. A read that installed nothing falls back to what the cloud
-        request boundary saw: any cloud parameter request (or refusal) means
-        the cloud leg ran. Otherwise the local leg ran, except on an inverter
-        with no transport, where the cloud is the only leg.
+        In order of strength:
+
+        1. pylxpweb's record of the read that installed values names its
+           reader exactly.
+        2. Any cloud parameter request (or refusal) seen at the limiter means
+           the cloud leg ran.
+        3. A read that left neither trace: the cloud leg when the inverter has
+           no transport, or when its link was down both before and after the
+           read and a cloud fallback exists. That is how pylxpweb routes it,
+           and the cloud leg can fail before any parameter request is sent,
+           for example in ``_ensure_authenticated``. Otherwise the local leg.
+           A link that changed state during the read stays local; that leg's
+           flat retry floor bounds the cost of a wrong guess.
         """
         source = getattr(fresh_read, "source", None)
         if source == "cloud":
@@ -5270,7 +5301,24 @@ class ParameterManagementMixin(_MixinBase):
             return False
         if observation.blocked or observation.parameter_attempts:
             return True
-        return getattr(inverter, "transport", None) is None
+        if getattr(inverter, "transport", None) is None:
+            return True
+        return bool(
+            link_down_before
+            and is_transport_link_down(inverter)
+            and self._inverter_has_cloud_fallback(inverter)
+        )
+
+    def _inverter_has_cloud_fallback(self, inverter: Any) -> bool:
+        """Whether pylxpweb can fall back to cloud parameter reads.
+
+        Reads the library's own routing predicate when it is a real bool,
+        otherwise whether this entry has a cloud client.
+        """
+        fallback = getattr(inverter, "_cloud_fallback_available", None)
+        if isinstance(fallback, bool):
+            return fallback
+        return self.client is not None
 
     def _record_parameter_read(
         self,
@@ -5281,6 +5329,7 @@ class ParameterManagementMixin(_MixinBase):
         *,
         succeeded: bool,
         background: bool,
+        link_down_before: bool | None = None,
     ) -> None:
         """Record one finished parameter read in the #734 per-leg backoff.
 
@@ -5291,13 +5340,16 @@ class ParameterManagementMixin(_MixinBase):
         """
         if observation is None:
             # No read ran (unknown inverter, or it raised first). Keep the
-            # #734 attribution for an automatic attempt.
+            # #734 attribution for an automatic attempt, from the inverter
+            # already looked up: looking it up again could raise here.
             if background:
                 self._note_background_parameter_result(
-                    serial, ok=False, cloud=self._parameter_read_uses_cloud(serial)
+                    serial, ok=False, cloud=self._inverter_read_uses_cloud(inverter)
                 )
             return
-        cloud = self._parameter_read_leg(inverter, observation, fresh_read)
+        cloud = self._parameter_read_leg(
+            inverter, observation, fresh_read, link_down_before=link_down_before
+        )
         if succeeded and not observation.blocked:
             if cloud and not observation.parameter_successes:
                 return
@@ -5469,7 +5521,11 @@ class ParameterManagementMixin(_MixinBase):
         Mirrors pylxpweb's ``_fetch_parameters`` routing: no attached local
         transport, or one whose link is down, means the cloud leg.
         """
-        inverter = self.get_inverter_object(serial)
+        return self._inverter_read_uses_cloud(self.get_inverter_object(serial))
+
+    @staticmethod
+    def _inverter_read_uses_cloud(inverter: Any) -> bool:
+        """:meth:`_parameter_read_uses_cloud` for an inverter already in hand."""
         if inverter is None or getattr(inverter, "transport", None) is None:
             return True
         return is_transport_link_down(inverter)

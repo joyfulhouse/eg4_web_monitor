@@ -305,7 +305,7 @@ separate. A control can stay available and still report `unknown`.
 | Control | Absent-state behavior | Symbol (`switch.py` / `select.py`) |
 |---|---|---|
 | EPS Battery Backup | `None` while neither the cloud `battery_backup_status.enabled` nor `FUNC_EPS_EN` is present; a stored `False` is still `False` | `switch.py` → `EG4BatteryBackupSwitch.is_on` |
-| Working-mode switches | A key that is absent or stored as `None` counts as no state, and so does a value that fails to decode: `is_on` returns `None`. Modes flagged `requires_known_state` also go unavailable, so they never show available with an unknown state; the other modes stay available | `switch.py` → `EG4WorkingModeSwitch._state_key_present`, `.available`, `.is_on` |
+| Working-mode switches | A key that is absent or stored as `None` counts as no state: `is_on` returns `None`. Modes flagged `requires_known_state` also go unavailable for an absent or `None` key; the other modes stay available. A present value that fails to decode also returns `None`, but availability only checks key presence, so in that case every mode stays available with an unknown state | `switch.py` → `EG4WorkingModeSwitch._state_key_present`, `.available`, `.is_on` |
 | Operating Mode | `None` instead of `"Normal"` while `FUNC_SET_TO_STANDBY` is absent | `select.py` → `EG4OperatingModeSelect.current_option` |
 
 Before #765 these fell back to OFF or Normal, so a missing or partial parameter block read as a

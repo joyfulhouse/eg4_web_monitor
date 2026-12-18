@@ -929,3 +929,184 @@ async def test_batch_failure_does_not_overwrite_a_newer_explicit_success(hass, c
     await batch
     assert PEER not in coordinator._parameter_backoff
     assert SERIAL not in coordinator._parameter_backoff
+
+
+# ── Review round 3 (PR #777): traceless failures, cancellation, masking ──
+
+
+def _auth_failing_client() -> MagicMock:
+    """A client whose REAL read_parameters fails in _ensure_authenticated."""
+    from pylxpweb.endpoints.control import ControlEndpoints
+    from pylxpweb.exceptions import LuxpowerAuthError
+
+    client = MagicMock()
+    client.username = "user"
+    client._ensure_authenticated = AsyncMock(
+        side_effect=LuxpowerAuthError("portal unavailable")
+    )
+    client._request = AsyncMock(side_effect=AssertionError("never reached"))
+    client.api.control = ControlEndpoints(client)
+    return client
+
+
+def _timeout_limited_client() -> MagicMock:
+    """Cloud parameter reads reach the limiter and fail without apiBlocked."""
+    from pylxpweb.exceptions import LuxpowerAPIError
+
+    from custom_components.eg4_web_monitor.cloud_requests import CloudRequestLimiter
+
+    limiter = CloudRequestLimiter(
+        AsyncMock(
+            side_effect=LuxpowerAPIError("API error (HTTP 200): DATAFRAME_TIMEOUT")
+        ),
+        limit=3,
+    )
+
+    async def _read(*_args: Any) -> Any:
+        await limiter.request("POST", PARAMETER_READ)
+
+    client = MagicMock()
+    client.username = "user"
+    client.api.control.read_parameters = AsyncMock(side_effect=_read)
+    return client
+
+
+async def test_cloud_failure_before_the_request_is_a_cloud_failure(hass, clock):
+    """Finding 1: auth fails before any parameter request reaches the limiter.
+
+    The link is down throughout, so pylxpweb routes the read to the cloud.
+    It must back off on the cloud leg, not add phantom local failures.
+    """
+    coordinator, readers = _pair(hass, "issue765_auth_fail", peer_failures=0)
+    inverter = coordinator._inverter_cache[PEER]
+    client = _auth_failing_client()
+    inverter._client = client
+    inverter._transport_consecutive_failures = 99
+    auth = client._ensure_authenticated
+
+    assert await _poll(coordinator) == sorted([SERIAL, PEER])
+    record = coordinator._parameter_backoff[PEER]
+    assert record.cloud is not None and record.cloud.failures == 1
+    assert record.local is None
+    readers[PEER].assert_not_awaited()
+    calls = auth.await_count
+    assert calls > 0
+
+    # Inside the cloud backoff, later polls issue no further auth attempts.
+    for _ in range(5):
+        clock.now += 1
+        await _poll(coordinator)
+    assert auth.await_count == calls
+
+
+@pytest.mark.parametrize("link", ["down_throughout", "drops_mid_read"])
+async def test_cloud_timeout_at_the_limiter_is_a_cloud_failure(hass, clock, link):
+    """Finding 4: a non-apiBlocked cloud failure seen at the limiter.
+
+    ``drops_mid_read`` leaves only the limiter's attempt count as evidence:
+    the link was up when the read started.
+    """
+    coordinator, readers = _pair(hass, f"issue765_timeout_{link}", peer_failures=0)
+    inverter = coordinator._inverter_cache[PEER]
+    inverter._client = _timeout_limited_client()
+    original = inverter._fetch_parameters
+
+    async def _link_drops_then_read() -> None:
+        inverter._transport_consecutive_failures = 99
+        await original()
+
+    if link == "down_throughout":
+        inverter._transport_consecutive_failures = 99
+        assert (
+            await coordinator._refresh_device_parameters(PEER, background=True) is False
+        )
+    else:
+        with patch.object(inverter, "_fetch_parameters", _link_drops_then_read):
+            assert (
+                await coordinator._refresh_device_parameters(PEER, background=True)
+                is False
+            )
+
+    readers[PEER].assert_not_awaited()
+    assert inverter._client.api.control.read_parameters.await_count == 3
+    record = coordinator._parameter_backoff[PEER]
+    assert record.cloud is not None and record.cloud.failures == 1
+    assert record.local is None
+
+
+async def test_cancelled_while_queued_records_nothing(hass, clock):
+    """Finding 2: cancellation on the lock is no observed outcome."""
+    coordinator, readers = _pair(hass, "issue765_cancel_queued", peer_failures=0)
+    lock = coordinator._parameter_refresh_locks.setdefault(PEER, asyncio.Lock())
+    await lock.acquire()
+    task = hass.async_create_task(
+        coordinator._refresh_device_parameters(PEER, background=True)
+    )
+    for _ in range(5):
+        await asyncio.sleep(0)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    lock.release()
+
+    readers[PEER].assert_not_awaited()
+    assert PEER not in coordinator._parameter_backoff
+
+
+async def test_cancelled_mid_read_records_nothing(hass, clock):
+    """Finding 2: cancellation during the read is no observed outcome."""
+    coordinator, readers = _pair(hass, "issue765_cancel_mid", peer_failures=0)
+    started = asyncio.Event()
+
+    async def _hang(_start: int, _count: int) -> dict[str, Any]:
+        started.set()
+        await asyncio.Event().wait()
+        return {}
+
+    readers[PEER].side_effect = _hang
+    task = hass.async_create_task(
+        coordinator._refresh_device_parameters(PEER, background=True)
+    )
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert PEER not in coordinator._parameter_backoff
+
+
+async def test_bookkeeping_never_masks_the_original_exception(hass, clock):
+    """Finding 3: a failing lookup is re-raised as itself, and still recorded."""
+    coordinator, _readers = _pair(hass, "issue765_mask_lookup", peer_failures=0)
+    lookups = iter([RuntimeError("first lookup"), KeyError("second lookup")])
+
+    def _lookup(_serial: str) -> Any:
+        raise next(lookups)
+
+    with (
+        patch.object(coordinator, "get_inverter_object", side_effect=_lookup),
+        pytest.raises(RuntimeError, match="first lookup"),
+    ):
+        await coordinator._refresh_device_parameters(PEER, background=True)
+
+    # No inverter object: the #734 attribution is the cloud leg.
+    assert coordinator._parameter_backoff[PEER].cloud.failures == 1
+
+
+async def test_failed_bookkeeping_keeps_the_read_result(hass, clock):
+    """Finding 3: a raising record neither fails a good read nor masks a bad one."""
+    coordinator, readers = _pair(hass, "issue765_mask_record", peer_failures=0)
+    boom = MagicMock(side_effect=ValueError("bookkeeping"))
+
+    with patch.object(coordinator, "_note_background_parameter_result", boom):
+        assert await coordinator.async_refresh_device_parameters(PEER) is True
+        readers[PEER].side_effect = OSError("dongle timeout")
+        with pytest.raises(OSError, match="dongle timeout"):
+            with patch.object(
+                coordinator._inverter_cache[PEER],
+                "_fetch_parameters",
+                AsyncMock(side_effect=OSError("dongle timeout")),
+            ):
+                await coordinator._refresh_device_parameters(PEER, background=True)
+
+    assert boom.call_count == 2

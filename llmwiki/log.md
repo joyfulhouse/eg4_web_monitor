@@ -42,8 +42,13 @@ outcome as it finishes, against the leg pylxpweb actually used. The first
 review round cleared by a leg guessed before the read. That guess can be
 wrong: the link can drop between the guess and the library's check, or come
 back while a queued read waits for the lock. Recording a batch's outcomes
-after the fact also let an older failure overwrite a newer success. The
-entities paragraph now cites the symbols it grades. Why the block was missing in the report is not established. A
+after the fact also let an older failure overwrite a newer success. A
+third round found that a cloud read failing before any parameter request
+(in authentication) was recorded on the local leg, bypassing the cloud
+backoff. A link down both before and after the read now attributes such a
+read to the cloud. Cancellation no longer records a failure, and the record
+can no longer replace the read's own exception. The entities paragraph now
+cites the symbols it grades. Why the block was missing in the report is not established. A
 partial read of registers 0-124 is a hypothesis from the code, not proven.
 
 ### ingest | Battery-bridge master reconstruction diagnostics (pylxpweb #384)
