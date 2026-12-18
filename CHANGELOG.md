@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Local controls that read parameters back after a write, such as number, select and time entities, no longer wait behind queued background reads during that readback. The readback now takes turns with polls, as the write already does. Polling still gets every other turn. A slow or stalled gateway response can still delay a write (#738).
+
 ## [3.5.2-beta.4] - 2026-12-15
 
 Requires Home Assistant 2026.11.0 or newer and pylxpweb 0.10.0b20. Restart Home Assistant after installing. This release does not install inverter firmware.
