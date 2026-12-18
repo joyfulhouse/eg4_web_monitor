@@ -22,6 +22,7 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.storage import Store
 
 from . import repair_registry as ir
@@ -83,7 +84,9 @@ from .smart_port_devices import (
     set_deferred_port_sensors,
 )
 from .services import (
+    CAPTURE_EVIDENCE_SCHEMA,
     FETCH_EVENTS_SCHEMA,
+    async_capture_evidence_service,
     async_fetch_events,
     async_reconcile_history,
 )
@@ -164,6 +167,7 @@ _DEPRECATED_DUPLICATE_SENSOR_SUFFIXES: frozenset[str] = frozenset(
 SERVICE_REFRESH_DATA = "refresh_data"
 SERVICE_RECONCILE_HISTORY = "reconcile_history"
 SERVICE_FETCH_EVENTS = "fetch_events"
+SERVICE_CAPTURE_EVIDENCE = "capture_evidence"
 
 REFRESH_DATA_SCHEMA = probatio.Schema(
     {
@@ -475,6 +479,23 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
         SERVICE_FETCH_EVENTS,
         handle_fetch_events,
         schema=FETCH_EVENTS_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+
+    # Register capture_evidence — one redacted, read-only evidence bundle a
+    # reporter can attach (raw register frames, parameter sources, guard
+    # trace, group membership, entry overlap). Never touches a device.
+    async def handle_capture_evidence(call: ServiceCall) -> ServiceResponse:
+        """Handle capture_evidence service call."""
+        return await async_capture_evidence_service(hass, call)
+
+    # Admin-only, like the diagnostics download that carries the same bundle.
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        SERVICE_CAPTURE_EVIDENCE,
+        handle_capture_evidence,
+        schema=CAPTURE_EVIDENCE_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
 

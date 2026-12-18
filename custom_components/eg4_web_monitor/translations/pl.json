@@ -1165,6 +1165,16 @@
           "description": "Maksymalna liczba zdarzeń zwracanych dla każdego urządzenia (domyślnie: 30)."
         }
       }
+    },
+    "capture_evidence": {
+      "name": "Zbierz dowody",
+      "description": "Zwraca jeden zanonimizowany pakiet dowodów do zgłoszenia błędu: najnowsze surowe ramki rejestrów z połączeń lokalnych, które źródło (lokalne lub chmura) dostarczyło każde ustawienie, czasy odświeżania parametrów, ślad zabezpieczenia dziennej energii, członków grup równoległych oraz inne wpisy obejmujące te same urządzenia. Tworzony z danych już obecnych w pamięci; nigdy nie odczytuje ani nie zapisuje niczego w urządzeniu ani w portalu. Ten sam pakiet znajduje się w pobieranej diagnostyce.",
+      "fields": {
+        "config_entry": {
+          "name": "Wpis konfiguracji",
+          "description": "Wpis konfiguracji EG4 Web Monitor, dla którego zbierane są dowody."
+        }
+      }
     }
   },
   "exceptions": {

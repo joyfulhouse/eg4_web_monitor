@@ -445,6 +445,10 @@ class EG4DataUpdateCoordinator(
         # Per-group member history, so a staggered midnight reset is not
         # published as a mixed-day total (#779).
         self._group_day_states: dict[str, GroupDayState] = {}
+        # Publication-phase transitions of daily counters (numeric / pinned
+        # by the dip guard / withheld), surfaced by diagnostics and the
+        # capture_evidence service (#666, #702).
+        self.daily_guard_trace: deque[tuple[str, dict[str, Any]]] = deque(maxlen=256)
 
         # Determine connection type (default to HTTP for backwards compatibility)
         self.connection_type: str = entry.data.get(

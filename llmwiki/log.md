@@ -45,6 +45,35 @@ misread into a long blackout. A member now resets only when all its sizeable
 counters drop, the hold is bounded at 3 minutes, and readings expire after 15
 minutes. No reset timezone or reset order is inferred.
 
+### ingest | #778 review: raw frame integers bypass aliasing; unavailable is traced
+
+Independent review of #778 reproduced that the first revision ran the raw
+register section through serial/plant aliasing before scrubbing it, so a plant
+id equal to a block start, count or unit became `PLANT_1`; with plant id `4`
+the whole diagnostics download raised. The section now bypasses aliasing and is
+scrubbed against the unredacted layout, a bundle failure no longer costs the
+download, and the service is admin-only like the download.
+[Diagnostics, Repairs, and device removal](10-integration/diagnostics-repairs.md)
+§1.1 also gains the `unavailable` trace phase: the first revision's "link-down"
+replay fed `None` to a healthy device, but a real LOCAL link-down marks the device
+with `error`, HA then never evaluates the value, and nothing was traced. The
+second review noted that tracing every coordinator-wide blip would evict the
+entries that matter, so only a device-scoped loss is traced.
+
+### ingest | Evidence bundle, capture_evidence service and daily guard trace
+
+Filed the evidence-capture change set into `10-integration/diagnostics-repairs.md`
+§1.1 and the services table. Sixteen open threads (#694, #619, #702, #666, #724,
+#729, #730, #574, #612, #728, #658, #626, #623, #617, #670, #176) were each asking
+reporters for a different slice of the same in-memory state, and two kinds of
+evidence had no output at all: the endpoint-bus raw snapshot frames were built but
+never surfaced, and the dip guard recorded expirations but not a pinned or
+withheld daily value, so the exact #666 failure (a new-day reading pinned to
+yesterday) and a #702-shaped republish would have left no trace. The section is
+licensed by its PR citation until merge. Raw register words bypass serial
+aliasing (a word can equal a numeric plant id) and are scrubbed of ASCII serials
+instead; that path inherits the §3.1 collection limit, which the page states.
+
 ### ingest | GridBOSS generator remote start: request unknown, no control (#705)
 
 The #705 reporter (18kPV + GridBOSS, HYBRID) mainly needs to start the generator from

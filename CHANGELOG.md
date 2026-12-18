@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Capture evidence** (`eg4_web_monitor.capture_evidence`) returns one redacted bundle for a bug report, and the same bundle is now in the diagnostics download under `evidence`. It holds the latest raw register frames from local connections (serial text blanked), which reader (local or cloud) last supplied each setting and where the two disagree, parameter refresh timing, parallel group membership, other entries claiming the same devices, and a daily energy guard trace. It is built from data already in memory and never reads from or writes to a device or the portal. Administrators can run it from **Developer tools > Actions** and copy the response, or call it from an automation around the moment you want to record (#666, #694, #702, #724, #730).
+- The daily energy guard trace records when a daily counter was held at its earlier value, became unknown, resumed, or dropped, with the values before and after. It also records when a daily counter became unavailable. It covers the period since the integration was last loaded and doesn't change any reading (#666, #702).
+
 ### Fixed
 
 - Parallel groups summed from local inverter data (LOCAL, and HYBRID with local transports) no longer publish daily Yield, Charging, Discharging, Grid Import, Grid Export or Consumption values that mix two days when the members reset a few seconds apart at midnight. Home Assistant counted such a value as an extra meter reset. On the installation that reported it, this added 10 to 14 kWh per sensor to the Energy dashboard each night. These group values now show unknown until every member with energy that day has reset, for at most 3 minutes. With a GridBOSS, Grid Import, Grid Export and Consumption still come from its CTs. Statistics already recorded are not changed (#779).

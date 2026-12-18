@@ -125,3 +125,20 @@ fetch_events:
           max: 100
           step: 1
           mode: box
+capture_evidence:
+  name: Capture Evidence
+  description: >-
+    Return one redacted evidence bundle for a bug report: the latest raw
+    register frames from local connections, which reader (local or cloud)
+    supplied each setting, parameter refresh timing, the daily energy guard
+    trace, parallel group membership and other entries claiming the same
+    devices. Built from data already in memory; it never reads from or writes
+    to a device or the portal. The same bundle is in the diagnostics download.
+  fields:
+    config_entry:
+      name: Config Entry
+      description: The EG4 Web Monitor configuration entry to capture evidence for.
+      required: true
+      selector:
+        config_entry:
+          integration: eg4_web_monitor
