@@ -148,6 +148,7 @@ verified-against:
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
+# #766 pointer in the #570 gate table only: base cca5e00 plus the #766 change set.
 last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
@@ -592,7 +593,7 @@ Grades for the **left** column — that these gates, purges and routings exist i
 > | `ACChargeEndBatterySOCNumber` passes `local_write_blocked_reason` from `_offgrid_cloud_only_reason` | `number.py` → `ACChargeEndBatterySOCNumber.async_set_native_value` |
 > | The gate FAILS CLOSED: EG4_OFFGRID, a missing family, and UNKNOWN all block the local path; only a positively resolved non-off-grid family keeps local-first | `number.py` → `_offgrid_cloud_only_reason`, `utils.py` → `is_positively_non_offgrid_family` |
 > | With the reason set, the router never attempts the local write; it goes cloud, or raises a clear error on a pure-LOCAL install | `utils.py` → `async_write_with_cloud_fallback` |
-> | The #570 sweep extended the same gate to **every** scalar register the number platform can write on a possibly-off-grid unit: the off-grid-created set (74, 101, 102, 105, 125, 202, 227, 228, 169, 100, 22 — alongside the original 66, 158–161) plus, after review round 5, the fail-open-created grid-tied scalars reachable before family resolution (67, 82, 83, 103, 116; the RAW 117 write is refused outright — no cloud path exists) and the schedule time entities' packed `write_register` path in `time.py` | `number.py` — derivation recorded in `_offgrid_cloud_only_reason`'s docstring |
+> | The #570 sweep extended the same gate to **every** scalar register the number platform can write on a possibly-off-grid unit: the off-grid-created set (74, 101, 102, 105, 125, 202, 227, 228, 169, 100, 22 — alongside the original 66, 158–161) plus, after review round 5, the fail-open-created grid-tied scalars reachable before family resolution (67, 82, 83, 103, 116; the RAW 117 write is refused outright — no cloud path exists) and the schedule time entities' packed `write_register` path in `time.py`, which has one H68 exception for a single tested unit ([#766](https://github.com/joyfulhouse/eg4_web_monitor/issues/766); [controls](controls-and-writes.md) owns it) | `number.py` — derivation recorded in `_offgrid_cloud_only_reason`'s docstring |
 >
 > **Limits of the gate — do not read more into it than it is.** (1) It is a curated per-entity
 > list; a new entity gets no protection automatically, and no lint compares the list against the

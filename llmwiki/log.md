@@ -26,6 +26,35 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | Local H68 write on one 12000XP 15 kW unit (#766)
+
+A reporter captured two things on an `EG4_OFFGRID` 12000XP, 15 kW revision
+(shown in HA as `EG4-15KXP`, firmware string `ceaa-0709`). First, a display edit
+of AC charge start time 1 moved raw H68 `0x000F` → `0x1E0E` → `0x000F`. Second,
+one guarded local FC06 write of H68 showed 14:30 on the unit's own display
+before it was restored. The [keeper](40-hardware/registers.md) now has an H68
+tested-unit row at `hardware-toggle-proven` for the binding and the packing.
+The local write is `asserted-unverified`, the same grade as the #745 local H234
+row. It was our write, not a vendor control, and a front panel is not the
+portal or app that `portal-correlated` requires. The fail-closed schedule
+routing gained one exception, for H68 on a pure-LOCAL entry
+([controls](10-integration/controls-and-writes.md)). A cached pre-check rejects
+config-only and errored frames. The write re-reads serial, H19, H0-H1 and H7-H10
+inside the bus transaction, because in LOCAL mode the published model is the
+entry's stored discovery result and the firmware is cached per session. H69-H73,
+other units, other firmware and HYBRID are unchanged. The H69 "matches HA"
+observation is recorded as circular, because LOCAL HA decodes it with the same
+packing. The H7-H10 row claims the decoded string only; the decoder discards
+two bytes, so the row asserts no build identity. Charging behaviour was not
+tested. Treating the H68 row as rung 1 rests on reading a schedule-time
+control's intended state as the stored time; the keeper flags that judgement
+for review.
+
+Correction: the keeper's audited accounting header still read 348 / 41 proven
+while its own `awk` command printed 456 / 11 `hardware-toggle-proven` at
+`cca5e00`. Rows had been added without the header following. It is recomputed
+from the command after this row: 457 claims, 45 proven.
+
 ### ingest | Missing parameter state and partial-block retry (#765)
 
 After a restart, a HYBRID 18kPV showed EPS off with no `func_eps_en`

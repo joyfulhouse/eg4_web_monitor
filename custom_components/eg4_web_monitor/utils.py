@@ -12,7 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
-from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_6000XP
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA, DEVICE_TYPE_CODE_SNA_6000XP
 from pylxpweb.exceptions import LuxpowerError
 
 from . import repair_registry as ir
@@ -481,6 +481,54 @@ def uses_h233_quick_charge(device_data: dict[str, Any]) -> bool:
         is_positively_non_offgrid_family(device_data)
         and not firmware.startswith(("ccaa", "ceaa"))
         and not re.search(r"\d+K?XP\b", model)
+    )
+
+
+# The one unit whose own display confirmed a local H68 write (#766). Live
+# reads must return exactly these before the FC06 is sent.
+H68_TESTED_MODEL = "EG4-15KXP"
+H68_TESTED_FIRMWARE = "ceaa-0709"
+
+
+def allows_local_ac_charge_start_1_write(device_data: dict[str, Any]) -> bool:
+    """Cached pre-check for the #766 H68 exception. Never sufficient alone.
+
+    Matches published device data for the tested identity: EG4_OFFGRID with
+    type 54 and no family fallback, plus the stored model string and the
+    session-cached firmware string. In LOCAL mode the model is the entry's
+    stored discovery result and the firmware is read once per session, so
+    the write re-reads serial, H19, H0-H1 and H7-H10 on the bus first
+    (``EG4DataUpdateCoordinator.write_ac_charge_start_1_verified``).
+    """
+    features = device_data.get("features")
+    firmware = device_data.get("firmware_version")
+    model = device_data.get("model")
+    return (
+        device_data.get("type") == DEVICE_TYPE_INVERTER
+        and "error" not in device_data
+        and not device_data.get("identity_unavailable")
+        and isinstance(features, dict)
+        and features.get("inverter_family") == INVERTER_FAMILY_EG4_OFFGRID
+        and is_supported_control_model(device_data)
+        and features.get("device_type_code") == DEVICE_TYPE_CODE_SNA
+        and isinstance(model, str)
+        and model.upper() == H68_TESTED_MODEL
+        and isinstance(firmware, str)
+        and firmware.lower() == H68_TESTED_FIRMWARE
+    )
+
+
+def ac_charge_start_1_local_allowed(
+    coordinator: "EG4DataUpdateCoordinator", serial: str
+) -> bool:
+    """Whether a pure-LOCAL entry may attempt the verified H68 write (#766)."""
+    device = (coordinator.data or {}).get("devices", {}).get(serial, {})
+    return (
+        coordinator.is_local_only()
+        and not coordinator.has_http_api()
+        and coordinator.last_update_success is True
+        and device.get("serial") == serial
+        and allows_local_ac_charge_start_1_write(device)
     )
 
 

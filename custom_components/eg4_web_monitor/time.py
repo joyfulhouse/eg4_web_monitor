@@ -66,6 +66,7 @@ from .coordinator import DualFormSeed, EG4DataUpdateCoordinator
 from .parameter_settings import _schedule_window_suffix, schedule_boundary_params
 from .smart_port_options import create_port_option_entities
 from .utils import (
+    ac_charge_start_1_local_allowed,
     async_write_with_cloud_fallback,
     flag_offgrid_control_suppression,
     is_hybrid_family,
@@ -512,8 +513,15 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
         write_ok = False
         refresh_ok = False
         try:
+            # #766: decided once, so the routing and the write agree.
+            verified_h68 = self._local_write_proven()
 
             async def _local_write() -> None:
+                if verified_h68:
+                    await self.coordinator.write_ac_charge_start_1_verified(
+                        self.serial, packed
+                    )
+                    return
                 await self.coordinator.write_register(
                     self._register, packed, serial=self.serial
                 )
@@ -530,11 +538,13 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
             # schedule uses — take the atomic write_time_parameter call;
             # only the classic families take the per-field hour/minute
             # writes); resolved non-off-grid families keep local-first.
+            # #766: one exception, H68 on the exact unit whose own display
+            # confirmed a local write, pure LOCAL only, re-verified on the bus.
             device_data: dict[str, Any] = (
                 (self.coordinator.data or {}).get("devices", {}).get(self.serial, {})
             )
             blocked_reason: str | None = None
-            if not is_positively_non_offgrid_family(device_data):
+            if not is_positively_non_offgrid_family(device_data) and not verified_h68:
                 blocked_reason = (
                     f"Cannot set {self._spec.key} schedule time: local Modbus "
                     f"writes to register {self._register} are not "
@@ -593,6 +603,14 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
                 # value until fresh parameter data arrives or the TTL expires.
                 self._arm_retention(f"{self._spec.key} schedule time", pre_write_value)
             self.async_write_ha_state()
+
+    def _local_write_proven(self) -> bool:
+        """Whether #766's H68 evidence covers this LOCAL write."""
+        return (
+            self._spec.key == "ac_charge"
+            and self._register == 68
+            and ac_charge_start_1_local_allowed(self.coordinator, self.serial)
+        )
 
     def _write_seed_values(self, value: time, packed: int) -> dict[str, Any]:
         """Both representations of an acknowledged boundary write (#724)."""

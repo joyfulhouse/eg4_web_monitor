@@ -1802,6 +1802,67 @@ class TestOffgridScheduleWriteRouting:
         coordinator.write_register.assert_not_awaited()
 
 
+class TestIssue766LocalH68Write:
+    """#766 routing on the mock scaffold. Identity and live-wire checks live in
+    ``tests/test_issue_766_h68_local_write.py`` against a real coordinator."""
+
+    @staticmethod
+    def _tested_unit(*, has_client: bool = False, local_only: bool = True) -> MagicMock:
+        coordinator = _mock_coordinator(
+            model="EG4-15KXP",
+            has_local=True,
+            has_client=has_client,
+            local_only=local_only,
+            family="EG4_OFFGRID",
+        )
+        device = coordinator.data["devices"]["1234567890"]
+        device["serial"] = "1234567890"
+        device["firmware_version"] = "ceaa-0709"
+        device["features"]["device_type_code"] = 54
+        coordinator.write_ac_charge_start_1_verified = AsyncMock(return_value=True)
+        return coordinator
+
+    @pytest.mark.asyncio
+    async def test_tested_unit_routes_to_verified_write(self):
+        coordinator = self._tested_unit()
+        entity = _entity(coordinator, schedule="ac_charge", window=1, is_end=False)
+        _prep(entity)
+
+        await entity.async_set_value(time(14, 30))
+
+        coordinator.write_ac_charge_start_1_verified.assert_awaited_once_with(
+            "1234567890", 0x1E0E
+        )
+        coordinator.write_register.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_hybrid_keeps_cloud_route(self):
+        """With a cloud client the existing cloud path stays authoritative."""
+        coordinator = self._tested_unit(has_client=True, local_only=False)
+        entity = _entity(coordinator, schedule="ac_charge", window=1, is_end=False)
+        _prep(entity)
+
+        await entity.async_set_value(time(14, 30))
+
+        coordinator.write_ac_charge_start_1_verified.assert_not_awaited()
+        coordinator.write_register.assert_not_awaited()
+        assert coordinator.client.api.control.write_parameter.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_not_local_only_without_cloud_stays_blocked(self):
+        """A HYBRID entry whose cloud client is absent is not pure LOCAL."""
+        coordinator = self._tested_unit(local_only=False)
+        entity = _entity(coordinator, schedule="ac_charge", window=1, is_end=False)
+        _prep(entity)
+
+        with pytest.raises(
+            HomeAssistantError, match=r"register 68\b.*cloud API only.*558"
+        ):
+            await entity.async_set_value(time(14, 30))
+        coordinator.write_ac_charge_start_1_verified.assert_not_awaited()
+        coordinator.write_register.assert_not_awaited()
+
+
 class TestWriteTimeFamilies:
     """The Generator/Off-Grid/Peak Shaving families: atomic writeTime cloud
     writes, uniform local packed writes, and the LSP cloud read for Peak
