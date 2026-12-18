@@ -240,8 +240,17 @@ class TestVerifiedWrite:
                 {**FW_WORDS, 9: 0x07FF, 10: 0x9909},
                 id="lossy-decode-match",
             ),
+            # One byte of H9/H10 at a time, so neither word check can hide
+            # behind the other. The decoder ignores the first two.
+            pytest.param({0: H0_15KW, 1: 0}, {**FW_WORDS, 9: 0x07FF}, id="h9-low-byte"),
             pytest.param(
-                {0: H0_15KW, 1: 0}, {**FW_WORDS, 10: 0x010A}, id="other-dsp-build"
+                {0: H0_15KW, 1: 0}, {**FW_WORDS, 10: 0x9909}, id="h10-high-byte"
+            ),
+            pytest.param(
+                {0: H0_15KW, 1: 0}, {**FW_WORDS, 9: 0x0800}, id="h9-high-byte"
+            ),
+            pytest.param(
+                {0: H0_15KW, 1: 0}, {**FW_WORDS, 10: 0x010A}, id="h10-low-byte"
             ),
             pytest.param(
                 {0: H0_15KW, 1: 0}, {**FW_WORDS, 7: 0x6363}, id="other-prefix"
@@ -309,6 +318,7 @@ class TestVerifiedWrite:
         [
             "family",
             "inverter",
+            "inverter-same-transport",
             "cloud",
             "serial",
             "inverter-serial",
@@ -327,6 +337,14 @@ class TestVerifiedWrite:
                 device["features"]["family_source"] = "model_fallback"
             elif change == "inverter":
                 coordinator._inverter_cache[SERIAL] = MagicMock(serial_number=SERIAL)
+            elif change == "inverter-same-transport":
+                # A distinct object that passes every attachment check, so only
+                # the inverter identity check can refuse it.
+                coordinator._inverter_cache[SERIAL] = MagicMock(
+                    serial_number=SERIAL,
+                    transport=inverter.transport,
+                    transport_link_down=False,
+                )
             elif change == "cloud":
                 coordinator.has_http_api = MagicMock(return_value=True)
             elif change == "serial":
@@ -402,6 +420,8 @@ class TestVerifiedWrite:
             pytest.param(0x0018, id="hour-24"),
             pytest.param(0x3C00, id="minute-60"),
             pytest.param(0xFFFF, id="all-ones"),
+            # Low byte 0 and ``>> 8`` of -1 pass both byte checks.
+            pytest.param(-256, id="negative-passing-byte-checks"),
         ],
     )
     async def test_rejects_out_of_range_value(self, local, value) -> None:
@@ -436,5 +456,129 @@ class TestVerifiedWrite:
         coordinator, wire, _, _ = local
         coordinator.get_local_transport = MagicMock(return_value=object())
         with pytest.raises(HomeAssistantError, match="not verified"):
+            await coordinator.write_ac_charge_start_1_verified(SERIAL, 0x1E0E)
+        wire.write_parameters.assert_not_awaited()
+
+
+def _closing(coordinator: Any, capability: Any) -> None:
+    coordinator._endpoint_bus_registry.begin_shutdown_capabilities([capability])
+
+
+def _tracked_by_other_capability(coordinator: Any, capability: Any) -> None:
+    """Leave this serial's only tracked config on a second capability.
+
+    The inverter's capability still validates against that config (same
+    endpoint owner, same serial, open record). Only the tracked-config
+    identity check can tell it is not the capability the config belongs to.
+    """
+    config = coordinator._bus_capability_configs[capability]
+    coordinator._create_bus_capability(
+        TransportConfig(
+            host=config.host,
+            port=config.port,
+            serial=config.serial,
+            transport_type=config.transport_type,
+        )
+    )
+    del coordinator._bus_capability_configs[capability]
+
+
+def _untracked(coordinator: Any, capability: Any) -> None:
+    del coordinator._bus_capability_configs[capability]
+
+
+BUS_CHANGES = [
+    pytest.param(_closing, id="capability-closing"),
+    pytest.param(_tracked_by_other_capability, id="config-on-other-capability"),
+    pytest.param(_untracked, id="config-removed"),
+]
+
+
+class TestBusCapability:
+    """The capability must be live, owner-issued and tracked for this serial."""
+
+    def test_other_capability_still_validates(self, local) -> None:
+        """Guard for the case below: the registry alone accepts it."""
+        coordinator, _, inverter, _ = local
+        _tracked_by_other_capability(coordinator, inverter.transport)
+        config = coordinator._expected_bus_config(SERIAL)
+        assert config is not None
+        assert (
+            coordinator._endpoint_bus_registry.validate_capability(
+                inverter.transport, serial=SERIAL, expected_config=config
+            )
+            is inverter.transport
+        )
+
+    @pytest.mark.parametrize("change", BUS_CHANGES)
+    async def test_refused_before_reads(self, local, change) -> None:
+        coordinator, wire, inverter, _ = local
+        change(coordinator, inverter.transport)
+        assert coordinator.ac_charge_start_1_capability(SERIAL) is None
+        with pytest.raises(HomeAssistantError, match="not verified"):
+            await coordinator.write_ac_charge_start_1_verified(SERIAL, 0x1E0E)
+        wire.read_serial_number.assert_not_awaited()
+        wire.write_parameters.assert_not_awaited()
+
+    @pytest.mark.parametrize("change", BUS_CHANGES)
+    async def test_refused_after_reads(self, local, change) -> None:
+        coordinator, wire, inverter, _ = local
+
+        async def change_during(start: int, count: int) -> dict[int, int]:
+            if start == 7:
+                change(coordinator, inverter.transport)
+                return wire.firmware_words
+            return wire.model_words
+
+        wire.read_parameters.side_effect = change_during
+        with pytest.raises(HomeAssistantError, match="identity changed"):
+            await coordinator.write_ac_charge_start_1_verified(SERIAL, 0x1E0E)
+        wire.write_parameters.assert_not_awaited()
+
+    async def test_capability_swapped_before_lease(self, local) -> None:
+        """A replacement capability that passes every other check is refused.
+
+        Between the pre-check and the bus lease the inverter's capability is
+        replaced by a fresh one that is tracked for this serial. Only the
+        "same capability as the pre-check" condition can refuse it.
+        """
+        coordinator, wire, inverter, _ = local
+        original = coordinator.get_local_transport
+        calls = 0
+
+        def swap_on_second_lookup(serial: str | None = None) -> Any:
+            # Call 1 is the pre-check; call 2 is the lookup before the lease.
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                old = inverter.transport
+                config = coordinator._bus_capability_configs[old]
+                inverter.transport = coordinator._create_bus_capability(
+                    TransportConfig(
+                        host=config.host,
+                        port=config.port,
+                        serial=config.serial,
+                        transport_type=config.transport_type,
+                    )
+                )
+                del coordinator._bus_capability_configs[old]
+            return original(serial)
+
+        coordinator.get_local_transport = swap_on_second_lookup
+        with pytest.raises(HomeAssistantError, match="identity changed"):
+            await coordinator.write_ac_charge_start_1_verified(SERIAL, 0x1E0E)
+        assert calls >= 2
+        wire.write_parameters.assert_not_awaited()
+
+
+class TestMalformedReads:
+    """A read that returns a non-mapping is an identity mismatch, not a crash."""
+
+    @pytest.mark.parametrize("which", ["model_words", "firmware_words"])
+    @pytest.mark.parametrize("bad", [None, [0x6563, 0x6161, 0x0700, 0x0109]])
+    async def test_non_mapping_read(self, local, which, bad) -> None:
+        coordinator, wire, _, _ = local
+        setattr(wire, which, bad)
+        with pytest.raises(HomeAssistantError, match="identity changed"):
             await coordinator.write_ac_charge_start_1_verified(SERIAL, 0x1E0E)
         wire.write_parameters.assert_not_awaited()
