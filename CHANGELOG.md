@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Diagnostics for a direct battery bridge now include `master_reconstruction`. Its `outcome` gives the library's reason the master battery's own state of charge and remaining capacity are withheld. Its `missing_units` lists configured batteries that did not answer the last poll, and is filled only when the master answered. The integration still never claims that the configured battery list is complete, so those master values stay unknown and no sensor changes ([pylxpweb #384](https://github.com/joyfulhouse/pylxpweb/issues/384)).
+- **12000XP AC Charge Start Time 1** can be set locally on a 15 kW unit (`EG4-15KXP`) running firmware `ceaa-0709`, in LOCAL mode (#766). That unit's own display confirmed a local write to register 68. All other schedule times, firmware builds and units still require the cloud on off-grid inverters, and HYBRID entries keep using the cloud.
 
 ### Fixed
 

@@ -56,7 +56,10 @@ sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/issues/271
   - resource: https://github.com/joyfulhouse/pylxpweb/issues/272
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/273
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/766
 verified-against:
+  # #766 H68 rows only: base 392d303 plus the #766 change set, pylxpweb 0.10.0b20 (fe501a3). Other claims retain their pins.
+  # #766 pylxpweb citations rechecked at v0.10.0b22 (767a08b): SCHEDULE_CONFIGS, pack_time, the H68 row, decode_firmware_from_registers, InverterModelInfo and RegisterDataMixin.write_parameters are unchanged since fe501a3, so those pins stand.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Re-pinned at the 2026-09-04 beta.16 release cut: eg4_web_monitor main
   # is 1d09823 and pylxpweb tag v0.10.0b9 is f3ced1a. The pylxpweb delta
@@ -107,12 +110,13 @@ verified-against:
 # Its grades were narrowed 2026-12-18 after the PR #770 review, rechecked against the #768 screenshot
 # and diagnostics.
 # SNA PRO-EU #760 section: reporter captures to 2026-12-18, pylxpweb fe501a3; other claims retain their pins.
+# H68 tested-unit rows and the #766 schedule-routing exception added 2026-12-18; accounting recomputed.
 last-verified: 2026-12-18
 ---
 
 # Register ground truth
 
-> **Audited result: 41 of 348 counted current register claims are proven: 33 `firmware-proven` + 8 `hardware-toggle-proven` = 41; 33 + 8 + 171 `portal-correlated` + 135 `lineage-inferred` + 1 `inferred` = 348.** The arithmetic and row contributions are reproducible from the audit command below; this accounting assertion is `asserted-unverified`, not a code-behavior claim. Register semantics retain their own row grades.
+> **Audited result: 45 of 457 counted current register claims are proven: 33 `firmware-proven` + 12 `hardware-toggle-proven` = 45; 33 + 12 + 276 `portal-correlated` + 135 `lineage-inferred` + 1 `inferred` = 457.** The arithmetic and row contributions are reproducible from the audit command below; this accounting assertion is `asserted-unverified`, not a code-behavior claim. Register semantics retain their own row grades.
 
 This page is canonical for register semantics and evidence status. **When it conflicts with [`docs/DATA_MAPPING.md`](../../docs/DATA_MAPPING.md), this page wins.** `DATA_MAPPING.md` remains a useful implementation/derivation source, but its names and derivations are subordinate to the family scope, evidence grade, and status recorded here.
 
@@ -123,14 +127,14 @@ The grade vocabulary is owned by the [llmwiki evidence-grade legend](../README.m
 | Evidence | Count | Proven? |
 |---|---:|:---:|
 | `firmware-proven` | 33 | yes |
-| `hardware-toggle-proven` | 8 | yes |
+| `hardware-toggle-proven` | 12 | yes |
 | `app-write-path-proven` | 0 | no |
-| `portal-correlated` | 171 | no |
+| `portal-correlated` | 276 | no |
 | `lineage-inferred` | 135 | no |
 | `inferred` | 1 | no |
 | `verified-against-code` | 0 | no |
 | `asserted-unverified` | 0 | no; candidate rows are excluded |
-| **Current total** | **348** | **41 proven (11.8%)** |
+| **Current total** | **457** | **45 proven (9.8%)** |
 
 The `Claim count` column is the machine-checkable contribution. One separately named semantic is one claim; a U32 low/high pair is one; family-specific meanings are separate; a compound packed-word contract is one claim unless its bits are separately exposed as independent semantics. Structural-only, candidate, unknown, and `asserted-unverified` rows contribute zero. Refuted historic labels are outside the counted ledger. The markers around the ledger allow an `awk -F'|'` sum of column 7 to reproduce every subtotal.
 
@@ -271,6 +275,7 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | H66 | AC charge power, raw ×100 W / UI kW | all | `portal-correlated` | current | 1 | `DATA_MAPPING.md` raw/UI examples; not percent. No write evidence is recorded — the grade rests on read/scaling evidence only (PR #569 evidence-claim alignment). |
 | H67 | AC-charge stop SOC, including 101 where supported | grid-tied only | `portal-correlated` | current | 1 | `DATA_MAPPING.md` plus `memory/soc-charge-limit-101-top-balance.md`; off-grid rejects this control. |
 | H68-H73 | AC-charge window 1-3 start/end packed times | control-capable | `portal-correlated` | current | 6 | `DATA_MAPPING.md` schedule table/live named probes. |
+| H68 | AC-charge window 1 start, the setting the unit's own display edits as AC charge start time 1: low byte hour (24 h), high byte minute | one 12000XP, 15 kW revision: `EG4_OFFGRID`, H19 type 54, shown in HA as `EG4-15KXP`, firmware string `ceaa-0709` (reporter-stated scope metadata; claim limited to the tested unit) | `hardware-toggle-proven` | current on tested unit | 1 | Reporter capture on [#766](https://github.com/joyfulhouse/eg4_web_monitor/issues/766), integration disabled, FC03 over USB RS485. Editing the time on the unit's display moved raw H68 `0x000F` (15:00) → `0x1E0E` (14:30), and restoring 15:00 returned `0x000F`. Only H68 was read during the display edits, so this is not a complete raw delta. Two repeated hour-only edits moved the low byte between 15 and 14. This proves the display-setting → register binding and the packing on this unit, agreeing with pylxpweb's schedule definition (`SCHEDULE_CONFIGS[ScheduleType.AC_CHARGE]` base 68, `pack_time`). It contradicts pylxpweb's per-register H68 row (`ac_charge_start_hour_1`, 0..23); see [Schedule write evidence boundary](#schedule-write-evidence-boundary). It does not prove what the firmware does with the time. The raw words are quoted in the issue body. The full log was offered but not attached. The local write and its separate grade are under [Schedule write evidence boundary](#schedule-write-evidence-boundary). |
 | H74 | Forced/PV-charge-priority power, raw ×100 W / UI kW | supported | `portal-correlated` | current | 1 | `DATA_MAPPING.md` identifies H74; durable record lacks the complete toggle-proof tuple. |
 | H75 | Forced-charge stop SOC | grid-tied controls | `lineage-inferred` | current | 1 | Canonical holding definition. |
 | H76-H81 | Forced-charge window 1-3 packed times | grid-tied | `portal-correlated` | current | 6 | `DATA_MAPPING.md` schedule table. |
@@ -439,7 +444,27 @@ These claims elaborate the counted schedule rows; they do not add to the ratio.
 |---|---|---|---|---|
 | Each schedule block is consecutive start/end pairs: base/+1 window 1, +2/+3 window 2, and +4/+5 window 3 where configured. | Per-family `SCHEDULE_TIME_TYPES` gates | `portal-correlated` | current | [`DATA_MAPPING.md` schedule table](../../docs/DATA_MAPPING.md#schedule-time-window-registers-277--295--312) and live named-register probes. |
 | Packed time is `hour \| (minute << 8)`; hour low byte, minute high byte. | Schedule families represented by the captured probes | `portal-correlated` | current | FlexBOSS21/SNA probes plus `time.py::_decode_from_cache`; example 01:05 → H211 raw 1281. |
-| Current LOCAL/HYBRID schedule writes issue one packed-register call documented as Modbus FC06 through `EG4ScheduleTimeEntity._async_set_value_locked()` and `EG4DataUpdateCoordinator.write_register()` — since the #570 audit review round 5 (part of the PR #600 change set) only on a positively resolved non-off-grid family; off-grid/unresolved families route through that schedule's own cloud write path — writeTime families (Generator/Off-Grid/Peak Shaving, including an off-grid inverter's Generator Charge schedule) use the atomic `write_time_parameter` portal call, classic families (AC Charge/First, Forced Charge/Discharge) use the per-field hour/minute writes (routing corrected in review round 10; an earlier revision said "classic cloud field writes" for all of them) — and a pure-LOCAL install raises. | Current integration path | `verified-against-code` | current | [`time.py`](../../custom_components/eg4_web_monitor/time.py) and [`coordinator.py`](../../custom_components/eg4_web_monitor/coordinator.py); no transport wire capture is claimed. The schedule rows above are `portal-correlated` from CLOUD probes — no local off-grid schedule write evidence exists, which is what the fail-closed routing encodes (#563's clear-schedule button recorded the same posture first). |
+| Current LOCAL/HYBRID schedule writes issue one packed-register call documented as Modbus FC06 through `EG4ScheduleTimeEntity._async_set_value_locked()` and `EG4DataUpdateCoordinator.write_register()` — since the #570 audit review round 5 (part of the PR #600 change set) only on a positively resolved non-off-grid family; off-grid/unresolved families route through that schedule's own cloud write path — writeTime families (Generator/Off-Grid/Peak Shaving, including an off-grid inverter's Generator Charge schedule) use the atomic `write_time_parameter` portal call, classic families (AC Charge/First, Forced Charge/Discharge) use the per-field hour/minute writes (routing corrected in review round 10; an earlier revision said "classic cloud field writes" for all of them) — and a pure-LOCAL install raises. **One exception (#766):** the AC Charge window-1 start (H68) writes locally on a pure-LOCAL entry (`is_local_only()` with no cloud client, last update successful) whose published device data passes `utils.py` → `allows_local_ac_charge_start_1_write`. That pre-check requires an inverter row with no `error` and no `identity_unavailable` (so the config-only static frame is refused), `EG4_OFFGRID` with type 54 and no `family_source`, the stored model string `EG4-15KXP`, and the session-cached firmware `ceaa-0709`. In LOCAL mode the model is the entry's stored discovery result and the firmware is read once per session, so neither is live. The write therefore goes through `EG4DataUpdateCoordinator.write_ac_charge_start_1_verified`. It refuses any value that is not a packed time (low byte hour ≤ 23, high byte minute ≤ 59; `utils.py` → `is_packed_schedule_time`). It resolves the attachment with `ac_charge_start_1_capability`, which mirrors #745's `quick_charge_dongle`: cached gate, live inverter object and serial, transport identity, link state, and the expected owner-issued bus config. Inside the bus transaction it checks that attachment again, then reads the serial, H19, H0-H1 (decoded with `InverterModelInfo.from_registers` → `get_model_name(54)`) and the raw H7-H10 words. The raw words must be `ceaa` case-insensitively for H7-H8, and exactly `0x0700` / `0x0109` for H9 / H10. It checks the attachment once more after the reads. Only then does it send `write_parameters({68: value})`, and it raises if that write is not acknowledged. A failed read raises before any write. With a cloud client the unit keeps the cloud route. Every other schedule register on it keeps the fail-closed routing, and the clear-schedule button stays cloud-only. | Current integration path | `verified-against-code` | current | [`time.py`](../../custom_components/eg4_web_monitor/time.py) → `EG4ScheduleTimeEntity._local_write_proven`, [`utils.py`](../../custom_components/eg4_web_monitor/utils.py) → `ac_charge_start_1_local_allowed`, and [`coordinator.py`](../../custom_components/eg4_web_monitor/coordinator.py) → `write_ac_charge_start_1_verified`, in the #766 change set; tests in `tests/test_issue_766_h68_local_write.py` (real coordinator, fake bus) and `tests/test_time_entities.py` → `TestIssue766LocalH68Write`. No transport wire capture is claimed for the integration's own write. The other schedule rows are `portal-correlated` from CLOUD probes. The only local off-grid schedule write evidence is the one #766 H68 capture below, so the fail-closed routing stands everywhere else (#563's clear-schedule button recorded the same posture first). |
+| A local FC06 write of H68 = `0x1E0E` was ACKed and read back `0x1E0E`. The unit's own display then showed 14:30 for 180 s. Writing `0x000F` restored it, confirmed by readback. | the H68 tested unit | `asserted-unverified` | current on tested unit | Reporter statement on [#766](https://github.com/joyfulhouse/eg4_web_monitor/issues/766): one guarded write with automatic restore, read on the front panel by the reporter, no cloud involved. Same grade and reason as the #745 local H234 row in [H234 on CCAA firmware](#h234-on-ccaa-firmware). `hardware-toggle-proven` does not apply, because the action was a Modbus write rather than a vendor control. `portal-correlated` does not apply either, because the legend defines it as the EG4 portal or mobile app exposing the value, and a front panel is neither. The observation still has weight that a readback lacks: if a wrong-but-writable register had taken the write (#476), the display's start time would not have moved. |
+| H69-H73 were unchanged across that H68 write. | the H68 tested unit | `asserted-unverified` | current | [#766](https://github.com/joyfulhouse/eg4_web_monitor/issues/766) states it; only H69's word (`0x1E0A`) is quoted. These registers were read, never written, so none of them gains write evidence. |
+| The reporter's H69 = `0x1E0A` agreeing with the 10:30 end time HA shows adds no independent evidence. In LOCAL mode HA decodes H69 with this same packing. | LOCAL decode path | `verified-against-code` | current | `time.py` → `decode_schedule_boundary`. Corroboration for H69 needs the unit's display end time, not HA's. |
+| The reporter's raw H7-H10 words `0x6563 0x6161 0x0700 0x0109` decode to the string `ceaa-0709`. H7/H8 give byte-swapped ASCII `ceaa`, and the version digits are the high byte of H9 (`07`) and the low byte of H10 (`09`). The decode discards H9's low byte (`00`) and H10's high byte (`01`), so the string does not establish the full build identity. For that reason the #766 live check compares the raw words, not the string. | local firmware decode; #766 live check | `verified-against-code` | current | pylxpweb 0.10.0b20 `transports/_register_readers.py` → `decode_firmware_from_registers`; `coordinator.py` → `write_ac_charge_start_1_verified` and `utils.py` → `H68_TESTED_FIRMWARE_VERSION_WORDS` in the #766 change set. Pinned by `tests/test_issue_766_h68_local_write.py` → `test_reporter_raw_words_decode_to_gated_firmware` and the `lossy-decode-match` case. Whether the unit runs the same build as the decoded CEAA images is not claimed here. |
+
+**Why the #766 exception is H68 on one unit, LOCAL only.** The ladder classifies evidence and decides write access; it does not grade.
+
+- **Rung 1 is not met.** It needs an independent observation that the intended physical state changed and a complete raw before/after delta. The display edits read H68 alone, and the local write was observed only as the stored setting on the front panel. Charging was never observed. On the decoded CEAA images the off-grid charge decision combines the H68-H73 schedule evaluator with battery-control mode (H21 b7 row), so whether a written time changes charging is not shown.
+- **Rung 2 is met, and the write is gated as rung 2 requires.** The canonical pylxpweb definition is the schedule table: `constants/registers.py` → `SCHEDULE_CONFIGS[ScheduleType.AC_CHARGE] = ScheduleConfig("HOLD_AC_CHARGE", 68)`, with `constants/scaling.py` → `pack_time` (hour low byte, minute high byte). The independent hardware capture is the display-edit raw pair with restoration in the H68 tested-unit row, which agrees with it. The gate is the pure-LOCAL identity gate with live re-reads described in the routing row above.
+- **pylxpweb also carries a conflicting per-register row.** `registers/inverter_holding.py` defines H68 as `ac_charge_start_hour_1`, 0..23 (pylxpweb 0.10.0b20, `fe501a3`). The #766 capture (`0x1E0E` for 14:30) contradicts that row on the tested unit, as the #277 schedule fix had already assumed. The integration writes through the schedule definition, never the per-register row.
+- **This is not the #745 case.** #745 diffed H0-H399 around a vendor cloud action and observed a physical effect: battery power moved from -648 W to +4804 W and back to -699 W ([H234 on CCAA firmware](#h234-on-ccaa-firmware)). #766 read only H68 and observed no physical effect. The two share only the shape of the gate: one identity, re-read on the bus before writing.
+
+The scope stops at the evidence:
+
+- H69-H73 share the packing but were only read. Extending by packing is the neighbouring-register inference that the ladder never lets write.
+- Type 54 spans SNA12K-US, 12000XP v1/v2 and 6000XP, and nothing here covers other firmware builds. The gate therefore requires the live H0-H1 model decode and the exact raw H7-H10 words, not just the family.
+- HYBRID entries already have a working cloud route, and their behaviour is unchanged.
+
+Each of these needs the same capture before it widens: a display edit with raw before/after and restore, per register, per unit.
+
 
 No raw wire evidence establishes a firmware-level FC16 rejection. The current integration’s single-register FC06 path is `verified-against-code`; the rejection comment remains `asserted-unverified` and is not a hardware claim.
 
@@ -479,7 +504,7 @@ pinned register. This note sits outside the counted ledger.
 
 ## Must-not-regress register claims
 
-These historic claims are excluded from the 348-current-claim denominator. `refuted` is a status; **Evidence** grades the disproof.
+These historic claims are excluded from the current-claim denominator. `refuted` is a status; **Evidence** grades the disproof.
 
 | Historic claim | Evidence | Status | Current bounded result | Durable basis |
 |---|---|---|---|---|

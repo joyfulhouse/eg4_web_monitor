@@ -32,8 +32,9 @@ else:
     )
 
 from pylxpweb import LuxpowerClient
-from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_6000XP
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA, DEVICE_TYPE_CODE_SNA_6000XP
 from pylxpweb.devices import Station
+from pylxpweb.devices.inverters import InverterModelInfo
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.transports.config import TransportConfig, TransportType
 from .const import (
@@ -154,6 +155,11 @@ from .ha_modbus import build_shared_unit_factory
 from .utils import (
     CCAA_START_MAX,
     CONTROL_CAPABLE_FAMILIES,
+    H68_TESTED_FIRMWARE_PREFIX,
+    H68_TESTED_FIRMWARE_VERSION_WORDS,
+    H68_TESTED_MODEL,
+    ac_charge_start_1_local_allowed,
+    is_packed_schedule_time,
     async_write_with_cloud_fallback,
     control_target,
     uses_h234_quick_charge,
@@ -2244,6 +2250,110 @@ class EG4DataUpdateCoordinator(
             # The named dongle writer retries the entire sequence on ACK loss.
             # A second H234 write could restart a charge another controller stopped.
             return await dongle.write_parameters({234: minutes})
+
+    def ac_charge_start_1_capability(self, serial: str) -> EndpointBusCapability | None:
+        """Resolve the attached, owner-issued LOCAL capability for the #766 unit.
+
+        Mirrors :meth:`quick_charge_dongle`: the cached gate, the live inverter
+        object, its transport, the link state and the expected bus config must
+        all agree, or there is no capability to write through.
+        """
+        if not ac_charge_start_1_local_allowed(self, serial):
+            return None
+        inverter = self.get_inverter_object(serial)
+        config = self._expected_bus_config(serial)
+        if (
+            inverter is None
+            or inverter.serial_number != serial
+            or not isinstance(inverter.transport, EndpointBusCapability)
+            or inverter.transport is not self.get_local_transport(serial)
+            or _device_transport_link_down(inverter)
+            or config is None
+        ):
+            return None
+        capability = self._endpoint_bus_registry.validate_capability(
+            inverter.transport, serial=serial, expected_config=config
+        )
+        if (
+            capability is None
+            or self._bus_capability_configs.get(capability) is not config
+        ):
+            return None
+        return capability
+
+    async def write_ac_charge_start_1_verified(self, serial: str, value: int) -> bool:
+        """Write H68 only after re-reading the #766 identity on the same bus lease.
+
+        Published model and firmware are cached, so they are only a pre-check.
+        Inside the transaction the serial, H19, H0-H1 model decode and raw
+        H7-H10 words are read live. The attachment is resolved before and after
+        those reads. Any mismatch, read failure or unacknowledged write raises.
+        """
+        if not is_packed_schedule_time(value):
+            raise HomeAssistantError("Invalid AC charge start time value")
+        expected = self.ac_charge_start_1_capability(serial)
+        if expected is None:
+            raise HomeAssistantError(
+                "Local AC charge start time writes are not verified for this device"
+            )
+        inverter = self.get_inverter_object(serial)
+
+        def attached(transport: EndpointBusCapability) -> bool:
+            return (
+                transport is expected
+                and self.get_inverter_object(serial) is inverter
+                and self.ac_charge_start_1_capability(serial) is transport
+            )
+
+        async def write(transport: EndpointBusCapability) -> None:
+            if not attached(transport):
+                raise HomeAssistantError("AC charge start device identity changed")
+            serial_ok = await transport.read_serial_number() == serial
+            type_ok = await transport.read_device_type() == DEVICE_TYPE_CODE_SNA
+            model_words = await transport.read_parameters(0, 2)
+            model = (
+                InverterModelInfo.from_registers(
+                    model_words[0], model_words[1]
+                ).get_model_name(DEVICE_TYPE_CODE_SNA)
+                if isinstance(model_words, dict)
+                and all(type(model_words.get(r)) is int for r in (0, 1))
+                else None
+            )
+            fw = await transport.read_parameters(7, 4)
+            firmware_ok = (
+                isinstance(fw, dict)
+                and all(type(fw.get(r)) is int for r in (7, 8, 9, 10))
+                and "".join(
+                    chr(b)
+                    for word in (fw[7], fw[8])
+                    for b in (word & 0xFF, (word >> 8) & 0xFF)
+                ).lower()
+                == H68_TESTED_FIRMWARE_PREFIX
+                and (fw[9], fw[10]) == H68_TESTED_FIRMWARE_VERSION_WORDS
+            )
+            if not (
+                serial_ok
+                and type_ok
+                and model == H68_TESTED_MODEL
+                and firmware_ok
+                and attached(transport)
+            ):
+                raise HomeAssistantError("AC charge start device identity changed")
+            if not await transport.write_parameters({68: value}):
+                raise HomeAssistantError("AC charge start write was not acknowledged")
+
+        return await self._write_with_local_transport(
+            serial=serial,
+            no_transport_message="No local transport available for register write",
+            reconnect_message="Reconnecting transport for %s before writing register %d",
+            reconnect_args=(serial, 68),
+            write=write,
+            success_message="Wrote verified register %d = %s",
+            success_args=(68, value),
+            failure_message="Failed to write register %d: %s",
+            failure_args=(68,),
+            translated_error=lambda err: f"Failed to write register 68: {err}",
+        )
 
     async def write_named_parameter(
         self,
