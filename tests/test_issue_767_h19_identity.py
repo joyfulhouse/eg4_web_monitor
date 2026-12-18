@@ -247,6 +247,8 @@ def _local_inverter_with_unidentified_cache():
     )
     inverter._features_detected = True  # what from_modbus_transport leaves
     inverter._transport = make_transport_spec(is_connected=True)
+    # The poll's quick-charge status read goes through the transport.
+    inverter._transport.read_parameters = AsyncMock(return_value={})
     reads = iter(
         [
             {"HOLD_PTOUSER_START_DISCHARGE": 100},  # registers 0-124 lost

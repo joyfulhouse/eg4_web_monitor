@@ -88,7 +88,8 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/767
   - resource: tests/test_issue_767_h19_identity.py
 verified-against:
-  # Section 2.1.3 (#767) only: discovery and gate claims at 0851b3d; the detection
+  # Section 2.1.3 (#767) only: discovery and gate claims at 0851b3d, the beta.3
+  # replay at 24d9dfa (v3.5.2-beta.3); the detection
   # retry is licensed by PR #771 until re-pinned to its merge commit; pylxpweb fe501a3.
   # Beta.4 changes only: d5ce6bf with pylxpweb fe501a3.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
@@ -325,10 +326,11 @@ label and preserve user names (`verified-against-code`).
 
 ### 2.1.3 H19 = 0 and the session detection cache (#767)
 
-**A stored family is not an identification.** For any code pylxpweb does not
+**A stored family is not an identification.** For a code pylxpweb does not
 map, including 0, `_config_flow/discovery.py::_get_model_from_device_type`
 stores model `Unknown` and family `EG4_HYBRID` as the historical default
-register map. §2.1.2's correction leaves unmapped codes alone
+register map. Two codes have their own branches before that default: 50 stores
+GridBOSS / `MID_DEVICE`, and 16390 (0x4006) stores SNA PRO-EU / `UNKNOWN`. §2.1.2's correction leaves unmapped codes alone
 (`verified-against-code` at `0851b3d`; PR #771 adds
 `tests/test_issue_767_h19_identity.py`, which replays it).
 [#767](https://github.com/joyfulhouse/eg4_web_monitor/issues/767) is an
@@ -342,13 +344,16 @@ partial read or a detection race would not produce that agreement.
 **Why controls disappeared.** An offline replay of the reporter's frame through
 `is_supported_control_model` gives these results:
 
-- **beta.3:** controls appear in HYBRID through the `"lxp"` model-name substring
-  in the cloud name `LXP 3.6K`, and in the static startup frame built from the
-  stored default.
-- **beta.4:** no controls appear for any frame, by the design described in §2.1.
+- **beta.3** (`v3.5.2-beta.3`, `24d9dfa`): controls appear in HYBRID through the
+  `"lxp"` model-name substring in the cloud name `LXP 3.6K`, and in the static
+  startup frame built from the stored default. The substring set is
+  `const/diagnostics.py` → `SUPPORTED_INVERTER_MODELS` at that tag.
+- **beta.4 onward** (`0851b3d`): no controls appear for any frame, by the design
+  described in §2.1.
 
 The family was never identified from H19, so this is the intended fail-closed
-behavior, not a detection regression. The replay is `verified-against-code`.
+behavior, not a detection regression. Each replay is `verified-against-code` at
+the commit named in its bullet.
 The reporter's earlier version and mode are unconfirmed.
 
 **What may not open controls:**
@@ -377,8 +382,8 @@ lacks `HOLD_DEVICE_TYPE_CODE`, and `None` when the key is present with no value.
 sets `_features_detected`. At `0851b3d` the integration never forces detection, so
 any of these paths closes controls for the whole session
 (`verified-against-code`, offline repro). PR #771 adds
-`coordinator_mixins.detect_inverter_features` on the HYBRID, LOCAL poll and
-background-load paths. When the cached code is 0 or `None` and parameters hold a
+`coordinator_mixins.detect_inverter_features` on the HTTP/HYBRID path
+(`_process_inverter_object`), the LOCAL poll path and the background-load path. When the cached code is 0 or `None` and parameters hold a
 nonzero H19 that is not 0xFFFF and not GridBOSS 50, it forces detection once. That uses
 the same evidence a restart would. An existing nonzero identity is never
 replaced, and an H19 that reads 0 stays UNKNOWN. The transport register map is
