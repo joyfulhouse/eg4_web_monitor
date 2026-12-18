@@ -13,10 +13,13 @@ sources:
   - resource: docs/audits/2026-08-02-register-race-performance-audit.md
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/670
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/705
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7833299587
 verified-against: 9f6d6e2
 # GridBOSS threshold-regime row reviewed against PR #639 on 2026-10-20;
 # unrelated rows retain the pin above. The GridBOSS remote-start row (#705),
 # added 2026-12-18, cites no code; its owner gridboss.md carries the pins.
+# SNA PRO-EU #760 section: reporter captures to 2026-12-18.
 last-verified: 2026-12-18
 ---
 
@@ -72,3 +75,37 @@ Acceptance also needs the intended PredBat entity/unique ID and confirmation tha
 the requested automation requires AC-charge stop rather than System Charge SOC
 Limit. Keep #668 open; the exception normalization and optimistic rollback were
 already fixed by #673. No new live test is authorized by this evidence checklist.
+
+## SNA PRO-EU control evidence (#760)
+
+The [register keeper](registers.md#sna-pro-eu-65k-holding-evidence-760) owns the
+observations. H19 16390 has no control family. The fix is not to map it to
+`EG4_OFFGRID`: that family also brings split-phase handling and XP-specific
+behavior, including H160/H161 AC-charge windows, H67 suppression and the
+quick-charge routes, none of which is established for this single-phase unit. Support would
+need a dedicated read-only profile first. Each control would then be enabled
+separately, with only what that control's evidence covers. A control must meet
+rung 1 of the README write-access ladder on this exact firmware before it ships:
+
+1. **Field binding.** A read-only H0-H255 dump with the portal's field names.
+   Supplied by the 2026-12-18 dump on CHAA-0606. It binds AC charge current to
+   H168, among other fields. It does not settle the words the portal overlays with
+   more than one map, and pylxpweb's two scales for H168 must be reconciled first.
+2. **One controlled change per control.** The owner changes one setting from the
+   vendor portal or app, never from HA. Capture a complete raw H0-H255 dump
+   before and after, and confirm that only the expected word or bit changed, in
+   the expected units.
+3. **Restoration.** The original value is restored and a third dump matches the
+   first.
+4. **Independent effect.** Show that the setting changed behavior, for example
+   observed charge current under an AC-charge-current change. Storage alone
+   proves nothing (#476, #558).
+5. **Scope.** Record the firmware string with every capture. Evidence from
+   CHAA-0606 does not transfer to other firmware.
+
+The H68/H152 minute-byte record covers steps 2 and 3 only in part. It has a raw
+before, after and restore for those two words, but no full dumps and no step 4. The reporter offers
+steps 2-4 for AC charge start/end SOC (H160/H161) and AC charge current (H168).
+
+This checklist authorizes no new live test. The owner decides whether to make
+portal changes on their own system.

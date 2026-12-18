@@ -6,6 +6,8 @@ canonical-for:
   - inverter-and-gridboss-register-ground-truth
   - cloud-only inverter AC Couple End SOC value domain (101 and 255)
 sources:
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7750889216
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7833299587
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/768
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/770
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/427
@@ -98,6 +100,7 @@ verified-against:
 # v0.10.0b21 on 2026-12-18); other claims retain their pins.
 # Its grades were narrowed 2026-12-18 after the PR #770 review, rechecked against the #768 screenshot
 # and diagnostics.
+# SNA PRO-EU #760 section: reporter captures to 2026-12-18, pylxpweb fe501a3; other claims retain their pins.
 last-verified: 2026-12-18
 ---
 
@@ -538,3 +541,32 @@ The rejection's start/stop explanation remains reporter-scoped. Tests of routing
 rollback or bounds cannot prove it. Evidence required before expanding control
 exposure or enforcing model-specific inequalities is owned by
 [open-questions.md](open-questions.md#lxp-ac-charge-acceptance-668).
+
+## SNA PRO-EU 6.5K holding evidence (#760)
+
+Scope: one LuxPower SNA PRO-EU 6.5K, firmware CHAA-0606, H19 16390 (0x4006), on a
+local dongle. The sources are the
+[original report](https://github.com/joyfulhouse/eg4_web_monitor/issues/760),
+the [schedule capture](https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7750889216),
+the [beta.4 check](https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7763123445)
+and the [H0-H255 dump](https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7833299587).
+The dump pairs each local raw word with the portal's single-register remoteRead
+and its field names. Every value comes from the reporter. No maintainer read or
+write took place. The rows below are outside the counted ledger and change none
+of its rows. Library citations are pylxpweb `fe501a3` (0.10.0b20).
+
+| Claim | Evidence | Durable basis and qualification |
+|---|---|---|
+| H68-H73 hold one packed time per word for AC charge T1-T3 start and end. The low byte is the hour and the high byte is the minute. | `portal-correlated` | Schedule capture: local raw words match the portal remoteRead decoded as hour and minute, and the dump repeats them. This agrees with the existing H68-H73 row and the `DATA_MAPPING.md` caveat that pylxpweb's per-register names for 68-73 are stale. Writing through those names would split one time across two fields. |
+| H152-H157 hold the AC First T1-T3 packed times in the same layout | `portal-correlated` | Schedule capture and dump: raw 23/7/0 against the portal SNA page T1 23:00-07:00. This supplies the raw sample the [2026-12-15 review](../../docs/analysis/2026-12-15-inverter-gaps.md) lacked. |
+| On this unit, the portal minute field for AC Charge T1 start is the high byte of H68, and for AC First T1 start the high byte of H152 | `hardware-toggle-proven` | Schedule capture. Named portal action: both starts set to 23:05. Raw H68 and H152 went from 23 (0x0017) to 1303 (0x0517), read locally and through the portal. Restoring 23:00 read back 23 on both. Scope: the tested unit on CHAA-0606, these two words only. The other words in either block were not changed. This grade does not grant write access. Under the README ladder, rung 1 also needs an independent observation of the physical effect, and none was recorded. |
+| H120 = 154 (0x009A) decodes under pylxpweb's five-subfield layout to the portal's values: b0 `FUNC_HALF_HOUR_AC_CHG_START_EN` 0, b1-3 `BIT_AC_CHARGE_TYPE` 5, b4-5 `BIT_DISCHG_CONTROL_TYPE` 1, b6 `BIT_ON_GRID_EOD_TYPE` 0, b7 `BIT_GENERATOR_CHARGE_TYPE` 1 | `portal-correlated` | The dump and the schedule capture report the same five values. The offsets are `constants/registers.py` → `BIT_FIELD_LAYOUT`. The decode agrees with the hybrid H120 subfield audit; it does not contradict it. What AC charge type 5 means on this firmware is not established. |
+| The portal also labels H120 with `FUNC_SNA_BAT_DISCHARGE_CONTROL` true, `FUNC_PHASE_INDEPEND_COMPENSATE_EN` false, `BIT_BAT_CONNECT_SETTING` 0 and `BIT_SMART_LOAD_BASED_ON` 0 | `asserted-unverified` | Dump. pylxpweb's comment on `REGISTER_TO_PARAM_KEYS[120]` documents the first two as legacy names overlapping the AC-charge-type field, so they are not independent settings. pylxpweb gives the last two no bit position. Bits 8-15 read 0, which is consistent with them but locates nothing. |
+| H168 holds AC charge current in whole amps (portal `HOLD_AC_CHARGE_BATTERY_CURRENT`) | `portal-correlated` | Dump: local raw 30 matches portal remoteRead 30. The SNA working-mode page in the schedule capture shows 30 A. |
+| pylxpweb gives `HOLD_AC_CHARGE_BATTERY_CURRENT` two different scales | `verified-against-code` | `registers/inverter_holding.py` defines address 168 in A, 0-140, with no scale. `constants/scaling.py` lists the same name as `SCALE_10`. The H168 row above matches the unscaled definition. Resolve the conflict before any H168 control is built. |
+| H66/H67, H150/H151 and H158-H161 match their portal names. H67 equals the AC charge end SOC H161 in both captures. | `portal-correlated` | Schedule capture and dump. H160/H161 changed from 85/90 to 80/85, and H67 from 90 to 85, through a portal change made for normal operation. That change was not captured as a before/after pair, so it is not a toggle record. |
+| Local and portal raw words agree for 248 of the 251 words compared | `portal-correlated` | Dump. H0 and H7 returned portal read errors, and H14 is the clock word. The portal overlays more than one field map on H21, H26, H215-H221 and H229. Which map applies to this model is not established, so those words bind no field. The reporter's H226 `FUNC_N_PE_CONNECT_INNER_EN` reading is unchecked. |
+| The beta.4 build identifies the model, decodes EPS as single-phase, and rejects no frames over about 30 minutes | `asserted-unverified` | Beta.4 check. Consistent with the offline single-phase decoder tests owned by [data semantics §2.1](../10-integration/data-semantics.md#21-the-rule). |
+
+Controls for H19 16390 remain closed. The evidence required to open any of them
+is owned by [open-questions.md](open-questions.md#sna-pro-eu-control-evidence-760).
