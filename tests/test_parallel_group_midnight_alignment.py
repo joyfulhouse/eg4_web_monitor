@@ -8,7 +8,8 @@ meter resets, so the intermediate value was added to the statistics sum each
 night (+10 to +14 kWh on charging and discharging on that install). Values
 below are the 12-16 sequence: 14.4 + 14.3 = 28.7, then 0 + 14.3, then 0 + 0.
 
-The scenarios after the replay come from independent review of PR #780.
+The scenarios after the replay come from two rounds of independent review of
+PR #780.
 """
 
 from datetime import timedelta
@@ -26,6 +27,8 @@ from custom_components.eg4_web_monitor.coordinator_mappings import (
     _build_energy_sensor_mapping,
 )
 from custom_components.eg4_web_monitor.group_day_alignment import (
+    HISTORY_TTL,
+    MAX_HOLD,
     GroupDayState,
     withhold_staggered_daily_resets,
 )
@@ -164,9 +167,14 @@ async def test_withheld_sum_survives_several_polls(hass, group):
 
 @BOTH
 async def test_reset_member_that_ticks_up_is_remembered(hass, group):
-    """Review 1A: a member seen resetting stays reset while it counts up again."""
+    """Review 1A and 2-2: a reset member stays reset while it counts up again.
+
+    Even back at its pre-drop value, it must not be expected to reset twice.
+    """
     await group.publish((0.1, 0.0), (10.0, 0.0))
     assert (await group.publish((0.0, 0.0), (10.0, 0.0)))["charging"] is None
+    for _ in range(2):
+        assert (await group.publish((0.1, 0.0), (10.0, 0.0)))["charging"] is None
     aligned = await group.publish((0.1, 0.0), (0.0, 0.0))
     assert aligned["charging"] == pytest.approx(0.1)
 
@@ -197,7 +205,7 @@ async def test_mid_day_drop_then_other_member_resets_first(hass, group, clock):
     """Review 4: a stale mid-day drop must not pass a mixed midnight value."""
     await group.publish((6.0, 0.0), (8.0, 0.0))
     assert (await group.publish((0.0, 0.0), (8.0, 0.0)))["charging"] is None
-    clock[0] += 31 * 60
+    clock[0] += MAX_HOLD + 1
     # The hold expired: the member's restarted counter is accepted.
     assert (await group.publish((3.0, 0.0), (12.0, 0.0)))["charging"] == 15.0
     # Midnight: the other member resets first. That is a fresh rollover.
@@ -220,13 +228,20 @@ async def test_simultaneous_reset_and_idle_member_publish(hass, group):
 
 
 @BOTH
-async def test_mid_day_member_glitch_recovers(hass, group):
-    """A member briefly reading low, then back, releases the hold at once."""
-    await group.publish((6.0, 0.0), (5.0, 0.0))
-    dropped = await group.publish((0.0, 0.0), (5.1, 0.0))
-    assert dropped["charging"] is None
-    recovered = await group.publish((6.1, 0.0), (5.1, 0.0))
-    assert recovered["charging"] == pytest.approx(11.2)
+async def test_one_counter_stepping_down_is_not_a_reset(hass, group):
+    """Review 2-1: a member's other counters holding means it has not reset."""
+    await group.publish((14.0, 0.8), (5.0, 0.0))
+    published = await group.publish((14.0, 0.7), (5.1, 0.0))
+    assert published["charging"] == pytest.approx(19.1)
+    assert published["discharging"] == pytest.approx(0.7)
+
+
+@BOTH
+async def test_a_trickle_counter_does_not_hide_a_reset(hass, group):
+    """A near-zero counter that does not drop still lets the member reset."""
+    await group.publish((14.4, 0.1), (14.3, 0.0))
+    assert (await group.publish((0.0, 0.1), (14.3, 0.0)))["charging"] is None
+    assert (await group.publish((0.0, 0.1), (0.0, 0.0)))["charging"] == 0
 
 
 @BOTH
@@ -243,13 +258,14 @@ async def test_hold_is_bounded(hass, group, clock):
     """A member that never catches up is accepted after the hold window."""
     await group.publish((6.0, 0.0), (5.0, 0.0))
     assert (await group.publish((0.0, 0.0), (5.1, 0.0)))["charging"] is None
-    clock[0] += 29 * 60
-    assert (await group.publish((0.1, 0.0), (5.2, 0.0)))["charging"] is None
-    clock[0] += 2 * 60
-    accepted = await group.publish((0.2, 0.0), (5.3, 0.0))
-    assert accepted["charging"] == pytest.approx(5.5)
-    assert (await group.publish((0.3, 0.0), (5.4, 0.0)))["charging"] == (
-        pytest.approx(5.7)
+    # A member back at its old level does not release the hold early.
+    clock[0] += MAX_HOLD - 1
+    assert (await group.publish((6.1, 0.0), (5.2, 0.0)))["charging"] is None
+    clock[0] += 2
+    accepted = await group.publish((6.2, 0.0), (5.3, 0.0))
+    assert accepted["charging"] == pytest.approx(11.5)
+    assert (await group.publish((6.3, 0.0), (5.4, 0.0)))["charging"] == (
+        pytest.approx(11.7)
     )
 
 
@@ -344,3 +360,49 @@ async def test_recorder_sum_counts_one_reset(hass, group):
     # Without the fix the published series is 28.7, 14.3, 0.0 and adds 14.3.
     assert result.platform_stats[0]["stat"]["sum"] == pytest.approx(0.0)
     await platform.async_remove_entity(sensor.entity_id)
+
+
+def test_member_first_reported_this_poll_is_expected(clock):
+    """Review 2-3: a counter missing from the previous poll still counts."""
+    state = GroupDayState()
+    first = _members((0, 0, 0, 14.4, 0), (0, 0, 0, 14.3, 0))
+    first["M1"]["charging"] = None
+    withhold_staggered_daily_resets(state, {}, first)
+    clock[0] += 5
+    mixed = _members((0, 0, 0, 0.0, 0), (0, 0, 0, 14.3, 0))
+    sensors = _sums(mixed)
+    withhold_staggered_daily_resets(state, sensors, mixed)
+    assert sensors["charging"] is None
+
+
+def test_unreported_counter_expires(clock):
+    """Review 2-3: a counter unreported past the TTL cannot register a drop."""
+    state = GroupDayState()
+    members = _members((0, 0, 0, 5.0, 0), (0, 0, 0, 14.3, 0))
+    withhold_staggered_daily_resets(state, _sums(members), members)
+    gap = _members((0, 0, 0, 5.0, 0), (0, 0, 0, 14.3, 0))
+    gap["M1"]["charging"] = None
+    for _ in range(HISTORY_TTL // 60 + 1):
+        clock[0] += 60
+        withhold_staggered_daily_resets(state, {}, gap)
+    clock[0] += 60
+    later = _members((0, 0, 0, 5.0, 0), (0, 0, 0, 2.0, 0))
+    sensors = _sums(later)
+    withhold_staggered_daily_resets(state, sensors, later)
+    assert sensors["charging"] == pytest.approx(7.0)
+
+
+def test_member_leaving_during_a_rollover_is_not_awaited(clock):
+    """A member that left the group cannot hold the window open."""
+    state = GroupDayState()
+    rows = ((0, 0, 0, 9.0, 0), (0, 0, 0, 8.0, 0), (0, 0, 0, 7.0, 0))
+    for rows, withheld in (
+        (rows, False),
+        (((0, 0, 0, 0.0, 0), rows[1], rows[2]), True),
+        (((0, 0, 0, 0.0, 0), (0, 0, 0, 0.0, 0)), False),
+    ):
+        clock[0] += 5
+        members = _members(*rows)
+        sensors = _sums(members)
+        withhold_staggered_daily_resets(state, sensors, members)
+        assert (sensors["charging"] is None) is withheld, rows

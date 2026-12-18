@@ -101,8 +101,8 @@ verified-against:
   # Section 4.2.2 restore snapshot replay (#666) verified at
   # 52113e0a12c06172f798af0f0de8147da8f1889a against f3c01b9.
   # Partial-group energy (#619) verified at 23670be0de73d68191b694ca3aee7b3b6bdb754e.
-  # Staggered member resets (#779) verified against the #779 change set on
-  # base 51d8071; licensed per claim by its inline #779 citation until merged.
+  # Staggered member resets (#779) verified against the PR #780 change set;
+  # licensed per claim by its inline #779 citation until merged.
   # Other sections retain their pins.
   # Section 2.1.2 describes the issue #739 change set against base
   # 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62 and pylxpweb v0.10.0b15
@@ -197,27 +197,32 @@ unchanged. Grade: `verified-against-code` (`group_day_alignment.py` →
 and, for derived provenance only, `_process_parallel_group_object`;
 `tests/test_parallel_group_midnight_alignment.py`).
 
-- **Reset:** any balance counter falling below 0.9 of the member's previous poll.
-  The ratio matches `_RESET_DETECTION_THRESHOLD` in `base_entity.py`.
+- **Reset:** each balance counter of the member that was at least
+  `MIN_RESET_KWH` (0.5 kWh) on the previous poll fell below 0.9 of that value.
+  A member with no counter that large resets when each positive counter does.
+  The ratio matches `_RESET_DETECTION_THRESHOLD` in `base_entity.py`. One
+  counter stepping down while the member's others hold is not a reset.
 - **Window:** the first reset opens it. Members with a positive balance counter
-  on the previous poll are expected to reset.
+  on the previous poll, or reported for the first time in this poll, are
+  expected to reset.
 - **While open:** every balance counter (`BALANCE_KEYS`) and the dependent
-  consumption are withheld.
-- **Close:** the window closes when every expected member has reset, when a lone
-  reset member climbs back to its pre-drop level (a glitch), or after
-  `MAX_HOLD` (30 minutes).
-- **Skipped polls:** history older than `MAX_HOLD` is discarded. Polls with an
-  error-marked (LOCAL) or lost (HYBRID) member are skipped, because that group
-  is not published.
+  consumption are withheld. A member that has reset stays reset while it
+  counts up again.
+- **Close:** the window closes when every expected member still in the group
+  has reset, or after `MAX_HOLD` (3 minutes).
+- **History:** a reading is compared only while it is at most `HISTORY_TTL`
+  (15 minutes) old. Polls with an error-marked (LOCAL) or lost (HYBRID) member
+  are skipped, because that group is not published.
 
 Blind spots:
 - There is no history for the first poll after a restart.
-- A membership change starts new history.
-- A stagger longer than 30 minutes (for example a member clock an hour off) is
-  published as before.
-- A member idle at 0 that records new-day energy before another member resets
-  holds the window until `MAX_HOLD`.
-- A member whose counter drops mid-day is accepted after `MAX_HOLD`.
+- A stagger longer than `MAX_HOLD` (for example a member clock an hour off)
+  publishes the mixed value once the window ends.
+- A member whose counters are all below 0.5 kWh, one of which ticks up in its
+  first new-day poll, shows no drop. If it is expected, the window holds to
+  `MAX_HOLD`. If it resets first, no window opens.
+- A member whose counters drop mid-day withholds the group for at most
+  `MAX_HOLD`. The lower value is then published.
 
 This does not establish which device reset first or why, and no reset timezone
 is inferred.

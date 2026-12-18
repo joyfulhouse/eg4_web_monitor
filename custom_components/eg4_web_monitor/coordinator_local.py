@@ -2653,8 +2653,9 @@ class LocalTransportMixin(_MixinBase):
                 group_sensors, [data.get("sensors", {}) for _, data in group_devices]
             )
             if not stale_members:
-                # An error-marked group is not published, so its carried
-                # values must not become rollover history (#779).
+                # A group with an error-marked member is not published, so its
+                # carried values must not become rollover history (#779). A
+                # GridBOSS error, checked below, leaves member counters valid.
                 withhold_staggered_daily_resets(
                     self._group_day_states.setdefault(
                         f"parallel_group_{group_name.lower()}", GroupDayState()

@@ -39,8 +39,11 @@ graded `asserted-unverified` against #779. It also records the withholding
 rule and its blind spots, graded `verified-against-code`. Review of #780 showed
 that a per-counter reference missed rollovers on groups whose members carry
 different flows, and forgot a member that reset and then counted up. The rule
-therefore tracks resets per member and is bounded at 30 minutes. No reset
-timezone or reset order is inferred.
+therefore tracks resets per member. A second review round found that one
+counter stepping down blanked the group, and that a 30-minute bound turned a
+misread into a long blackout. A member now resets only when all its sizeable
+counters drop, the hold is bounded at 3 minutes, and readings expire after 15
+minutes. No reset timezone or reset order is inferred.
 
 ### ingest | GridBOSS generator remote start: request unknown, no control (#705)
 
