@@ -662,11 +662,14 @@ class LocalTransportMixin(_MixinBase):
                 # rejected (#295); splitting the range would cost extra
                 # Modbus reads for nothing.
                 (64, 26),
-                (
-                    100,
-                    4,
-                ),  # Off-grid cutoff voltage (100), charge/discharge current
-                # (101-102), grid sell back power percent (103, GH #135)
+                # Charge voltage reference (99, read-only diagnostic, #626),
+                # off-grid cutoff voltage (100), charge/discharge current
+                # (101-102), grid sell back power percent (103, GH #135).
+                # Widened from (100, 4) rather than split: reg 99 has no
+                # pylxpweb local name, so it surfaces under the raw "99" key.
+                # pylxpweb's own attached-transport parameter read already
+                # covers it inside its contiguous (0, 125) range.
+                (99, 5),
                 (105, 2),  # On-grid SOC cutoff (105-106)
                 (110, 1),  # System function register (bit fields)
                 # P_to_user start discharge/charge thresholds (116-117, GH

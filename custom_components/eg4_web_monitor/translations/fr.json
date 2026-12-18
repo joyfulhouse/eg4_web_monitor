@@ -841,6 +841,12 @@
       },
       "quick_charge_remaining": {
         "name": "Charge rapide restante"
+      },
+      "register_99_charge_voltage_reference": {
+        "name": "Charge Voltage Reference (Register 99)"
+      },
+      "reported_pv_start_voltage": {
+        "name": "PV Start Voltage (Reported)"
       }
     },
     "switch": {

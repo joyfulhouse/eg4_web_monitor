@@ -24,6 +24,20 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-18
+
+### ingest | Read-only reported register sensors (#626 H99, #617 H22)
+
+Two disabled diagnostic sensors show holding registers as reported, decoded by
+the source of each register's newest read. The [register keeper](40-hardware/registers.md)
+gains an `asserted-unverified` H99 row that contributes zero claims. pylxpweb's
+`charge_voltage_ref` definition is the only basis for its meaning, and the
+portal "Charge Voltage Limitation" association stays unproven. The H22 row now
+notes that the stored value is visible outside the number's 90–500 V window
+without bit masking. [Entities](10-integration/entities-identity-availability.md)
+records that these sensors become unavailable, not unknown, when no value
+decodes. Before this, a 65 V reg-22 value was invisible, and LOCAL never read H99.
+
 ## 2026-12-15
 
 ### ingest | Beta.4 model labels, SNA decoding and parallel recovery

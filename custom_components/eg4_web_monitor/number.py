@@ -105,6 +105,8 @@ from .const import (
     PV_CHARGE_POWER_STEP,
     PV_START_VOLTAGE_MAX,
     PV_START_VOLTAGE_MIN,
+    PV_START_VOLTAGE_READ_MAX,
+    PV_START_VOLTAGE_READ_MIN,
     PV_START_VOLTAGE_STEP,
     QUICK_CHARGE_DURATION_DEFAULT,
     QUICK_CHARGE_DURATION_MAX,
@@ -3547,8 +3549,8 @@ VOLTAGE_NUMBER_SPECS: tuple[VoltageNumberSpec, ...] = (
         control_key=None,
         icon="mdi:solar-power-variant",
         related_group=("pv_start_voltage",),
-        read_value_min=90,
-        read_value_max=500,
+        read_value_min=PV_START_VOLTAGE_READ_MIN,
+        read_value_max=PV_START_VOLTAGE_READ_MAX,
         # Legit volts run 90-500, raw decivolts 900-5000: 600 cleanly
         # separates them (the battery default of 100 would mis-split —
         # cloud's already-scaled 140 V is >= 100 and got divided again,

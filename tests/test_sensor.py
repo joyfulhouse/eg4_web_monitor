@@ -21,7 +21,10 @@ from custom_components.eg4_web_monitor.coordinator import (
 from custom_components.eg4_web_monitor.coordinator_mappings import (
     ALL_INVERTER_SENSOR_KEYS,
 )
-from custom_components.eg4_web_monitor.sensor import async_setup_entry
+from custom_components.eg4_web_monitor.sensor import (
+    EG4ReportedSettingSensor,
+    async_setup_entry,
+)
 
 
 def _listener(coordinator, name):
@@ -146,6 +149,30 @@ class TestLateBatteryRegistration:
         # Check the last call has battery entities
         last_call_entities = mock_add_entities.call_args_list[-1][0][0]
         assert len(last_call_entities) > 0
+
+    async def test_reported_setting_sensors_created_once(
+        self, hass, local_config_entry, mock_coordinator_static
+    ):
+        """#626/#617: both read-only reported sensors are added at setup, and
+        late device discovery does not add them a second time."""
+        local_config_entry.add_to_hass(hass)
+        local_config_entry.runtime_data = mock_coordinator_static
+        mock_add_entities = MagicMock()
+
+        await async_setup_entry(hass, local_config_entry, mock_add_entities)
+        listener = _listener(mock_coordinator_static, "_async_discover_device_sensors")
+        listener()
+
+        reported = [
+            entity.unique_id
+            for call in mock_add_entities.call_args_list
+            for entity in call.args[0]
+            if isinstance(entity, EG4ReportedSettingSensor)
+        ]
+        assert sorted(reported) == [
+            "1234567890_register_99_charge_voltage_reference",
+            "1234567890_reported_pv_start_voltage",
+        ]
 
     async def test_no_duplicate_battery_entities(
         self, hass, local_config_entry, mock_coordinator_static

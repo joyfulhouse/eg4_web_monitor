@@ -188,7 +188,9 @@ class TestReadModbusParameters:
             # widened 64-83 → 64-89 for the forced discharge schedule
             # windows (regs 84-89, GH #295; 76-81 was already inside 64-83)
             (64, 26),
-            (100, 4),  # widened for grid sell back percent (reg 103, GH #135)
+            # widened for grid sell back percent (reg 103, GH #135) and the
+            # read-only reg-99 charge voltage reference diagnostic (#626)
+            (99, 5),
             (105, 2),
             (110, 1),
             (116, 2),  # P_to_user start discharge/charge thresholds (GH #272)

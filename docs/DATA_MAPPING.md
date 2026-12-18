@@ -858,6 +858,33 @@ per boundary). Cloud param names take the window suffix
 > documentation corrections neither promote evidence grades nor authorize
 > a local off-grid write.
 
+### Read-Only Reported Settings (Registers 99 and 22)
+
+Two holding registers are also exposed as disabled-by-default diagnostic
+**sensors** on every inverter
+([#626](https://github.com/joyfulhouse/eg4_web_monitor/issues/626),
+[#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617)). They add no
+write path; `reported_settings.py` owns the decode.
+
+| Reg | Local read key | Cloud parameter | HA sensor key | Decode |
+|-----|----------------|-----------------|---------------|--------|
+| 99 | `"99"` (no pylxpweb local name) | `HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF` | `register_99_charge_voltage_reference` | Local raw ÷10 → V; cloud as reported, a magnitude ≥100 treated as decivolts |
+| 22 | `HOLD_START_PV_VOLT` | `HOLD_START_PV_VOLT` | `reported_pv_start_voltage` | Local raw ÷10 → V (no bit masking); cloud volts as reported |
+
+The source is the one pylxpweb's freshness record gives for the register's
+newest read. Without that record (LOCAL-only reads), a string is a cloud value
+and an `int` is a raw word only when the cache is local-raw. Ambiguous or
+missing values make the sensor unavailable. Attributes: `source`, `register`,
+`reported_value`. The PV sensor also exposes `outside_control_range` against
+the PV Start Voltage number's 90-500 V display window. The number itself is
+unchanged: its range, read window and write route stay the same. The LOCAL
+parameter read range `(100, 4)` is widened to `(99, 5)` to include register 99.
+
+The register-99 name follows pylxpweb's canonical `charge_voltage_ref`
+definition. Its association with any portal control, including "Charge
+Voltage Limitation", is **unproven**. See the
+[register keeper](../llmwiki/40-hardware/registers.md) for the grades.
+
 ### Extended Function Enable (Register 179)
 
 16-bit bit field for extended functions. Added in pylxpweb 0.9.5.
