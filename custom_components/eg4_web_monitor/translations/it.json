@@ -1162,6 +1162,16 @@
           "description": "Numero massimo di eventi restituiti per dispositivo (predefinito: 30)."
         }
       }
+    },
+    "capture_evidence": {
+      "name": "Acquisisci prove",
+      "description": "Restituisce un pacchetto di prove oscurato per una segnalazione di bug: gli ultimi frame di registri grezzi delle connessioni locali, quale lettore (locale o cloud) ha fornito ogni impostazione, i tempi di aggiornamento dei parametri, la traccia della protezione dell'energia giornaliera, i membri dei gruppi paralleli e le altre voci che rivendicano gli stessi dispositivi. Costruito con dati già in memoria; non legge né scrive mai su un dispositivo o sul portale. Lo stesso pacchetto è nel download della diagnostica.",
+      "fields": {
+        "config_entry": {
+          "name": "Voce di configurazione",
+          "description": "La voce di configurazione di EG4 Web Monitor per cui acquisire le prove."
+        }
+      }
     }
   },
   "exceptions": {

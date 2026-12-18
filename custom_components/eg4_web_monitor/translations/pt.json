@@ -1162,6 +1162,16 @@
           "description": "Número máximo de eventos retornados por dispositivo (padrão: 30)."
         }
       }
+    },
+    "capture_evidence": {
+      "name": "Capturar evidências",
+      "description": "Devolve um pacote de evidências censurado para um relatório de erro: os quadros de registos brutos mais recentes das ligações locais, que leitor (local ou nuvem) forneceu cada definição, os tempos de atualização de parâmetros, o registo da proteção de energia diária, os membros dos grupos paralelos e outras entradas que reclamam os mesmos dispositivos. Construído a partir de dados já em memória; nunca lê nem escreve num dispositivo ou no portal. O mesmo pacote está na transferência de diagnósticos.",
+      "fields": {
+        "config_entry": {
+          "name": "Entrada de configuração",
+          "description": "A entrada de configuração do EG4 Web Monitor para a qual capturar evidências."
+        }
+      }
     }
   },
   "exceptions": {

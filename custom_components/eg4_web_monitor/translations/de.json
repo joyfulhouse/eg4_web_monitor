@@ -1162,6 +1162,16 @@
           "description": "Maximale Anzahl der pro Gerät zurückgegebenen Ereignisse (Standard: 30)."
         }
       }
+    },
+    "capture_evidence": {
+      "name": "Nachweise erfassen",
+      "description": "Gibt ein geschwärztes Nachweispaket für einen Fehlerbericht zurück: die letzten Roh-Registerrahmen lokaler Verbindungen, welche Quelle (lokal oder Cloud) jede Einstellung geliefert hat, Zeitpunkte der Parameteraktualisierung, den Verlauf des Tagesenergie-Schutzes, die Mitglieder paralleler Gruppen und andere Einträge, die dieselben Geräte beanspruchen. Wird aus bereits vorhandenen Daten erstellt; es wird nie von einem Gerät oder dem Portal gelesen oder dorthin geschrieben. Dasselbe Paket ist im Diagnose-Download enthalten.",
+      "fields": {
+        "config_entry": {
+          "name": "Konfigurationseintrag",
+          "description": "Der EG4 Web Monitor-Konfigurationseintrag, für den Nachweise erfasst werden."
+        }
+      }
     }
   },
   "exceptions": {

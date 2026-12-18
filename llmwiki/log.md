@@ -24,6 +24,22 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-18
+
+### ingest | Evidence bundle, capture_evidence service and daily guard trace
+
+Filed the evidence-capture change set into `10-integration/diagnostics-repairs.md`
+§1.1 and the services table. Sixteen open threads (#694, #619, #702, #666, #724,
+#729, #730, #574, #612, #728, #658, #626, #623, #617, #670, #176) were each asking
+reporters for a different slice of the same in-memory state, and two kinds of
+evidence had no output at all: the endpoint-bus raw snapshot frames were built but
+never surfaced, and the dip guard recorded expirations but not a pinned or
+withheld daily value, so the exact #666 failure (a new-day reading pinned to
+yesterday) and a #702-shaped republish would have left no trace. The section is
+licensed by its PR citation until merge. Raw register words bypass serial
+aliasing (a word can equal a numeric plant id) and are scrubbed of ASCII serials
+instead; that path inherits the §3.1 collection limit, which the page states.
+
 ## 2026-12-15
 
 ### ingest | Beta.4 model labels, SNA decoding and parallel recovery

@@ -272,6 +272,26 @@ logger:
 
 Then check **Settings → System → Logs**.
 
+## Capturing Evidence for a Report
+
+Many reports need the same facts: what the inverter's registers held, whether a
+setting came from the local connection or the portal, when parameters were last
+read, and what a daily energy counter did around an outage or midnight. The
+**Capture evidence** action collects them in one redacted bundle.
+
+1. Open **Developer tools > Actions** and choose **EG4 Web Monitor: Capture Evidence**.
+2. Select the EG4 entry and run the action, then copy the response.
+3. Attach the response, or a diagnostics download, which contains the same bundle
+   under `evidence`.
+
+The bundle is built from data the integration already holds. It never reads from
+or writes to a device or the portal, so it is safe to call from an automation,
+for example a few minutes before and after local midnight. Raw register frames
+appear only for local connections, and the energy guard trace covers the time
+since Home Assistant last started. Serials are replaced with aliases such as
+`SN_1`, and register words that contain a serial are blanked. Check the file
+before posting it publicly, as described below.
+
 ## Sharing Diagnostics Publicly
 
 Downloaded diagnostics redact hosts, serials, credentials and repair IDs inside
