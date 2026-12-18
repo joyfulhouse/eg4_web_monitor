@@ -170,6 +170,19 @@ stated separately as unmeasured under #738.
 
 ## 2026-12-17
 
+### ingest | H19 = 0 stays closed; a detection without H19 can recover (#767)
+
+The #767 LXP 3.6K reads H19 = 0 at discovery and on every parameter read. Its
+stored `EG4_HYBRID` is the default register map that discovery stores for unmapped
+codes, not an identification. Its controls had come only from the
+model-name substring that beta.4 removed. That is not a detection regression, so
+no fallback opens controls for it. The fallbacks considered and rejected were the
+stored family, the cloud name, the cloud `dtc` field and an LXP assumption.
+Separately, pylxpweb's first detection was cached for the session even without an
+H19 value, including a missing or `None` value. `detect_inverter_features` now
+retries once from fresh H19 (PR #771). See
+[data semantics §2.1.3](10-integration/data-semantics.md#213-h19--0-and-the-session-detection-cache-767).
+
 ### ingest | AC Couple End SOC accepts 101 (#768)
 
 The Luxpower portal documents End SOC 101 as keeping the AC couple bypass on

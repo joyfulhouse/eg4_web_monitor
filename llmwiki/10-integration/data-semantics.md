@@ -85,7 +85,10 @@ sources:
   - resource: tests/test_model_write_safety.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/740
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/767
+  - resource: tests/test_issue_767_h19_identity.py
 verified-against:
+  # Section 2.1.3 (#767) only: a3e401c with pylxpweb fe501a3.
   # Beta.4 changes only: d5ce6bf with pylxpweb fe501a3.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Sections 2.1 and 2.2 control eligibility updated at
@@ -134,7 +137,7 @@ verified-against:
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
-last-verified: 2026-12-15
+last-verified: 2026-12-17
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -318,6 +321,67 @@ reports correct runtime detection and stale registry metadata on beta.2
 (`asserted-unverified`). At `895cbe20` the local code-38 path and
 `_refresh_6000xp_model` in `coordinator_local.py` target that exact old
 label and preserve user names (`verified-against-code`).
+
+### 2.1.3 H19 = 0 and the session detection cache (#767)
+
+**A stored family is not an identification.** For any code pylxpweb does not
+map, including 0, `_config_flow/discovery.py::_get_model_from_device_type`
+stores model `Unknown` and family `EG4_HYBRID` as the historical default
+register map. §2.1.2's correction leaves unmapped codes alone. The
+`verified-against-code` grade applies at `a3e401c`, and
+`tests/test_issue_767_h19_identity.py` covers the behavior.
+[#767](https://github.com/joyfulhouse/eg4_web_monitor/issues/767) is an
+LXP 3.6K with firmware AAAA-221D on a dongle in HYBRID. Its entry holds exactly
+that triple plus code 0. Every parameter read in the attached diagnostics has
+H19 = 0, beside coherent neighbors H15-H18 and HOLD_MODEL 0x00011AA6. The unit
+and its readings are `asserted-unverified` reporter data. Because discovery
+and the runtime reads agree on 0, H19 is persistently zero on this unit. A
+partial read or a detection race would not produce that agreement.
+
+**Why controls disappeared.** An offline replay of the reporter's frame through
+`is_supported_control_model` gives these results:
+
+- **beta.3:** controls appear in HYBRID through the `"lxp"` model-name substring
+  in the cloud name `LXP 3.6K`, and in the static startup frame built from the
+  stored default.
+- **beta.4:** no controls appear for any frame, by the design described in §2.1.
+
+The family was never identified from H19, so this is the intended fail-closed
+behavior, not a detection regression. The replay is `verified-against-code`.
+The reporter's earlier version and mode are unconfirmed.
+
+**What may not open controls:**
+
+- **The stored family.** It is the unmapped-code default. A genuinely positive
+  stored identification also cannot detect a replaced inverter, a moved dongle
+  or a firmware change. Readback cannot detect a wrong mapping either (#558).
+  Stored families have been wrong in the field before (§2.1.2, #739).
+- **The cloud name.** `LXP 3.6K` is a model-name substring, which §2.1 excludes.
+- **The cloud `dtc` field.** pylxpweb `tests/samples/login.json` at `fe501a3`
+  shows `dtc: 1` for an 18KPV, a FlexBOSS21 and a GridBOSS, whose H19 codes are
+  2092, 10284 and 50. The field does not use H19 numbering, and no mapping to
+  families exists. Its meaning is `asserted-unverified`.
+- **An LXP assumption.** Assuming LXP would still lack register-level write
+  evidence for this firmware (README write-access rule).
+
+The firmware evidence is limited. The repository holds no other AAAA-firmware
+data. The entry stored the same firmware string when it recorded code 0, so a
+firmware change does not explain the 15 December onset. Nothing indicates
+whether AAAA-2521 would populate H19.
+
+**Session cache.** At pylxpweb `fe501a3`, `BaseInverter.detect_features` returns
+its first result unless forced. That result has code 0 when the parameter cache
+lacks `HOLD_DEVICE_TYPE_CODE`. `from_modbus_transport` also caches code 0 when
+its single H19 read raises, and sets `_features_detected`. Before `a3e401c`, the
+integration never forced detection, so either path closed controls for the whole
+session (`verified-against-code`, offline repro). At `a3e401c`,
+`coordinator_mixins.detect_inverter_features` is used on the HYBRID, LOCAL and
+background-load paths. When the cache has code 0 and parameters hold a nonzero
+H19 that is not 0xFFFF and not GridBOSS 50, it forces detection once. That uses
+the same evidence a restart would. An existing nonzero identity is never
+replaced, and an H19 that reads 0 stays UNKNOWN. The transport register map is
+unchanged, as on the HYBRID path. A library-side fix would avoid caching a
+result without H19, and would require a published pylxpweb release.
 
 ### 2.2 The gate inventory
 
