@@ -55,6 +55,45 @@ licensed by its PR citation until merge. Raw register words bypass serial
 aliasing (a word can equal a numeric plant id) and are scrubbed of ASCII serials
 instead; that path inherits the §3.1 collection limit, which the page states.
 
+### ingest | pylxpweb 0.10.0b21 carries the AC Couple End SOC 101 change
+
+pylxpweb [v0.10.0b21](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b21)
+was published on 2026-12-18 and contains PR #427 (`873c53c`). The
+[registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768)
+code row said the 0.10.0b21 gate minimum was not yet published; it now cites
+the release. The manifest pin still names 0.10.0b20, so HA keeps refusing 101
+until a release bumps it.
+
+### lint | AC Couple End SOC code row still described the removed catch (#770 re-review)
+
+The 2026-12-18 lint entry replaced the entity's `ValueError` catch with a
+pylxpweb version check, but the keeper note's `verified-against-code` row in
+[registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768)
+still said the entity turned the library's rejection into an error, which the
+code no longer does. A citation that no longer matches the code is a defect
+even when the outcome looks the same. The row now cites
+`_pylxpweb_end_soc_101_refusal` and `async_set_native_value`. The same review
+moved the gate from "newer than 0.10.0b20" to "0.10.0b21 or newer": under
+PEP 440, `0.10.0b20+local`, `0.10.0b20.post1` and `0.10.0b21.dev0` all sort
+after 0.10.0b20, so the old comparison admitted builds without the fix.
+
+### lint | Narrow the #768 AC Couple End SOC grades after review
+
+Review of PR #770 found the 2026-12-17 keeper note over-graded two claims.
+"The field shows 101 on the reporter's LXP-LB-BR" rode on the help text's
+`portal-correlated` grade, but the screenshot shows an input box with no
+evidence of submission, and the diagnostics' model strings disagree with the
+reporter's model name. Both are now separate `asserted-unverified` rows. The
+255 row conflated the portal displaying 255 (`portal-correlated`) with what
+255 means, which no portal text defines (`inferred`). See
+[registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768).
+The 2026-12-17 ingest entry's "accepts 101" and "portal-set 101 showed as
+unknown" overstate the same evidence: the integration now allows and displays
+101, but no portal has been shown to store it. The same review replaced a
+catch of `ValueError` after the setter call, which also caught pydantic's
+post-send response errors and could report a sent write as unsent, with a
+pylxpweb version check made before anything is sent or shown.
+
 ### ingest | Ignored entries do not own a station for new setup (#725 review)
 
 Review of #775 found that the new early abort, and the older `_create_entry` identity
@@ -75,6 +114,17 @@ They are now `verified-against-code`, with their hardware latency effect
 stated separately as unmeasured under #738.
 
 ## 2026-12-17
+
+### ingest | AC Couple End SOC accepts 101 (#768)
+
+The Luxpower portal documents End SOC 101 as keeping the AC couple bypass on
+after a full charge. The integration capped End at 100 for both writes and
+display, so a portal-set 101 showed as unknown and an HA write of 101 was
+refused. End is now 0-101; Start stays 0-100 and 255 stays a read-only
+sentinel. Writing 101 also needs pylxpweb PR #427 in a release. The keeper
+note in [registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768)
+grades the help text `portal-correlated` and the firmware behaviour
+`asserted-unverified`: the attached diagnostics never read 101 back.
 
 ### ingest | Second dongle via Reconfigure fell into new-setup Finish (#725)
 
