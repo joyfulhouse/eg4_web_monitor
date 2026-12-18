@@ -2,8 +2,12 @@
 type: Reference
 title: "Register ground truth"
 description: "The register keeper. Per-row evidence grades for every inverter and GridBOSS register. Authoritative for any register question."
-canonical-for: inverter-and-gridboss-register-ground-truth
+canonical-for:
+  - inverter-and-gridboss-register-ground-truth
+  - cloud-only inverter AC Couple End SOC value domain (101 and 255)
 sources:
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/768
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/427
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/713
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/668#issuecomment-6507853454
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/668
@@ -87,7 +91,9 @@ verified-against:
 # H105 floor evidence rechecked against #713 and the 2026-10-29 #668 comment;
 # earlier code claims retain their existing pins.
 # H234-on-CCAA section added 2026-12-09 from an owner capture; other claims retain their pins.
-last-verified: 2026-12-15
+# AC Couple End SOC keeper note added 2026-12-17 from #768 attachments, verified against the #768
+# change set and pylxpweb fe501a3 (0.10.0b20) plus PR #427; other claims retain their pins.
+last-verified: 2026-12-17
 ---
 
 # Register ground truth
@@ -431,6 +437,18 @@ No raw wire evidence establishes a firmware-level FC16 rejection. The current in
 | Raw `0x007f`/127 represents no battery-temperature reading on a no-BMS secondary. | `portal-correlated` | current | Normalize only this field to unknown; do not publish 127 °C or confuse it with register I127. |
 | No qualifying induced before/after raw capture is present in the cited durable record. | `asserted-unverified` | unresolved | This is an evidence-inventory absence claim, not code behavior; a code citation cannot prove that no capture exists. |
 | pylxpweb normalizes the exact battery-temperature value 127 to `None` on every construction path. | `verified-against-code` | current | [`data.py` at `204b95d`](https://github.com/joyfulhouse/pylxpweb/blob/204b95d/src/pylxpweb/transports/data.py#L62-L70) defines the sentinel; [`__post_init__`](https://github.com/joyfulhouse/pylxpweb/blob/204b95d/src/pylxpweb/transports/data.py#L312-L321) performs the normalization. This code fact does not upgrade the hardware observation. |
+
+### Inverter AC Couple End SOC 101 and 255 (cloud-only, #352/#768)
+
+`_12K_HOLD_AC_COUPLE_{START,END}_SOC` are cloud-only named holdParams with no
+pinned register. This note sits outside the counted ledger.
+
+| Fact | Evidence | Status | Boundary |
+|---|---|---|---|
+| The Luxpower portal's AC Couple End SOC help text reads "In off grid mode, it exits AC couple after SOC reaches End SOC. Set to 101%, allowing the AC Couple bypass to take load after being fully charged". The field shows 101 on the reporter's LXP-LB-BR 10kW. | `portal-correlated` | current for the UI text | [#768](https://github.com/joyfulhouse/eg4_web_monitor/issues/768) screenshot of `na.luxpowertek.com` → Maintain → working mode → Gen Function → AC coupling. Grades the displayed text only, not firmware behaviour. The text describes off-grid mode; on-grid behaviour at 101 is undocumented. The EG4 portal's handling of 101 is unobserved. |
+| The cloud stores 101 for End SOC and the firmware keeps AC coupling running after a full charge. | `asserted-unverified` | unresolved | #768 reporter statement and screenshot. The attached diagnostics hold `end_soc` 100 for that inverter, captured after HA wrote 100, so no getter readback of 101 exists. A portal write of 101, a `get_inverter_ac_couple_soc_limits` readback, and an observed AC-couple state at full SOC would settle it. |
+| END 255 is the factory disabled / "never stop" sentinel, paired with START 100. | `portal-correlated` | current | Four factory-state probe dumps cited in pylxpweb `ControlEndpoints.set_inverter_ac_couple_end_soc`; the #668 row in [the LXP-LB-EU 12K section](#lxp-lb-eu-12k-ac-charge-evidence-668) shows the portal displaying 255. 101 and 255 are distinct stored values. Neither is a renamed form of the other. |
+| The integration writes END 0-101 and displays a stored 101 as 101. 255 reads unknown with `disabled_sentinel: true` and is not writable from the slider. START stays 0-100. No family gate applies. | `verified-against-code` | current after the #768 change set | `const/limits.py` → `AC_COUPLE_END_SOC_MAX`; `number.py` → `ACCoupleSOCNumberBase.native_value` and `ACCoupleEndSOCNumber`. pylxpweb up to 0.10.0b20 rejects 101 before sending it, and the entity turns that into an error naming the library. [pylxpweb PR #427](https://github.com/joyfulhouse/pylxpweb/pull/427) accepts 101; a 101 write needs a release containing it. |
 
 ### Four-slot individual-battery ceiling
 

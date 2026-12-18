@@ -3009,9 +3009,36 @@ class TestACCoupleSOCWindow:
             assert entity.native_value is None
             assert entity.available is False
 
+    def test_end_soc_101_reads_as_value(self):
+        """GH #768: a portal-set END of 101 ("keep AC coupling after full")
+        displays as 101, not unknown, and is not the 255 sentinel. The
+        reporter's issue diagnostics shape: start 96 on the same inverter
+        whose Luxpower portal field showed End 101."""
+        coordinator = self._coordinator(store={"start_soc": 96, "end_soc": 101})
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        assert entity.native_value == 101
+        assert entity.available is True
+        assert entity.native_max_value == 101
+        assert entity.extra_state_attributes == {"disabled_sentinel": False}
+
+    def test_start_soc_out_of_window_reads_none(self):
+        """START keeps its 0-100 window: a stray 101 is not a START value."""
+        coordinator = self._coordinator(store={"start_soc": 101, "end_soc": 95})
+        entity = ACCoupleStartSOCNumber(coordinator, self.SERIAL)
+        assert entity.native_value is None
+        assert entity.native_max_value == 100
+
+    @pytest.mark.parametrize("raw", [102, 254, 256])
+    def test_end_soc_other_out_of_range_reads_none(self, raw):
+        """Only 0-101 render; 255 is the sole named sentinel above that."""
+        coordinator = self._coordinator(store={"start_soc": 85, "end_soc": raw})
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        assert entity.native_value is None
+        assert entity.extra_state_attributes == {"disabled_sentinel": False}
+
     def test_end_soc_sentinel_reads_none_with_attribute(self):
         """The factory 255 disabled/"never stop" sentinel cannot render on a
-        0-100 slider: unknown value + disabled_sentinel attribute, still
+        0-101 slider: unknown value + disabled_sentinel attribute, still
         available (the value IS present)."""
         coordinator = self._coordinator(store={"start_soc": 100, "end_soc": 255})
         entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
@@ -3077,6 +3104,43 @@ class TestACCoupleSOCWindow:
         coordinator.note_ac_couple_soc_written.assert_called_once_with(
             self.SERIAL, "end_soc", 95
         )
+
+    @pytest.mark.asyncio
+    async def test_end_soc_101_cloud_write_seeds_store(self):
+        """GH #768: END accepts 101 and passes it to the cloud setter
+        unchanged, in HYBRID (the reporter's mode) as in CLOUD."""
+        coordinator = self._coordinator(has_local=True, has_http=True)
+        write = self._cloud_write_mock(coordinator, "set_inverter_ac_couple_end_soc")
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+
+        await entity.async_set_native_value(101)
+
+        write.assert_awaited_once_with(self.SERIAL, 101)
+        coordinator.write_named_parameter.assert_not_awaited()
+        coordinator.write_raw_parameter.assert_not_awaited()
+        coordinator.note_ac_couple_soc_written.assert_called_once_with(
+            self.SERIAL, "end_soc", 101
+        )
+
+    @pytest.mark.asyncio
+    async def test_end_soc_101_on_old_pylxpweb_raises_clear_error(self):
+        """pylxpweb <= 0.10.0b20 raises ValueError for END 101 before any
+        write. That surfaces as a HomeAssistantError naming the library,
+        and nothing is seeded into the store."""
+        coordinator = self._coordinator()
+        write = AsyncMock(
+            side_effect=ValueError("percent must be 0-100 or 255 (disabled), got 101")
+        )
+        coordinator.client.api.control.set_inverter_ac_couple_end_soc = write
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+
+        with pytest.raises(HomeAssistantError, match="newer pylxpweb"):
+            await entity.async_set_native_value(101)
+        write.assert_awaited_once_with(self.SERIAL, 101)
+        coordinator.note_ac_couple_soc_written.assert_not_called()
+        assert entity._optimistic_value is None
 
     @pytest.mark.asyncio
     async def test_hybrid_write_routes_via_cloud(self):
@@ -3174,21 +3238,30 @@ class TestACCoupleSOCWindow:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("bad_value", [-1, 101, 150, 255])
-    async def test_rejects_out_of_range(self, bad_value):
-        """255 is a READ sentinel, not a writable slider value."""
+    async def test_start_rejects_out_of_range(self, bad_value):
+        """START stays 0-100: no 101 carve-out, no 255 sentinel."""
         coordinator = self._coordinator()
         start_write = self._cloud_write_mock(
             coordinator, "set_inverter_ac_couple_start_soc"
         )
+        entity = ACCoupleStartSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+        with pytest.raises(HomeAssistantError, match="between 0-100"):
+            await entity.async_set_native_value(bad_value)
+        start_write.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("bad_value", [-1, 102, 150, 255])
+    async def test_end_rejects_out_of_range(self, bad_value):
+        """END is 0-101; 255 is a READ sentinel, not a writable slider value."""
+        coordinator = self._coordinator()
         end_write = self._cloud_write_mock(
             coordinator, "set_inverter_ac_couple_end_soc"
         )
-        for cls in (ACCoupleStartSOCNumber, ACCoupleEndSOCNumber):
-            entity = cls(coordinator, self.SERIAL)
-            _prep(entity)
-            with pytest.raises(HomeAssistantError, match="between 0-100"):
-                await entity.async_set_native_value(bad_value)
-        start_write.assert_not_awaited()
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+        with pytest.raises(HomeAssistantError, match="between 0-101"):
+            await entity.async_set_native_value(bad_value)
         end_write.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -3210,9 +3283,11 @@ class TestACCoupleSOCWindow:
         assert end.unique_id == "1234567890_ac_couple_end_soc"
         assert start.translation_key == "ac_couple_start_soc"
         assert end.translation_key == "ac_couple_end_soc"
+        # START is 0-100; END allows the portal's 101 value (GH #768).
+        assert start.native_max_value == 100
+        assert end.native_max_value == 101
         for entity in (start, end):
             assert entity.native_min_value == 0
-            assert entity.native_max_value == 100
             assert entity.native_step == 1
             # ENABLED by default, matching the #331/#332 window (the #352
             # reporter's scripting target).

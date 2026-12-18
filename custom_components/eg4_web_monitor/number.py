@@ -118,6 +118,7 @@ from .const import (
     AC_CHARGE_BATTERY_SOC_STEP,
     AC_CHARGE_START_BATTERY_SOC_MAX,
     AC_COUPLE_END_SOC_DISABLED_SENTINEL,
+    AC_COUPLE_END_SOC_MAX,
     AC_COUPLE_SOC_MAX,
     AC_COUPLE_SOC_MIN,
     AC_COUPLE_SOC_STEP,
@@ -2165,6 +2166,9 @@ class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
     _store_key: str
     _cloud_method: str
     _label: str
+    # Upper bound for both the slider/write range and the read window. START
+    # is 0-100; END overrides it with 101 (GH #768).
+    _max_value: int = AC_COUPLE_SOC_MAX
 
     @property
     def _stored_value(self) -> int | None:
@@ -2194,14 +2198,16 @@ class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
     def native_value(self) -> float | None:
         """Whole-percent threshold from the dedicated store.
 
-        The END entity's 255 disabled/"never stop" sentinel fails the 0-100
-        range check and reads None (HA cannot render 255 on a 0-100 slider);
-        the sentinel is surfaced via ``disabled_sentinel`` instead.
+        The read window equals the write range (``_max_value``), so END's 101
+        "keep AC coupling after full" value displays as 101 (GH #768). The END
+        entity's 255 disabled/"never stop" sentinel falls outside it and reads
+        None (HA cannot render 255 on a 0-101 slider); the sentinel is
+        surfaced via ``disabled_sentinel`` instead.
         """
         if self._optimistic_value is not None:
             return int(self._optimistic_value)
         value = self._stored_value
-        if value is None or not AC_COUPLE_SOC_MIN <= value <= AC_COUPLE_SOC_MAX:
+        if value is None or not AC_COUPLE_SOC_MIN <= value <= self._max_value:
             return None
         return value
 
@@ -2210,7 +2216,7 @@ class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
         int_value = _coerce_int_in_range(
             value,
             min_v=AC_COUPLE_SOC_MIN,
-            max_v=AC_COUPLE_SOC_MAX,
+            max_v=self._max_value,
             label=self._label,
             require_integer=True,
         )
@@ -2227,7 +2233,21 @@ class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
                     f"Failed to set {self._label}: pylxpweb is missing "
                     f"{self._cloud_method} (requires >= 0.9.39b2)"
                 )
-            result = await method(self.serial, int_value)
+            try:
+                result = await method(self.serial, int_value)
+            except ValueError as err:
+                # pylxpweb range-checks before sending anything. Releases up
+                # to 0.10.0b20 reject END 101 (GH #768), so surface a clear
+                # error rather than a raw ValueError; nothing was written.
+                hint = (
+                    " (End SOC 101 needs a newer pylxpweb release)"
+                    if int_value > AC_COUPLE_SOC_MAX
+                    else ""
+                )
+                raise HomeAssistantError(
+                    f"Failed to set {self._label} to {int_value}%: "
+                    f"pylxpweb rejected the value before sending it{hint}"
+                ) from err
             if not result.success:
                 raise HomeAssistantError(f"Failed to set {self._label} to {int_value}%")
             # Seed the dedicated store (sibling-preserving) with the
@@ -2267,15 +2287,20 @@ class ACCoupleEndSOCNumber(ACCoupleSOCNumberBase):
     """AC Couple End SOC (GH #352, cloud client required).
 
     Battery SOC above which the AC-coupled source on the smart port is
-    disabled. Cloud holdParam ``_12K_HOLD_AC_COUPLE_END_SOC``. Reads of the
-    255 factory disabled/"never stop" sentinel render as unknown with the
-    ``disabled_sentinel`` attribute set — 255 is deliberately NOT writable
-    from the 0-100 slider (restore it from the portal if needed).
+    disabled. Cloud holdParam ``_12K_HOLD_AC_COUPLE_END_SOC``. The slider runs
+    0-101: 101 is the portal's documented "keep AC coupling after the battery
+    is full" value (GH #768 — Luxpower portal help text; no family gate, like
+    the rest of this pair, so the portal/device rejection stays
+    authoritative). Reads of the 255 factory disabled/"never stop" sentinel
+    render as unknown with the ``disabled_sentinel`` attribute set — 255 is
+    deliberately NOT writable from the slider (restore it from the portal if
+    needed).
     """
 
     _store_key = "end_soc"
     _cloud_method = "set_inverter_ac_couple_end_soc"
     _label = "AC couple end SOC"
+    _max_value = AC_COUPLE_END_SOC_MAX
 
     def __init__(self, coordinator: EG4DataUpdateCoordinator, serial: str) -> None:
         """Initialize the number entity."""
@@ -2283,7 +2308,7 @@ class ACCoupleEndSOCNumber(ACCoupleSOCNumberBase):
         self._attr_translation_key = "ac_couple_end_soc"
         self._attr_unique_id = self._stable_control_unique_id("ac_couple_end_soc")
         self._attr_native_min_value = AC_COUPLE_SOC_MIN
-        self._attr_native_max_value = AC_COUPLE_SOC_MAX
+        self._attr_native_max_value = AC_COUPLE_END_SOC_MAX
         self._attr_native_step = AC_COUPLE_SOC_STEP
         self._attr_native_unit_of_measurement = "%"
         self._attr_icon = "mdi:battery-charging-high"
@@ -2296,7 +2321,7 @@ class ACCoupleEndSOCNumber(ACCoupleSOCNumberBase):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Expose the 255 sentinel a 0-100 slider cannot render as a value."""
+        """Expose the 255 sentinel a 0-101 slider cannot render as a value."""
         return {"disabled_sentinel": self._disabled_sentinel_active}
 
 

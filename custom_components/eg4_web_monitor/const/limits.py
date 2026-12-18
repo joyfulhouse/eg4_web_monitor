@@ -124,13 +124,18 @@ AC_CHARGE_BATTERY_SOC_STEP = 1
 # AC-coupled source on the inverter's smart port (any family with a cloud
 # client; devices lacking the params read None and the entities go
 # unavailable) — the source is enabled when SOC drops below START and
-# disabled above END. Writable range is
-# 0-100 %; END additionally READS 255 as the factory disabled / "never stop"
-# sentinel (paired with START=100 on factory-state dumps), which the entity
-# renders as unknown + a ``disabled_sentinel`` attribute rather than a fake
-# slider value. Cloud-only holdParams — no pinned local register.
+# disabled above END. START is 0-100 %. END is 0-101 %: 101 is the portal's
+# documented "keep AC coupling after the battery is full" value (GH #768 —
+# Luxpower portal help text, accepted on an LXP-LB-BR 10kW; SOC never exceeds
+# 100, so the stop threshold is never reached), the same top-of-range
+# carve-out as AC_CHARGE_SOC_LIMIT_MAX. END additionally READS 255 as the
+# factory disabled / "never stop" sentinel (paired with START=100 on
+# factory-state dumps), which the entity renders as unknown + a
+# ``disabled_sentinel`` attribute rather than a fake slider value; 255 stays
+# unwritable from the slider. Cloud-only holdParams — no pinned local register.
 AC_COUPLE_SOC_MIN = 0
 AC_COUPLE_SOC_MAX = 100
+AC_COUPLE_END_SOC_MAX = 101
 AC_COUPLE_SOC_STEP = 1
 AC_COUPLE_END_SOC_DISABLED_SENTINEL = 255
 

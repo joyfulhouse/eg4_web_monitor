@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Local controls that read parameters back after a write, such as number, select and time entities, no longer wait behind queued background reads during that readback. The readback now takes turns with polls, as the write already does. Polling still gets every other turn. A slow or stalled gateway response can still delay a write (#738).
 - **Adding a second dongle through Reconfigure** no longer ends at a duplicate-station error (#725, #726). After an empty network scan, Enter Dongle Manually now stays in Manage Local Devices, so Save & Close adds the device to the existing entry. Starting Add Integration for a station that already has an entry now stops at station selection, names that entry, and points to Reconfigure → Manage Local Devices.
+- **AC Couple End SOC** accepts 101, the portal value that keeps AC coupling on after the battery is full (#768). A 101 set in the portal now displays instead of showing unknown. Writing 101 from Home Assistant needs a pylxpweb release that includes [pylxpweb #427](https://github.com/joyfulhouse/pylxpweb/pull/427). Until then HA refuses the write with an error and sends nothing. Start SOC stays 0-100.
 
 ## [3.5.2-beta.4] - 2026-12-15
 

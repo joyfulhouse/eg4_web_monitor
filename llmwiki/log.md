@@ -47,6 +47,17 @@ stated separately as unmeasured under #738.
 
 ## 2026-12-17
 
+### ingest | AC Couple End SOC accepts 101 (#768)
+
+The Luxpower portal documents End SOC 101 as keeping the AC couple bypass on
+after a full charge. The integration capped End at 100 for both writes and
+display, so a portal-set 101 showed as unknown and an HA write of 101 was
+refused. End is now 0-101; Start stays 0-100 and 255 stays a read-only
+sentinel. Writing 101 also needs pylxpweb PR #427 in a release. The keeper
+note in [registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768)
+grades the help text `portal-correlated` and the firmware behaviour
+`asserted-unverified`: the attached diagnostics never read 101 back.
+
 ### ingest | Second dongle via Reconfigure fell into new-setup Finish (#725)
 
 The reporter's "added successfully, then needs a separate integration" was not
@@ -67,6 +78,7 @@ parameter readback. Earlier #738 entries covered write and poll alternation
 only, and the readback still queued as a poll. The new note grades the scoped
 promotion against code, and lists the library lock, frame stalls and
 whole-operation turns as hardware-unverified limits.
+
 
 ## 2026-12-15
 
