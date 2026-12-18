@@ -15,9 +15,9 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/705
 verified-against: 9f6d6e2
 # GridBOSS threshold-regime row reviewed against PR #639 on 2026-10-20;
-# unrelated rows retain the pin above. The GridBOSS remote-start row (#705)
-# was added on 2026-12-17 against eg4_web_monitor cca5e00.
-last-verified: 2026-12-17
+# unrelated rows retain the pin above. The GridBOSS remote-start row (#705),
+# added 2026-12-18, cites no code; its owner gridboss.md carries the pins.
+last-verified: 2026-12-18
 ---
 
 # Open hardware and firmware questions

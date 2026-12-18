@@ -43,6 +43,12 @@ Also added a zero-count ledger row in [registers.md](40-hardware/registers.md#gr
 and the evidence request in [open-questions.md](40-hardware/open-questions.md#required-unresolved-list).
 Cloud read-only exposure was not added: HTTP mode does not read these registers today,
 so it would be a new cloud read, not reuse of data already fetched. No code changed.
+Review of PR #773 pinned the page to both repositories (it had cited post-9f6d6e2
+files and an unpinned pylxpweb). It also graded the address → cloud-name mapping
+(`portal-correlated`) separately from the name → portal-label correspondence
+(`asserted-unverified`), cited the enforcing symbols for the no-write and
+no-cloud-read claims, and copied the `genStatus` method (GET) from the catalogue
+exactly.
 
 ### ingest | pylxpweb 0.10.0b21 carries the AC Couple End SOC 101 change
 
