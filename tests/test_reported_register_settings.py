@@ -108,7 +108,7 @@ def _sensor(coordinator: MagicMock, spec: Any) -> EG4ReportedSettingSensor:
 
 
 def test_http_cloud_strings_decode_as_reported_volts() -> None:
-    params = {REG99_CLOUD: "56.4", REG22: "140"}
+    params = {REG99_CLOUD: "56", REG22: "140"}
     freshness = _freshness(
         ("cloud", [(0, 127, params)]),
         installed=params,
@@ -118,13 +118,12 @@ def test_http_cloud_strings_decode_as_reported_volts() -> None:
     reg99 = _sensor(coordinator, CHARGE_VOLTAGE_REFERENCE)
     pv = _sensor(coordinator, PV_START_VOLTAGE_REPORTED)
 
-    assert reg99.available is True
-    assert reg99.native_value == 56.4
-    assert reg99.extra_state_attributes == {
-        "source": "cloud",
-        "register": 99,
-        "reported_value": "56.4",
-    }
+    # Cloud register 99 has no captured format (review of #781): no guessed
+    # scale is published, so the entity is unavailable.
+    assert reg99.available is False
+    assert reg99.native_value is None
+    assert reg99.extra_state_attributes is None
+    assert pv.available is True
     assert pv.native_value == 140.0
     assert pv.extra_state_attributes == {
         "source": "cloud",
@@ -141,18 +140,33 @@ def test_http_without_freshness_uses_cloud_strings() -> None:
     params = {REG99_CLOUD: "55", REG22: "180"}
     coordinator = _coordinator(params, freshness=None, local_raw=False)
 
-    assert _sensor(coordinator, CHARGE_VOLTAGE_REFERENCE).native_value == 55.0
+    assert _sensor(coordinator, CHARGE_VOLTAGE_REFERENCE).native_value is None
     assert _sensor(coordinator, PV_START_VOLTAGE_REPORTED).native_value == 180.0
 
 
-def test_cloud_reg99_decivolt_magnitude_follows_battery_voltage_convention() -> None:
-    """A cloud magnitude >= 100 is decivolts, as for the reg-100 number."""
-    reading = decode_reported_setting(
-        {REG99_CLOUD: "564"}, CHARGE_VOLTAGE_REFERENCE, freshness=None, local_raw=False
+@pytest.mark.parametrize("cloud_value", ["55", "550", "5500", "55.0", 55, 550])
+def test_cloud_reg99_is_unavailable_until_its_format_is_captured(
+    cloud_value: Any,
+) -> None:
+    """No scale is assumed for a cloud register-99 value, whatever it looks like."""
+    for local_raw in (False, True):
+        assert (
+            decode_reported_setting(
+                {REG99_CLOUD: cloud_value},
+                CHARGE_VOLTAGE_REFERENCE,
+                freshness=None,
+                local_raw=local_raw,
+            )
+            is None
+        )
+    params = {REG99_CLOUD: cloud_value}
+    freshness = _freshness(("cloud", [(0, 127, params)]), installed=params)
+    assert (
+        decode_reported_setting(
+            params, CHARGE_VOLTAGE_REFERENCE, freshness=freshness, local_raw=True
+        )
+        is None
     )
-    assert reading is not None
-    assert reading.value == 56.4
-    assert reading.reported == "564"
 
 
 # ── LOCAL (raw register ints) ───────────────────────────────────────────────
@@ -177,13 +191,83 @@ def test_local_raw_registers_divide_by_ten() -> None:
     assert pv.extra_state_attributes["outside_control_range"] is False
 
 
-def test_int_without_freshness_on_cloud_fed_cache_is_cloud_volts() -> None:
-    """A cloud-fed cache (not local raw) cannot hold a raw register int."""
+@pytest.mark.parametrize("value", [140, 1400])
+def test_int_is_never_read_as_cloud_volts(value: int) -> None:
+    """An int is never cloud form: acknowledged write seeds put raw local
+    ints into a cloud-fed cache in place (review of #781)."""
+    # No freshness and a cache that is not local-raw: neither form is usable.
+    assert (
+        decode_reported_setting(
+            {REG22: value}, PV_START_VOLTAGE_REPORTED, freshness=None, local_raw=False
+        )
+        is None
+    )
+    # The library says the register's newest read was cloud: an int is not
+    # its value, whatever its magnitude.
+    cloud_read = {REG22: "140"}
+    installed = dict(cloud_read)
+    freshness = _freshness(("cloud", [(0, 127, cloud_read)]), installed=installed)
+    installed[REG22] = value  # in-place seed, as note_parameters_written does
+    assert (
+        decode_reported_setting(
+            installed, PV_START_VOLTAGE_REPORTED, freshness=freshness, local_raw=True
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize("cloud_value", ["140.0", "1.4e2", " 140x"])
+def test_non_integer_cloud_strings_are_unavailable(cloud_value: str) -> None:
+    """Cloud values parse as integer strings, like every register-tracked
+    setting (parameter_settings.read_setting); nothing is reinterpreted."""
+    assert (
+        decode_reported_setting(
+            {REG22: cloud_value},
+            PV_START_VOLTAGE_REPORTED,
+            freshness=None,
+            local_raw=False,
+        )
+        is None
+    )
+
+
+def test_superseded_key_is_never_shown() -> None:
+    """A newer read refreshed register 99 without returning the "99" key:
+    the carried value is superseded and is not shown (#724 contract)."""
+    installed = {REG99_LOCAL: 564}
+    freshness = _freshness(
+        ("local", [(0, 125, installed)]),
+        ("local", [(90, 14, {})]),
+        installed=installed,
+    )
+    assert freshness.register_source(99) == "local"
+    assert freshness.is_current(REG99_LOCAL) is False
+    coordinator = _coordinator(installed, freshness=freshness, local_raw=True)
+    sensor = _sensor(coordinator, CHARGE_VOLTAGE_REFERENCE)
+
+    assert sensor.native_value is None
+    assert sensor.available is False
+
+
+def test_key_without_recorded_provenance_is_not_shown() -> None:
+    """With freshness, a key the library never observed (e.g. added by a
+    write seed) has no provenance and is not shown."""
+    read = {REG22: 1400}
+    installed = dict(read)
+    freshness = _freshness(("local", [(0, 125, read)]), installed=installed)
+    installed[REG99_LOCAL] = 564  # added after the read; no observation
+    assert freshness.observation(REG99_LOCAL) is None
+    assert (
+        decode_reported_setting(
+            installed, CHARGE_VOLTAGE_REFERENCE, freshness=freshness, local_raw=True
+        )
+        is None
+    )
     reading = decode_reported_setting(
-        {REG22: 140}, PV_START_VOLTAGE_REPORTED, freshness=None, local_raw=False
+        installed, PV_START_VOLTAGE_REPORTED, freshness=freshness, local_raw=True
     )
     assert reading is not None
-    assert (reading.source, reading.value) == ("cloud", 140.0)
+    assert reading.value == 140.0
 
 
 def test_local_read_with_library_freshness() -> None:
@@ -400,3 +484,130 @@ def test_cloud_names_match_the_canonical_holding_table() -> None:
     assert CHARGE_VOLTAGE_REFERENCE.cloud_key == REG99_CLOUD
     assert PV_START_VOLTAGE_REPORTED.cloud_key == REG22
     assert PV_START_VOLTAGE_REPORTED.local_key == REG22
+
+
+# ── Review #781 blocker: a raw write seed on a cloud-sourced cache ──────────
+
+
+@pytest.fixture
+def hybrid_724_entry() -> Any:
+    from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.eg4_web_monitor.const import (
+        CONF_BASE_URL,
+        CONF_CONNECTION_TYPE,
+        CONF_DST_SYNC,
+        CONF_LIBRARY_DEBUG,
+        CONF_LOCAL_TRANSPORTS,
+        CONF_PLANT_ID,
+        CONF_PLANT_NAME,
+        CONF_VERIFY_SSL,
+        CONNECTION_TYPE_HYBRID,
+        DOMAIN,
+    )
+    from tests.test_issue_724_link_down_cloud_params import SERIAL as RIG_SERIAL
+
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title="EG4 - #781",
+        data={
+            CONF_USERNAME: "test",
+            CONF_PASSWORD: "test",
+            CONF_BASE_URL: "https://monitor.eg4electronics.com",
+            CONF_VERIFY_SSL: True,
+            CONF_DST_SYNC: False,
+            CONF_LIBRARY_DEBUG: False,
+            CONF_PLANT_ID: "12345",
+            CONF_PLANT_NAME: "Test",
+            CONF_CONNECTION_TYPE: CONNECTION_TYPE_HYBRID,
+            CONF_LOCAL_TRANSPORTS: [
+                {
+                    "serial": RIG_SERIAL,
+                    "host": "192.0.2.10",
+                    "port": 502,
+                    "transport_type": "modbus_tcp",
+                    "inverter_family": "EG4_HYBRID",
+                    "model": "FlexBOSS21",
+                },
+            ],
+        },
+        options={},
+        entry_id="issue_781_test",
+    )
+
+
+async def test_hybrid_cloud_fallback_write_seed_is_never_shown_as_cloud_volts(
+    hass, hybrid_724_entry
+) -> None:
+    """Real coordinator + real pylxpweb HybridInverter (the #724 rig).
+
+    A link-down refresh fills the cache from the cloud ("140", register 22
+    source = cloud). A cloud-fallback write of 140 V then seeds the raw local
+    form (1400) in place. The library still records register 22 as cloud, so
+    the raw int must never be read as cloud volts (1400 V); the sensor shows
+    140.0 or is unavailable.
+    """
+    from unittest.mock import AsyncMock, patch
+
+    from custom_components.eg4_web_monitor.number import EG4VoltageNumber
+    from custom_components.eg4_web_monitor.utils import (
+        async_write_with_cloud_fallback,
+    )
+    from tests.test_issue_724_link_down_cloud_params import (
+        CLOUD_PARAMS,
+        LOCAL_PARAMS,
+        Rig,
+        _coordinator as rig_coordinator,
+    )
+    from tests.test_issue_724_link_down_cloud_params import SERIAL as RIG_SERIAL
+
+    rig = Rig()
+    rig.local = {**LOCAL_PARAMS, REG22: 1400, REG99_LOCAL: 550}
+    rig.cloud = {**CLOUD_PARAMS, REG22: "140", REG99_CLOUD: "55"}
+    rig.attach()
+    coordinator = await rig_coordinator(hass, hybrid_724_entry, rig)
+    pv = EG4ReportedSettingSensor(coordinator, RIG_SERIAL, PV_START_VOLTAGE_REPORTED)
+    reg99 = EG4ReportedSettingSensor(coordinator, RIG_SERIAL, CHARGE_VOLTAGE_REFERENCE)
+    number_spec = next(s for s in VOLTAGE_NUMBER_SPECS if s.key == "pv_start_voltage")
+    number = EG4VoltageNumber(coordinator, RIG_SERIAL, number_spec)
+
+    # Link up: a local read.
+    assert await coordinator._refresh_device_parameters(RIG_SERIAL) is True
+    assert (pv.native_value, reg99.native_value) == (140.0, 55.0)
+    assert pv.extra_state_attributes is not None
+    assert pv.extra_state_attributes["source"] == "local"
+
+    # Link down: pylxpweb falls back to the cloud named-parameter read.
+    rig.link(up=False)
+    assert await coordinator._refresh_device_parameters(RIG_SERIAL) is True
+    assert coordinator.data["parameters"][RIG_SERIAL][REG22] == "140"
+    assert pv.native_value == 140.0
+    assert pv.extra_state_attributes is not None
+    assert pv.extra_state_attributes["source"] == "cloud"
+    # Cloud register 99 has no captured format: unavailable, not scaled.
+    assert reg99.available is False
+    assert reg99.native_value is None
+
+    # Cloud-fallback write of 140 V seeds the raw local form in place.
+    coordinator.client = MagicMock()
+    with patch.object(coordinator, "has_local_transport", return_value=True):
+        await async_write_with_cloud_fallback(
+            coordinator,
+            RIG_SERIAL,
+            "PV start voltage",
+            local_write=AsyncMock(),
+            cloud_write=AsyncMock(),
+            local_values={REG22: 1400},
+        )
+    assert coordinator.data["parameters"][RIG_SERIAL][REG22] == 1400
+    assert number.native_value == 140
+
+    assert pv.native_value in (140.0, None)
+    assert pv.native_value != 1400.0
+    if pv.native_value is None:
+        assert pv.available is False
+
+    # The seed is re-applied over the next cloud read during the outage.
+    assert await coordinator._refresh_device_parameters(RIG_SERIAL) is True
+    assert pv.native_value in (140.0, None)

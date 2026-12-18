@@ -26,6 +26,18 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | Review of #781: no guessed or seed-derived reported values
+
+The first H99/H22 sensor version accepted an `int` as cloud form. An
+acknowledged cloud-fallback write seeds raw 1400 into a cloud-sourced
+`HOLD_START_PV_VOLT`, so it showed 1400 V. It also scaled cloud H99 by
+an uncaptured convention. The decoder now uses `setting_source`/`read_setting`:
+cloud is string-only, superseded or unobserved keys are skipped, and cloud
+H99 is unavailable. LOCAL reads H99 as an optional `(99, 1)` range, so a
+rejection cannot fail H100-H103 or trigger the #282 retry floor. Updated
+[registers](40-hardware/registers.md) and
+[entities](10-integration/entities-identity-availability.md).
+
 ### ingest | Read-only reported register sensors (#626 H99, #617 H22)
 
 Two disabled diagnostic sensors show holding registers as reported, decoded by

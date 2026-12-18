@@ -1,38 +1,48 @@
 """Read-only holding-register settings shown as reported (#626, #617).
 
 Each spec describes one holding register exposed as a disabled-by-default
-diagnostic sensor. The value is decoded by the representation the parameter
-cache actually holds, never by a guess:
+diagnostic sensor. The value is decoded with the #724 parameter-setting
+machinery (:mod:`.parameter_settings`), so the sensor reads the parameter
+cache the way the register-tracked settings do:
 
-- a LOCAL read (Modbus/dongle) stores the raw register word as an ``int``
-  under pylxpweb's local name, or under ``str(address)`` when pylxpweb has no
-  local name for the register (``read_named_parameters`` fallback);
-- a CLOUD named-parameter read stores the portal's already-scaled value,
-  normally as a string.
+- the source is :func:`~.parameter_settings.setting_source`: pylxpweb's
+  record of the register's newest read when the coordinator has one for the
+  published dict (HTTP and attached-transport HYBRID reads), else the cache
+  content (a readable cloud form or a readable local form, not both);
+- the value is :func:`~.parameter_settings.read_setting` in that source's
+  representation: a LOCAL read is the raw register word as an ``int`` (under
+  pylxpweb's local name, or ``str(address)`` when it has none); a CLOUD read
+  is the portal's value as a ``str`` and never an ``int``, because
+  acknowledged write seeds (``note_parameters_written``) put raw local ints
+  into the cache in place, including over a cloud-sourced value (review of
+  #781);
+- with freshness, a key that a newer read superseded, or one with no
+  recorded provenance (for example a key a write seed added), is not used;
+- without freshness, a content-derived LOCAL source also needs the
+  coordinator to treat the cache as local-raw
+  (:meth:`EG4DataUpdateCoordinator.params_are_local_raw`).
 
-Provenance comes from pylxpweb's per-register freshness record when the
-coordinator has one for the published dict (HTTP and attached-transport
-HYBRID reads). Without it (LOCAL-only reads, which the coordinator performs
-itself), the value's type decides: a string only ever comes from the cloud
-reader; an ``int`` is a raw register word only when the cache is local-raw
-(:meth:`EG4DataUpdateCoordinator.params_are_local_raw`), else a cloud value.
-Anything else — both spellings present without freshness, a value in the
-wrong representation for the register's newest read, a bool, a float in a
-local-raw cache, a non-numeric string — decodes to ``None`` so the entity is
-unavailable instead of showing a fabricated number.
+Anything else decodes to ``None`` and the entity is unavailable: no value is
+shown whose representation is not established.
 
 Known blind spots, kept deliberately:
 
+- Cloud register 99 is never decoded. Its cloud representation (volts or
+  decivolts, integer or decimal) has not been captured, so a cloud-sourced
+  register 99 is unavailable rather than scaled by a guess. Local raw reads
+  (÷10) are unaffected. A captured portal value of
+  ``HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF`` next to the portal's displayed value
+  would establish the format.
+- A cloud value is parsed as an integer string, as :func:`read_setting` does
+  for every register-tracked setting. A decimal cloud string such as
+  ``"140.0"`` is unavailable rather than reinterpreted.
 - Register 22 local raw words are divided by ten without masking. pylxpweb's
   table notes the register "also carries LSP function bits"; the shipped PV
   Start Voltage number does not mask either, so a set high bit shows as an
   implausibly large value flagged ``outside_control_range`` rather than as a
   silently cleaned one.
-- The cloud representation of register 99 is not captured anywhere in this
-  repo. A cloud magnitude of 100 or more is treated as decivolts, the same
-  convention the battery-voltage numbers apply to the sibling
-  ``HOLD_LEAD_ACID_*`` cloud fields; the ``reported_value`` attribute keeps
-  the untouched cloud value so a reader can check it.
+- While a cloud-fallback write seed overlays a cloud-sourced register 22,
+  the sensor is unavailable (the raw seed is not cloud form).
 - Nothing here asserts what register 99 *means*. Its name follows
   pylxpweb's canonical definition (``charge_voltage_ref``); any association
   with a portal control is unproven (#626).
@@ -42,12 +52,16 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-import math
 from typing import Any
 
 from .const.limits import PV_START_VOLTAGE_READ_MAX, PV_START_VOLTAGE_READ_MIN
 from .const.modbus import PARAM_HOLD_START_PV_VOLT
-from .parameter_settings import ParameterSourceName
+from .parameter_settings import (
+    ParameterSetting,
+    ParameterSourceName,
+    read_setting,
+    setting_source,
+)
 
 
 @dataclass(frozen=True)
@@ -56,11 +70,10 @@ class ReportedSettingSpec:
 
     Attributes:
         key: Sensor key: translation key and unique-id suffix.
-        register: Holding register address.
-        local_key: Key a local raw read stores the register word under.
-        cloud_key: The cloud named parameter for the register.
-        cloud_decivolt_threshold: Cloud magnitudes at or above this are
-            decivolts; None when the cloud value is always volts.
+        setting: The register and its per-source spellings.
+        cloud_decodable: Whether a cloud-sourced value has an established
+            representation. False shows a cloud-sourced register as
+            unavailable.
         control_range: The matching control's display window ``(min, max)``
             in volts, for the ``outside_control_range`` flag; None when there
             is no such control.
@@ -68,12 +81,25 @@ class ReportedSettingSpec:
     """
 
     key: str
-    register: int
-    local_key: str
-    cloud_key: str
-    cloud_decivolt_threshold: float | None
+    setting: ParameterSetting
+    cloud_decodable: bool
     control_range: tuple[float, float] | None
     icon: str
+
+    @property
+    def register(self) -> int:
+        """Holding register address."""
+        return self.setting.register
+
+    @property
+    def local_key(self) -> str:
+        """Key a local raw read stores the register word under."""
+        return self.setting.local_keys[0]
+
+    @property
+    def cloud_key(self) -> str:
+        """The cloud named parameter for the register."""
+        return self.setting.cloud_keys[0]
 
 
 @dataclass(frozen=True)
@@ -87,24 +113,27 @@ class ReportedSetting:
 
 CHARGE_VOLTAGE_REFERENCE = ReportedSettingSpec(
     key="register_99_charge_voltage_reference",
-    register=99,
     # pylxpweb has no local name for register 99, so local reads surface it
     # under the raw address key (guarded by tests).
-    local_key="99",
-    cloud_key="HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF",
-    cloud_decivolt_threshold=100.0,
+    setting=ParameterSetting(
+        99, ("99",), ("HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF",), packed_time=False
+    ),
+    cloud_decodable=False,
     control_range=None,
     icon="mdi:battery-charging-outline",
 )
 
 PV_START_VOLTAGE_REPORTED = ReportedSettingSpec(
     key="reported_pv_start_voltage",
-    register=22,
-    local_key=PARAM_HOLD_START_PV_VOLT,
-    cloud_key=PARAM_HOLD_START_PV_VOLT,
-    # The cloud returns already-scaled volts (registers.md H22), and legit
-    # values reach 500 V, so no magnitude split is applied to cloud values.
-    cloud_decivolt_threshold=None,
+    # One spelling in both sources: the local raw int and the cloud string.
+    # The cloud returns already-scaled volts (registers.md H22).
+    setting=ParameterSetting(
+        22,
+        (PARAM_HOLD_START_PV_VOLT,),
+        (PARAM_HOLD_START_PV_VOLT,),
+        packed_time=False,
+    ),
+    cloud_decodable=True,
     control_range=(PV_START_VOLTAGE_READ_MIN, PV_START_VOLTAGE_READ_MAX),
     icon="mdi:solar-power-variant",
 )
@@ -115,55 +144,17 @@ REPORTED_SETTING_SPECS: tuple[ReportedSettingSpec, ...] = (
 )
 
 
-def _is_int(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
-def _is_cloud_form(value: Any) -> bool:
-    if isinstance(value, bool):
-        return False
-    return isinstance(value, (str, int, float))
-
-
-def _library_source(freshness: Any, register: int) -> ParameterSourceName | None:
-    """The source of the register's newest read per pylxpweb, if recorded."""
-    register_source = getattr(freshness, "register_source", None)
-    if not callable(register_source):
+def _library_freshness(freshness: Any) -> Any:
+    """``freshness`` when it is a usable library record, else None."""
+    if freshness is None or not callable(getattr(freshness, "register_source", None)):
         return None
-    source = register_source(register)
-    if source == "local":
-        return "local"
-    if source == "cloud":
-        return "cloud"
-    return None
+    return freshness
 
 
-def _observed_as(freshness: Any, key: str, source: ParameterSourceName) -> bool:
-    """Whether the key's recorded provenance (if any) is ``source``."""
-    observation_of = getattr(freshness, "observation", None)
-    if not callable(observation_of):
-        return True
-    observation = observation_of(key)
-    if observation is None:
-        return True
-    return bool(getattr(observation, "source", None) == source)
-
-
-def _volts(
-    raw: Any, source: ParameterSourceName, spec: ReportedSettingSpec
-) -> float | None:
-    try:
-        value = float(raw)
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(value):
-        return None
-    if source == "local":
-        return round(value / 10.0, 1)
-    threshold = spec.cloud_decivolt_threshold
-    if threshold is not None and value >= threshold:
-        value /= 10.0
-    return round(value, 1)
+def _is_current(freshness: Any, key: str) -> bool:
+    """Whether pylxpweb records ``key`` as the newest read of its register."""
+    is_current = getattr(freshness, "is_current", None)
+    return callable(is_current) and is_current(key) is True
 
 
 def decode_reported_setting(
@@ -184,43 +175,23 @@ def decode_reported_setting(
     """
     if not params:
         return None
-    local_value = params.get(spec.local_key)
-    cloud_value = params.get(spec.cloud_key)
+    library = _library_freshness(freshness)
+    setting = spec.setting
 
-    source = _library_source(freshness, spec.register)
-    if source == "local":
-        if _is_int(local_value) and _observed_as(freshness, spec.local_key, "local"):
-            raw: Any = local_value
-        else:
-            return None
-    elif source == "cloud":
-        if _is_cloud_form(cloud_value) and _observed_as(
-            freshness, spec.cloud_key, "cloud"
-        ):
-            raw = cloud_value
-        else:
-            return None
-    elif spec.local_key == spec.cloud_key:
-        # One spelling for both sources: the value's type decides.
-        raw = local_value
-        if isinstance(raw, str):
-            source = "cloud"
-        elif _is_int(raw):
-            source = "local" if local_raw else "cloud"
-        elif isinstance(raw, float) and not local_raw:
-            source = "cloud"
-        else:
-            return None
-    else:
-        has_local = _is_int(local_value) and local_raw
-        has_cloud = _is_cloud_form(cloud_value) and (
-            isinstance(cloud_value, str) or not local_raw
-        )
-        if has_local == has_cloud:  # both spellings, or neither
-            return None
-        source, raw = ("local", local_value) if has_local else ("cloud", cloud_value)
-
-    value = _volts(raw, source, spec)
-    if value is None:
+    source = setting_source(library, params, setting)
+    if source is None:
         return None
-    return ReportedSetting(value=value, source=source, reported=raw)
+    if source == "cloud" and not spec.cloud_decodable:
+        return None
+    if source == "local" and library is None and not local_raw:
+        return None
+
+    raw = read_setting(params, setting, source, library)
+    if raw is None:
+        return None
+    key = spec.local_key if source == "local" else spec.cloud_key
+    if library is not None and not _is_current(library, key):
+        return None
+
+    value = round(raw / 10.0, 1) if source == "local" else float(raw)
+    return ReportedSetting(value=value, source=source, reported=params.get(key))
