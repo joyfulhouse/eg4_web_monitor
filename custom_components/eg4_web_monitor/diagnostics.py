@@ -314,6 +314,17 @@ async def async_capture_evidence(
     return _redacted_evidence(hass, entry, coordinator, _Redactor(entry, coordinator))
 
 
+def _master_reconstruction(coordinator: BatteryBusCoordinator) -> dict[str, Any] | None:
+    """Copy the latest outcome so the download never aliases coordinator state."""
+    snapshot = coordinator.master_reconstruction
+    if snapshot is None:
+        return None
+    return {
+        "outcome": snapshot["outcome"],
+        "missing_units": list(snapshot["missing_units"]),
+    }
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
@@ -356,6 +367,8 @@ async def async_get_config_entry_diagnostics(
             "last_update_success": coordinator.last_update_success,
             "update_interval": str(coordinator.update_interval),
             "data": _clean(coordinator.data or {}),
+            # Diagnostic only: the integration never attests topology_complete.
+            "master_reconstruction": _master_reconstruction(coordinator),
         }
         return result
 
