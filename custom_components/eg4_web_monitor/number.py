@@ -5,12 +5,14 @@ import logging
 import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError, version
 from typing import Any, TYPE_CHECKING
 
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from packaging.version import InvalidVersion, Version
 from pylxpweb.exceptions import LuxpowerAPIError
 
 if TYPE_CHECKING:
@@ -2134,6 +2136,26 @@ async def _write_cloud_named_parameter(
             )
 
 
+# Last pylxpweb release whose ``set_inverter_ac_couple_end_soc`` refuses END
+# 101 (it allowed only 0-100 or 255). pylxpweb PR #427 lifts the cap (GH #768).
+_PYLXPWEB_LAST_AC_COUPLE_END_SOC_100_CAP = "0.10.0b20"
+
+
+async def _pylxpweb_accepts_end_soc_101(hass: HomeAssistant) -> bool:
+    """Whether the installed pylxpweb lets AC Couple END 101 through.
+
+    Checked before anything is sent so a refused value never reaches the
+    optimistic state or the wire. Fails closed: an unreadable or unparsable
+    version (e.g. a source checkout without dist-info) refuses 101 rather
+    than guessing. Remove once the manifest pin is newer than the cap.
+    """
+    try:
+        installed = await hass.async_add_executor_job(version, "pylxpweb")
+        return Version(installed) > Version(_PYLXPWEB_LAST_AC_COUPLE_END_SOC_100_CAP)
+    except (PackageNotFoundError, InvalidVersion):
+        return False
+
+
 class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
     """Shared behavior for the AC Couple Start/End SOC pair (GH #352).
 
@@ -2221,33 +2243,30 @@ class ACCoupleSOCNumberBase(EG4BaseNumberEntity):
             require_integer=True,
         )
         client = self.coordinator.require_client()
+        # Pre-send checks run BEFORE the optimistic value is published, so a
+        # refused write never records a phantom old→new→old state transition.
+        method = getattr(client.api.control, self._cloud_method, None)
+        if method is None:
+            raise HomeAssistantError(
+                f"Failed to set {self._label}: pylxpweb is missing "
+                f"{self._cloud_method} (requires >= 0.9.39b2)"
+            )
+        if int_value > AC_COUPLE_SOC_MAX and not await _pylxpweb_accepts_end_soc_101(
+            self.hass
+        ):
+            raise HomeAssistantError(
+                f"Failed to set {self._label} to {int_value}%: the installed "
+                f"pylxpweb refuses values above {AC_COUPLE_SOC_MAX}% "
+                f"(needs a release newer than "
+                f"{_PYLXPWEB_LAST_AC_COUPLE_END_SOC_100_CAP}); nothing was sent"
+            )
         _LOGGER.info("Setting %s to %d%% for %s", self._label, int_value, self.serial)
         # No refresh wiring: this control has no parameter-cache refresh to
         # fail — the dedicated store seed below IS its convergence channel,
         # so the write settles immediately (OptimisticWrite defaults to
         # refresh_ok=True) rather than arming retention it could never clear.
         with optimistic_value_context(self, value, self._label):
-            method = getattr(client.api.control, self._cloud_method, None)
-            if method is None:
-                raise HomeAssistantError(
-                    f"Failed to set {self._label}: pylxpweb is missing "
-                    f"{self._cloud_method} (requires >= 0.9.39b2)"
-                )
-            try:
-                result = await method(self.serial, int_value)
-            except ValueError as err:
-                # pylxpweb range-checks before sending anything. Releases up
-                # to 0.10.0b20 reject END 101 (GH #768), so surface a clear
-                # error rather than a raw ValueError; nothing was written.
-                hint = (
-                    " (End SOC 101 needs a newer pylxpweb release)"
-                    if int_value > AC_COUPLE_SOC_MAX
-                    else ""
-                )
-                raise HomeAssistantError(
-                    f"Failed to set {self._label} to {int_value}%: "
-                    f"pylxpweb rejected the value before sending it{hint}"
-                ) from err
+            result = await method(self.serial, int_value)
             if not result.success:
                 raise HomeAssistantError(f"Failed to set {self._label} to {int_value}%")
             # Seed the dedicated store (sibling-preserving) with the
@@ -2288,11 +2307,13 @@ class ACCoupleEndSOCNumber(ACCoupleSOCNumberBase):
 
     Battery SOC above which the AC-coupled source on the smart port is
     disabled. Cloud holdParam ``_12K_HOLD_AC_COUPLE_END_SOC``. The slider runs
-    0-101: 101 is the portal's documented "keep AC coupling after the battery
-    is full" value (GH #768 — Luxpower portal help text; no family gate, like
-    the rest of this pair, so the portal/device rejection stays
-    authoritative). Reads of the 255 factory disabled/"never stop" sentinel
-    render as unknown with the ``disabled_sentinel`` attribute set — 255 is
+    0-101: the Luxpower portal's help text documents 101 as keeping the AC
+    Couple bypass on after a full charge (GH #768). Storage and firmware
+    behaviour at 101 are unverified; there is no family gate, like the rest
+    of this pair, so portal/device rejection stays authoritative. Reads of
+    the 255 disabled/"never stop" sentinel (meaning inferred from factory
+    dumps pairing it with START=100) render as unknown with the
+    ``disabled_sentinel`` attribute set — 255 is
     deliberately NOT writable from the slider (restore it from the portal if
     needed).
     """

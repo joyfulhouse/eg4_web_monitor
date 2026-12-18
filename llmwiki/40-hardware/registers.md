@@ -94,7 +94,9 @@ verified-against:
 # H234-on-CCAA section added 2026-12-09 from an owner capture; other claims retain their pins.
 # AC Couple End SOC keeper note added 2026-12-17 from #768 attachments, verified against PR #770 (#768)
 # and pylxpweb fe501a3 (0.10.0b20) plus pylxpweb PR #427; other claims retain their pins.
-last-verified: 2026-12-17
+# Its grades were narrowed 2026-12-18 after the PR #770 review, rechecked against the #768 screenshot
+# and diagnostics.
+last-verified: 2026-12-18
 ---
 
 # Register ground truth
@@ -446,9 +448,12 @@ pinned register. This note sits outside the counted ledger.
 
 | Fact | Evidence | Status | Boundary |
 |---|---|---|---|
-| The Luxpower portal's AC Couple End SOC help text reads "In off grid mode, it exits AC couple after SOC reaches End SOC. Set to 101%, allowing the AC Couple bypass to take load after being fully charged". The field shows 101 on the reporter's LXP-LB-BR 10kW. | `portal-correlated` | current for the UI text | [#768](https://github.com/joyfulhouse/eg4_web_monitor/issues/768) screenshot of `na.luxpowertek.com` → Maintain → working mode → Gen Function → AC coupling. Grades the displayed text only, not firmware behaviour. The text describes off-grid mode; on-grid behaviour at 101 is undocumented. The EG4 portal's handling of 101 is unobserved. |
-| The cloud stores 101 for End SOC and the firmware keeps AC coupling running after a full charge. | `asserted-unverified` | unresolved | #768 reporter statement and screenshot. The attached diagnostics hold `end_soc` 100 for that inverter, captured after HA wrote 100, so no getter readback of 101 exists. A portal write of 101, a `get_inverter_ac_couple_soc_limits` readback, and an observed AC-couple state at full SOC would settle it. |
-| END 255 is the factory disabled / "never stop" sentinel, paired with START 100. | `portal-correlated` | current | Four factory-state probe dumps cited in pylxpweb `ControlEndpoints.set_inverter_ac_couple_end_soc`; the #668 row in [the LXP-LB-EU 12K section](#lxp-lb-eu-12k-ac-charge-evidence-668) shows the portal displaying 255. 101 and 255 are distinct stored values. Neither is a renamed form of the other. |
+| The Luxpower portal's AC Couple End SOC help text reads "In off grid mode, it exits AC couple after SOC reaches End SOC. Set to 101%, allowing the AC Couple bypass to take load after being fully charged". | `portal-correlated` | current for the UI text | [#768](https://github.com/joyfulhouse/eg4_web_monitor/issues/768) screenshot of the `na.luxpowertek.com` working-mode page (Gen Function → AC coupling, help dialog open). Grades the displayed help text only. The text describes off-grid mode; on-grid behaviour at 101 is undocumented. The EG4 portal's handling of 101 is unobserved. |
+| The reporter's portal accepted 101: the same screenshot shows 101 in the End SOC input box. | `asserted-unverified` | unresolved | #768 reporter statement. Nothing in the screenshot shows the value was submitted (Set) or read back. It may be typed and unsent. |
+| The reporter's unit is an LXP-LB-BR 10kW. | `asserted-unverified` | current as reported | #768 reporter statement. The issue diagnostics carry device type code 44, which `_config_flow/discovery.py` → `DEVICE_TYPE_CODE_LXP_BR` labels "LXP-LB-BR 10K" (a code mapping, not hardware proof), while the cloud model string is `LXP-LB-US 10K` and the local transport model is `LXP-LB-10K`. |
+| The cloud stores 101 for End SOC and the firmware keeps AC coupling running after a full charge. | `asserted-unverified` | unresolved | #768 reporter statement. The attached diagnostics hold `end_soc` 100 for that inverter, captured after HA wrote 100, so no getter readback of 101 exists. A submitted portal write of 101, a `get_inverter_ac_couple_soc_limits` readback, and an observed AC-couple state at full SOC would settle it. |
+| The portal displays END 255 (with START 100) on units in factory state. | `portal-correlated` | current for the display | The #668 row in [the LXP-LB-EU 12K section](#lxp-lb-eu-12k-ac-charge-evidence-668) records the portal showing start=100, end=255; four factory-state probe dumps cited in pylxpweb `ControlEndpoints.set_inverter_ac_couple_end_soc` read the same pair. |
+| END 255 means AC coupling is disabled / never stops. | `inferred` | unresolved | Inferred from 255 appearing only in factory-state dumps paired with START=100. No portal label or help text defines 255, and no behaviour at 255 was observed. 101 and 255 are distinct stored values; neither is a renamed form of the other. |
 | The integration writes END 0-101 and displays a stored 101 as 101. 255 reads unknown with `disabled_sentinel: true` and is not writable from the slider. START stays 0-100. No family gate applies. | `verified-against-code` | current after [PR #770](https://github.com/joyfulhouse/eg4_web_monitor/pull/770) | `const/limits.py` → `AC_COUPLE_END_SOC_MAX`; `number.py` → `ACCoupleSOCNumberBase.native_value` and `ACCoupleEndSOCNumber`. pylxpweb up to 0.10.0b20 rejects 101 before sending it, and the entity turns that into an error naming the library. [pylxpweb PR #427](https://github.com/joyfulhouse/pylxpweb/pull/427) accepts 101; a 101 write needs a release containing it. |
 
 ### Four-slot individual-battery ceiling

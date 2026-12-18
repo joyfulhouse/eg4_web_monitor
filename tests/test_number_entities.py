@@ -3105,17 +3105,22 @@ class TestACCoupleSOCWindow:
             self.SERIAL, "end_soc", 95
         )
 
+    _GATE = "custom_components.eg4_web_monitor.number._pylxpweb_accepts_end_soc_101"
+
     @pytest.mark.asyncio
     async def test_end_soc_101_cloud_write_seeds_store(self):
         """GH #768: END accepts 101 and passes it to the cloud setter
-        unchanged, in HYBRID (the reporter's mode) as in CLOUD."""
+        unchanged, in HYBRID (the reporter's mode) as in CLOUD, once the
+        installed pylxpweb lets 101 through."""
         coordinator = self._coordinator(has_local=True, has_http=True)
         write = self._cloud_write_mock(coordinator, "set_inverter_ac_couple_end_soc")
         entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
         _prep(entity)
 
-        await entity.async_set_native_value(101)
+        with patch(self._GATE, AsyncMock(return_value=True)) as gate:
+            await entity.async_set_native_value(101)
 
+        gate.assert_awaited_once()
         write.assert_awaited_once_with(self.SERIAL, 101)
         coordinator.write_named_parameter.assert_not_awaited()
         coordinator.write_raw_parameter.assert_not_awaited()
@@ -3124,23 +3129,102 @@ class TestACCoupleSOCWindow:
         )
 
     @pytest.mark.asyncio
-    async def test_end_soc_101_on_old_pylxpweb_raises_clear_error(self):
-        """pylxpweb <= 0.10.0b20 raises ValueError for END 101 before any
-        write. That surfaces as a HomeAssistantError naming the library,
-        and nothing is seeded into the store."""
+    async def test_end_soc_101_on_old_pylxpweb_refused_before_send(self):
+        """pylxpweb <= 0.10.0b20 would refuse END 101. The entity refuses it
+        first: the setter is never called, no optimistic 101 is published
+        (no phantom 100→101→100 recorder transition), nothing is seeded."""
         coordinator = self._coordinator()
-        write = AsyncMock(
-            side_effect=ValueError("percent must be 0-100 or 255 (disabled), got 101")
-        )
+        write = self._cloud_write_mock(coordinator, "set_inverter_ac_couple_end_soc")
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+
+        with (
+            patch(self._GATE, AsyncMock(return_value=False)),
+            pytest.raises(HomeAssistantError, match="nothing was sent"),
+        ):
+            await entity.async_set_native_value(101)
+        write.assert_not_awaited()
+        entity.async_write_ha_state.assert_not_called()
+        coordinator.note_ac_couple_soc_written.assert_not_called()
+        assert entity._optimistic_value is None
+
+    @pytest.mark.asyncio
+    async def test_end_soc_100_or_below_skips_version_gate(self):
+        """The version gate is consulted only for 101."""
+        coordinator = self._coordinator()
+        write = self._cloud_write_mock(coordinator, "set_inverter_ac_couple_end_soc")
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+
+        with patch(self._GATE, AsyncMock(return_value=False)) as gate:
+            await entity.async_set_native_value(100)
+
+        gate.assert_not_awaited()
+        write.assert_awaited_once_with(self.SERIAL, 100)
+
+    @pytest.mark.asyncio
+    async def test_post_send_validation_error_not_misreported(self):
+        """Review regression: pylxpweb validates the cloud response AFTER the
+        POST, and pydantic.ValidationError subclasses ValueError. It must
+        propagate as-is — never relabelled "refused before sending" — with
+        the optimistic value cleared and nothing seeded."""
+        from pydantic import BaseModel, ValidationError
+
+        class _Shape(BaseModel):
+            success: bool
+
+        try:
+            _Shape.model_validate({})
+        except ValidationError as exc:
+            post_send_error = exc
+        coordinator = self._coordinator()
+        write = AsyncMock(side_effect=post_send_error)
         coordinator.client.api.control.set_inverter_ac_couple_end_soc = write
         entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
         _prep(entity)
 
-        with pytest.raises(HomeAssistantError, match="newer pylxpweb"):
+        with (
+            patch(self._GATE, AsyncMock(return_value=True)),
+            pytest.raises(ValidationError),
+        ):
             await entity.async_set_native_value(101)
         write.assert_awaited_once_with(self.SERIAL, 101)
         coordinator.note_ac_couple_soc_written.assert_not_called()
         assert entity._optimistic_value is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("installed", "expected"),
+        [
+            ("0.10.0b20", False),
+            ("0.10.0b19", False),
+            ("0.10.0b21", True),
+            ("0.10.0", True),
+            ("not-a-version", False),
+            (None, False),
+        ],
+    )
+    async def test_version_gate(self, installed, expected):
+        """Only a release newer than 0.10.0b20 passes; an unreadable or
+        unparsable version fails closed."""
+        from importlib.metadata import PackageNotFoundError
+
+        from custom_components.eg4_web_monitor.number import (
+            _pylxpweb_accepts_end_soc_101,
+        )
+
+        hass = MagicMock()
+        hass.async_add_executor_job = AsyncMock(
+            side_effect=lambda func, *args: func(*args)
+        )
+        fake_version = MagicMock(
+            return_value=installed,
+            side_effect=None if installed else PackageNotFoundError("pylxpweb"),
+        )
+        with patch(
+            "custom_components.eg4_web_monitor.number.version", fake_version
+        ):
+            assert await _pylxpweb_accepts_end_soc_101(hass) is expected
 
     @pytest.mark.asyncio
     async def test_hybrid_write_routes_via_cloud(self):
@@ -3233,6 +3317,8 @@ class TestACCoupleSOCWindow:
 
         with pytest.raises(HomeAssistantError, match="missing"):
             await entity.async_set_native_value(85)
+        # Checked before the optimistic value is published.
+        entity.async_write_ha_state.assert_not_called()
 
     # ── Range / integer validation ─────────────────────────────────────
 

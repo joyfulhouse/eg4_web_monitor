@@ -26,6 +26,23 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### lint | Narrow the #768 AC Couple End SOC grades after review
+
+Review of PR #770 found the 2026-12-17 keeper note over-graded two claims.
+"The field shows 101 on the reporter's LXP-LB-BR" rode on the help text's
+`portal-correlated` grade, but the screenshot shows an input box with no
+evidence of submission, and the diagnostics' model strings disagree with the
+reporter's model name. Both are now separate `asserted-unverified` rows. The
+255 row conflated the portal displaying 255 (`portal-correlated`) with what
+255 means, which no portal text defines (`inferred`). See
+[registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768).
+The 2026-12-17 ingest entry's "accepts 101" and "portal-set 101 showed as
+unknown" overstate the same evidence: the integration now allows and displays
+101, but no portal has been shown to store it. The same review replaced a
+catch of `ValueError` after the setter call, which also caught pydantic's
+post-send response errors and could report a sent write as unsent, with a
+pylxpweb version check made before anything is sent or shown.
+
 ### ingest | Ignored entries do not own a station for new setup (#725 review)
 
 Review of #775 found that the new early abort, and the older `_create_entry` identity
