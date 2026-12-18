@@ -14,11 +14,11 @@ Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b22](https://gith
 ### Added
 
 - Diagnostics for a direct battery bridge now include `master_reconstruction`. Its `outcome` gives the library's reason the master battery's own state of charge and remaining capacity are withheld. Its `missing_units` lists configured batteries that did not answer the last poll, and is filled only when the master answered. The integration still never claims that the configured battery list is complete, so those master values stay unknown and no sensor changes ([pylxpweb #384](https://github.com/joyfulhouse/pylxpweb/issues/384)).
-- **12000XP AC Charge Start Time 1** can be set locally on a 15 kW unit (`EG4-15KXP`) running firmware `ceaa-0709`, in LOCAL mode (#766). That unit's own display confirmed a local write to register 68. All other schedule times, firmware builds and units still require the cloud on off-grid inverters, and HYBRID entries keep using the cloud.
+- **12000XP AC Charge Start Time 1** can be set locally on a 15 kW unit (`EG4-15KXP`) running firmware `ceaa-0709`, in LOCAL mode (#766). That unit's own display confirmed a local write to register 68. Before each write the integration re-reads the unit's model and raw firmware words and refuses the write unless they match the verified unit exactly. All other schedule times, firmware builds and units still require the cloud on off-grid inverters, and HYBRID entries keep using the cloud.
 
 ### Fixed
 
-- **EPS Battery Backup** now shows unknown instead of off while its setting has not been read (#765). The same applies to working-mode switches and the Operating Mode select. A setting that reads as off still shows off. In cloud and hybrid setups, an inverter whose parameter read came back partial is re-read on its own within minutes, without waiting for the hourly refresh. Other inverters are not re-read. Tested offline only.
+- **EPS Battery Backup** now shows unknown instead of off while its setting has not been read (#765). Working-mode switches that stay available before their setting is read now also show unknown instead of off, and the Operating Mode select shows unknown instead of Normal. A setting that reads as off still shows off. In cloud and hybrid setups, an inverter whose parameter read came back partial is re-read on its own within minutes, without waiting for the hourly refresh; this extra re-read covers only that inverter. Tested offline only.
 
 ## [3.5.2-beta.5] - 2026-12-18
 
