@@ -42,6 +42,76 @@ different flows, and forgot a member that reset and then counted up. The rule
 therefore tracks resets per member and is bounded at 30 minutes. No reset
 timezone or reset order is inferred.
 
+### ingest | GridBOSS generator remote start: request unknown, no control (#705)
+
+The #705 reporter (18kPV + GridBOSS, HYBRID) mainly needs to start the generator from
+Home Assistant. They report that the portal's Remote Turn On/Off does this. The
+question was whether a cloud control could ship. It cannot yet. `MIDBOX_HOLD_GEN_REMOTE_CTRL`
+is only the cloud *read* key for GB-H225. The frontend catalogue
+(`docs/api/PORTAL_ENDPOINTS.md`) also lists dedicated `api/midbox/genQuickStart`,
+`genStop` and `genStatus` endpoints, and no capture shows which path the toggle
+uses. A control built on the read name would be a guess at a write that starts an
+engine. Recorded the registers, the integration's read-only boundary, the
+reporter's scale table and behaviour reports (all `asserted-unverified`), and
+the safety requirements for any future control in a new owner section of
+[gridboss.md](40-hardware/gridboss.md#generator-settings-and-remote-start-705).
+Also added a zero-count ledger row in [registers.md](40-hardware/registers.md#gridboss-register-ledger)
+and the evidence request in [open-questions.md](40-hardware/open-questions.md#required-unresolved-list).
+Cloud read-only exposure was not added: HTTP mode does not read these registers today,
+so it would be a new cloud read, not reuse of data already fetched. No code changed.
+Review of PR #773 pinned the page to both repositories (it had cited post-9f6d6e2
+files and an unpinned pylxpweb). It also graded the address → cloud-name mapping
+(`portal-correlated`) separately from the name → portal-label correspondence
+(`asserted-unverified`), cited the enforcing symbols for the no-write and
+no-cloud-read claims, and copied the `genStatus` method (GET) from the catalogue
+exactly.
+The #773 re-review then scoped the "never invoked" note to the three generator
+endpoints (23 other catalogue READs were live-validated), stated the grep
+derivations and blind spots behind the no-write and no-cloud-read claims,
+corrected the pylxpweb map history (`4304f1a` added 11 entries, `f138f98`
+removed 226, `da810b9` the rest), listed `openapi.yaml` in sources, and called
+`GridBoss_example.md` a sanitized example rather than a device dump. The page
+is re-pinned to eg4_web_monitor 98b63ca, where those greps ran.
+
+### ingest | pylxpweb 0.10.0b21 carries the AC Couple End SOC 101 change
+
+pylxpweb [v0.10.0b21](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b21)
+was published on 2026-12-18 and contains PR #427 (`873c53c`). The
+[registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768)
+code row said the 0.10.0b21 gate minimum was not yet published; it now cites
+the release. The manifest pin still names 0.10.0b20, so HA keeps refusing 101
+until a release bumps it.
+
+### lint | AC Couple End SOC code row still described the removed catch (#770 re-review)
+
+The 2026-12-18 lint entry replaced the entity's `ValueError` catch with a
+pylxpweb version check, but the keeper note's `verified-against-code` row in
+[registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768)
+still said the entity turned the library's rejection into an error, which the
+code no longer does. A citation that no longer matches the code is a defect
+even when the outcome looks the same. The row now cites
+`_pylxpweb_end_soc_101_refusal` and `async_set_native_value`. The same review
+moved the gate from "newer than 0.10.0b20" to "0.10.0b21 or newer": under
+PEP 440, `0.10.0b20+local`, `0.10.0b20.post1` and `0.10.0b21.dev0` all sort
+after 0.10.0b20, so the old comparison admitted builds without the fix.
+
+### lint | Narrow the #768 AC Couple End SOC grades after review
+
+Review of PR #770 found the 2026-12-17 keeper note over-graded two claims.
+"The field shows 101 on the reporter's LXP-LB-BR" rode on the help text's
+`portal-correlated` grade, but the screenshot shows an input box with no
+evidence of submission, and the diagnostics' model strings disagree with the
+reporter's model name. Both are now separate `asserted-unverified` rows. The
+255 row conflated the portal displaying 255 (`portal-correlated`) with what
+255 means, which no portal text defines (`inferred`). See
+[registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768).
+The 2026-12-17 ingest entry's "accepts 101" and "portal-set 101 showed as
+unknown" overstate the same evidence: the integration now allows and displays
+101, but no portal has been shown to store it. The same review replaced a
+catch of `ValueError` after the setter call, which also caught pydantic's
+post-send response errors and could report a sent write as unsent, with a
+pylxpweb version check made before anything is sent or shown.
+
 ### ingest | Ignored entries do not own a station for new setup (#725 review)
 
 Review of #775 found that the new early abort, and the older `_create_entry` identity
@@ -62,6 +132,17 @@ They are now `verified-against-code`, with their hardware latency effect
 stated separately as unmeasured under #738.
 
 ## 2026-12-17
+
+### ingest | AC Couple End SOC accepts 101 (#768)
+
+The Luxpower portal documents End SOC 101 as keeping the AC couple bypass on
+after a full charge. The integration capped End at 100 for both writes and
+display, so a portal-set 101 showed as unknown and an HA write of 101 was
+refused. End is now 0-101; Start stays 0-100 and 255 stays a read-only
+sentinel. Writing 101 also needs pylxpweb PR #427 in a release. The keeper
+note in [registers](40-hardware/registers.md#inverter-ac-couple-end-soc-101-and-255-cloud-only-352768)
+grades the help text `portal-correlated` and the firmware behaviour
+`asserted-unverified`: the attached diagnostics never read 101 back.
 
 ### ingest | Second dongle via Reconfigure fell into new-setup Finish (#725)
 

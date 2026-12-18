@@ -2,8 +2,13 @@
 type: Reference
 title: "Register ground truth"
 description: "The register keeper. Per-row evidence grades for every inverter and GridBOSS register. Authoritative for any register question."
-canonical-for: inverter-and-gridboss-register-ground-truth
+canonical-for:
+  - inverter-and-gridboss-register-ground-truth
+  - cloud-only inverter AC Couple End SOC value domain (101 and 255)
 sources:
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/768
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/770
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/427
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/713
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/668#issuecomment-6507853454
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/668
@@ -87,7 +92,12 @@ verified-against:
 # H105 floor evidence rechecked against #713 and the 2026-10-29 #668 comment;
 # earlier code claims retain their existing pins.
 # H234-on-CCAA section added 2026-12-09 from an owner capture; other claims retain their pins.
-last-verified: 2026-12-15
+# AC Couple End SOC keeper note added 2026-12-17 from #768 attachments, verified against PR #770 (#768)
+# and pylxpweb fe501a3 (0.10.0b20) plus pylxpweb PR #427 (merged as 873c53c, released in
+# v0.10.0b21 on 2026-12-18); other claims retain their pins.
+# Its grades were narrowed 2026-12-18 after the PR #770 review, rechecked against the #768 screenshot
+# and diagnostics.
+last-verified: 2026-12-18
 ---
 
 # Register ground truth
@@ -381,6 +391,7 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | GB-I128/I129/I130 | Phase-lock/grid/generator frequency | GridBOSS | `portal-correlated` | current | 3 | `DATA_MAPPING.md` §4. |
 | GB-I134-I253 | Exact mirror of GB-H134-H253 | GridBOSS | `lineage-inferred` | current | 1 | Firmware quirk in canonical map; not independent runtime data. |
 | GB-H20 | Four-port 2-bit smart-port-mode packing contract | GridBOSS | `portal-correlated` | current | 1 | Full owner explanation and grade: [GridBOSS register boundary](gridboss.md#smart-port-mode-register-owner). |
+| GB-H194-H198, GB-H224-H228 | GridBOSS generator charge settings, SOC/Vbat enable, remote on/off (H225), and warm-up, cool-down and remote auto turn-off times | GridBOSS | `asserted-unverified` | unresolved | 0 | Counts 0 because no setting semantic, local scale, or write request is established. The address → cloud-name labels are graded `portal-correlated` separately at the owner, [GridBOSS generator settings](gridboss.md#generator-settings-and-remote-start-705), which also holds the remaining grades. Local scale rests only on a reporter's table, and the H225 write request is unknown. The integration has read-only raw diagnostics and no write path. |
 | GB-H229 b13, GB-H2101 b2 | Port 2 Use Shedding Mode enable; port 2 Smart Load "based on" (1 = SOC/Volt) | GridBOSS 5044850330, fw IAAB-1300 | `hardware-toggle-proven` | current | 2 | Portal Shedding Disable → Enable and Time → SOC/Volt on port 2: 229 0x5875 → 0x7875 and 2101 0x3a → 0x3e, every other register in 20 / 229-317 / 2099-2104 unchanged; reverting in the portal restored 0x5875 / 0x3a (dongle reads, 2026-09-29). Proves the portal-field → bit binding, not what the firmware does with the bit. The raw pairs are recorded in the `const/midbox.py` module docstring (smart port options change, not yet at the page pin). |
 | GB-H229 b0-b12, b14 | Smart Load enable, Grid Always On, AC Couple enable, shedding enable (ports 1 and 3), 4-bit groups, bit = base + port - 1 | GridBOSS | `portal-correlated` | current | 14 | Cloud range-read names (pylxpweb `docs/inverters/GridBoss_43XXXXXX85.md`) plus live portal/app changes read back without restoring the original state (e.g. Smart Load enable p1/p2 set exactly bits 0/1). `const/midbox.py`. |
 | GB-H229 b15 | Port 4 shedding enable | GridBOSS 5044850330, fw IAAB-1300 | `portal-correlated` | current | 1 | A Home Assistant write (not a vendor control) set 229 0x3077 → 0xb077 with port 4 in Smart Load, and the portal then showed "Smart Load 4 Use Shedding Mode: Enable"; reverted 0xb077 → 0x3077 (dongle reads, 2026-09-30). Raw pairs in the `const/midbox.py` docstring. Not `hardware-toggle-proven`: the change came from our write, not a portal control. |
@@ -431,6 +442,21 @@ No raw wire evidence establishes a firmware-level FC16 rejection. The current in
 | Raw `0x007f`/127 represents no battery-temperature reading on a no-BMS secondary. | `portal-correlated` | current | Normalize only this field to unknown; do not publish 127 °C or confuse it with register I127. |
 | No qualifying induced before/after raw capture is present in the cited durable record. | `asserted-unverified` | unresolved | This is an evidence-inventory absence claim, not code behavior; a code citation cannot prove that no capture exists. |
 | pylxpweb normalizes the exact battery-temperature value 127 to `None` on every construction path. | `verified-against-code` | current | [`data.py` at `204b95d`](https://github.com/joyfulhouse/pylxpweb/blob/204b95d/src/pylxpweb/transports/data.py#L62-L70) defines the sentinel; [`__post_init__`](https://github.com/joyfulhouse/pylxpweb/blob/204b95d/src/pylxpweb/transports/data.py#L312-L321) performs the normalization. This code fact does not upgrade the hardware observation. |
+
+### Inverter AC Couple End SOC 101 and 255 (cloud-only, #352/#768)
+
+`_12K_HOLD_AC_COUPLE_{START,END}_SOC` are cloud-only named holdParams with no
+pinned register. This note sits outside the counted ledger.
+
+| Fact | Evidence | Status | Boundary |
+|---|---|---|---|
+| The Luxpower portal's AC Couple End SOC help text reads "In off grid mode, it exits AC couple after SOC reaches End SOC. Set to 101%, allowing the AC Couple bypass to take load after being fully charged". | `portal-correlated` | current for the UI text | [#768](https://github.com/joyfulhouse/eg4_web_monitor/issues/768) screenshot of the `na.luxpowertek.com` working-mode page (Gen Function → AC coupling, help dialog open). Grades the displayed help text only. The text describes off-grid mode; on-grid behaviour at 101 is undocumented. The EG4 portal's handling of 101 is unobserved. |
+| The reporter's portal accepted 101: the same screenshot shows 101 in the End SOC input box. | `asserted-unverified` | unresolved | #768 reporter statement. Nothing in the screenshot shows the value was submitted (Set) or read back. It may be typed and unsent. |
+| The reporter's unit is an LXP-LB-BR 10kW. | `asserted-unverified` | current as reported | #768 reporter statement. The issue diagnostics carry device type code 44, which `_config_flow/discovery.py` → `DEVICE_TYPE_CODE_LXP_BR` labels "LXP-LB-BR 10K" (a code mapping, not hardware proof), while the cloud model string is `LXP-LB-US 10K` and the local transport model is `LXP-LB-10K`. |
+| The cloud stores 101 for End SOC and the firmware keeps AC coupling running after a full charge. | `asserted-unverified` | unresolved | #768 reporter statement. The attached diagnostics hold `end_soc` 100 for that inverter, captured after HA wrote 100, so no getter readback of 101 exists. A submitted portal write of 101, a `get_inverter_ac_couple_soc_limits` readback, and an observed AC-couple state at full SOC would settle it. |
+| The portal displays END 255 (with START 100) on units in factory state. | `portal-correlated` | current for the display | The #668 row in [the LXP-LB-EU 12K section](#lxp-lb-eu-12k-ac-charge-evidence-668) records the portal showing start=100, end=255; four factory-state probe dumps cited in pylxpweb `ControlEndpoints.set_inverter_ac_couple_end_soc` read the same pair. |
+| END 255 means AC coupling is disabled / never stops. | `inferred` | unresolved | Inferred from 255 appearing only in factory-state dumps paired with START=100. No portal label or help text defines 255, and no behaviour at 255 was observed. 101 and 255 are distinct stored values; neither is a renamed form of the other. |
+| The integration writes END 0-101 and displays a stored 101 as 101. 255 reads unknown with `disabled_sentinel: true` and is not writable from the slider. START stays 0-100. No family gate applies. Before sending END 101 or publishing it as an optimistic value, the entity reads the installed pylxpweb version in the executor and refuses 101 unless it is 0.10.0b21 or newer; an unreadable or unparsable version also refuses, with a message saying the version cannot be confirmed. Errors raised by the cloud setter itself propagate unchanged. | `verified-against-code` | current after [PR #770](https://github.com/joyfulhouse/eg4_web_monitor/pull/770) | `const/limits.py` → `AC_COUPLE_END_SOC_MAX`; `number.py` → `ACCoupleSOCNumberBase.native_value`, `ACCoupleSOCNumberBase.async_set_native_value`, `_pylxpweb_end_soc_101_refusal` and `ACCoupleEndSOCNumber`. The library side is [pylxpweb PR #427](https://github.com/joyfulhouse/pylxpweb/pull/427), merged as `873c53c`, whose `ControlEndpoints.set_inverter_ac_couple_end_soc` accepts 0-101 or 255; pylxpweb [0.10.0b21](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b21), published 2026-12-18, carries it (`873c53c` is an ancestor of tag `v0.10.0b21`), which is why the gate's minimum is 0.10.0b21. The manifest pin is not part of this change. This grades what the code does, not whether any inverter honours 101. |
 
 ### Four-slot individual-battery ceiling
 

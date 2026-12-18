@@ -3009,9 +3009,36 @@ class TestACCoupleSOCWindow:
             assert entity.native_value is None
             assert entity.available is False
 
+    def test_end_soc_101_reads_as_value(self):
+        """GH #768: a portal-set END of 101 ("keep AC coupling after full")
+        displays as 101, not unknown, and is not the 255 sentinel. The
+        reporter's issue diagnostics shape: start 96 on the same inverter
+        whose Luxpower portal field showed End 101."""
+        coordinator = self._coordinator(store={"start_soc": 96, "end_soc": 101})
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        assert entity.native_value == 101
+        assert entity.available is True
+        assert entity.native_max_value == 101
+        assert entity.extra_state_attributes == {"disabled_sentinel": False}
+
+    def test_start_soc_out_of_window_reads_none(self):
+        """START keeps its 0-100 window: a stray 101 is not a START value."""
+        coordinator = self._coordinator(store={"start_soc": 101, "end_soc": 95})
+        entity = ACCoupleStartSOCNumber(coordinator, self.SERIAL)
+        assert entity.native_value is None
+        assert entity.native_max_value == 100
+
+    @pytest.mark.parametrize("raw", [102, 254, 256])
+    def test_end_soc_other_out_of_range_reads_none(self, raw):
+        """Only 0-101 render; 255 is the sole named sentinel above that."""
+        coordinator = self._coordinator(store={"start_soc": 85, "end_soc": raw})
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        assert entity.native_value is None
+        assert entity.extra_state_attributes == {"disabled_sentinel": False}
+
     def test_end_soc_sentinel_reads_none_with_attribute(self):
         """The factory 255 disabled/"never stop" sentinel cannot render on a
-        0-100 slider: unknown value + disabled_sentinel attribute, still
+        0-101 slider: unknown value + disabled_sentinel attribute, still
         available (the value IS present)."""
         coordinator = self._coordinator(store={"start_soc": 100, "end_soc": 255})
         entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
@@ -3077,6 +3104,143 @@ class TestACCoupleSOCWindow:
         coordinator.note_ac_couple_soc_written.assert_called_once_with(
             self.SERIAL, "end_soc", 95
         )
+
+    _GATE = "custom_components.eg4_web_monitor.number._pylxpweb_end_soc_101_refusal"
+
+    @pytest.mark.asyncio
+    async def test_end_soc_101_cloud_write_seeds_store(self):
+        """GH #768: END accepts 101 and passes it to the cloud setter
+        unchanged, in HYBRID (the reporter's mode) as in CLOUD, once the
+        installed pylxpweb lets 101 through."""
+        coordinator = self._coordinator(has_local=True, has_http=True)
+        write = self._cloud_write_mock(coordinator, "set_inverter_ac_couple_end_soc")
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+
+        with patch(self._GATE, AsyncMock(return_value=None)) as gate:
+            await entity.async_set_native_value(101)
+
+        gate.assert_awaited_once()
+        write.assert_awaited_once_with(self.SERIAL, 101)
+        coordinator.write_named_parameter.assert_not_awaited()
+        coordinator.write_raw_parameter.assert_not_awaited()
+        coordinator.note_ac_couple_soc_written.assert_called_once_with(
+            self.SERIAL, "end_soc", 101
+        )
+
+    @pytest.mark.asyncio
+    async def test_end_soc_101_on_old_pylxpweb_refused_before_send(self):
+        """pylxpweb <= 0.10.0b20 would refuse END 101. The entity refuses it
+        first: the setter is never called, no optimistic 101 is published
+        (no phantom 100→101→100 recorder transition), nothing is seeded."""
+        coordinator = self._coordinator()
+        write = self._cloud_write_mock(coordinator, "set_inverter_ac_couple_end_soc")
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+
+        with (
+            patch(self._GATE, AsyncMock(return_value="too old")),
+            pytest.raises(HomeAssistantError, match="101%: too old; nothing was sent"),
+        ):
+            await entity.async_set_native_value(101)
+        write.assert_not_awaited()
+        entity.async_write_ha_state.assert_not_called()
+        coordinator.note_ac_couple_soc_written.assert_not_called()
+        assert entity._optimistic_value is None
+
+    @pytest.mark.asyncio
+    async def test_end_soc_100_or_below_skips_version_gate(self):
+        """The version gate is consulted only for 101."""
+        coordinator = self._coordinator()
+        write = self._cloud_write_mock(coordinator, "set_inverter_ac_couple_end_soc")
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+
+        with patch(self._GATE, AsyncMock(return_value="too old")) as gate:
+            await entity.async_set_native_value(100)
+
+        gate.assert_not_awaited()
+        write.assert_awaited_once_with(self.SERIAL, 100)
+
+    @pytest.mark.asyncio
+    async def test_post_send_validation_error_not_misreported(self):
+        """Review regression: pylxpweb validates the cloud response AFTER the
+        POST, and pydantic.ValidationError subclasses ValueError. It must
+        propagate as-is — never relabelled "refused before sending" — with
+        the optimistic value cleared and nothing seeded."""
+        from pydantic import BaseModel, ValidationError
+
+        class _Shape(BaseModel):
+            success: bool
+
+        try:
+            _Shape.model_validate({})
+        except ValidationError as exc:
+            post_send_error = exc
+        coordinator = self._coordinator()
+        write = AsyncMock(side_effect=post_send_error)
+        coordinator.client.api.control.set_inverter_ac_couple_end_soc = write
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+
+        with (
+            patch(self._GATE, AsyncMock(return_value=None)),
+            pytest.raises(ValidationError),
+        ):
+            await entity.async_set_native_value(101)
+        write.assert_awaited_once_with(self.SERIAL, 101)
+        coordinator.note_ac_couple_soc_written.assert_not_called()
+        assert entity._optimistic_value is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("installed", "expected"),
+        [
+            # Admitted: 0.10.0b21 (the release carrying pylxpweb #427) and later.
+            ("0.10.0b21", None),
+            ("0.10.0b21+local", None),
+            ("0.10.0", None),
+            ("0.10.1", None),
+            # Refused as older: b20 and every PEP 440 variant that sorts
+            # before 0.10.0b21 (a `> 0.10.0b20` test admitted the last three).
+            ("0.10.0b19", "older than 0.10.0b21"),
+            ("0.10.0b20", "older than 0.10.0b21"),
+            ("0.10.0b20+local", "older than 0.10.0b21"),
+            ("0.10.0b20.post1", "older than 0.10.0b21"),
+            ("0.10.0b21.dev0", "older than 0.10.0b21"),
+            # Fail closed, without claiming what the library would do.
+            ("not-a-version", "cannot confirm"),
+            (None, "installed version unknown"),
+        ],
+    )
+    async def test_version_gate(self, installed, expected):
+        """Only pylxpweb 0.10.0b21 or newer passes; an unreadable or
+        unparsable version fails closed with a message that says so. The
+        metadata read runs in the executor, never on the event loop."""
+        from importlib.metadata import PackageNotFoundError
+
+        from custom_components.eg4_web_monitor.number import (
+            _pylxpweb_end_soc_101_refusal,
+        )
+
+        hass = MagicMock()
+        hass.async_add_executor_job = AsyncMock(
+            side_effect=lambda func, *args: func(*args)
+        )
+        fake_version = MagicMock(
+            return_value=installed,
+            side_effect=None if installed else PackageNotFoundError("pylxpweb"),
+        )
+        with patch("custom_components.eg4_web_monitor.number.version", fake_version):
+            refusal = await _pylxpweb_end_soc_101_refusal(hass)
+
+        hass.async_add_executor_job.assert_awaited_once_with(fake_version, "pylxpweb")
+        if expected is None:
+            assert refusal is None
+        else:
+            assert refusal is not None and expected in refusal
+            if installed is None or installed == "not-a-version":
+                assert "older than" not in refusal
 
     @pytest.mark.asyncio
     async def test_hybrid_write_routes_via_cloud(self):
@@ -3169,26 +3333,37 @@ class TestACCoupleSOCWindow:
 
         with pytest.raises(HomeAssistantError, match="missing"):
             await entity.async_set_native_value(85)
+        # Checked before the optimistic value is published.
+        entity.async_write_ha_state.assert_not_called()
 
     # ── Range / integer validation ─────────────────────────────────────
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("bad_value", [-1, 101, 150, 255])
-    async def test_rejects_out_of_range(self, bad_value):
-        """255 is a READ sentinel, not a writable slider value."""
+    async def test_start_rejects_out_of_range(self, bad_value):
+        """START stays 0-100: no 101 carve-out, no 255 sentinel."""
         coordinator = self._coordinator()
         start_write = self._cloud_write_mock(
             coordinator, "set_inverter_ac_couple_start_soc"
         )
+        entity = ACCoupleStartSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+        with pytest.raises(HomeAssistantError, match="between 0-100"):
+            await entity.async_set_native_value(bad_value)
+        start_write.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("bad_value", [-1, 102, 150, 255])
+    async def test_end_rejects_out_of_range(self, bad_value):
+        """END is 0-101; 255 is a READ sentinel, not a writable slider value."""
+        coordinator = self._coordinator()
         end_write = self._cloud_write_mock(
             coordinator, "set_inverter_ac_couple_end_soc"
         )
-        for cls in (ACCoupleStartSOCNumber, ACCoupleEndSOCNumber):
-            entity = cls(coordinator, self.SERIAL)
-            _prep(entity)
-            with pytest.raises(HomeAssistantError, match="between 0-100"):
-                await entity.async_set_native_value(bad_value)
-        start_write.assert_not_awaited()
+        entity = ACCoupleEndSOCNumber(coordinator, self.SERIAL)
+        _prep(entity)
+        with pytest.raises(HomeAssistantError, match="between 0-101"):
+            await entity.async_set_native_value(bad_value)
         end_write.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -3210,9 +3385,11 @@ class TestACCoupleSOCWindow:
         assert end.unique_id == "1234567890_ac_couple_end_soc"
         assert start.translation_key == "ac_couple_start_soc"
         assert end.translation_key == "ac_couple_end_soc"
+        # START is 0-100; END allows the portal's 101 value (GH #768).
+        assert start.native_max_value == 100
+        assert end.native_max_value == 101
         for entity in (start, end):
             assert entity.native_min_value == 0
-            assert entity.native_max_value == 100
             assert entity.native_step == 1
             # ENABLED by default, matching the #331/#332 window (the #352
             # reporter's scripting target).
