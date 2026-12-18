@@ -3221,9 +3221,7 @@ class TestACCoupleSOCWindow:
             return_value=installed,
             side_effect=None if installed else PackageNotFoundError("pylxpweb"),
         )
-        with patch(
-            "custom_components.eg4_web_monitor.number.version", fake_version
-        ):
+        with patch("custom_components.eg4_web_monitor.number.version", fake_version):
             assert await _pylxpweb_accepts_end_soc_101(hass) is expected
 
     @pytest.mark.asyncio
