@@ -569,3 +569,186 @@ async def test_http_poll_schedules_only_the_inverters_that_need_a_read(hass):
 
     assert scheduled == [[PEER]]
     assert processed["parameters"] is coordinator.data["parameters"]
+
+
+# ── Review round 1 (PR #777) ─────────────────────────────────────────
+
+
+class TestWorkingModeKnownStateConsistency:
+    """Availability and state agree on what "absent" means."""
+
+    def test_known_state_mode_with_stored_none_is_unavailable(self):
+        switch = EG4WorkingModeSwitch(
+            coordinator=_entity_coordinator(parameters={"FUNC_CHARGE_LAST": None}),
+            serial=SERIAL,
+            mode_config=WORKING_MODES["charge_last_mode"],
+        )
+        assert switch.available is False
+        assert switch.is_on is None
+        assert switch.extra_state_attributes is None
+
+    def test_known_state_mode_with_explicit_false_stays_available(self):
+        switch = EG4WorkingModeSwitch(
+            coordinator=_entity_coordinator(parameters={"FUNC_CHARGE_LAST": False}),
+            serial=SERIAL,
+            mode_config=WORKING_MODES["charge_last_mode"],
+        )
+        assert switch.available is True
+        assert switch.is_on is False
+
+    def test_decode_failure_is_unknown_not_off(self):
+        class _Undecodable:
+            def __eq__(self, other: object) -> bool:
+                raise ValueError("cannot compare")
+
+            __hash__ = None  # type: ignore[assignment]
+
+        switch = EG4WorkingModeSwitch(
+            coordinator=_entity_coordinator(
+                parameters={"FUNC_AC_CHARGE": _Undecodable()}
+            ),
+            serial=SERIAL,
+            mode_config=WORKING_MODES["ac_charge_mode"],
+        )
+        assert switch.is_on is None
+
+
+def _scripted_reader(script: list[set[int]]) -> AsyncMock:
+    """A local parameter transport failing the listed range starts per attempt.
+
+    ``script[n]`` holds the range starts that fail on attempt ``n``; attempts
+    past the end of the script succeed.
+    """
+    state = {"attempt": -1}
+
+    async def _read(start: int, _count: int) -> dict[str, Any]:
+        if start == 0:
+            state["attempt"] += 1
+        attempt = state["attempt"]
+        if attempt < len(script) and start in script[attempt]:
+            raise OSError("dongle timeout")
+        return dict(RANGE_0_124) if start == 0 else dict(RANGE_125_249)
+
+    return AsyncMock(side_effect=_read)
+
+
+def _peer_reader(coordinator, script: list[set[int]]) -> AsyncMock:
+    reader = _scripted_reader(script)
+    inverter = coordinator.get_inverter_object(PEER)
+    inverter._local_transport.read_named_parameters = reader
+    return reader
+
+
+async def _retry_peer(coordinator) -> None:
+    processed = {
+        "devices": coordinator.data["devices"],
+        "parameters": coordinator.data["parameters"],
+    }
+    await coordinator._refresh_missing_parameters([PEER], processed)
+
+
+@pytest.mark.parametrize("failure", ["returns_false", "raises"])
+async def test_a_read_that_installed_nothing_is_not_a_success(hass, clock, failure):
+    """A stale block in the cache must not turn a failed read into success."""
+    coordinator, _readers = _pair(hass, f"issue765_nothing_{failure}", peer_failures=0)
+    coordinator.data["parameters"][PEER] = {"HOLD_SYSTEM_CHARGE_SOC_LIMIT": 100}
+    # pylxpweb's flag still says complete (a read that raised later, or one
+    # with no inverter object): only the return value tells the truth.
+    coordinator._inverter_cache[PEER].parameters_complete = True
+    coordinator._note_background_parameter_result(PEER, ok=False, cloud=False)
+    publish = MagicMock()
+    refresh = (
+        AsyncMock(return_value=False)
+        if failure == "returns_false"
+        else AsyncMock(side_effect=RuntimeError("reconcile failed"))
+    )
+
+    with (
+        patch.object(coordinator, "_refresh_device_parameters", refresh),
+        patch.object(coordinator, "_publish_parameter_updates", publish),
+    ):
+        await _retry_peer(coordinator)
+
+    assert coordinator._parameter_backoff[PEER].local.failures == 2
+    coordinator.async_request_refresh.assert_not_awaited()
+    publish.assert_called_once_with([])
+
+
+async def test_explicit_complete_read_clears_only_its_leg(hass, clock):
+    """A Refresh-button read that completes resets that leg's failure history."""
+    limit = mixins_module._INCOMPLETE_PARAMETER_RETRY_LIMIT
+    coordinator, _readers = _pair(hass, "issue765_explicit_clear", peer_failures=0)
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+    coordinator.data["parameters"][PEER] = {"HOLD_SYSTEM_CHARGE_SOC_LIMIT": 100}
+    for _ in range(limit):
+        coordinator._note_background_parameter_result(PEER, ok=False, cloud=False)
+    coordinator._note_background_parameter_result(PEER, ok=False, cloud=True)
+
+    assert await coordinator.async_refresh_device_parameters(PEER) is True
+
+    record = coordinator._parameter_backoff[PEER]
+    assert record.local is None
+    # A local read proves nothing about the cloud leg (#734).
+    assert record.cloud is not None and record.cloud.failures == 1
+
+
+async def test_retry_budget_is_restored_after_an_explicit_complete_read(hass, clock):
+    """Startup exhausts the limit; a later partial read is retried again."""
+    limit = mixins_module._INCOMPLETE_PARAMETER_RETRY_LIMIT
+    coordinator, _readers = _pair(hass, "issue765_budget", peer_failures=0)
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+    _peer_reader(coordinator, [{0}] * limit)
+    await _poll(coordinator)
+    for _ in range(limit):
+        clock.now += FLOOR
+        await _poll(coordinator)
+    assert coordinator._parameter_backoff[PEER].local.failures == limit
+
+    # Manual Refresh succeeds (the script is exhausted) ...
+    assert await coordinator.async_refresh_device_parameters(PEER) is True
+    # ... and a later post-write read comes back partial.
+    _peer_reader(coordinator, [{125}])
+    assert await coordinator.async_refresh_device_parameters(PEER) is False
+
+    missing, incomplete = coordinator._inverters_needing_parameter_load(
+        {
+            "devices": coordinator.data["devices"],
+            "parameters": coordinator.data["parameters"],
+        }
+    )
+    assert (missing, incomplete) == ([], [PEER])
+
+
+async def test_partially_recovered_keys_are_published_at_once(hass, clock):
+    """Attempt 2 recovers FUNC_EPS_EN while another range still fails."""
+    coordinator, readers = _pair(hass, "issue765_publish", peer_failures=0)
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+    _peer_reader(coordinator, [{0}, {125}])
+    await _poll(coordinator)  # first load: EPS missing
+    assert PARAM_FUNC_EPS_EN not in coordinator.data["parameters"][PEER]
+    coordinator.async_request_refresh.reset_mock()
+    healthy_reads = readers[SERIAL].await_count
+
+    clock.now += FLOOR
+    with patch.object(coordinator, "async_update_listeners") as update:
+        assert await _poll(coordinator) == [PEER]
+
+    assert coordinator.data["parameters"][PEER][PARAM_FUNC_EPS_EN] is True
+    update.assert_called_once()
+    # Still partial: no coordinator refresh (#734), no peer read, still retried.
+    coordinator.async_request_refresh.assert_not_awaited()
+    assert readers[SERIAL].await_count == healthy_reads
+    assert coordinator._parameter_backoff[PEER].local.failures == 2
+
+
+async def test_unchanged_partial_retry_publishes_nothing(hass, clock):
+    coordinator, _readers = _pair(hass, "issue765_no_publish", peer_failures=0)
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+    _peer_reader(coordinator, [{0}, {0}])
+    await _poll(coordinator)
+
+    clock.now += FLOOR
+    with patch.object(coordinator, "async_update_listeners") as update:
+        await _poll(coordinator)
+
+    update.assert_not_called()

@@ -34,6 +34,8 @@ sources:
   - resource: eg4_web_monitor PRs #566, #571
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/765
   - resource: tests/test_issue_765_missing_parameter_block.py
+  - resource: custom_components/eg4_web_monitor/switch.py
+  - resource: custom_components/eg4_web_monitor/select.py
 verified-against:
   pylxpweb: 79be983
   eg4_web_monitor: e42ed86
@@ -54,7 +56,7 @@ verified-against:
 # Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
 # Reported-setting sensor subsection and table row added 2026-12-18 in the #626/#617 change set. Other pins retained.
 # Only the section 2.4 absent-state paragraph is verified in the #765 change set
-# on base cca5e00; other pins retained.
+# (PR #777, rebased onto 51d8071); other pins retained.
 last-verified: 2026-12-18
 see-also:
   - ../60-history/open-contradictions.md
@@ -298,16 +300,20 @@ above is derived — not hand-listed — by the rule in the next paragraph (8 co
 in this table.
 
 **Absent parameter state reads unknown, not a default value (#765).** Availability and state are
-separate. A control can stay available and still report `unknown`. The EPS Battery Backup switch
-(`EG4BatteryBackupSwitch.is_on`) returns `None` while neither the cloud `battery_backup_status`
-nor `FUNC_EPS_EN` is present; a stored `False` is still `False`. Working-mode switches without
-`requires_known_state` stay available but return `None` for an absent key, and
-`EG4OperatingModeSelect.current_option` returns `None` instead of `"Normal"`. Before #765 those
-three fell back to OFF or Normal, so a missing or partial parameter block read as a confident
-state. Grade: `verified-against-code` in the #765 change set on base `cca5e00`
-(`tests/test_issue_765_missing_parameter_block.py`). Derivation for future audits: grep the
-control platforms for a parameter read with a non-`None` default (`.get(<key>, False)`, a
-literal fallback after the read) and ask whether absence reaches it.
+separate. A control can stay available and still report `unknown`.
+
+| Control | Absent-state behavior | Symbol (`switch.py` / `select.py`) |
+|---|---|---|
+| EPS Battery Backup | `None` while neither the cloud `battery_backup_status.enabled` nor `FUNC_EPS_EN` is present; a stored `False` is still `False` | `switch.py` → `EG4BatteryBackupSwitch.is_on` |
+| Working-mode switches | A key that is absent or stored as `None` counts as no state, and so does a value that fails to decode: `is_on` returns `None`. Modes flagged `requires_known_state` also go unavailable, so they never show available with an unknown state; the other modes stay available | `switch.py` → `EG4WorkingModeSwitch._state_key_present`, `.available`, `.is_on` |
+| Operating Mode | `None` instead of `"Normal"` while `FUNC_SET_TO_STANDBY` is absent | `select.py` → `EG4OperatingModeSelect.current_option` |
+
+Before #765 these fell back to OFF or Normal, so a missing or partial parameter block read as a
+confident state. Grade: `verified-against-code` in the #765 change set (PR #777, rebased onto
+`51d8071`), using the symbols in the table; `tests/test_issue_765_missing_parameter_block.py`
+exercises each one. Derivation for future audits: grep the control platforms for a parameter
+read with a non-`None` default (`.get(<key>, False)`, a literal fallback after the read) and ask
+whether absence reaches it.
 
 ## 3. Value pipeline for sensors
 

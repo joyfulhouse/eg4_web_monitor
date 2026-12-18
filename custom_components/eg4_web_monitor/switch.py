@@ -1385,10 +1385,15 @@ class EG4WorkingModeSwitch(EG4BaseSwitch):
 
         Distinguishes "the device reports this function OFF" from "no value
         has arrived" — the two a ``.get(param_key, False)`` read collapsed
-        into a confident False until #765.
+        into a confident False until #765. A key stored as ``None`` carries no
+        state either, so it counts as absent: otherwise a
+        ``requires_known_state`` mode would be available while ``is_on``
+        reports unknown.
         """
         param_key = FUNCTION_PARAM_MAPPING.get(self._mode_config["param"])
-        return bool(param_key) and param_key in self._parameter_data
+        if not param_key:
+            return False
+        return self._parameter_data.get(param_key) is not None
 
     @property
     def available(self) -> bool:
@@ -1483,7 +1488,8 @@ class EG4WorkingModeSwitch(EG4BaseSwitch):
                 err,
             )
 
-        return False
+        # A failed decode is unknown, not OFF (#765).
+        return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

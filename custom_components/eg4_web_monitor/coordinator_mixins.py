@@ -5094,6 +5094,9 @@ class ParameterManagementMixin(_MixinBase):
 
             # Include generation capture: a queued failed read must not claim its predecessor.
             async with self._parameter_refresh_locks.setdefault(serial, asyncio.Lock()):
+                # The leg this read takes, captured before the read as the
+                # background callers do (#734 per-leg history, #765).
+                cloud_leg = self._parameter_read_uses_cloud(serial)
                 # #724: the library read generation before this fetch, so a fetch
                 # that installs nothing (every range failed) is not mistaken for
                 # a new observation — the snapshot then still describes the
@@ -5200,6 +5203,20 @@ class ParameterManagementMixin(_MixinBase):
                     # sibling's success or a cloud runtime request (Refresh
                     # Data) does not (#734 review).
                     self._note_parameter_reads_unblocked(serial)
+                if (
+                    read_complete
+                    and not api_blocked.blocked
+                    and (not cloud_leg or api_blocked.parameter_successes)
+                ):
+                    # A complete read on a leg clears that leg's automatic
+                    # backoff, whoever asked for it (#765): an explicit Refresh
+                    # or post-write read that succeeded must not leave stale
+                    # failures that later exhaust the incomplete-block retry.
+                    # The cloud leg needs the same own-cloud-read evidence as
+                    # the unblock above; the other leg is never touched.
+                    self._note_background_parameter_result(
+                        serial, ok=True, cloud=cloud_leg
+                    )
                 return True
 
             if api_blocked.blocked:
@@ -5312,17 +5329,26 @@ class ParameterManagementMixin(_MixinBase):
         A read that installs only part of the block (``parameters_complete``
         False) is published but recorded as a failed read (#765), so the
         inverter keeps its backoff-spaced targeted retry instead of counting
-        as loaded.
+        as loaded. Success is judged from what THIS read did: a False return
+        from ``_refresh_device_parameters`` (or a raise) installed nothing,
+        so a block already in the cache never makes it a success.
+
+        A changed block is published at once in one batched, scoped dispatch.
+        This does no I/O and requests no coordinator refresh. Without it, a
+        retry that recovered some keys but is still partial reached entities
+        only on the next poll.
         """
         try:
             loaded_any = False
+            changed: list[str] = []
             for serial in inverter_serials:
                 cloud = self._parameter_read_uses_cloud(serial)
-                was_present = bool(
-                    self.data and serial in (self.data.get("parameters") or {})
-                )
+                previous = (self.data or {}).get("parameters", {}).get(serial)
+                was_present = previous is not None
+                before = dict(previous) if isinstance(previous, dict) else None
+                refreshed = False
                 try:
-                    await self._refresh_device_parameters(serial)
+                    refreshed = await self._refresh_device_parameters(serial)
                 except Exception as e:
                     _LOGGER.error(
                         "Failed to refresh missing parameters for %s: %s", serial, e
@@ -5332,21 +5358,26 @@ class ParameterManagementMixin(_MixinBase):
                     and "parameters" in self.data
                     and serial in self.data["parameters"]
                 )
-                complete = loaded and not self._parameter_block_incomplete(serial)
+                gained = refreshed is True and loaded
+                complete = gained and not self._parameter_block_incomplete(serial)
                 if loaded:
                     processed_data["parameters"][serial] = self.data["parameters"][
                         serial
                     ]
+                if gained:
                     if complete or not was_present:
                         loaded_any = True
-                if loaded and not complete:
-                    _LOGGER.debug(
-                        "Parameter block for %s is incomplete; publishing the "
-                        "ranges read and retrying with backoff",
-                        serial,
-                    )
+                    if self.data["parameters"][serial] != before:
+                        changed.append(serial)
+                    if not complete:
+                        _LOGGER.debug(
+                            "Parameter block for %s is incomplete; publishing "
+                            "the ranges read and retrying with backoff",
+                            serial,
+                        )
                 self._note_background_parameter_result(serial, ok=complete, cloud=cloud)
 
+            self._publish_parameter_updates(changed)
             if loaded_any:
                 await self.async_request_refresh()
         except Exception as e:
