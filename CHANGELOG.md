@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Inverters gain two read-only diagnostic sensors, disabled by default. **Charge Voltage Reference (Register 99)** shows holding register 99 as the inverter or portal reports it (#626). Whether it matches the portal's "Charge Voltage Limitation" is unproven. Enable it in the entity registry and compare. **PV Start Voltage (Reported)** shows the stored PV start voltage even when it falls outside the PV Start Voltage control's 90–500 V window, where the control reads unknown. An `outside_control_range` attribute flags those values (#617). Both sensors expose a `source` attribute (local or cloud) and become unavailable when no value can be decoded. Neither sensor writes to the device. The PV Start Voltage control is unchanged. LOCAL connections now also read register 99.
 
+### Fixed
+
+- Local controls that read parameters back after a write, such as number, select and time entities, no longer wait behind queued background reads during that readback. The readback now takes turns with polls, as the write already does. Polling still gets every other turn. A slow or stalled gateway response can still delay a write (#738).
+- **Adding a second dongle through Reconfigure** no longer ends at a duplicate-station error (#725, #726). After an empty network scan, Enter Dongle Manually now stays in Manage Local Devices, so Save & Close adds the device to the existing entry. Starting Add Integration for a station that already has an entry now stops at station selection, names that entry, and points to Reconfigure → Manage Local Devices.
+
 ## [3.5.2-beta.4] - 2026-12-15
 
 Requires Home Assistant 2026.11.0 or newer and pylxpweb 0.10.0b20. Restart Home Assistant after installing. This release does not install inverter firmware.

@@ -894,6 +894,151 @@ async def test_writes_pass_poll_backlog_without_starving_reads() -> None:
 
 
 @pytest.mark.asyncio
+async def test_control_readback_alternates_with_poll_backlog() -> None:
+    """#738: a control's post-write readback is not queued behind polls.
+
+    The control path writes, then reads two parameter ranges back. The
+    readback used to share the poll FIFO, so it waited for every queued
+    runtime/energy/battery read. With control admission it alternates with
+    the polls the way the write does. Polls keep every other turn.
+    """
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    poller = registry.create_capability(_config("SYNTH00001"))
+    control = registry.create_capability(_config("SYNTH00002"))
+    probe.release.clear()
+    active = asyncio.create_task(poller.read_runtime())
+    await probe.started.wait()
+
+    async def set_value() -> None:
+        async with control.transaction():
+            await control.write_named_parameters({"HOLD_LEAD_ACID_CHARGE_RATE": 50})
+        with endpoint_bus.control_admission():
+            await control.read_named_parameters(0, 125)
+            await control.read_named_parameters(125, 125)
+
+    polls = [
+        poller.read_energy,
+        poller.read_battery,
+        poller.read_runtime,
+        poller.read_energy,
+        poller.read_battery,
+    ]
+    queued = [asyncio.create_task(read()) for read in polls]
+    await asyncio.sleep(0)
+    write = asyncio.create_task(set_value())
+    await asyncio.sleep(0)
+    probe.release.set()
+    await asyncio.gather(active, write, *queued)
+
+    assert [name for name, _ in probe.operations] == [
+        "read_runtime",
+        "write_named_parameters",
+        "read_energy",
+        "read_named_parameters",
+        "read_battery",
+        "read_named_parameters",
+        "read_runtime",
+        "read_energy",
+        "read_battery",
+    ]
+    assert probe.max_in_flight == 1
+
+
+@pytest.mark.asyncio
+async def test_control_admission_is_scoped_and_leaves_polls_renewable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only reads inside the context are promoted; others keep poll renewal."""
+    seen: list[tuple[bool, bool]] = []
+    original = endpoint_bus._TaskReentrantGate.acquire
+
+    async def spy(self: Any, **kwargs: Any) -> None:
+        seen.append((kwargs.get("priority", False), kwargs.get("poll", False)))
+        await original(self, **kwargs)
+
+    monkeypatch.setattr(endpoint_bus._TaskReentrantGate, "acquire", spy)
+    probe = _WireProbe()
+    capability = _registry({"gateway.example.invalid": probe}).create_capability(
+        _config("SYNTH00001")
+    )
+    assert endpoint_bus.control_admission_active() is False
+    with endpoint_bus.control_admission():
+        assert endpoint_bus.control_admission_active() is True
+        await capability.read_named_parameters(0, 125)
+        await capability.read_serial_number()
+    assert endpoint_bus.control_admission_active() is False
+    await capability.read_named_parameters(0, 125)
+
+    assert seen == [(True, False), (False, False), (False, True)]
+
+
+@pytest.mark.asyncio
+async def test_promoted_readback_keeps_fixed_deadline_while_polls_renew(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A control readback never renews; a poll queued with it still does."""
+    monkeypatch.setattr(endpoint_bus, "ENDPOINT_ACQUIRE_TIMEOUT_SECONDS", 0.5)
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    poller = registry.create_capability(_config("SYNTH00001"))
+    control = registry.create_capability(_config("SYNTH00002"))
+    probe.release.clear()
+    write = asyncio.create_task(control.write_parameters({1: 1}))
+    await probe.started.wait()
+    energy = asyncio.create_task(poller.read_energy())
+    with endpoint_bus.control_admission():
+        readback = asyncio.create_task(control.read_named_parameters(0, 125))
+    battery = asyncio.create_task(poller.read_battery())
+    await asyncio.sleep(0.3)
+    # The write completes: energy (a poll, after a write turn) is admitted
+    # and the queued battery poll renews. The readback is not renewed.
+    probe.release.set()
+    probe.release.clear()
+    await write
+    await asyncio.sleep(0.3)
+
+    with pytest.raises(endpoint_bus.EndpointAdmissionError):
+        await readback
+    probe.release.set()
+    await asyncio.gather(energy, battery)
+    assert [name for name, _ in probe.operations] == [
+        "write_parameters",
+        "read_energy",
+        "read_battery",
+    ]
+    assert probe.max_in_flight == 1
+
+
+@pytest.mark.asyncio
+async def test_control_admission_resets_after_exception_and_cancellation() -> None:
+    """The scope never leaks into later reads in the same task."""
+    with pytest.raises(ValueError), endpoint_bus.control_admission():
+        raise ValueError("synthetic")
+    assert endpoint_bus.control_admission_active() is False
+
+    entered = asyncio.Event()
+    after: list[bool] = []
+
+    async def cancelled_readback() -> None:
+        try:
+            with endpoint_bus.control_admission():
+                entered.set()
+                await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            after.append(endpoint_bus.control_admission_active())
+            raise
+
+    task = asyncio.create_task(cancelled_readback())
+    await entered.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert after == [False]
+    assert endpoint_bus.control_admission_active() is False
+
+
+@pytest.mark.asyncio
 async def test_cancelled_grant_passes_to_next_waiter() -> None:
     gate = endpoint_bus._TaskReentrantGate()
     await gate.acquire()

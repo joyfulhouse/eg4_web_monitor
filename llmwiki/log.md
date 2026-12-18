@@ -38,6 +38,48 @@ without bit masking. [Entities](10-integration/entities-identity-availability.md
 records that these sensors become unavailable, not unknown, when no value
 decodes. Before this, a 65 V reg-22 value was invisible, and LOCAL never read H99.
 
+### ingest | Ignored entries do not own a station for new setup (#725 review)
+
+Review of #775 found that the new early abort, and the older `_create_entry` identity
+check, counted `SOURCE_IGNORE` entries, so a user could be told to reconfigure an
+entry that cannot be reconfigured. Home Assistant's own unique-ID abort exempts
+ignored entries in a user flow. [Config flow](10-integration/config-flow.md) §6.3 and
+§7 record the scoped `include_ignored=False`; reconfigure and setup checks are unchanged.
+
+### ingest | Pin pylxpweb for the #738 readback note
+
+Review of PR #774 found the 2026-12-17 readback note in
+[Data flow by mode](10-integration/data-flow-by-mode.md) graded pylxpweb
+internals while the page pinned only eg4_web_monitor. The page now uses the
+two-repository pin, with pylxpweb at fe501a3, and lists the cited library
+files in `sources:`. The blind spots had been graded `asserted-unverified`
+without an artifact, which was wrong: each mechanic is checked against code.
+They are now `verified-against-code`, with their hardware latency effect
+stated separately as unmeasured under #738.
+
+## 2026-12-17
+
+### ingest | Second dongle via Reconfigure fell into new-setup Finish (#725)
+
+The reporter's "added successfully, then needs a separate integration" was not
+the new-setup duplicate check firing on a user who chose Add Integration. Their
+video shows Reconfigure → Manage Local Devices → Scan (empty) → Enter Dongle
+Manually: the empty-scan menu offered the onboarding steps, which ended at the
+new-setup "Device added" menu, and Finish Setup hit the station identity abort.
+The 2026-12-15 triage reading ("message belongs to Finish Setup") was right about
+the check but not about how the user got there. [Config flow](10-integration/config-flow.md)
+§6.3 now owns the corrected routing, the early `station_already_configured` abort
+for new setup, and the scan's TCP-sweep blind spot.
+
+### ingest | Control readback admission for #738
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) now records that a
+local control call is not complete at its write ACK. It waits for a two-range
+parameter readback. Earlier #738 entries covered write and poll alternation
+only, and the readback still queued as a poll. The new note grades the scoped
+promotion against code, and lists the library lock, frame stalls and
+whole-operation turns as hardware-unverified limits.
+
 ## 2026-12-15
 
 ### ingest | Beta.4 model labels, SNA decoding and parallel recovery

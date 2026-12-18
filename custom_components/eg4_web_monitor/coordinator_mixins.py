@@ -15,6 +15,7 @@ import logging
 import time
 import weakref
 from collections.abc import Awaitable, Callable, Collection, Coroutine
+from contextlib import nullcontext
 from copy import copy
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -63,7 +64,7 @@ from .cloud_requests import (
     release_shared_cloud_request_budget,
     release_shared_firmware_status,
 )
-from .endpoint_bus import EndpointBusCapability
+from .endpoint_bus import EndpointBusCapability, control_admission
 from .parameter_settings import freshness_snapshot
 from .energy_evidence import (
     carry_daily_evidence,
@@ -1190,7 +1191,11 @@ if TYPE_CHECKING:
         def _should_refresh_parameters(self) -> bool: ...
         async def _hourly_parameter_refresh(self) -> None: ...
         async def _refresh_device_parameters(
-            self, serial: str, *, include_runtime_data: bool = False
+            self,
+            serial: str,
+            *,
+            include_runtime_data: bool = False,
+            control_readback: bool = False,
         ) -> bool: ...
         async def _refresh_missing_parameters(
             self, inverter_serials: list[str], processed_data: dict[str, Any]
@@ -4933,7 +4938,19 @@ class ParameterManagementMixin(_MixinBase):
         """
         try:
             _LOGGER.debug("Refreshing parameters for device %s", serial)
-            refreshed = await self._refresh_device_parameters(serial)
+            started = time.monotonic()
+            # Every caller of this public path is settling a control write
+            # (post-write verification, schedule clear, seed recheck), so its
+            # bus reads alternate with polls instead of queueing behind them
+            # (#738).
+            refreshed = await self._refresh_device_parameters(
+                serial, control_readback=True
+            )
+            _LOGGER.debug(
+                "Parameter readback for %s took %.2f s",
+                serial,
+                time.monotonic() - started,
+            )
             inverter = self.get_inverter_object(serial)
             incomplete = (
                 inverter is not None
@@ -4953,9 +4970,18 @@ class ParameterManagementMixin(_MixinBase):
         return refreshed and not incomplete
 
     async def _refresh_device_parameters(
-        self, serial: str, *, include_runtime_data: bool = False
+        self,
+        serial: str,
+        *,
+        include_runtime_data: bool = False,
+        control_readback: bool = False,
     ) -> bool:
         """Refresh parameters for a specific device using device object.
+
+        ``control_readback`` admits only the awaited local parameter read in
+        the endpoint's write class (#738). Reconciliation, publication and any
+        refresh they schedule run outside that scope, so a coordinator poll
+        never inherits the promotion.
 
         Link-down handling is delegated to pylxpweb's ``_fetch_parameters``
         guard (pylxpweb#206, shipped in the 0.9.36b24 floor pinned by
@@ -5014,7 +5040,8 @@ class ParameterManagementMixin(_MixinBase):
                         # one post-write verification into roughly six cloud calls.
                         # This is the dependency's same locked parameter implementation,
                         # invoked directly so its runtime caches are untouched.
-                        await inverter._fetch_parameters()
+                        with control_admission() if control_readback else nullcontext():
+                            await inverter._fetch_parameters()
             if api_blocked.blocked:
                 self._note_parameter_reads_blocked(serial)
 

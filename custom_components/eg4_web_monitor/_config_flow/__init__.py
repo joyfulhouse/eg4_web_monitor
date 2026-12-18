@@ -228,6 +228,55 @@ class EG4ConfigFlow(
         """Check if an inverter with this serial is already in local transports."""
         return serial in self._all_serials
 
+    @property
+    def _is_reconfigure_flow(self) -> bool:
+        """Return True when this flow edits an existing entry.
+
+        Derived from the flow source rather than per-step flags, so a shared
+        step reached from reconfigure can never fall through to the
+        new-setup Finish Setup path, which would hit the station identity
+        abort (#725).
+        """
+        return self.source == config_entries.SOURCE_RECONFIGURE
+
+    @property
+    def _include_ignored_entries(self) -> bool:
+        """Whether ignored entries own an identity for this flow.
+
+        Mirrors Home Assistant's ``_abort_if_unique_id_configured``: a
+        user-started setup may configure over an ignored entry, which Home
+        Assistant then replaces. Pointing that user at the ignored entry's
+        Reconfigure would be a dead end.
+        """
+        return self.source != config_entries.SOURCE_USER
+
+    def _existing_station_abort(self) -> ConfigFlowResult | None:
+        """Abort early when the chosen cloud station already has an entry.
+
+        New setup cannot add devices to an existing installation; that is
+        Reconfigure -> Manage Local Devices on the owning entry. Name that entry
+        so the user knows where to go (#725). Ownership itself is unchanged:
+        the same canonical account+plant identity check runs again in
+        ``_create_entry`` before any entry is written.
+        """
+        if not self._has_cloud:
+            return None
+        unique_id = build_unique_id(
+            "http", username=self._username, plant_id=self._plant_id
+        )
+        conflicts = find_config_entry_identity_conflicts(
+            self.hass,
+            unique_id,
+            cloud_unique_id=unique_id,
+            include_ignored=self._include_ignored_entries,
+        )
+        if not conflicts:
+            return None
+        return self.async_abort(
+            reason="station_already_configured",
+            description_placeholders={"entry_title": conflicts[0].title},
+        )
+
     # =========================================================================
     # ONBOARDING: Entry point
     # =========================================================================
@@ -269,6 +318,8 @@ class EG4ConfigFlow(
                 if len(self._plants) == 1:
                     self._plant_id = self._plants[0]["plantId"]
                     self._plant_name = self._plants[0]["name"]
+                    if abort := self._existing_station_abort():
+                        return abort
                     return await self.async_step_cloud_add_local()
                 return await self.async_step_cloud_station()
 
@@ -288,6 +339,8 @@ class EG4ConfigFlow(
             self._plant_id = user_input[CONF_PLANT_ID]
             plant = find_plant_by_id(self._plants, self._plant_id)
             self._plant_name = plant["name"] if plant else self._plant_id
+            if abort := self._existing_station_abort():
+                return abort
             return await self.async_step_cloud_add_local()
 
         assert self._plants is not None
@@ -464,7 +517,7 @@ class EG4ConfigFlow(
                     CONF_MODBUS_PORT: device.port,
                     CONF_MODBUS_UNIT_ID: DEFAULT_MODBUS_UNIT_ID,
                 }
-                if self._scan_context == "reconfigure":
+                if self._scan_context == "reconfigure" or self._is_reconfigure_flow:
                     return await self.async_step_reconfigure_add_modbus(prefilled)
                 return await self.async_step_local_modbus(prefilled)
 
@@ -473,7 +526,7 @@ class EG4ConfigFlow(
                 CONF_DONGLE_HOST: device.ip,
                 CONF_DONGLE_PORT: device.port,
             }
-            if self._scan_context == "reconfigure":
+            if self._scan_context == "reconfigure" or self._is_reconfigure_flow:
                 return await self.async_step_reconfigure_add_dongle(prefilled)
             return await self.async_step_local_dongle(prefilled)
 
@@ -503,10 +556,20 @@ class EG4ConfigFlow(
         return self._show_scan_empty_menu()
 
     def _show_scan_empty_menu(self) -> ConfigFlowResult:
-        """Show manual entry menu after empty scan results."""
+        """Show manual entry menu after empty scan results.
+
+        Reconfigure must stay on its own add steps: the onboarding steps end at
+        the new-setup "Device added" menu, whose Finish Setup tries to create a
+        second entry for this station and aborts (#725).
+        """
+        menu_options = (
+            ["reconfigure_add_modbus", "reconfigure_add_dongle"]
+            if self._scan_context == "reconfigure" or self._is_reconfigure_flow
+            else ["local_modbus", "local_dongle"]
+        )
         return self.async_show_menu(
             step_id="network_scan_empty",
-            menu_options=["local_modbus", "local_dongle"],
+            menu_options=menu_options,
             description_placeholders={
                 "brand_name": BRAND_NAME,
                 "scanned_range": self._scan_ip_range or "",
@@ -517,6 +580,9 @@ class EG4ConfigFlow(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Configure Modbus TCP connection."""
+        if self._is_reconfigure_flow:
+            # Keep reconfigure's ownership checks and return path (#725).
+            return await self.async_step_reconfigure_add_modbus(user_input)
         errors: dict[str, str] = {}
 
         if user_input is not None:
@@ -591,6 +657,9 @@ class EG4ConfigFlow(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Configure WiFi Dongle connection."""
+        if self._is_reconfigure_flow:
+            # Keep reconfigure's ownership checks and return path (#725).
+            return await self.async_step_reconfigure_add_dongle(user_input)
         errors: dict[str, str] = {}
 
         if user_input is not None:
@@ -663,6 +732,9 @@ class EG4ConfigFlow(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Configure Modbus Serial (USB/RS485) connection."""
+        if self._is_reconfigure_flow:
+            # Keep reconfigure's ownership checks and return path (#725).
+            return await self.async_step_reconfigure_add_serial(user_input)
         errors: dict[str, str] = {}
 
         if user_input is not None:
@@ -706,6 +778,8 @@ class EG4ConfigFlow(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Manual serial port entry when user selects 'Enter manually...'."""
+        if self._is_reconfigure_flow:
+            return await self.async_step_reconfigure_add_serial_manual(user_input)
         if user_input is not None:
             serial_port = user_input.get(CONF_SERIAL_PORT, "")
             return await self.async_step_local_serial(
@@ -787,7 +861,7 @@ class EG4ConfigFlow(
         )
         self._local_transports.append(config)
 
-        is_reconfigure = self._reconfigure_after_device
+        is_reconfigure = self._reconfigure_after_device or self._is_reconfigure_flow
         self._clear_pending_state()
 
         if is_reconfigure:
@@ -1719,11 +1793,14 @@ class EG4ConfigFlow(
         unique_id = self._build_unique_id()
         await self.async_set_unique_id(unique_id)
 
+        if abort := self._existing_station_abort():
+            return abort
         cloud_unique_id = unique_id if self._has_cloud else None
         if find_config_entry_identity_conflicts(
             self.hass,
             unique_id,
             cloud_unique_id=cloud_unique_id,
+            include_ignored=self._include_ignored_entries,
         ):
             return self.async_abort(
                 reason="already_configured",

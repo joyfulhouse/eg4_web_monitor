@@ -131,15 +131,23 @@ def find_config_entry_identity_conflicts(
     *,
     cloud_unique_id: str | None = None,
     exclude_entry_id: str | None = None,
+    include_ignored: bool = True,
 ) -> list[ConfigEntry]:
     """Find entries that already own a prospective local or cloud identity.
 
     Exact unique-ID matching protects every connection mode. For cloud entries,
     comparing canonical identity derived from data also catches legacy HYBRID IDs
     that still carry the old ``hybrid_`` prefix.
+
+    ``include_ignored=False`` skips ``SOURCE_IGNORE`` entries. A user-started
+    setup passes it, as Home Assistant's ``_abort_if_unique_id_configured``
+    does, because an ignored entry is replaced by that setup rather than
+    owning the identity.
     """
     conflicts: list[ConfigEntry] = []
-    for entry in hass.config_entries.async_entries(DOMAIN):
+    for entry in hass.config_entries.async_entries(
+        DOMAIN, include_ignore=include_ignored
+    ):
         if entry.entry_id == exclude_entry_id:
             continue
         if entry.unique_id == unique_id or (

@@ -86,7 +86,9 @@
         "description": "Der Netzwerk-Scan von {scanned_range} hat keine {brand_name}-Geräte gefunden. Sie können die Verbindungsdaten manuell eingeben.",
         "menu_options": {
           "local_modbus": "Modbus manuell eingeben",
-          "local_dongle": "Dongle manuell eingeben"
+          "local_dongle": "Dongle manuell eingeben",
+          "reconfigure_add_modbus": "Modbus manuell eingeben",
+          "reconfigure_add_dongle": "Dongle manuell eingeben"
         }
       },
       "local_modbus": {
@@ -389,14 +391,15 @@
       "battery_cannot_connect": "Unable to read the battery bridge. Check the host, port, configured unit IDs, and dedicated RS485 connection."
     },
     "abort": {
-      "already_configured": "Diese {brand_name} Web Monitor Station ist bereits konfiguriert. Jede Station erfordert eine separate Integrationsinstanz.",
+      "already_configured": "Diese {brand_name} Web Monitor Installation ist bereits in einem anderen Eintrag konfiguriert. Um ein Gerät zu einer bestehenden Installation hinzuzufügen, öffnen Sie diesen Eintrag und wählen Sie ⋮ → Neu konfigurieren → Lokale Geräte verwalten. Für eine separate rein lokale Installation vergeben Sie einen anderen Namen.",
       "reauth_successful": "Erneute Authentifizierung erfolgreich! Ihre {brand_name} Web Monitor Integration ist jetzt wieder verbunden.",
       "reconfigure_successful": "Neukonfiguration erfolgreich! Ihre {brand_name} Web Monitor Einstellungen wurden aktualisiert.",
       "entry_not_found": "Konfigurationseintrag nicht gefunden. Die Integration wurde möglicherweise entfernt. Bitte fügen Sie sie erneut über die Integrationsseite hinzu.",
       "serial_already_configured": "Wechselrichter {serial} ist bereits in \"{entry_title}\" konfiguriert. Entfernen Sie zuerst diesen Eintrag oder verwenden Sie den Neukonfigurationsablauf, um den Verbindungstyp zu ändern.",
       "hybrid_conversion_successful": "Die vorhandene Anlage nutzt jetzt Cloud- und lokale Verbindungen.",
       "hybrid_conversion_cancelled": "Umstellung abgebrochen. Die vorhandene Anlage wurde nicht geändert.",
-      "hybrid_merge_conflict": "Diese Geräte gehören zu vorhandenen Anlagen, die nicht automatisch zusammengeführt werden können. Konfigurieren Sie die vorhandene Anlage neu oder beheben Sie doppelte Einträge."
+      "hybrid_merge_conflict": "Diese Geräte gehören zu vorhandenen Anlagen, die nicht automatisch zusammengeführt werden können. Konfigurieren Sie die vorhandene Anlage neu oder beheben Sie doppelte Einträge.",
+      "station_already_configured": "Diese Station ist bereits als \"{entry_title}\" eingerichtet, daher kann die Neueinrichtung keine Geräte hinzufügen. Um einen WLAN-Dongle oder ein anderes lokales Gerät hinzuzufügen, schließen Sie diesen Dialog, öffnen Sie \"{entry_title}\", wählen Sie ⋮ → Neu konfigurieren → Lokale Geräte verwalten → Gerät hinzufügen und dann Speichern & Schließen."
     }
   },
   "options": {

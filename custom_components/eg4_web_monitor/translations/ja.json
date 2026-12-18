@@ -86,7 +86,9 @@
         "description": "{scanned_range}のネットワークスキャンで{brand_name}デバイスが見つかりませんでした。接続情報を手動で入力できます。",
         "menu_options": {
           "local_modbus": "Modbusを手動で入力",
-          "local_dongle": "ドングルを手動で入力"
+          "local_dongle": "ドングルを手動で入力",
+          "reconfigure_add_modbus": "Modbusを手動で入力",
+          "reconfigure_add_dongle": "ドングルを手動で入力"
         }
       },
       "local_modbus": {
@@ -389,14 +391,15 @@
       "battery_cannot_connect": "Unable to read the battery bridge. Check the host, port, configured unit IDs, and dedicated RS485 connection."
     },
     "abort": {
-      "already_configured": "この{brand_name} Web Monitorステーションはすでに設定されています。各ステーションには別々のインテグレーションインスタンスが必要です。",
+      "already_configured": "この{brand_name} Web Monitorのインストールは、すでに別のエントリで設定されています。既存のインストールにデバイスを追加するには、そのエントリを開いて ⋮ → 再設定 → ローカルデバイスを管理 を選択してください。別のローカル専用インストールを設定する場合は、別の名前を付けてください。",
       "reauth_successful": "再認証に成功しました！{brand_name} Web Monitorインテグレーションが再接続されました。",
       "reconfigure_successful": "再設定に成功しました！{brand_name} Web Monitorの設定が更新されました。",
       "entry_not_found": "設定エントリが見つかりません。インテグレーションが削除された可能性があります。インテグレーションページから再度追加してください。",
       "serial_already_configured": "インバーター {serial} はすでに「{entry_title}」で設定されています。そのエントリを先に削除するか、再設定フローを使用して接続タイプを変更してください。",
       "hybrid_conversion_successful": "既存の設備でクラウド接続とローカル接続が有効になりました。",
       "hybrid_conversion_cancelled": "変更をキャンセルしました。既存の設備は変更されていません。",
-      "hybrid_merge_conflict": "これらのデバイスは自動的に統合できない既存の設備に属しています。既存の設備を再設定するか、重複したエントリを解消してください。"
+      "hybrid_merge_conflict": "これらのデバイスは自動的に統合できない既存の設備に属しています。既存の設備を再設定するか、重複したエントリを解消してください。",
+      "station_already_configured": "このステーションはすでに「{entry_title}」として設定されているため、新規セットアップではデバイスを追加できません。WiFiドングルなどのローカルデバイスを追加するには、このダイアログを閉じて「{entry_title}」を開き、⋮ → 再設定 → ローカルデバイスを管理 → デバイスを追加 を選択してから 保存して閉じる を選択してください。"
     }
   },
   "options": {
