@@ -28,7 +28,7 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ### ingest | 3.5.2-beta.6 ships #783, #777 and #769 on the unchanged pylxpweb 0.10.0b22 pin
 
-The prerelease bundles three changes merged after 3.5.2-beta.5: the battery-bridge `master_reconstruction` diagnostics (#783, pylxpweb #384), the unknown-state and partial-block retry fix for missing inverter parameters (#777, #765), and the display-verified local H68 write on one 12000XP 15 kW firmware build (#769, #766). Each was adversarially re-reviewed on its final head and merged with green CI. The pylxpweb pin and the test requirements are unchanged from beta.5, so no library claim in this wiki moves. Only `manifest.json` and `CHANGELOG.md` change in the release commit; the page-level facts were filed by each PR's own log entry on this date.
+The prerelease bundles three changes merged after 3.5.2-beta.5: the battery-bridge `master_reconstruction` diagnostics (#783, pylxpweb #384), the unknown-state and partial-block retry fix for missing inverter parameters (#777, #765), and the display-verified local H68 write on one 12000XP 15 kW firmware build (#769, #766). Each was adversarially re-reviewed on its final head and merged with green CI. The pylxpweb pin and the test requirements are unchanged from beta.5, so no library claim in this wiki moves. Besides this entry, the release commit changes only `manifest.json` and `CHANGELOG.md`; the page-level facts were filed by each PR's own log entry on this date.
 
 ### ingest | Local H68 write on one 12000XP 15 kW unit (#766)
 
