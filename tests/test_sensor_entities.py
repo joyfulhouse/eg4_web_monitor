@@ -1,5 +1,6 @@
 """Tests for EG4 sensor entity creation and setup."""
 
+from collections.abc import Iterable
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -26,6 +27,7 @@ from custom_components.eg4_web_monitor.sensor import (
     EG4BatterySensor,
     EG4InverterSensor,
     EG4QuickChargeRemainingSensor,
+    EG4ReportedSettingSensor,
     EG4SmartPortSensor,
     EG4StationSensor,
     _create_inverter_sensors,
@@ -471,6 +473,18 @@ class TestCreateInverterSensors:
 # ── _create_simple_device_sensors ────────────────────────────────────
 
 
+def _collect(
+    entities: Iterable[Any],
+    added: list[Any],
+    reported: list[EG4ReportedSettingSensor],
+) -> None:
+    """Split the read-only reported-setting sensors from the rest."""
+    for entity in entities:
+        (reported if isinstance(entity, EG4ReportedSettingSensor) else added).append(
+            entity
+        )
+
+
 class TestQuickChargeDiscovery:
     """One countdown producer retains its identity across coordinator updates."""
 
@@ -516,7 +530,27 @@ class TestQuickChargeDiscovery:
         entities[0].async_write_ha_state()
         assert hass.states.get(original.entity_id).state == "598"
         assert registry.async_get(original.entity_id).id == original.id
-        assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 1
+        registry_entries = er.async_entries_for_config_entry(registry, entry.entry_id)
+        assert [
+            e.unique_id
+            for e in registry_entries
+            if e.unique_id.endswith("_quick_charge_remaining")
+        ] == ["INV001_quick_charge_remaining"]
+        # The only other entries are the disabled-by-default read-only
+        # reported-setting diagnostics (#626/#617).
+        assert {
+            e.unique_id
+            for e in registry_entries
+            if not e.unique_id.endswith("_quick_charge_remaining")
+        } == {
+            "INV001_register_99_charge_voltage_reference",
+            "INV001_reported_pv_start_voltage",
+        }
+        assert all(
+            e.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+            for e in registry_entries
+            if not e.unique_id.endswith("_quick_charge_remaining")
+        )
         assert "does not generate unique IDs" not in caplog.text
         await platform.async_reset()
 
@@ -536,7 +570,10 @@ class TestQuickChargeDiscovery:
         coordinator.has_configured_local_transport.return_value = transport == "local"
         entry = MagicMock(data={}, entry_id="test_entry", runtime_data=coordinator)
         added = []
-        await async_setup_entry(hass, entry, lambda entities: added.extend(entities))
+        reported: list[EG4ReportedSettingSensor] = []
+        await async_setup_entry(
+            hass, entry, lambda entities: _collect(entities, added, reported)
+        )
 
         assert len(added) == 1
         sensor = added[0]
@@ -556,6 +593,7 @@ class TestQuickChargeDiscovery:
                     call.args[0]()
             assert added == [sensor]
             assert sensor.native_value == remaining
+        assert len(reported) == 2
 
     @pytest.mark.parametrize("late_change", ["device", "model", "transport"])
     @pytest.mark.parametrize("key_present", [False, True])
@@ -572,7 +610,10 @@ class TestQuickChargeDiscovery:
         coordinator.has_http_api.return_value = late_change != "transport"
         entry = MagicMock(data={}, entry_id="test_entry", runtime_data=coordinator)
         added = []
-        await async_setup_entry(hass, entry, lambda entities: added.extend(entities))
+        reported: list[EG4ReportedSettingSensor] = []
+        await async_setup_entry(
+            hass, entry, lambda entities: _collect(entities, added, reported)
+        )
         assert added == []
 
         coordinator.data["devices"]["INV001"] = device
@@ -591,6 +632,12 @@ class TestQuickChargeDiscovery:
         assert isinstance(added[0], EG4QuickChargeRemainingSensor)
         assert added[0].unique_id == "INV001_quick_charge_remaining"
         assert added[0].native_value == 598
+        # Read-only reported settings (#626/#617) follow the inverter once,
+        # whether it was present at setup or discovered late.
+        assert sorted(entity.unique_id for entity in reported) == [
+            "INV001_register_99_charge_voltage_reference",
+            "INV001_reported_pv_start_voltage",
+        ]
 
 
 class TestCreateSimpleDeviceSensors:

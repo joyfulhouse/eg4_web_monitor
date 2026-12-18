@@ -50,7 +50,8 @@ verified-against:
 # Only that claim uses this change-set reference; other claims retain their pins above.
 # Only the cloud Smart Load binary sensor row rechecked in #729 on base f3c01b9.
 # Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
-last-verified: 2026-12-15
+# Reported-setting sensor subsection and table row added 2026-12-18 in the #626/#617 change set. Other pins retained.
+last-verified: 2026-12-18
 see-also:
   - ../60-history/open-contradictions.md
   - data-semantics.md
@@ -75,6 +76,7 @@ CoordinatorEntity
 │   │   └── EG4InverterSensor                  sensor.py:683
 │   │       ├── EG4LastEventSensor             sensor.py:696
 │   │       └── EG4QuickChargeRemainingSensor  sensor.py:731
+│   ├── EG4ReportedSettingSensor               sensor.py (#626/#617; not an EG4BaseSensor)
 │   ├── EG4BatteryBankEntity                   base_entity.py:600
 │   │   └── EG4BatteryBankSensor               sensor.py:755
 │   ├── EG4OffGridBinarySensor                 binary_sensor.py:55
@@ -131,6 +133,27 @@ repeated discovery, conflicting generic data, and reuse of an existing renamed
 HA registry entry without duplicate-ID warnings. This is software evidence
 (`verified-against-code`), not a live quick-charge activation test.
 
+### Read-only reported-setting sensors (#626, #617)
+
+`EG4ReportedSettingSensor` derives from `EG4DeviceEntity` directly, not from
+`EG4BaseSensor`. It therefore has no `SENSOR_TYPES` entry, restore baseline or dip
+guard. `_create_reported_setting_sensors` creates one per `REPORTED_SETTING_SPECS`
+entry on every inverter, at setup and in late device discovery. Each is diagnostic and
+`entity_registry_enabled_default=False`, and is named by `translation_key`. Unique IDs
+are `{serial}_register_99_charge_voltage_reference` and
+`{serial}_reported_pv_start_voltage`. The value comes from
+`data["parameters"][serial]` through `parameter_settings.setting_source` and
+`read_setting`. The source is pylxpweb's freshness record for the register, else
+the cache content plus `params_are_local_raw`. A cloud value must be a string, so
+a raw write seed over a cloud-sourced value is never read as cloud volts. With
+freshness, superseded keys and keys without recorded provenance are skipped.
+Cloud register 99 has no captured format and is always unavailable. Unlike the
+`EG4BaseSensor` rule in §2.1, a value that does not decode makes the entity
+**unavailable**, not unknown. The class has no write method. All of this is
+`verified-against-code`, including the #724 rig's real-coordinator seed sequence
+(`tests/test_reported_register_settings.py`, offline; no live hardware). It
+proves what the decoder accepts, not that every reported value is right.
+
 ## 2. Availability semantics DIFFER per base class
 
 This is the single most-cited non-obvious mechanic in this codebase. There is **no** shared
@@ -157,6 +180,7 @@ availability rule.
 | `EG4OptimisticEntity._control_device_available()` — a **helper**, not an `available` property; called by `EG4BaseNumber` / `EG4BaseTime` / `EG4BaseSwitch` | success + `_control_discovery_supported` + device exists + `device["type"] == expected_type` (**defaults** to `"inverter"`; see §2.4) | Yes | **Deliberately No** | No | `base_entity.py:762-778` |
 | `EG4OffGridBinarySensor` | mirrors `EG4BaseSensor` on purpose (calls the same helper) | Yes | Yes | No | `binary_sensor.py:90-100` |
 | `EG4FirmwareUpdateEntity` | `last_update_success` + serial present | Yes | No | No | `update.py:184-190` |
+| `EG4ReportedSettingSensor` | `device_present_and_healthy()` **and** a value that decodes for its register | Yes | Yes | **Yes (parameter key, in the representation its source implies)** | `sensor.py` → `EG4ReportedSettingSensor.available`; `reported_settings.py` → `decode_reported_setting` |
 
 Every row: `verified-against-code`.
 

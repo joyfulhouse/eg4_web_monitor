@@ -858,6 +858,47 @@ per boundary). Cloud param names take the window suffix
 > documentation corrections neither promote evidence grades nor authorize
 > a local off-grid write.
 
+### Read-Only Reported Settings (Registers 99 and 22)
+
+Two holding registers are also exposed as disabled-by-default diagnostic
+**sensors** on every inverter
+([#626](https://github.com/joyfulhouse/eg4_web_monitor/issues/626),
+[#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617)). They add no
+write path; `reported_settings.py` owns the decode.
+
+| Reg | Local read key | Cloud parameter | HA sensor key | Decode |
+|-----|----------------|-----------------|---------------|--------|
+| 99 | `"99"` (no pylxpweb local name) | `HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF` | `register_99_charge_voltage_reference` | Local raw `int` ÷10 → V. Cloud: **unavailable** — the cloud format is not captured |
+| 22 | `HOLD_START_PV_VOLT` | `HOLD_START_PV_VOLT` | `reported_pv_start_voltage` | Local raw `int` ÷10 → V (no bit masking); cloud integer string → V |
+
+Both use the #724 setting machinery (`parameter_settings.setting_source` /
+`read_setting`): the source is pylxpweb's freshness record for the
+register's newest read, else the cache content. A cloud value must be a
+string — an `int` is never cloud form, because acknowledged write seeds put
+raw local ints into a cloud-fed cache in place. With freshness, a superseded
+key or one without recorded provenance is not used. Without freshness, a
+local `int` also needs `params_are_local_raw`. Anything else makes the sensor
+unavailable. Attributes: `source`, `register`, `reported_value`; the PV sensor
+adds `outside_control_range` against the PV Start Voltage number's 90-500 V
+display window. The number itself is unchanged.
+
+LOCAL reads add register 99 as its own **optional** `(99, 1)` range; `(100, 4)`
+is unchanged. A rejected `(99, 1)` is logged at debug and leaves the parameter
+read complete, so it cannot fail the 100-103 read or put the device on the
+#282 two-minute retry floor; only the register-99 sensor is unavailable until
+a later read succeeds. HYBRID with an attached transport already reads
+register 99 inside pylxpweb's `(0, 125)` range.
+
+The register-99 name follows pylxpweb's canonical `charge_voltage_ref`
+definition. Its association with any portal control, including "Charge
+Voltage Limitation", is **unproven**. To establish the cloud format, a capture
+must pair the raw portal value of `HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF` with the
+value the portal displays. Cloud-only users can attach the `capture_evidence`
+bundle ([PR #778](https://github.com/joyfulhouse/eg4_web_monitor/pull/778),
+open at the time of writing): with that PR's per-key values, its
+`parameters.<serial>.keys` section includes the raw portal value. See the
+[register keeper](../llmwiki/40-hardware/registers.md) for the grades.
+
 ### Extended Function Enable (Register 179)
 
 16-bit bit field for extended functions. Added in pylxpweb 0.9.5.
