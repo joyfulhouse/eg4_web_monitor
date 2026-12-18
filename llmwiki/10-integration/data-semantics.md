@@ -140,9 +140,9 @@ verified-against:
   # Section 4.2.3 retains ca2bbf0; prior sections
   # retain their scoped pins, including direct battery projection at 7d697a4.
   # Direct battery master-reconstruction diagnostics (pylxpweb #384) only:
-  # library symbols at pylxpweb v0.10.0b22 (767a08b483f30bcadc5f4a9089a8404bdce91bba,
-  # the manifest pin); consumer claims licensed by their inline #384 citation
-  # until the change merges. Other claims retain their pins.
+  # library symbols at pylxpweb v0.10.0b22 (767a08b483f30bcadc5f4a9089a8404bdce91bba);
+  # consumer claims licensed by their inline PR #783 citation until it merges.
+  # Other claims retain their pins.
   eg4_web_monitor: 0b7cbb6b15efb5fce05f598bc89cf1f7304e308a
   pylxpweb: cac7a9f498aa20528577a08ce1541fdb59f77481
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
@@ -1445,26 +1445,41 @@ cannot establish that the configured list covers the physical bank. Grade:
 -> `EG4MasterProtocol.decode_with_slaves`).
 
 The master reconstruction outcome that pylxpweb added for #384 is surfaced as a
-diagnostic and does not opt in. After each `read_all()`,
+diagnostic and does not opt in. After each `read_all()` that returns,
 `BatteryBusCoordinator` copies `BatteryModbusTransport.master_reconstruction` and
 `master_reconstruction_missing_units` into the battery-bridge diagnostics as
-`coordinator.master_reconstruction` (`outcome`, `missing_units`). The copy is
-cleared at the start of every poll, so a failed read reports `null`, not an
-earlier outcome. Because the bridge never attests completeness, the outcome is
-`not_attested` when a master answered and `no_master` otherwise. In both cases
-`missing_units` still names configured or remembered units that returned no
-decodable data, which is what the library contract offers for checking an
-inventory before any opt-in. Grade: `verified-against-code` for the library
-attributes and the `BusMasterReconstruction` alias at pylxpweb `v0.10.0b22` (`767a08b`)
-(`transports/battery_modbus.py` -> `BatteryModbusTransport.read_all`;
-`battery_protocols/eg4_master.py` -> `MasterReconstruction`). The consumer half
+`coordinator.master_reconstruction` (`outcome`, `missing_units`).
+
+- **Poll that raises.** The copy is cleared at the start of every poll, so a
+  connect or `read_all()` exception reports `null`, never an earlier outcome.
+- **Poll that returns no units.** `read_all()` returns an empty list without
+  raising, and the library sets `no_master`. The copy records
+  `{"outcome": "no_master", "missing_units": []}` before the empty poll fails.
+- **Outcomes without an opt-in.** The bridge never attests completeness, so the
+  outcome is `not_attested` when a master answered and `no_master` otherwise.
+- **`missing_units`.** This lists configured or remembered units that returned no
+  decodable data **only when a master answered**. Under `no_master` the library
+  sets it to `()`, so the copy is empty even if configured units were silent. The
+  listed units are what the library contract offers for checking an inventory
+  before any opt-in.
+
+Grade: `verified-against-code` for the library half at pylxpweb `v0.10.0b22`
+(`767a08b`): `transports/battery_modbus.py` -> `BatteryModbusTransport.read_all`
+(`master_reconstruction_missing_units = missing if master_uid is not None else ()`)
+and `BusMasterReconstruction`; `battery_protocols/eg4_master.py` ->
+`MasterReconstruction`. Grade: `verified-against-code` for the consumer half
 (`battery_bus.py` -> `master_reconstruction_snapshot`,
-`BatteryBusCoordinator._read_batteries`; `diagnostics.py`) is licensed by its
-pylxpweb [#384](https://github.com/joyfulhouse/pylxpweb/issues/384) change set
-until it merges. The manifest pins 0.10.0b22, so the outcome is live. The
-consumer still reads the attributes defensively and reports `null` if they are
-absent or not the documented types, so an older or mocked transport cannot be
-read as an outcome. This changes no entity and does not lift the master SOC/remaining suppression.
+`BatteryBusCoordinator._read_batteries`; `diagnostics.py` ->
+`async_get_config_entry_diagnostics`, `_master_reconstruction`), licensed by
+PR #783 until it merges. `tests/test_battery_bus.py` ->
+`test_real_transport_outcomes_reach_diagnostics` drives the real library
+`read_all()` with synthetic registers for both outcomes. That is a software
+regression, not hardware evidence.
+
+The snapshot reads the attributes defensively. It returns `None` on pylxpweb older
+than 0.10.0b22, which lacks them, and for values that are not the documented
+`str` and `tuple` of `int` (a test double, for example). This changes no entity
+and does not lift the master SOC/remaining suppression.
 
 Consumer re-enablement requires deliberate complete-physical-inventory opt-in
 and validation of complete, partial, missing-unit and ambiguous reconstruction

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Diagnostics for a direct battery bridge now include `master_reconstruction`. It gives the library's reason the master battery's own state of charge and remaining capacity are withheld, and `missing_units`, any configured battery that did not answer the last poll. The integration still never claims that the configured battery list is complete, so those master values stay unknown and no sensor changes ([pylxpweb #384](https://github.com/joyfulhouse/pylxpweb/issues/384)).
+- Diagnostics for a direct battery bridge now include `master_reconstruction`. Its `outcome` gives the library's reason the master battery's own state of charge and remaining capacity are withheld. Its `missing_units` lists configured batteries that did not answer the last poll, and is filled only when the master answered. The integration still never claims that the configured battery list is complete, so those master values stay unknown and no sensor changes ([pylxpweb #384](https://github.com/joyfulhouse/pylxpweb/issues/384)).
 
 ## [3.5.2-beta.5] - 2026-12-18
 

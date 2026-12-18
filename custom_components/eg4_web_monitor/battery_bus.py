@@ -113,6 +113,9 @@ def master_reconstruction_snapshot(bus: object) -> dict[str, Any] | None:
     missing = getattr(bus, "master_reconstruction_missing_units", None)
     if not isinstance(outcome, str) or not isinstance(missing, tuple):
         return None
+    # bool is an int subclass, and a unit ID is never True/False.
+    if not all(type(unit) is int for unit in missing):
+        return None
     return {"outcome": outcome, "missing_units": list(missing)}
 
 
@@ -153,7 +156,9 @@ class BatteryBusCoordinator(DataUpdateCoordinator[dict[int, dict[str, Any]]]):
             return await self._read_batteries()
 
     async def _read_batteries(self) -> dict[int, dict[str, Any]]:
-        # Describe only the latest poll; a failed read must not keep an old outcome.
+        # Describe only the latest poll. A read that raises leaves None; a read
+        # that returns no units still records the library's outcome (for
+        # example "no_master") before the empty poll fails below.
         self.master_reconstruction = None
         try:
             if not self.bus.is_connected:
