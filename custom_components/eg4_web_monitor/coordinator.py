@@ -441,6 +441,10 @@ class EG4DataUpdateCoordinator(
         self.daily_guard_expirations: deque[tuple[str, dict[str, Any]]] = deque(
             maxlen=128
         )
+        # Publication-phase transitions of daily counters (numeric / pinned
+        # by the dip guard / withheld), surfaced by diagnostics and the
+        # capture_evidence service (#666, #702).
+        self.daily_guard_trace: deque[tuple[str, dict[str, Any]]] = deque(maxlen=256)
 
         # Determine connection type (default to HTTP for backwards compatibility)
         self.connection_type: str = entry.data.get(
