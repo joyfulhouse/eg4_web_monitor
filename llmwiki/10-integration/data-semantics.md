@@ -20,6 +20,9 @@ sources:
   - resource: pylxpweb src/pylxpweb/devices/inverters/base.py
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/419
   - resource: tests/test_parallel_group_energy_continuity.py
+  - resource: tests/test_parallel_group_midnight_alignment.py
+  - resource: custom_components/eg4_web_monitor/group_day_alignment.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/779
   - resource: custom_components/eg4_web_monitor/coordinator_mappings.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/619
   - resource: tests/test_hybrid_energy_fallback.py
@@ -103,6 +106,8 @@ verified-against:
   # Section 4.2.2 restore snapshot replay (#666) verified at
   # 52113e0a12c06172f798af0f0de8147da8f1889a against f3c01b9.
   # Partial-group energy (#619) verified at 23670be0de73d68191b694ca3aee7b3b6bdb754e.
+  # Staggered member resets (#779) verified against the PR #780 change set;
+  # licensed per claim by its inline #779 citation until merged.
   # Other sections retain their pins.
   # Section 2.1.2 describes the issue #739 change set against base
   # 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62 and pylxpweb v0.10.0b15
@@ -180,6 +185,54 @@ GridBOSS CT overlays still run afterward. Grade: `verified-against-code`
 `coordinator_mixins.py` → `_process_parallel_group_object`;
 `tests/test_parallel_group_energy_continuity.py` →
 `test_incomplete_group_after_restart_does_not_reset_recorder`).
+
+**Staggered member resets (#779).** Members reset their daily counters on
+their own clocks. On one production HYBRID install, HA saw the two inverters'
+daily counters drop to 0 about ten seconds apart. For one poll the group
+published `0 + <other member's previous-day value>`. HA's recorder counts both
+that drop and the later drop to 0 as meter resets, so the intermediate value was
+added to the sum each night. Grade: `asserted-unverified` (production state
+history and 5-minute statistics, recorded in
+[#779](https://github.com/joyfulhouse/eg4_web_monitor/issues/779)).
+
+LOCAL groups and locally derived HYBRID groups now track the rollover per
+member. Cloud group aggregates (`source == "http"`) are server-computed and
+unchanged. Grade: `verified-against-code` (`group_day_alignment.py` →
+`withhold_staggered_daily_resets`, called from `_process_local_parallel_groups`
+and, for derived provenance only, `_process_parallel_group_object`;
+`tests/test_parallel_group_midnight_alignment.py`).
+
+- **Reset:** each balance counter of the member that was at least
+  `MIN_RESET_KWH` (0.5 kWh) on the previous poll fell below 0.9 of that value.
+  A member with no counter that large resets when each positive counter does.
+  The ratio matches `_RESET_DETECTION_THRESHOLD` in `base_entity.py`. One
+  counter stepping down while the member's others hold is not a reset.
+- **Window:** the first reset opens it. Members with a positive balance counter
+  on the previous poll, or reported for the first time in this poll, are
+  expected to reset.
+- **While open:** every balance counter (`BALANCE_KEYS`) and the dependent
+  consumption are withheld. A member that has reset stays reset while it
+  counts up again.
+- **Close:** the window closes when every expected member still in the group
+  has reset, or after `MAX_HOLD` (3 minutes).
+- **History:** a reading is compared only while it is at most `HISTORY_TTL`
+  (15 minutes) old. Polls with an error-marked (LOCAL) or lost (HYBRID) member
+  are skipped, because that group is not published.
+
+Blind spots:
+- There is no history for the first poll after a restart.
+- A stagger longer than `MAX_HOLD` (for example a member clock an hour off)
+  publishes the mixed value once the window ends.
+- With a poll interval longer than `MAX_HOLD`, the last member's reset opens a
+  second window, so the group stays unknown for one more poll.
+- A member whose counters are all below 0.5 kWh, one of which ticks up in its
+  first new-day poll, shows no drop. If it is expected, the window holds to
+  `MAX_HOLD`. If it resets first, no window opens.
+- A member whose counters drop mid-day withholds the group for at most
+  `MAX_HOLD`. The lower value is then published.
+
+This does not establish which device reset first or why, and no reset timezone
+is inferred.
 
 Reordering known members is not removal. If discovery omits a serial entirely
 or substitutes another, a complete sum for the new set need not be comparable

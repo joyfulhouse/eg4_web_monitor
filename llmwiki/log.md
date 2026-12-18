@@ -26,6 +26,25 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | Staggered parallel member resets at midnight (#779)
+
+A read-only look at production on 3.5.2-beta.4 found the group's daily
+charging and discharging published one mixed-day value at each of three
+midnights. HA saw one member's counters at 0 while the other still showed its
+previous-day total. That added 10–14 kWh per sensor to the recorder sum each night.
+[Data semantics](10-integration/data-semantics.md) assumed missing members were
+the only way a group sum could be wrong: `blank_incomplete_group_energy` checks
+for `None` and nothing else. The page now records the production observation,
+graded `asserted-unverified` against #779. It also records the withholding
+rule and its blind spots, graded `verified-against-code`. Review of #780 showed
+that a per-counter reference missed rollovers on groups whose members carry
+different flows, and forgot a member that reset and then counted up. The rule
+therefore tracks resets per member. A second review round found that one
+counter stepping down blanked the group, and that a 30-minute bound turned a
+misread into a long blackout. A member now resets only when all its sizeable
+counters drop, the hold is bounded at 3 minutes, and readings expire after 15
+minutes. No reset timezone or reset order is inferred.
+
 ### ingest | SNA PRO-EU holding captures and control evidence bar (#760)
 
 Two reporter captures on CHAA-0606 are now in the [register

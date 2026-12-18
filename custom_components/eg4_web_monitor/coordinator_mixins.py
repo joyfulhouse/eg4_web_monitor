@@ -75,6 +75,7 @@ from .energy_evidence import (
     reconcile_daily_evidence,
 )
 from .energy_provenance import mapped_daily_sample_times, same_day_sample_time
+from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .coordinator_mappings import (
     CLOUD_SUPPLEMENTAL_LOST_KEYS,
     SMART_PORT_READ_KEY,
@@ -1085,6 +1086,7 @@ if TYPE_CHECKING:
 
         # ── Coordinator private attributes ──
         _inverter_cache: dict[str, BaseInverter]
+        _group_day_states: dict[str, GroupDayState]
         _mid_device_cache: dict[str, Any]
         _firmware_cache: dict[str, str]
         _pv_string_lifetime_year_counts: dict[tuple[str, int], int]
@@ -3863,15 +3865,30 @@ class DeviceProcessingMixin(_MixinBase):
         if local_energy_gap or not provenance:
             _blank_energy_measurements(processed)
         elif any(record.source == "derived" for record in provenance.values()):
-            blank_incomplete_group_energy(
-                processed["sensors"],
-                [
+            member_sensors = {
+                getattr(inv, "serial_number", str(index)): (
                     _build_energy_sensor_mapping(snapshot)
                     if snapshot is not None
                     else {}
-                    for snapshot in snapshots
-                ],
+                )
+                for index, (inv, snapshot) in enumerate(
+                    zip(group.inverters, snapshots, strict=True)
+                )
+            }
+            blank_incomplete_group_energy(
+                processed["sensors"], list(member_sensors.values())
             )
+            if not any(getattr(inv, "is_lost", False) for inv in group.inverters):
+                # A lost member blanks the group below, so its values must not
+                # become rollover history (#779).
+                withhold_staggered_daily_resets(
+                    self._group_day_states.setdefault(
+                        f"parallel_group_{(getattr(group, 'name', '') or '').lower()}",
+                        GroupDayState(),
+                    ),
+                    processed["sensors"],
+                    member_sensors,
+                )
 
         processed["energy_sample_times"] = mapped_daily_sample_times(
             processed["sensors"], provenance, property_map, balance=has_transport_energy
