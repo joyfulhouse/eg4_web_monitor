@@ -182,23 +182,45 @@ GridBOSS CT overlays still run afterward. Grade: `verified-against-code`
 `test_incomplete_group_after_restart_does_not_reset_recorder`).
 
 **Staggered member resets (#779).** Members reset their daily counters on
-their own clocks. On one production install, the two inverters reset about ten
-seconds apart, and for one poll the group published `0 + <other member's
-previous-day value>`. HA's recorder counts both that drop and the later drop to
-0 as meter resets, so the intermediate value was added to the sum each night.
-Grade: `asserted-unverified` (production state history and 5-minute statistics,
-recorded in [#779](https://github.com/joyfulhouse/eg4_web_monitor/issues/779)).
-Both group paths now withhold a daily balance counter (`BALANCE_KEYS`) and the
-dependent consumption while at least one member's value has dropped below 90% of
-its value behind the last published sum and another member, last above 0, has
-not. That is the recorder's own reset threshold. Grade: `verified-against-code`
-(`group_day_alignment.py` → `withhold_staggered_daily_resets`, called from
-`_process_local_parallel_groups` and `_process_parallel_group_object`;
-`tests/test_parallel_group_midnight_alignment.py`). Blind spots: no reference
-exists before the first published sum after a restart, a membership change
-starts a new reference, and a member whose counter drops mid-day keeps the group
-withheld until the members agree again. This does not establish which device
-reset first or why, and no reset timezone is inferred.
+their own clocks. On one production HYBRID install, HA saw the two inverters'
+daily counters drop to 0 about ten seconds apart. For one poll the group
+published `0 + <other member's previous-day value>`. HA's recorder counts both
+that drop and the later drop to 0 as meter resets, so the intermediate value was
+added to the sum each night. Grade: `asserted-unverified` (production state
+history and 5-minute statistics, recorded in
+[#779](https://github.com/joyfulhouse/eg4_web_monitor/issues/779)).
+
+LOCAL groups and locally derived HYBRID groups now track the rollover per
+member. Cloud group aggregates (`source == "http"`) are server-computed and
+unchanged. Grade: `verified-against-code` (`group_day_alignment.py` →
+`withhold_staggered_daily_resets`, called from `_process_local_parallel_groups`
+and, for derived provenance only, `_process_parallel_group_object`;
+`tests/test_parallel_group_midnight_alignment.py`).
+
+- **Reset:** any balance counter falling below 0.9 of the member's previous poll.
+  The ratio matches `_RESET_DETECTION_THRESHOLD` in `base_entity.py`.
+- **Window:** the first reset opens it. Members with a positive balance counter
+  on the previous poll are expected to reset.
+- **While open:** every balance counter (`BALANCE_KEYS`) and the dependent
+  consumption are withheld.
+- **Close:** the window closes when every expected member has reset, when a lone
+  reset member climbs back to its pre-drop level (a glitch), or after
+  `MAX_HOLD` (30 minutes).
+- **Skipped polls:** history older than `MAX_HOLD` is discarded. Polls with an
+  error-marked (LOCAL) or lost (HYBRID) member are skipped, because that group
+  is not published.
+
+Blind spots:
+- There is no history for the first poll after a restart.
+- A membership change starts new history.
+- A stagger longer than 30 minutes (for example a member clock an hour off) is
+  published as before.
+- A member idle at 0 that records new-day energy before another member resets
+  holds the window until `MAX_HOLD`.
+- A member whose counter drops mid-day is accepted after `MAX_HOLD`.
+
+This does not establish which device reset first or why, and no reset timezone
+is inferred.
 
 Reordering known members is not removal. If discovery omits a serial entirely
 or substitutes another, a complete sum for the new set need not be comparable

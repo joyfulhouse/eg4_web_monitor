@@ -74,7 +74,7 @@ from .energy_evidence import (
     reconcile_daily_evidence,
 )
 from .energy_provenance import mapped_daily_sample_times, same_day_sample_time
-from .group_day_alignment import GroupDayReferences, withhold_staggered_daily_resets
+from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .coordinator_mappings import (
     CLOUD_SUPPLEMENTAL_LOST_KEYS,
     SMART_PORT_READ_KEY,
@@ -1027,7 +1027,7 @@ if TYPE_CHECKING:
 
         # ── Coordinator private attributes ──
         _inverter_cache: dict[str, BaseInverter]
-        _group_day_references: dict[str, GroupDayReferences]
+        _group_day_states: dict[str, GroupDayState]
         _mid_device_cache: dict[str, Any]
         _firmware_cache: dict[str, str]
         _pv_string_lifetime_year_counts: dict[tuple[str, int], int]
@@ -3819,13 +3819,17 @@ class DeviceProcessingMixin(_MixinBase):
             blank_incomplete_group_energy(
                 processed["sensors"], list(member_sensors.values())
             )
-            withhold_staggered_daily_resets(
-                self._group_day_references.setdefault(
-                    f"parallel_group_{(getattr(group, 'name', '') or '').lower()}", {}
-                ),
-                processed["sensors"],
-                member_sensors,
-            )
+            if not any(getattr(inv, "is_lost", False) for inv in group.inverters):
+                # A lost member blanks the group below, so its values must not
+                # become rollover history (#779).
+                withhold_staggered_daily_resets(
+                    self._group_day_states.setdefault(
+                        f"parallel_group_{(getattr(group, 'name', '') or '').lower()}",
+                        GroupDayState(),
+                    ),
+                    processed["sensors"],
+                    member_sensors,
+                )
 
         processed["energy_sample_times"] = mapped_daily_sample_times(
             processed["sensors"], provenance, property_map, balance=has_transport_energy

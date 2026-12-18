@@ -30,14 +30,17 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 A read-only look at production on 3.5.2-beta.4 found the group's daily
 charging and discharging published one mixed-day value at each of three
-midnights. The FlexBOSS21 read 0 and the 18kPV still held its previous-day
-total. That added 10–14 kWh per sensor to the recorder sum each night.
+midnights. HA saw one member's counters at 0 while the other still showed its
+previous-day total. That added 10–14 kWh per sensor to the recorder sum each night.
 [Data semantics](10-integration/data-semantics.md) assumed missing members were
 the only way a group sum could be wrong: `blank_incomplete_group_energy` checks
 for `None` and nothing else. The page now records the production observation,
 graded `asserted-unverified` against #779. It also records the withholding
-rule and its blind spots, graded `verified-against-code`. No reset timezone or
-reset order is inferred.
+rule and its blind spots, graded `verified-against-code`. Review of #780 showed
+that a per-counter reference missed rollovers on groups whose members carry
+different flows, and forgot a member that reset and then counted up. The rule
+therefore tracks resets per member and is bounded at 30 minutes. No reset
+timezone or reset order is inferred.
 
 ### ingest | Ignored entries do not own a station for new setup (#725 review)
 

@@ -72,7 +72,7 @@ from .energy_evidence import (
     aggregate_daily_evidence,
     reconcile_daily_evidence,
 )
-from .group_day_alignment import withhold_staggered_daily_resets
+from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .energy_provenance import (
     local_daily_sample_times,
     mapped_daily_sample_times,
@@ -2652,13 +2652,16 @@ class LocalTransportMixin(_MixinBase):
             blank_incomplete_group_energy(
                 group_sensors, [data.get("sensors", {}) for _, data in group_devices]
             )
-            withhold_staggered_daily_resets(
-                self._group_day_references.setdefault(
-                    f"parallel_group_{group_name.lower()}", {}
-                ),
-                group_sensors,
-                {serial: data.get("sensors", {}) for serial, data in group_devices},
-            )
+            if not stale_members:
+                # An error-marked group is not published, so its carried
+                # values must not become rollover history (#779).
+                withhold_staggered_daily_resets(
+                    self._group_day_states.setdefault(
+                        f"parallel_group_{group_name.lower()}", GroupDayState()
+                    ),
+                    group_sensors,
+                    {serial: data.get("sensors", {}) for serial, data in group_devices},
+                )
             group_sample_times = aggregate_daily_sample_times(
                 group_sensors, (data for _, data in group_devices)
             )

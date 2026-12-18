@@ -115,7 +115,7 @@ from .parameter_settings import (
     setting_source,
     write_setting,
 )
-from .group_day_alignment import GroupDayReferences
+from .group_day_alignment import GroupDayState
 from .device_removal import (
     assess_discovery_completeness,
     record_provided_identifiers,
@@ -442,9 +442,9 @@ class EG4DataUpdateCoordinator(
         self.daily_guard_expirations: deque[tuple[str, dict[str, Any]]] = deque(
             maxlen=128
         )
-        # Per-group member values behind each published daily sum, so a
-        # staggered midnight reset is not published as a mixed-day total.
-        self._group_day_references: dict[str, GroupDayReferences] = {}
+        # Per-group member history, so a staggered midnight reset is not
+        # published as a mixed-day total (#779).
+        self._group_day_states: dict[str, GroupDayState] = {}
 
         # Determine connection type (default to HTTP for backwards compatibility)
         self.connection_type: str = entry.data.get(
