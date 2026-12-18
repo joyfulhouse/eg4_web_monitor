@@ -95,6 +95,20 @@ from .utils import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# Register 99 (charge voltage reference) feeds only the read-only,
+# disabled-by-default diagnostic sensor (#626). It is read as its own
+# single-register range, NOT widened into (100, 4): a firmware that rejects
+# it must not fail the 100-103 controls' read. It is also OPTIONAL — a failed
+# read is logged at debug and leaves the parameter read complete, so it
+# neither carries a stale "99" forward nor puts the device on the #282 retry
+# floor (which would re-read every range every 2 minutes for a register
+# nothing writes). The cost is one extra Modbus read per parameter cycle.
+# pylxpweb has no local name for register 99, so it surfaces under the raw
+# "99" key; pylxpweb's attached-transport read already covers it inside its
+# contiguous (0, 125) range in HYBRID.
+_REG99_RANGE: tuple[int, int] = (99, 1)
+_OPTIONAL_PARAMETER_RANGES: frozenset[tuple[int, int]] = frozenset({_REG99_RANGE})
+
 
 if TYPE_CHECKING:
     from pylxpweb.transports.data import BatteryData
@@ -663,6 +677,9 @@ class LocalTransportMixin(_MixinBase):
                 # rejected (#295); splitting the range would cost extra
                 # Modbus reads for nothing.
                 (64, 26),
+                # Charge voltage reference (99): its own OPTIONAL range, see
+                # _OPTIONAL_PARAMETER_RANGES below (#626 review).
+                _REG99_RANGE,
                 (
                     100,
                     4,
@@ -725,6 +742,15 @@ class LocalTransportMixin(_MixinBase):
                     named_params = await transport.read_named_parameters(start, count)
                     params.update(named_params)
                 except Exception as range_err:
+                    if (start, count) in _OPTIONAL_PARAMETER_RANGES:
+                        _LOGGER.debug(
+                            "Optional param register range %d-%d not read (%s); "
+                            "its read-only diagnostic stays unavailable",
+                            start,
+                            start + count - 1,
+                            range_err,
+                        )
+                        continue
                     failed_ranges.append(f"{start}-{start + count - 1}")
                     _LOGGER.debug(
                         "Failed to read param registers %d-%d: %s",

@@ -6,7 +6,7 @@ from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, UnitOfElectricPotential
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -22,6 +22,7 @@ from .base_entity import (
     EG4BaseBatterySensor,
     EG4BaseSensor,
     EG4BatteryBankEntity,
+    EG4DeviceEntity,
     EG4RegistrySyncedEntity,
     EG4StationEntity,
     device_present_and_healthy,
@@ -73,6 +74,12 @@ from .smart_port_devices import (
     spec_serves,
 )
 from .gridboss_topology import entry_has_known_gridboss
+from .reported_settings import (
+    REPORTED_SETTING_SPECS,
+    ReportedSetting,
+    ReportedSettingSpec,
+    decode_reported_setting,
+)
 from .generator_charge import create_generator_charge_entities
 from .utils import is_supported_control_model
 
@@ -346,6 +353,9 @@ async def async_setup_entry(
                 serial,
             )
             phase2_entities.extend(inverter_entities)
+            phase2_entities.extend(
+                _create_reported_setting_sensors(coordinator, serial)
+            )
             phase3_entities.extend(battery_entities)
         elif device_type == "parallel_group":
             phase1_entities.extend(
@@ -512,6 +522,11 @@ async def async_setup_entry(
         for entity in phase2_entities
         if isinstance(entity, EG4QuickChargeRemainingSensor)
     }
+    known_reported_setting_serials = {
+        entity._serial
+        for entity in phase2_entities
+        if isinstance(entity, EG4ReportedSettingSensor)
+    }
     known_device_sensor_keys: dict[str, set[str]] = {}
     for serial, device_data in coordinator.data.get("devices", {}).items():
         dtype = device_data.get("type", "unknown")
@@ -556,6 +571,11 @@ async def async_setup_entry(
                 if countdown is not None:
                     known_quick_charge_serials.add(serial)
                     new_entities.append(countdown)
+            if dtype == "inverter" and serial not in known_reported_setting_serials:
+                known_reported_setting_serials.add(serial)
+                new_entities.extend(
+                    _create_reported_setting_sensors(coordinator, serial)
+                )
             for sensor_key in device_data.get("sensors", {}):
                 if sensor_key not in SENSOR_TYPES or sensor_key in known:
                     continue
@@ -740,6 +760,21 @@ def _create_quick_charge_remaining_sensor(
             device_type="inverter",
         )
     return None
+
+
+def _create_reported_setting_sensors(
+    coordinator: EG4DataUpdateCoordinator, serial: str
+) -> "list[EG4ReportedSettingSensor]":
+    """Create the read-only reported holding-register sensors for an inverter.
+
+    Created on every inverter, disabled by default: whether the register is
+    reported at all is decided per read, and an unreported register is
+    unavailable rather than hidden by a capability guess.
+    """
+    return [
+        EG4ReportedSettingSensor(coordinator, serial, spec)
+        for spec in REPORTED_SETTING_SPECS
+    ]
 
 
 def _create_inverter_sensors(
@@ -1079,6 +1114,84 @@ class EG4QuickChargeRemainingSensor(EG4InverterSensor):
             return 0
         remain = status.get("remainTimeBeforeQuickChargeStop")
         return remain if remain else 0
+
+
+class EG4ReportedSettingSensor(EG4DeviceEntity, SensorEntity):
+    """A holding register shown read-only as the device or portal reported it.
+
+    Decoded by the representation the parameter cache holds for the register
+    (see :mod:`.reported_settings`); unknown or ambiguous provenance, or no
+    value, makes the entity unavailable. Diagnostic and disabled by default
+    (#626 register 99, #617 PV start voltage). There is no write path: this
+    is a plain sensor, not a control.
+    """
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_device_class = SensorDeviceClass.VOLTAGE
+    _attr_native_unit_of_measurement = UnitOfElectricPotential.VOLT
+    _attr_suggested_display_precision = 1
+
+    def __init__(
+        self,
+        coordinator: EG4DataUpdateCoordinator,
+        serial: str,
+        spec: ReportedSettingSpec,
+    ) -> None:
+        """Initialize the reported-setting sensor from its spec."""
+        super().__init__(coordinator, serial)
+        self._spec = spec
+        # Same attribute name the other device sensors carry; the key is not
+        # a SENSOR_TYPES key, so generic discovery never creates it again.
+        self._sensor_key = spec.key
+        self._attr_translation_key = spec.key
+        self._attr_unique_id = f"{serial}_{spec.key}"
+        self._attr_icon = spec.icon
+
+    def _reading(self) -> ReportedSetting | None:
+        params = (self.coordinator.data or {}).get("parameters", {}).get(self._serial)
+        if not isinstance(params, Mapping):
+            return None
+        return decode_reported_setting(
+            params,
+            self._spec,
+            freshness=self.coordinator.parameter_freshness(self._serial),
+            local_raw=self.coordinator.params_are_local_raw(self._serial) is True,
+        )
+
+    @property
+    def available(self) -> bool:
+        """Available only while the device is healthy and the value decodes."""
+        return (
+            device_present_and_healthy(self.coordinator, self._serial)
+            and self._reading() is not None
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the reported value in volts, or None when undecodable."""
+        reading = self._reading()
+        return reading.value if reading is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose the source, register and untouched reported value."""
+        reading = self._reading()
+        if reading is None:
+            return None
+        attributes: dict[str, Any] = {
+            "source": reading.source,
+            "register": self._spec.register,
+            "reported_value": reading.reported,
+        }
+        control_range = self._spec.control_range
+        if control_range is not None:
+            low, high = control_range
+            attributes["outside_control_range"] = not low <= reading.value <= high
+            attributes["control_range_min"] = low
+            attributes["control_range_max"] = high
+        return attributes
 
 
 class EG4BatteryBankSensor(EG4BatteryBankEntity, SensorEntity):

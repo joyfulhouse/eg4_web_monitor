@@ -45,6 +45,30 @@ misread into a long blackout. A member now resets only when all its sizeable
 counters drop, the hold is bounded at 3 minutes, and readings expire after 15
 minutes. No reset timezone or reset order is inferred.
 
+### ingest | Review of #781: no guessed or seed-derived reported values
+
+The first H99/H22 sensor version accepted an `int` as cloud form. An
+acknowledged cloud-fallback write seeds raw 1400 into a cloud-sourced
+`HOLD_START_PV_VOLT`, so it showed 1400 V. It also scaled cloud H99 by
+an uncaptured convention. The decoder now uses `setting_source`/`read_setting`:
+cloud is string-only, superseded or unobserved keys are skipped, and cloud
+H99 is unavailable. LOCAL reads H99 as an optional `(99, 1)` range, so a
+rejection cannot fail H100-H103 or trigger the #282 retry floor. Updated
+[registers](40-hardware/registers.md) and
+[entities](10-integration/entities-identity-availability.md).
+
+### ingest | Read-only reported register sensors (#626 H99, #617 H22)
+
+Two disabled diagnostic sensors show holding registers as reported, decoded by
+the source of each register's newest read. The [register keeper](40-hardware/registers.md)
+gains an `asserted-unverified` H99 row that contributes zero claims. pylxpweb's
+`charge_voltage_ref` definition is the only basis for its meaning, and the
+portal "Charge Voltage Limitation" association stays unproven. The H22 row now
+notes that the stored value is visible outside the number's 90–500 V window
+without bit masking. [Entities](10-integration/entities-identity-availability.md)
+records that these sensors become unavailable, not unknown, when no value
+decodes. Before this, a 65 V reg-22 value was invisible, and LOCAL never read H99.
+
 ### ingest | #778 review: raw frame integers bypass aliasing; unavailable is traced
 
 Independent review of #778 reproduced that the first revision ran the raw
