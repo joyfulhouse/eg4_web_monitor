@@ -26,6 +26,15 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### repin | Evidence bundle section after the #778 merge
+
+[Diagnostics, Repairs, and device removal](10-integration/diagnostics-repairs.md)
+§1.1 was licensed by its PR #778 citation until merge, as the page said. #778
+merged as `fb6d0bd`; every cited symbol (`build_evidence`, `_parameter_section`,
+`scrub_register_words`, `_trace_daily_publication`, `_handle_coordinator_update`,
+`_LOCAL_TRANSPORT_LINK_DOWN_ERROR`) exists there, and the cited files are
+unchanged on `main` at `2cdb45e`. Claims unchanged; only the scope note moved.
+
 ### ingest | Review of #781: no guessed or seed-derived reported values
 
 The first H99/H22 sensor version accepted an `int` as cloud form. An
