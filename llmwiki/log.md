@@ -26,6 +26,47 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | 3.5.2-beta.5 moves the pylxpweb pin to 0.10.0b22
+
+The 3.5.2-beta.5 release PR moves `manifest.json` and `tests/requirements-test.txt` to
+pylxpweb 0.10.0b22. This skips 0.10.0b21, which carried only PR #427 (`873c53c`, End
+SOC 101 accepted by `set_inverter_ac_couple_end_soc`). With this pin, the #768 version
+gate in `number.py` admits End SOC 101.
+
+0.10.0b22 adds the transport work merged after b21:
+- #428 (#345): the owned-link release gate is removed in favour of a request settler.
+- #430: battery master-reconstruction diagnostics.
+- #431: transport timing counters.
+- #432: `BatteryModbusTransport(unit_factory=...)`.
+- #434 and #435: bound the settler's wait.
+
+#428 raises the floors of the optional `modbus-connection` extra to `tmodbus>=1.1.0` and
+`modbus-connection[tmodbus]>=4.12.7`. The manifest does not request that extra.
+Home Assistant core's `components/modbus/manifest.json` pins 4.12.7 with tmodbus 1.1.0
+at 2026.11.0 and 2026.11.1, and 4.12.8 at 2026.12.2, so the supported minimum meets the
+floors.
+
+Two checks ran against this pin:
+- **Consumer suite.** Before publication, this repo's full suite at `f61d7fb` passed
+  on pylxpweb main `b5885f8`, the source of `v0.10.0b22` (4951 passed, 10 skipped).
+  After publication, the full suite on the release tree, rebased on `ad28a83`, passed
+  with the PyPI 0.10.0b22 wheel on HA 2026.11.1 (4979 passed, 10 skipped).
+- **Publish and smoke.** Release run 50359213476 first ended `UNCERTAIN`. The verifier
+  read PyPI about 35 s after the upload, and the remote bytes already matched the sealed
+  digests. The runbook rerun of `prepare-pypi` reclassified PyPI as `EXACT_COMPLETE`
+  and skipped the publisher. A clean venv then installed the PyPI wheel (sha256
+  `cc75bbb2de55f3f0e5a3144c51b9dc26793e24d774c77e9a69071b41bafbf689`; sdist
+  `c59db9198c968003c609167caaff3d1333bf7e0871309f45eadee7ff3ec238ca`) and imported
+  it from site-packages. Offline, its setter sent 101 and 255 and raised `ValueError` for
+  102.
+
+Both are consumer checks under the
+[release process](50-operations/release-process.md), not hardware evidence for any
+transport or for 101.
+
+The [GridBOSS](40-hardware/gridboss.md) pin comment called 0.10.0b20 "the manifest
+pin". It is now scoped to the commit where that was true.
+
 ### ingest | Staggered parallel member resets at midnight (#779)
 
 A read-only look at production on 3.5.2-beta.4 found the group's daily
