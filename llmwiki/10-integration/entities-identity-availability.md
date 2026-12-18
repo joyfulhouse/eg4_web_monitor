@@ -56,7 +56,7 @@ verified-against:
 # Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
 # Reported-setting sensor subsection and table row added 2026-12-18 in the #626/#617 change set. Other pins retained.
 # Only the section 2.4 absent-state paragraph is verified in the #765 change set
-# (PR #777) on base ad28a83; other pins retained.
+# (PR #777) on base 260ea10; other pins retained.
 last-verified: 2026-12-18
 see-also:
   - ../60-history/open-contradictions.md
@@ -310,7 +310,7 @@ separate. A control can stay available and still report `unknown`.
 
 Before #765 these fell back to OFF or Normal, so a missing or partial parameter block read as a
 confident state. Grade: `verified-against-code` in the #765 change set (PR #777) on base
-`ad28a83`, using the symbols in the table; `tests/test_issue_765_missing_parameter_block.py`
+`260ea10`, using the symbols in the table; `tests/test_issue_765_missing_parameter_block.py`
 exercises each one. Derivation for future audits: grep the control platforms for a parameter
 read with a non-`None` default (`.get(<key>, False)`, a literal fallback after the read) and ask
 whether absence reaches it.
