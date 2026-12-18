@@ -5,7 +5,11 @@ import re
 from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorExtraStoredData,
+    SensorStateClass,
+)
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -46,6 +50,14 @@ from .coordinator import (
     DISCOVERY_LISTENER_CONTEXT,
     EG4DataUpdateCoordinator,
     listener_changed_device_items,
+)
+from .consumption_continuity import (
+    CONTINUITY_SENSOR_KEY,
+    ContinuityStoredData,
+    continuity_record,
+    decide_offset,
+    finite_number,
+    restored_continuity,
 )
 from .coordinator_mappings import (
     GRIDBOSS_SMART_PORT_DYNAMIC_KEYS,
@@ -896,6 +908,11 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
     """
 
     _consumption_statistics_disabled = False
+    # One-time EG4_OFFGRID lifetime continuity (#659); see
+    # consumption_continuity for the statistics rationale.
+    _continuity_tracked = False
+    _continuity_offset = 0.0
+    _continuity_pending: float | None = None
 
     async def async_added_to_hass(self) -> None:
         """Restore known topology before the first statistics metadata publish.
@@ -912,7 +929,61 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
                 self._consumption_statistics_disabled
                 or entry_has_known_gridboss(self.hass, self.coordinator.entry)
             )
+        if self._sensor_key == CONTINUITY_SENSOR_KEY:
+            # Read before super() publishes the first state, which would
+            # otherwise decide without the pre-upgrade baseline.
+            extra = await self.async_get_last_extra_data()
+            self._continuity_offset, self._continuity_pending = restored_continuity(
+                extra.as_dict() if extra is not None else None,
+                self.native_unit_of_measurement,
+            )
+            self._continuity_tracked = True
         await super().async_added_to_hass()
+
+    def _get_raw_value(self) -> Any:
+        """Apply the persisted lifetime-consumption continuity offset."""
+        raw = super()._get_raw_value()
+        if not self._continuity_tracked:
+            return raw
+        value = finite_number(raw) if isinstance(raw, (int, float)) else None
+        if value is None:
+            return raw
+        if self._continuity_pending is not None:
+            device = (
+                (self.coordinator.data or {}).get("devices", {}).get(self._serial, {})
+            )
+            offset = decide_offset(
+                device,
+                self._device_type,
+                value,
+                self._continuity_pending,
+                statistics_enabled=(
+                    self.state_class == SensorStateClass.TOTAL_INCREASING
+                ),
+            )
+            if offset is not None:
+                if offset:
+                    _LOGGER.info(
+                        "%s: keeping %.1f kWh lifetime consumption continuity "
+                        "offset after the off-grid formula change (#659)",
+                        self.entity_id,
+                        offset,
+                    )
+                self._continuity_offset = offset
+                self._continuity_pending = None
+        return value + self._continuity_offset if self._continuity_offset else raw
+
+    @property
+    def extra_restore_state_data(self) -> SensorExtraStoredData:
+        """Persist the continuity decision beside the native restore value."""
+        data = super().extra_restore_state_data
+        if not self._continuity_tracked:
+            return data
+        return ContinuityStoredData(
+            data.native_value,
+            data.native_unit_of_measurement,
+            continuity_record(self._continuity_offset, self._continuity_pending),
+        )
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any] | None:

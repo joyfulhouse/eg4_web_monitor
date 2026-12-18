@@ -86,6 +86,18 @@ stated separately as unmeasured under #738.
 
 ## 2026-12-17
 
+### ingest | Off-grid consumption from load-side counters (#659)
+
+The December 12000XP diagnostic paired cached cloud usage with local counters.
+Inverter + EPS + import − export − AC charge reproduced `totalUsage` and
+`todayUsage` exactly, and the October attachment matched the 4.37 MWh portal
+reading. The balance read 1.115× high both times. Earlier entries treated EPS
+alone as the candidate replacement, which is why no substitute was found. The
+[off-grid section](10-integration/data-semantics.md#433-eg4_offgrid-consumption-uses-load-side-counters-659)
+records the formula and grades. It also records the one-time lifetime offset
+that avoids HA's reset branch, which would otherwise add the full corrected
+value to statistics.
+
 ### ingest | AC Couple End SOC accepts 101 (#768)
 
 The Luxpower portal documents End SOC 101 as keeping the AC couple bypass on

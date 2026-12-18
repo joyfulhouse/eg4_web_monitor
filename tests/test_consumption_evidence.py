@@ -27,6 +27,7 @@ def _reported_energy():
         load_energy_today=0,
         eps_energy_today=0.8,
         ac_charge_energy_today=0.4,
+        inverter_energy_today=0,
         pv_energy_total=3209.8,
         discharge_energy_total=1854,
         grid_import_total=1777.3,
@@ -35,6 +36,7 @@ def _reported_energy():
         load_energy_total=0,
         eps_energy_total=2679.8,
         ac_charge_energy_total=92,
+        inverter_energy_total=2.1,
         provenance={
             "load_energy_total": EnergyProvenance(
                 source="local",
@@ -69,7 +71,7 @@ def test_evidence_is_bounded_and_does_not_borrow_time_or_identity():
     evidence = consumption_evidence(transport, http_cache=cloud(5), serial="SYNTH00002")
     assert evidence["http_cache"] is None
     counters = evidence["transport"]
-    assert len(counters) == 16
+    assert len(counters) == 18
     assert "PRIVATE" not in str(evidence)
     assert counters["eps_energy_today"] is None
     assert counters["grid_import_total"] is None
@@ -121,8 +123,11 @@ async def test_hybrid_preserves_distinct_cached_usage_and_transport_receipts(
     data = await coord._process_inverter_object(inv)
     assert data["features"]["inverter_family"] == "EG4_OFFGRID"
     sensors = data["sensors"]
-    assert sensors["consumption"] == pytest.approx(3.3)
-    assert sensors["consumption_lifetime"] == pytest.approx(4868)
+    # EG4_OFFGRID load-side formula (#659): 0 + 0.8 + 2 - 0 - 0.4 and
+    # 2.1 + 2679.8 + 1777.3 - 0 - 92, not the 3.3 / 4868 DC-side balance.
+    assert sensors["consumption"] == pytest.approx(2.4)
+    assert sensors["consumption_lifetime"] == pytest.approx(4367.2)
+    assert data["consumption_basis"] == "offgrid_load"
     assert sensors["load_energy_lifetime"] == 0
     assert sensors["eps_energy_lifetime"] == 2679.8
     coord.async_set_updated_data({"devices": {SERIAL: data}})
@@ -167,7 +172,8 @@ async def test_cloud_and_local_only_have_distinct_sources(hass):
     local = coord._build_local_device_data(
         inv, SERIAL, "12000XP", "test", "wifi_dongle"
     )
-    assert local["sensors"]["consumption_lifetime"] == pytest.approx(4868)
+    assert local["sensors"]["consumption_lifetime"] == pytest.approx(4367.2)
+    assert local["consumption_basis"] == "offgrid_load"
     assert local["consumption_evidence"]["http_cache"] is None
     assert local["consumption_evidence"]["transport"]["load_energy_total"]["kwh"] == 0
     await coord.async_shutdown()

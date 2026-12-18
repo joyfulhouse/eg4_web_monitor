@@ -73,6 +73,9 @@ from .energy_evidence import (
     reconcile_daily_evidence,
 )
 from .energy_provenance import (
+    CONSUMPTION_BASIS_OFFGRID_LOAD,
+    OFFGRID_LOAD_KEYS,
+    consumption_operand_keys,
     local_daily_sample_times,
     mapped_daily_sample_times,
     aggregate_daily_sample_times,
@@ -938,14 +941,18 @@ class LocalTransportMixin(_MixinBase):
         }
 
         if energy_data := inverter.transport_energy:
+            family = (features or {}).get("inverter_family")
+            operands = consumption_operand_keys(family)
             device_data["consumption_evidence"] = consumption_evidence(energy_data)
-            energy_sensors = _build_energy_sensor_mapping(energy_data)
+            energy_sensors = _build_energy_sensor_mapping(energy_data, family)
             device_data["sensors"].update(energy_sensors)
+            if operands is OFFGRID_LOAD_KEYS:
+                device_data["consumption_basis"] = CONSUMPTION_BASIS_OFFGRID_LOAD
             device_data["energy_sample_times"] = local_daily_sample_times(
-                energy_sensors, energy_data
+                energy_sensors, energy_data, consumption_keys=operands
             )
             device_data["energy_evidence"] = local_daily_evidence(
-                energy_sensors, energy_data
+                energy_sensors, energy_data, consumption_keys=operands
             )
 
         if battery_data := inverter.transport_battery:
@@ -1567,16 +1574,22 @@ class LocalTransportMixin(_MixinBase):
                 }
 
                 if energy_data:
+                    family = (features or {}).get("inverter_family")
+                    operands = consumption_operand_keys(family)
                     device_data["consumption_evidence"] = consumption_evidence(
                         energy_data
                     )
-                    energy_sensors = _build_energy_sensor_mapping(energy_data)
+                    energy_sensors = _build_energy_sensor_mapping(energy_data, family)
                     device_data["sensors"].update(energy_sensors)
+                    if operands is OFFGRID_LOAD_KEYS:
+                        device_data["consumption_basis"] = (
+                            CONSUMPTION_BASIS_OFFGRID_LOAD
+                        )
                     device_data["energy_sample_times"] = local_daily_sample_times(
-                        energy_sensors, energy_data
+                        energy_sensors, energy_data, consumption_keys=operands
                     )
                     device_data["energy_evidence"] = local_daily_evidence(
-                        energy_sensors, energy_data
+                        energy_sensors, energy_data, consumption_keys=operands
                     )
 
                 battery_data = inverter.transport_battery
@@ -2761,6 +2774,13 @@ class LocalTransportMixin(_MixinBase):
             if source != "inverter" and not has_mid_device:
                 group_sensors["consumption"] = None
                 group_sensors["consumption_lifetime"] = None
+            elif not has_mid_device and all(
+                member.get("consumption_basis") == CONSUMPTION_BASIS_OFFGRID_LOAD
+                for _, member in group_devices
+            ):
+                # The group sums member consumption, so it inherits the
+                # off-grid load basis and its one-time continuity (#659).
+                pg_device_data["consumption_basis"] = CONSUMPTION_BASIS_OFFGRID_LOAD
 
             if stale_members:
                 # Error key -> all PG sensor entities go unavailable
