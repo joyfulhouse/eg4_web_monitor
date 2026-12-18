@@ -28,6 +28,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
+from pylxpweb.constants import DEVICE_TYPE_CODE_GRIDBOSS
 from pylxpweb.exceptions import LuxpowerConnectionError
 from pylxpweb.models import MidboxData
 
@@ -980,6 +981,58 @@ def compute_total_inverter_power_kw(
         if isinstance(kw, (int, float)) and kw > 0:
             total_kw += kw
     return total_kw
+
+
+def _cached_h19_identity(inverter: Any) -> int | None:
+    """Return a usable HOLD_DEVICE_TYPE_CODE from the parameter cache, or None.
+
+    0 means no type code is available. 0xFFFF is a blank register word, and 50
+    is a GridBOSS, which cannot identify an inverter object.
+    """
+    params = getattr(inverter, "parameters", None)
+    if not isinstance(params, dict):
+        return None
+    code = params.get("HOLD_DEVICE_TYPE_CODE")
+    if isinstance(code, str) and code.isdecimal():
+        code = int(code)
+    if (
+        type(code) is not int
+        or not 0 < code < 0xFFFF
+        or code == DEVICE_TYPE_CODE_GRIDBOSS
+    ):
+        return None
+    return code
+
+
+async def detect_inverter_features(inverter: "BaseInverter") -> None:
+    """Detect features, retrying once if the first detection had no type code (#767).
+
+    pylxpweb caches its first detection for the session. If HOLD_DEVICE_TYPE_CODE
+    (H19) was unavailable then, the cache holds code 0 and family UNKNOWN. That
+    happens when the LOCAL creation read of H19 fails, or when the first
+    parameter read loses registers 0-124. ``detect_features()`` then returns the
+    cache forever, so controls stay closed until a restart even after a later
+    parameter read returns H19.
+
+    When the cache holds code 0 and the parameter cache now holds a usable H19,
+    detection runs again from that value. It uses the same H19-to-family table
+    that a restart would use, so it cannot enable controls on weaker evidence
+    than a restart. A unit whose H19 actually reads 0 stays UNKNOWN, and its
+    controls stay closed.
+    """
+    await inverter.detect_features()
+    if getattr(inverter, "device_type_code", None) != 0:
+        return
+    code = _cached_h19_identity(inverter)
+    if code is None:
+        return
+    _LOGGER.info(
+        "Re-detecting features for %s: detection had no device type code, "
+        "parameters now report %d",
+        getattr(inverter, "serial_number", "?"),
+        code,
+    )
+    await inverter.detect_features(force=True)
 
 
 def is_transport_link_down(device: Any) -> bool:
@@ -2884,7 +2937,7 @@ class DeviceProcessingMixin(_MixinBase):
         features: dict[str, Any] = {}
         try:
             if hasattr(inverter, "detect_features"):
-                await inverter.detect_features()
+                await detect_inverter_features(inverter)
                 features = self._extract_inverter_features(inverter)
                 _LOGGER.debug(
                     "Detected features for inverter %s: family=%s, split_phase=%s, "
