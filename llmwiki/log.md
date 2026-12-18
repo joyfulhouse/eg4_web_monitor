@@ -58,6 +58,11 @@ attachment after the reads and raises on an unacknowledged write. H69-H73, other
 units, other firmware and HYBRID are unchanged. The H69 "matches HA" observation
 is recorded as circular, because LOCAL HA decodes it with the same packing.
 
+Rebased onto the 0.10.0b22 pin. Every pylxpweb symbol the #766 rows cite is unchanged
+from `fe501a3` to `v0.10.0b22` (`767a08b`), so the pins stand. A one-value
+`write_parameters` still reaches `write_register` (FC06) once. The b22 request settler lets
+a request keep running after its caller is cancelled, and it never retries.
+
 Correction: the keeper's audited accounting header still read 348 / 41 proven
 while its own `awk` command printed 456 / 11 `hardware-toggle-proven` at
 `cca5e00`. Rows had been added without the header following. It is recomputed
