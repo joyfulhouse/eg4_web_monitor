@@ -12,10 +12,12 @@ sources:
   - resource: docs/DATA_MAPPING.md
   - resource: docs/audits/2026-08-02-register-race-performance-audit.md
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/670
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/705
 verified-against: 9f6d6e2
 # GridBOSS threshold-regime row reviewed against PR #639 on 2026-10-20;
-# unrelated rows retain the pin above.
-last-verified: 2026-10-22
+# unrelated rows retain the pin above. The GridBOSS remote-start row (#705)
+# was added on 2026-12-17 against eg4_web_monitor cca5e00.
+last-verified: 2026-12-17
 ---
 
 # Open hardware and firmware questions
@@ -38,6 +40,7 @@ This page owns only unanswered questions and the evidence needed to close them. 
 | Is I153 signed for reverse AC-couple flow? | The role is traced; reverse-flow signedness is not. [`OFFGRID_GENERATOR_REGISTERS.md`](../../docs/reference/firmware/OFFGRID_GENERATOR_REGISTERS.md) and [register audit](../../docs/audits/2026-08-02-register-race-performance-audit.md). | `asserted-unverified` | Observe safe bidirectional AC-couple flow and compare raw U16/decoded values with an independent signed reference, including the sign boundary if safely reachable. |
 | Which SOC or voltage thresholds does GridBOSS firmware apply? | [Issue #670](https://github.com/joyfulhouse/eg4_web_monitor/issues/670) tracks the evidence gap. PR #639 records the portal greying Smart Load voltage fields while the attached FlexBOSS21 reported voltage control. `const/midbox.py` records the tested GridBOSS IAAB-1300 evidence. The integration configuration selects displayed controls; inverter H179 cannot establish GridBOSS effectiveness. | `asserted-unverified` | On an authorized test installation, correlate vendor control mode, GridBOSS register snapshots, inverter charge/discharge regimes, and independently observed port switching across SOC/voltage thresholds; restore the original configuration. |
 | Where does dormant GridBOSS UART4 route externally? | Firmware establishes dormancy, not PCB routing. [gridboss.md](gridboss.md#what-firmware-cannot-answer). | `asserted-unverified` | Trace continuity from MCU pins through any transceiver to connector/test pads, obtain a schematic, or—only with separate authorization—scope purpose-built diagnostic firmware. |
+| Which portal request does GridBOSS Remote Turn On/Off send, and what do H224/H225 store locally? | The H225 read name is known, but the write request is not, and two portal mechanisms are candidates. Owner: [GridBOSS generator settings](gridboss.md#generator-settings-and-remote-start-705). | `asserted-unverified` | A browser DevTools Network capture of the portal toggling Remote Turn On/Off on and then off, with credentials, cookies and serials redacted. It must show the endpoint, every form field, and the response, plus one captured portal save of a generator charge setting for comparison. For local storage: dongle reads of H224-H228 before and after one portal change, restored afterwards. |
 
 ## Secondary questions
 

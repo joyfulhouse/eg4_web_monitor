@@ -26,6 +26,24 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | GridBOSS generator remote start: request unknown, no control (#705)
+
+The #705 reporter (18kPV + GridBOSS, HYBRID) mainly needs to start the generator from
+Home Assistant. They report that the portal's Remote Turn On/Off does this. The
+question was whether a cloud control could ship. It cannot yet. `MIDBOX_HOLD_GEN_REMOTE_CTRL`
+is only the cloud *read* key for GB-H225. The frontend catalogue
+(`docs/api/PORTAL_ENDPOINTS.md`) also lists dedicated `api/midbox/genQuickStart`,
+`genStop` and `genStatus` endpoints, and no capture shows which path the toggle
+uses. A control built on the read name would be a guess at a write that starts an
+engine. Recorded the registers, the integration's read-only boundary, the
+reporter's scale table and behaviour reports (all `asserted-unverified`), and
+the safety requirements for any future control in a new owner section of
+[gridboss.md](40-hardware/gridboss.md#generator-settings-and-remote-start-705).
+Also added a zero-count ledger row in [registers.md](40-hardware/registers.md#gridboss-register-ledger)
+and the evidence request in [open-questions.md](40-hardware/open-questions.md#required-unresolved-list).
+Cloud read-only exposure was not added: HTTP mode does not read these registers today,
+so it would be a new cloud read, not reuse of data already fetched. No code changed.
+
 ### ingest | pylxpweb 0.10.0b21 carries the AC Couple End SOC 101 change
 
 pylxpweb [v0.10.0b21](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b21)

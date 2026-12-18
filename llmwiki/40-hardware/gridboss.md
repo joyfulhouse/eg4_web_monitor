@@ -1,10 +1,11 @@
 ---
 type: Reference
 title: "GridBOSS / POWER_HUB UART map"
-description: "GridBOSS specifics, including the smart-port mode register."
+description: "GridBOSS specifics, including the smart-port mode register and the generator remote-start boundary."
 canonical-for:
   - "GridBOSS POWER_HUB UART map"
   - "GridBOSS smart-port mode packing and reported mode-write side effects"
+  - "GridBOSS generator settings GB-H194-H198 and GB-H224-H228, and the remote-start control boundary (#705)"
 sources:
   - resource: docs/reference/firmware/FIRMWARE_ACQUISITION.md
   - resource: docs/CONFIGURATION.md
@@ -12,12 +13,20 @@ sources:
   - resource: docs/audits/2026-08-02-register-race-performance-audit.md
   - resource: memory/gridboss-powerhub-uart-map.md
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/629
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/705
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/709
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/397
+  - resource: docs/api/PORTAL_ENDPOINTS.md
+  - resource: "pylxpweb@fe501a3:docs/inverters/GridBoss_43XXXXXX85.md"
+  - resource: "pylxpweb@fe501a3:src/pylxpweb/devices/mid_device.py"
 verified-against: 9f6d6e2
+# The generator section (#705) was checked at eg4_web_monitor cca5e00
+# (3.5.2-beta.4) and pylxpweb fe501a3 (v0.10.0b20, the manifest pin).
 # Only the reported #629 side-effect section and postmortem link were rechecked
 # at 8289d6f4558e1aa8779a0a49e6c21816f337ee29. No firmware/portal grade promotion.
 # The GB-H229 pointer in that section is verified against the smart port
 # options branch (#639), not yet a merged pin.
-last-verified: 2026-10-14
+last-verified: 2026-12-17
 ---
 
 # GridBOSS / POWER_HUB UART map
@@ -100,3 +109,30 @@ grade.
 
 The software root cause, guard, and remaining limitations belong to
 [the #629 postmortem](../60-history/bug-postmortems.md#629-mode-verification-misses-independent-enable-state).
+
+## Generator settings and remote start (#705)
+
+The portal's "Grid Boss Generator Charge" panel ([#705](https://github.com/joyfulhouse/eg4_web_monitor/issues/705)) maps to these GridBOSS holding registers. The address-to-name binding comes from cloud range reads, which carry the same names at the same addresses in every GridBOSS dump in pylxpweb `docs/inverters/` at `fe501a3` (three captured units plus the example). A cloud dump shows how the portal decodes a value. It does not show how the GridBOSS stores it locally.
+
+| Register | Cloud parameter name | Portal label |
+|---|---|---|
+| GB-H194 / H195 | `OFF_GRID_HOLD_GEN_CHG_START_VOLT` / `_END_VOLT` | Charge Start / End Volt |
+| GB-H196 / H197 | `OFF_GRID_HOLD_GEN_CHG_START_SOC` / `_END_SOC` | Charge Start / End SOC |
+| GB-H198 | `OFF_GRID_HOLD_MAX_GEN_CHG_BAT_CURR` | Batt Charge Current Limit |
+| GB-H224 | `MIDBOX_HOLD_GEN_VOLT_SOC_ENABLE` | Generator SOC/Vbat Enable |
+| GB-H225 | `MIDBOX_HOLD_GEN_REMOTE_CTRL` | Remote Turn On/Off |
+| GB-H226 | `MIDBOX_HOLD_GEN_WARN_UP_TIME`, which shares the word with `FUNC_*` bit names in the dump | Warm Up Time |
+| GB-H227 | `MIDBOX_HOLD_GEN_COOL_DOWN_TIME` | Cool Down Time (not on the GridBOSS panel) |
+| GB-H228 | `MIDBOX_HOLD_GEN_REMOTE_TURN_OFF_TIME` | Remote Auto Turn off time |
+
+| Claim | Grade | Durable basis and boundary |
+|---|---|---|
+| The integration exposes these ten registers only as raw words in read-only diagnostics. These are disabled by default, require a configured local transport, and have no writable entity in any mode. | `verified-against-code` | `generator_charge.py` → `create_generator_charge_entities`, `GeneratorChargeRawSensor`; `const/midbox.py` → `MIDBOX_GENERATOR_RAW_FIELDS` at `cca5e00`. HTTP mode never reads these registers (its only GridBOSS holding read is GB-H229 in `_cloud_smart_load_enables`), so cloud-only users get nothing. |
+| pylxpweb has bounded cloud setters for H194-H197 and H228. It intentionally has no setter for H225 and no local write map for any of these registers. | `verified-against-code` | pylxpweb `fe501a3` `devices/mid_device.py` → `MIDDevice._set_generator_parameter` and the comment after `set_generator_remote_auto_turn_off_time`; `da810b9` removed the local name map. The integration does not call these setters. |
+| Local raw scale is 1:1 for H196-H198, H226 and H228, and ×10 for H194/H195. H224 and H225 follow the portal Off/On state. H227's scale is unknown. | `asserted-unverified` | Only the reporter's portal/LCD versus diagnostic table ([comment 6883268803](https://github.com/joyfulhouse/eg4_web_monitor/issues/705#issuecomment-6883268803)) supports this: start SOC 20 → 25, end SOC 50 → 55, current 60 → 40, warm-up 120 → 90 and auto-off 20 → 5 matched the raw values, and volts 40 / 56 read raw 400 / 560. The GridBOSS panel does not show cool-down, so H227's raw 120 has no portal value to compare against. The H224/H225 diagnostic values were reported as Off/On, not raw words. Nothing here reproduces it, and no H194/H195 change was made. |
+| Turning Remote Turn On/Off on in the portal starts the generator. It then runs until the auto turn-off time plus cool-down expires, or until it is toggled off. | `asserted-unverified` | Reporter statements in comments [6883268803](https://github.com/joyfulhouse/eg4_web_monitor/issues/705#issuecomment-6883268803) and [7749963615](https://github.com/joyfulhouse/eg4_web_monitor/issues/705#issuecomment-7749963615). This is evidence of behaviour, not of the request the portal sends. |
+| **The portal request behind Remote Turn On/Off is unknown.** | `asserted-unverified` | At least two portal mechanisms are candidates. One is `POST /WManage/web/maintain/remoteSet/write` with `holdParam=MIDBOX_HOLD_GEN_REMOTE_CTRL`: the name is the cloud *read* key for H225, and no captured write uses it. The other is the dedicated `POST /WManage/api/midbox/genQuickStart` (params not extracted), `genStop` (`clientType, serialNum`) and `genStatus` endpoints. These appear in the frontend inventory in [`PORTAL_ENDPOINTS.md`](../../docs/api/PORTAL_ENDPOINTS.md) (source-only, never invoked), are absent from `openapi.yaml`, and have no pylxpweb client. The catalogue lists the `remoteSetMidbox` page route but does not record which page calls these endpoints, so nothing durable connects the toggle to either path. |
+| Generator SOC/Vbat Enable gates a grid-down, SOC/voltage-driven start. | `asserted-unverified` | Reporter description in [comment 7749963615](https://github.com/joyfulhouse/eg4_web_monitor/issues/705#issuecomment-7749963615). They report it untested with the grid down, and it overlaps the open #670 threshold-regime question. |
+
+**Control boundary.** Nothing in the integration may write H225 by any path. A cloud remote-start control needs a captured portal request that names the exact endpoint, parameters, and on/off values. Even then, it must be cloud-only, disabled by default, confirmation-gated, and must show state only from a readback (no optimistic state). A local H225 write needs register-level hardware evidence in addition to that. A readback cannot provide this, because a wrong-but-writable register also reads back what was written. The evidence that would settle the request name is listed in [open-questions.md](open-questions.md#required-unresolved-list).
+
