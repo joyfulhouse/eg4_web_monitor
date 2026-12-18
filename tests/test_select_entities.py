@@ -157,12 +157,12 @@ class TestOperatingModeSelect:
         select = EG4OperatingModeSelect(coordinator, "1234567890", device_data)
         assert select.current_option == "Standby"
 
-    def test_current_option_default_normal(self):
-        """Missing parameter -> defaults to Normal."""
+    def test_current_option_unknown_when_missing(self):
+        """Missing parameter -> unknown, never a fabricated Normal (#765)."""
         coordinator = _mock_coordinator()
         device_data = coordinator.data["devices"]["1234567890"]
         select = EG4OperatingModeSelect(coordinator, "1234567890", device_data)
-        assert select.current_option == "Normal"
+        assert select.current_option is None
 
     def test_optimistic_state_overrides(self):
         """Optimistic state takes precedence."""

@@ -2613,12 +2613,12 @@ class TestWorkingModeSwitch:
         switch = EG4WorkingModeSwitch(coordinator, "1234567890", mode_config)
         assert switch.is_on is True
 
-    def test_is_on_false_when_missing(self):
-        """Missing parameter -> False."""
+    def test_is_on_unknown_when_missing(self):
+        """Missing parameter -> unknown, never a fabricated OFF (#765)."""
         coordinator = _mock_coordinator()
         mode_config = WORKING_MODES["ac_charge_mode"]
         switch = EG4WorkingModeSwitch(coordinator, "1234567890", mode_config)
-        assert switch.is_on is False
+        assert switch.is_on is None
 
     @pytest.mark.asyncio
     async def test_turn_on_local_ac_charge(self):
@@ -4421,8 +4421,8 @@ class TestGridAlwaysOnSwitchBehavior:
         assert switch.available is True
         assert switch.is_on is True
 
-    def test_other_working_modes_keep_the_historical_off_default(self):
-        """The override is OPT-IN — unflagged modes are untouched.
+    def test_other_working_modes_stay_available_but_unknown(self):
+        """The availability override is OPT-IN — unflagged modes stay available.
 
         Flipping every working mode to unavailable during the
         pre-first-parameter-read window would be a user-visible change to
@@ -4430,6 +4430,10 @@ class TestGridAlwaysOnSwitchBehavior:
         and Share Battery have since opted in (GH #497) and are covered by
         TestKnownStateWorkingModeParity; the modes here are the ones that
         deliberately did not.
+
+        Their STATE no longer defaults to OFF (#765): a missing or partial
+        parameter block made the old ``.get(param_key, False)`` publish a
+        confident OFF, so an absent key now reads unknown.
         """
         coordinator = _mock_coordinator(parameters={})
         unflagged = [
@@ -4447,7 +4451,7 @@ class TestGridAlwaysOnSwitchBehavior:
                 mode_config=WORKING_MODES[mode_key],
             )
             assert switch.available is True, mode_key
-            assert switch.is_on is False, mode_key
+            assert switch.is_on is None, mode_key
 
     @pytest.mark.asyncio
     async def test_turn_on_cloud_uses_function_control(self):

@@ -1,0 +1,571 @@
+"""Regression tests for #765: a missing parameter block must not read as OFF.
+
+After a Home Assistant restart into 3.5.2-beta.4, one 18kPV of a HYBRID pair
+came up without its parameter block. The EPS switch showed OFF because its
+fallback was ``bool(params.get("FUNC_EPS_EN", False))``. Other parameter-backed
+controls were unknown until a manual device refresh, which returned both EPS
+flags as explicitly True. No command was needed to correct the display.
+
+Two halves:
+
+* Entities: absent evidence reads as unknown, a real False is preserved, and
+  sibling controls with the same default-to-a-state fallback (unflagged
+  working-mode switches, the Operating Mode select) behave the same way.
+* Coordinator: a block that is missing or was only partially read on one
+  inverter gets a bounded, read-only, targeted retry before the periodic
+  parameter refresh. Healthy peers are not re-read.
+"""
+
+from __future__ import annotations
+
+import inspect
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry
+
+import custom_components.eg4_web_monitor.coordinator_mixins as mixins_module
+import custom_components.eg4_web_monitor.parallel_firmware as parallel_firmware
+from custom_components.eg4_web_monitor.const import (
+    CONF_CONNECTION_TYPE,
+    CONF_DST_SYNC,
+    CONF_LIBRARY_DEBUG,
+    CONF_PLANT_ID,
+    CONNECTION_TYPE_HTTP,
+    DOMAIN,
+    PARAM_FUNC_EPS_EN,
+    WORKING_MODES,
+)
+from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
+from custom_components.eg4_web_monitor.select import EG4OperatingModeSelect
+from custom_components.eg4_web_monitor.switch import (
+    EG4BatteryBackupSwitch,
+    EG4WorkingModeSwitch,
+)
+from tests.conftest import make_real_inverter, wire_coordinator_write_helpers
+
+SERIAL = "1234567890"  # healthy peer
+PEER = "1234A56789"  # the inverter whose block went missing
+FLOOR = 120.0  # _PARAMETER_RETRY_INTERVAL, local leg
+
+# Synthetic register-range replies (names only; values are not hardware data).
+RANGE_0_124 = {
+    PARAM_FUNC_EPS_EN: True,
+    "FUNC_AC_CHARGE": False,
+    "FUNC_SET_TO_STANDBY": True,
+    "HOLD_AC_CHARGE_SOC_LIMIT": 90,
+}
+RANGE_125_249 = {"HOLD_SYSTEM_CHARGE_SOC_LIMIT": 100}
+
+
+# ── Entity helpers ───────────────────────────────────────────────────
+
+
+def _entity_coordinator(
+    *,
+    parameters: dict[str, Any] | None,
+    device_extra: dict[str, Any] | None = None,
+    refresh_ok: bool = True,
+) -> MagicMock:
+    """A mock coordinator; ``parameters=None`` means no block for the serial."""
+    coordinator = MagicMock()
+    coordinator.last_update_success = True
+    coordinator.has_http_api = MagicMock(return_value=True)
+    coordinator.has_local_transport = MagicMock(return_value=True)
+    coordinator.is_local_only = MagicMock(return_value=False)
+    coordinator.is_transport_link_down = MagicMock(return_value=False)
+    coordinator.params_are_local_raw = MagicMock(return_value=False)
+    coordinator.async_add_listener = MagicMock(return_value=lambda: None)
+    coordinator.async_request_refresh = AsyncMock()
+    coordinator.async_refresh_device_parameters = AsyncMock(return_value=refresh_ok)
+    coordinator.refresh_all_device_parameters = AsyncMock(return_value=refresh_ok)
+    coordinator.write_named_parameter = AsyncMock()
+    coordinator.get_device_info = MagicMock(return_value=None)
+    coordinator.data = {
+        "devices": {
+            SERIAL: {
+                "type": "inverter",
+                "model": "18kPV",
+                "features": {"inverter_family": "EG4_HYBRID"},
+                **(device_extra or {}),
+            }
+        },
+        "parameters": {} if parameters is None else {SERIAL: parameters},
+    }
+    inverter = MagicMock()
+    inverter.refresh = AsyncMock()
+    inverter.transport = MagicMock()
+    coordinator.get_inverter_object = MagicMock(return_value=inverter)
+    wire_coordinator_write_helpers(coordinator)
+    return coordinator
+
+
+def _prep(entity: Any, domain: str) -> Any:
+    entity.hass = MagicMock()
+    entity.entity_id = f"{domain}.issue_765"
+    entity.platform = None
+    entity.async_write_ha_state = MagicMock()
+    return entity
+
+
+def _eps(coordinator: MagicMock) -> EG4BatteryBackupSwitch:
+    return _prep(EG4BatteryBackupSwitch(coordinator, SERIAL), "switch")
+
+
+def _unflagged_mode_keys() -> list[str]:
+    keys = [
+        key
+        for key, mode in WORKING_MODES.items()
+        if not mode.get("requires_known_state")
+    ]
+    # An empty list would make the loops below assert nothing.
+    assert "ac_charge_mode" in keys
+    return keys
+
+
+# ── EPS switch ───────────────────────────────────────────────────────
+
+
+class TestEpsSwitchState:
+    """The reported fallback: absence is unknown, False stays False."""
+
+    @pytest.mark.parametrize(
+        "parameters",
+        [None, {}, {"HOLD_SYSTEM_CHARGE_SOC_LIMIT": 100}, {PARAM_FUNC_EPS_EN: None}],
+        ids=["no-block", "empty-block", "partial-block", "explicit-none"],
+    )
+    def test_missing_flag_and_status_is_unknown(self, parameters):
+        switch = _eps(_entity_coordinator(parameters=parameters))
+
+        assert switch.is_on is None
+        assert switch.available is True
+        # No fabricated evidence in the attributes either.
+        assert (switch.extra_state_attributes or {}).get("func_eps_en") is None
+
+    def test_backup_status_without_value_is_still_unknown(self):
+        switch = _eps(
+            _entity_coordinator(
+                parameters=None,
+                device_extra={"battery_backup_status": {"enabled": None}},
+            )
+        )
+        assert switch.is_on is None
+
+    @pytest.mark.parametrize("value", [False, 0])
+    def test_explicit_false_is_preserved(self, value):
+        switch = _eps(_entity_coordinator(parameters={PARAM_FUNC_EPS_EN: value}))
+        assert switch.is_on is False
+
+    @pytest.mark.parametrize("value", [True, 1])
+    def test_explicit_true(self, value):
+        switch = _eps(_entity_coordinator(parameters={PARAM_FUNC_EPS_EN: value}))
+        assert switch.is_on is True
+
+    def test_backup_status_false_wins_over_missing_parameters(self):
+        switch = _eps(
+            _entity_coordinator(
+                parameters=None,
+                device_extra={"battery_backup_status": {"enabled": False}},
+            )
+        )
+        assert switch.is_on is False
+
+    def test_restart_before_any_data_is_unknown(self):
+        """A fresh coordinator (no data at all) never reports a state."""
+        coordinator = _entity_coordinator(parameters=None)
+        coordinator.data = None
+        switch = _eps(coordinator)
+
+        assert switch.is_on is None
+        assert switch.available is False
+
+    def test_recovery_publishes_the_read_flag(self):
+        """The reporter's sequence: missing at startup, True after a read."""
+        coordinator = _entity_coordinator(parameters=None)
+        switch = _eps(coordinator)
+        assert switch.is_on is None
+
+        coordinator.data["parameters"][SERIAL] = dict(RANGE_0_124)
+        switch._handle_coordinator_update()
+
+        assert switch.is_on is True
+        assert switch.extra_state_attributes == {"func_eps_en": True}
+
+
+class TestEpsStaleOptimisticState:
+    """A retained write never decays into a fabricated OFF."""
+
+    @pytest.mark.asyncio
+    async def test_unconfirmed_write_expires_to_unknown_not_off(self, caplog):
+        coordinator = _entity_coordinator(parameters=None, refresh_ok=False)
+        switch = _eps(coordinator)
+
+        await switch.async_turn_on()
+        # The pre-write snapshot is the honest "unknown", not False.
+        assert switch._pre_write_state is None
+        assert switch._optimistic_retained is True
+        assert switch.is_on is True
+
+        # Still no block: the retained value holds until the TTL ...
+        switch._handle_coordinator_update()
+        assert switch.is_on is True
+
+        # ... and then reverts to unknown, never to OFF.
+        switch._retention_expires = 0.0
+        with caplog.at_level("WARNING"):
+            switch._handle_coordinator_update()
+        assert switch._optimistic_retained is False
+        assert switch.is_on is None
+        assert "expired without device confirmation" in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_late_block_with_explicit_false_ends_retention(self):
+        """Fresh device truth (False) is not mistaken for the stale snapshot."""
+        coordinator = _entity_coordinator(parameters=None, refresh_ok=False)
+        switch = _eps(coordinator)
+        await switch.async_turn_on()
+
+        coordinator.data["parameters"][SERIAL] = {PARAM_FUNC_EPS_EN: False}
+        switch._handle_coordinator_update()
+
+        assert switch._optimistic_retained is False
+        assert switch.is_on is False
+
+    @pytest.mark.asyncio
+    async def test_late_block_confirming_the_write_ends_retention(self):
+        coordinator = _entity_coordinator(parameters=None, refresh_ok=False)
+        switch = _eps(coordinator)
+        await switch.async_turn_on()
+
+        coordinator.data["parameters"][SERIAL] = {PARAM_FUNC_EPS_EN: True}
+        switch._handle_coordinator_update()
+
+        assert switch._optimistic_retained is False
+        assert switch.is_on is True
+
+
+# ── Sibling audit ────────────────────────────────────────────────────
+
+
+class TestSiblingControls:
+    """Siblings that defaulted absence to a state now report unknown."""
+
+    @pytest.mark.parametrize("mode_key", _unflagged_mode_keys())
+    def test_unflagged_working_mode_absent_key_is_unknown(self, mode_key):
+        switch = EG4WorkingModeSwitch(
+            coordinator=_entity_coordinator(parameters=None),
+            serial=SERIAL,
+            mode_config=WORKING_MODES[mode_key],
+        )
+        # Availability is unchanged for unflagged modes; only the state is.
+        assert switch.available is True
+        assert switch.is_on is None
+
+    def test_working_mode_explicit_values_are_preserved(self):
+        for value, expected in ((False, False), (True, True), (0, False), (1, True)):
+            switch = EG4WorkingModeSwitch(
+                coordinator=_entity_coordinator(parameters={"FUNC_AC_CHARGE": value}),
+                serial=SERIAL,
+                mode_config=WORKING_MODES["ac_charge_mode"],
+            )
+            assert switch.is_on is expected, value
+
+    def test_working_mode_present_but_none_is_unknown(self):
+        switch = EG4WorkingModeSwitch(
+            coordinator=_entity_coordinator(parameters={"FUNC_AC_CHARGE": None}),
+            serial=SERIAL,
+            mode_config=WORKING_MODES["ac_charge_mode"],
+        )
+        assert switch.is_on is None
+
+    def test_operating_mode_absent_flag_is_unknown_not_normal(self):
+        coordinator = _entity_coordinator(parameters=None)
+        select = EG4OperatingModeSelect(
+            coordinator, SERIAL, coordinator.data["devices"][SERIAL]
+        )
+        assert select.current_option is None
+
+    @pytest.mark.parametrize("value,expected", [(True, "Normal"), (False, "Standby")])
+    def test_operating_mode_explicit_values(self, value, expected):
+        coordinator = _entity_coordinator(parameters={"FUNC_SET_TO_STANDBY": value})
+        select = EG4OperatingModeSelect(
+            coordinator, SERIAL, coordinator.data["devices"][SERIAL]
+        )
+        assert select.current_option == expected
+
+
+def test_firmware_eps_safety_never_reads_the_switch_or_parameter_cache():
+    """The parallel firmware guard establishes EPS by explicit readback only.
+
+    Its behavior on an absent flag is covered by ``unknown_eps`` in
+    tests/test_parallel_firmware.py; this pins that it stays independent of
+    any display state this issue changes.
+    """
+    source = inspect.getsource(parallel_firmware)
+    for forbidden in (
+        "battery_backup_status",
+        "EG4BatteryBackupSwitch",
+        ".is_on",
+        '["parameters"]',
+        "get_parameter",
+    ):
+        assert forbidden not in source, forbidden
+    assert "read_parameters(self.serial, 21, 1)" in source
+
+
+# ── Coordinator recovery ─────────────────────────────────────────────
+
+
+class _Clock:
+    """``time.monotonic`` starting small, as on a freshly booted CI host."""
+
+    def __init__(self) -> None:
+        self.now = 5.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock():
+    fake = _Clock()
+    with patch.object(mixins_module.time, "monotonic", fake):
+        yield fake
+
+
+def _local_reader(*, fail_first_range_times: int) -> AsyncMock:
+    """A local parameter transport whose 0-124 range fails N times first."""
+    failures = {"left": fail_first_range_times}
+
+    async def _read(start: int, _count: int) -> dict[str, Any]:
+        if start == 0:
+            if failures["left"] > 0:
+                failures["left"] -= 1
+                raise OSError("dongle timeout")
+            return dict(RANGE_0_124)
+        return dict(RANGE_125_249)
+
+    return AsyncMock(side_effect=_read)
+
+
+def _pair(hass, entry_id: str, *, peer_failures: int):
+    """A pair with real pylxpweb inverters on HYBRID-style local transports."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="EG4 - Issue 765",
+        data={
+            CONF_USERNAME: "test",
+            CONF_PASSWORD: "test",
+            CONF_CONNECTION_TYPE: CONNECTION_TYPE_HTTP,
+            CONF_PLANT_ID: "12345",
+            CONF_DST_SYNC: False,
+            CONF_LIBRARY_DEBUG: False,
+        },
+        entry_id=entry_id,
+    )
+    entry.add_to_hass(hass)
+    coordinator = EG4DataUpdateCoordinator(hass, entry)
+    cloud = MagicMock()
+    cloud.api.control.read_parameters = AsyncMock(
+        side_effect=AssertionError("no cloud read expected")
+    )
+    readers: dict[str, AsyncMock] = {}
+    coordinator._inverter_cache = {}
+    for serial, failures in ((SERIAL, 0), (PEER, peer_failures)):
+        inverter = make_real_inverter(serial, "18kPV", client=cloud)
+        transport = MagicMock()
+        transport.read_named_parameters = _local_reader(fail_first_range_times=failures)
+        inverter._local_transport = transport
+        inverter._transport_consecutive_failures = 0
+        coordinator._inverter_cache[serial] = inverter
+        readers[serial] = transport.read_named_parameters
+    coordinator.data = {
+        "devices": {
+            SERIAL: {"type": "inverter"},
+            PEER: {"type": "inverter"},
+        },
+        "parameters": {},
+    }
+    coordinator.async_request_refresh = AsyncMock()
+    return coordinator, readers
+
+
+async def _poll(coordinator) -> list[str]:
+    """What one HTTP/HYBRID poll schedules for the missing-parameter loader."""
+    processed = {
+        "devices": coordinator.data["devices"],
+        "parameters": coordinator.data["parameters"],
+    }
+    missing, incomplete = coordinator._inverters_needing_parameter_load(processed)
+    task = coordinator._schedule_missing_parameter_refresh(
+        missing + incomplete, processed
+    )
+    if task is not None:
+        await task
+    return sorted(missing + incomplete)
+
+
+async def test_partial_first_block_on_one_member_recovers_before_the_ttl(hass, clock):
+    """The #765 shape: register 0-124 missed on one inverter at startup.
+
+    Before #765 the partial block counted as loaded, and with the periodic
+    refresh already stamped it stayed partial until the next periodic
+    refresh (default 60 min).
+    """
+    coordinator, readers = _pair(hass, "issue765_partial", peer_failures=1)
+    coordinator._last_parameter_refresh = dt_util.utcnow()  # startup stamp
+
+    assert await _poll(coordinator) == sorted([SERIAL, PEER])
+    peer_block = coordinator.data["parameters"][PEER]
+    assert PARAM_FUNC_EPS_EN not in peer_block
+    assert peer_block["HOLD_SYSTEM_CHARGE_SOC_LIMIT"] == 100
+    assert coordinator.data["parameters"][SERIAL][PARAM_FUNC_EPS_EN] is True
+    assert coordinator._parameter_backoff[PEER].local.failures == 1
+    assert SERIAL not in coordinator._parameter_backoff
+    healthy_reads = readers[SERIAL].await_count
+
+    # Inside the backoff window nothing is read at all.
+    assert await _poll(coordinator) == [PEER]
+    assert readers[PEER].await_count == 2
+
+    # After the floor only the incomplete member is re-read.
+    clock.now += FLOOR
+    assert await _poll(coordinator) == [PEER]
+    assert coordinator.data["parameters"][PEER][PARAM_FUNC_EPS_EN] is True
+    assert readers[SERIAL].await_count == healthy_reads
+    assert PEER not in coordinator._parameter_backoff
+
+    # Recovered: nothing left to retry, and the periodic stamp was untouched.
+    assert await _poll(coordinator) == []
+    assert readers[SERIAL].await_count == healthy_reads
+
+
+async def test_missing_block_on_one_member_reads_only_that_member(hass, clock):
+    coordinator, readers = _pair(hass, "issue765_missing", peer_failures=0)
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+    coordinator.data["parameters"][SERIAL] = dict(RANGE_0_124) | RANGE_125_249
+
+    assert await _poll(coordinator) == [PEER]
+
+    readers[SERIAL].assert_not_awaited()
+    assert coordinator.data["parameters"][PEER][PARAM_FUNC_EPS_EN] is True
+    coordinator.async_request_refresh.assert_awaited_once()
+
+
+async def test_incomplete_retry_is_bounded(hass, clock):
+    """A block that never completes stops the targeted retry after a limit."""
+    limit = mixins_module._INCOMPLETE_PARAMETER_RETRY_LIMIT
+    coordinator, readers = _pair(hass, "issue765_bounded", peer_failures=10_000)
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+
+    await _poll(coordinator)
+    for _ in range(limit * 3):
+        clock.now += FLOOR
+        await _poll(coordinator)
+
+    # Two range reads per attempt; the first attempt plus (limit - 1) retries.
+    assert readers[PEER].await_count == 2 * limit
+    assert coordinator._parameter_backoff[PEER].local.failures == limit
+    assert readers[SERIAL].await_count == 2
+    missing, incomplete = coordinator._inverters_needing_parameter_load(
+        {
+            "devices": coordinator.data["devices"],
+            "parameters": coordinator.data["parameters"],
+        }
+    )
+    assert (missing, incomplete) == ([], [])
+
+
+@pytest.mark.parametrize("stamp", ["none", "expired"])
+async def test_incomplete_block_left_to_the_periodic_refresh_when_it_is_due(
+    hass, clock, stamp
+):
+    """No duplicate reads: an unstamped or expired periodic refresh retries
+    incomplete inverters itself (#282), so the targeted retry stands down."""
+    coordinator, _readers = _pair(hass, f"issue765_due_{stamp}", peer_failures=1)
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+    await _poll(coordinator)
+    clock.now += FLOOR
+
+    coordinator._last_parameter_refresh = (
+        None
+        if stamp == "none"
+        else dt_util.utcnow() - coordinator._parameter_refresh_interval
+    )
+    missing, incomplete = coordinator._inverters_needing_parameter_load(
+        {
+            "devices": coordinator.data["devices"],
+            "parameters": coordinator.data["parameters"],
+        }
+    )
+    assert (missing, incomplete) == ([], [])
+
+
+async def test_first_retry_fires_on_a_freshly_booted_host(hass, clock):
+    """AGENTS.md monotonic gotcha: with uptime ~5 s the first read must run."""
+    assert clock.now < FLOOR
+    coordinator, readers = _pair(hass, "issue765_fresh_boot", peer_failures=0)
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+
+    assert coordinator._background_parameter_read_due(PEER) is True
+    await _poll(coordinator)
+    assert readers[PEER].await_count == 2
+
+
+async def test_failed_incomplete_retry_does_not_request_a_refresh(hass, clock):
+    """#734: a retry that gains nothing must not drive the poll rate."""
+    coordinator, _readers = _pair(hass, "issue765_no_loop", peer_failures=2)
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+    await _poll(coordinator)  # first load: both new, refresh requested
+    coordinator.async_request_refresh.reset_mock()
+
+    clock.now += FLOOR
+    assert await _poll(coordinator) == [PEER]  # still partial
+
+    coordinator.async_request_refresh.assert_not_awaited()
+
+
+async def test_http_poll_schedules_only_the_inverters_that_need_a_read(hass):
+    """The HTTP/HYBRID poll hands the loader missing + incomplete serials only."""
+    coordinator, _readers = _pair(hass, "issue765_poll", peer_failures=0)
+    coordinator._last_parameter_refresh = dt_util.utcnow()
+    coordinator.data["parameters"][SERIAL] = {PARAM_FUNC_EPS_EN: True}
+    coordinator.data["parameters"][PEER] = {"HOLD_SYSTEM_CHARGE_SOC_LIMIT": 100}
+    coordinator._inverter_cache[PEER].parameters_complete = False
+    coordinator.station = SimpleNamespace(
+        name="Station",
+        id=12345,
+        all_inverters=list(coordinator._inverter_cache.values()),
+        all_mid_devices=[],
+        parallel_groups=[],
+    )
+    coordinator.client = None
+
+    scheduled: list[list[str]] = []
+    with (
+        patch.object(
+            coordinator,
+            "_schedule_missing_parameter_refresh",
+            side_effect=lambda serials, _p: scheduled.append(sorted(serials)),
+        ),
+        patch.object(coordinator, "_prefetch_firmware_update_info", AsyncMock()),
+        patch.object(
+            coordinator,
+            "_process_inverter_object",
+            AsyncMock(
+                side_effect=lambda _inv: {
+                    "type": "inverter",
+                    "sensors": {},
+                    "batteries": {},
+                }
+            ),
+        ),
+    ):
+        processed = await coordinator._process_station_data()
+
+    assert scheduled == [[PEER]]
+    assert processed["parameters"] is coordinator.data["parameters"]

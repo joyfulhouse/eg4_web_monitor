@@ -26,6 +26,19 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | Missing parameter state and partial-block retry (#765)
+
+After a restart, a HYBRID 18kPV showed EPS off with no `func_eps_en`
+attribute. A later read showed the flag was true. The switch's fallback read
+absence as OFF, and two sibling controls defaulted the same way. The
+[entities owner](10-integration/entities-identity-availability.md) now records
+that absent parameter state reads unknown. The
+[data-flow owner](10-integration/data-flow-by-mode.md) records the bounded
+targeted retry for a partial block. Previously a partial first read counted as
+loaded until the next periodic refresh. Why the block was missing in the
+report is not established. A partial read of registers 0-124 is a hypothesis
+from the code, not proven.
+
 ### ingest | Battery-bridge master reconstruction diagnostics (pylxpweb #384)
 
 pylxpweb 0.10.0b22 (`v0.10.0b22`, `767a08b`) reports why the EG4 master's own SOC

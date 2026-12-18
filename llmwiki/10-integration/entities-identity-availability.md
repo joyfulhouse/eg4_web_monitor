@@ -32,6 +32,8 @@ sources:
   - resource: memory/queue-cleanup-2026-07-26.md
   - resource: eg4_web_monitor issues #550, #253, #256, #261, #479
   - resource: eg4_web_monitor PRs #566, #571
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/765
+  - resource: tests/test_issue_765_missing_parameter_block.py
 verified-against:
   pylxpweb: 79be983
   eg4_web_monitor: e42ed86
@@ -51,6 +53,8 @@ verified-against:
 # Only the cloud Smart Load binary sensor row rechecked in #729 on base f3c01b9.
 # Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
 # Reported-setting sensor subsection and table row added 2026-12-18 in the #626/#617 change set. Other pins retained.
+# Only the section 2.4 absent-state paragraph is verified in the #765 change set
+# on base cca5e00; other pins retained.
 last-verified: 2026-12-18
 see-also:
   - ../60-history/open-contradictions.md
@@ -292,6 +296,18 @@ above is derived — not hand-listed — by the rule in the next paragraph (8 co
 `custom_components/eg4_web_monitor/`, then for each hit read whether the body delegates to a base
 (`super().available`, `_control_device_available()`) or adds a condition. Only the latter belong
 in this table.
+
+**Absent parameter state reads unknown, not a default value (#765).** Availability and state are
+separate. A control can stay available and still report `unknown`. The EPS Battery Backup switch
+(`EG4BatteryBackupSwitch.is_on`) returns `None` while neither the cloud `battery_backup_status`
+nor `FUNC_EPS_EN` is present; a stored `False` is still `False`. Working-mode switches without
+`requires_known_state` stay available but return `None` for an absent key, and
+`EG4OperatingModeSelect.current_option` returns `None` instead of `"Normal"`. Before #765 those
+three fell back to OFF or Normal, so a missing or partial parameter block read as a confident
+state. Grade: `verified-against-code` in the #765 change set on base `cca5e00`
+(`tests/test_issue_765_missing_parameter_block.py`). Derivation for future audits: grep the
+control platforms for a parameter read with a non-`None` default (`.get(<key>, False)`, a
+literal fallback after the read) and ask whether absence reaches it.
 
 ## 3. Value pipeline for sensors
 

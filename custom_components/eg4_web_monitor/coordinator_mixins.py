@@ -457,6 +457,13 @@ class ParameterBackoff:
 # loader has stored every inverter's parameters.
 _PARAMETER_WAIT_POLL_SECONDS = 0.25
 
+# Consecutive failed automatic reads after which an inverter whose stored
+# parameter block is INCOMPLETE stops getting targeted early retries and waits
+# for the periodic refresh (#765). Each retry is also spaced by the #734
+# per-leg backoff, so on the local leg this is ~10 minutes of retries and on
+# the cloud leg (doubling) roughly one parameter interval.
+_INCOMPLETE_PARAMETER_RETRY_LIMIT = 5
+
 # Eviction bound for once-published batteries served from cache (#258 review).
 # The carry-forward and the LOCAL round-robin re-serve absorb seconds-to-
 # minutes cloud/transport gaps; without a bound a PHYSICALLY REMOVED pack
@@ -1264,6 +1271,9 @@ if TYPE_CHECKING:
         def _schedule_missing_parameter_refresh(
             self, inverter_serials: list[str], processed_data: dict[str, Any]
         ) -> asyncio.Task[None] | None: ...
+        def _inverters_needing_parameter_load(
+            self, processed: dict[str, Any]
+        ) -> tuple[list[str], list[str]]: ...
 
         # ── BackgroundTaskMixin methods ──
         def _remove_task_from_set(self, task: asyncio.Task[Any]) -> None: ...
@@ -5209,6 +5219,83 @@ class ParameterManagementMixin(_MixinBase):
             _LOGGER.error("Failed to refresh parameters for device %s: %s", serial, e)
             raise
 
+    def _parameter_block_incomplete(self, serial: str) -> bool:
+        """Whether pylxpweb reports ``serial``'s last parameter read partial.
+
+        A partial read still installs the ranges that succeeded, so the
+        serial HAS a parameter block — just not all of it. On a first read
+        there is nothing to carry forward, so every key of a failed range is
+        simply absent (#765).
+        """
+        inverter = self.get_inverter_object(serial)
+        return (
+            inverter is not None
+            and getattr(inverter, "parameters_complete", True) is False
+        )
+
+    def _periodic_parameter_refresh_pending(self) -> bool:
+        """Whether the periodic refresh is due, or already retrying early.
+
+        True while ``_last_parameter_refresh`` is unset or older than the
+        parameter interval. In that state ``_should_refresh_parameters``
+        keeps re-running the periodic refresh on the #282 floor, so a
+        targeted retry would only duplicate it.
+        """
+        stamp = self._last_parameter_refresh
+        return (
+            stamp is None
+            or dt_util.utcnow() - stamp >= self._parameter_refresh_interval
+        )
+
+    def _parameter_read_failures(self, serial: str) -> int:
+        """Consecutive failed automatic reads on the leg ``serial`` would use."""
+        backoff = getattr(self, "_parameter_backoff", None)
+        record = backoff.get(serial) if isinstance(backoff, dict) else None
+        if not isinstance(record, ParameterBackoff):
+            return 0
+        leg = record.cloud if self._parameter_read_uses_cloud(serial) else record.local
+        return leg.failures if leg is not None else 0
+
+    def _inverters_needing_parameter_load(
+        self, processed: dict[str, Any]
+    ) -> tuple[list[str], list[str]]:
+        """Split inverters the missing-parameter loader should read (#653, #765).
+
+        Returns ``(missing, incomplete)``:
+
+        * ``missing`` — no parameter block at all (the #653 loader's
+          original remit).
+        * ``incomplete`` — a block exists but pylxpweb reports the read that
+          produced it as partial. Before #765 such a serial counted as
+          loaded, and when the periodic refresh had already been stamped the
+          missing ranges stayed absent until the next periodic refresh
+          (default 60 min). Only offered while the periodic refresh is NOT
+          pending (it retries everyone itself then) and for at most
+          ``_INCOMPLETE_PARAMETER_RETRY_LIMIT`` consecutive failures, so the
+          retry is bounded. It is a read only, and only for that serial:
+          healthy peers are never re-read by it.
+
+        Both lists are still filtered by the #734 per-leg backoff in
+        :meth:`_schedule_missing_parameter_refresh`.
+        """
+        parameters = processed.get("parameters") or {}
+        retry_incomplete = not self._periodic_parameter_refresh_pending()
+        missing: list[str] = []
+        incomplete: list[str] = []
+        for serial, device_data in processed.get("devices", {}).items():
+            if device_data.get("type") != "inverter":
+                continue
+            if serial not in parameters:
+                missing.append(serial)
+            elif (
+                retry_incomplete
+                and self._parameter_block_incomplete(serial)
+                and self._parameter_read_failures(serial)
+                < _INCOMPLETE_PARAMETER_RETRY_LIMIT
+            ):
+                incomplete.append(serial)
+        return missing, incomplete
+
     async def _refresh_missing_parameters(
         self, inverter_serials: list[str], processed_data: dict[str, Any]
     ) -> None:
@@ -5221,11 +5308,19 @@ class ParameterManagementMixin(_MixinBase):
         request-refresh cooldown then became the cloud polling rate,
         bypassing the configured interval indefinitely (#734).  A failed
         inverter instead backs off (see ``_note_background_parameter_result``).
+
+        A read that installs only part of the block (``parameters_complete``
+        False) is published but recorded as a failed read (#765), so the
+        inverter keeps its backoff-spaced targeted retry instead of counting
+        as loaded.
         """
         try:
             loaded_any = False
             for serial in inverter_serials:
                 cloud = self._parameter_read_uses_cloud(serial)
+                was_present = bool(
+                    self.data and serial in (self.data.get("parameters") or {})
+                )
                 try:
                     await self._refresh_device_parameters(serial)
                 except Exception as e:
@@ -5237,12 +5332,20 @@ class ParameterManagementMixin(_MixinBase):
                     and "parameters" in self.data
                     and serial in self.data["parameters"]
                 )
+                complete = loaded and not self._parameter_block_incomplete(serial)
                 if loaded:
                     processed_data["parameters"][serial] = self.data["parameters"][
                         serial
                     ]
-                    loaded_any = True
-                self._note_background_parameter_result(serial, ok=loaded, cloud=cloud)
+                    if complete or not was_present:
+                        loaded_any = True
+                if loaded and not complete:
+                    _LOGGER.debug(
+                        "Parameter block for %s is incomplete; publishing the "
+                        "ranges read and retrying with backoff",
+                        serial,
+                    )
+                self._note_background_parameter_result(serial, ok=complete, cloud=cloud)
 
             if loaded_any:
                 await self.async_request_refresh()

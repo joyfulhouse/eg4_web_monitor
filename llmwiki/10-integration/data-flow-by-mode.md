@@ -22,7 +22,8 @@ sources:
   - resource: memory/architecture-patterns.md
   - resource: memory/feedback_eg4-data-model-and-sensor-noise.md
   - resource: memory/consumption-energy-sources.md
-  - resource: eg4_web_monitor issues #83, #233, #653, #734, #738
+  - resource: eg4_web_monitor issues #83, #233, #653, #734, #738, #765
+  - resource: tests/test_issue_765_missing_parameter_block.py
   - resource: tests/test_local_startup_snapshot.py
   - resource: tests/test_hybrid_startup_registry.py
 verified-against:
@@ -36,6 +37,7 @@ verified-against:
 # LOCAL endpoint grouping only: #738 follow-up on base a2c8ea6.
 # Control readback admission only: #738 readback change set on base cca5e00.
 # Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
+# Incomplete-block targeted retry row only: #765 change set, rebased onto 51d8071.
 last-verified: 2026-12-18
 see-also:
   - ../00-orientation/repo-map.md
@@ -308,6 +310,7 @@ Whole table: `verified-against-code` — symbols read at `9f6d6e2`.
 | **`None`, never `0.0`, is the "never ran" sentinel** | Monotonic time is host uptime; a `0.0` default throttles the first-ever call on a freshly booted host | `verified-against-code` (`coordinator.py` → `_should_poll_transport`, and the initializer comment on the poll stamps) |
 | **HYBRID MID gating is the dongle interval, not the HTTP interval** | And a degraded MID escalates past it | `verified-against-code` (`coordinator_http.py` → `_should_poll_hybrid_local`, `_async_update_hybrid_data`) |
 | **A background parameter load requests a coordinator refresh only when it loaded something** | Each poll re-schedules the load while an inverter has no parameters. When a failed load also requested a refresh, Home Assistant's 10 s request-refresh cooldown replaced the configured interval as the cloud polling rate (#734) | `verified-against-code` in the [PR #736 change set](https://github.com/joyfulhouse/eg4_web_monitor/pull/736) (`coordinator_mixins.py` → `_refresh_missing_parameters`, `_schedule_missing_parameter_refresh`) |
+| **HTTP/HYBRID: a partial parameter block gets a targeted, bounded retry** | The missing-parameter loader also takes an inverter whose block exists but whose last read pylxpweb reports as partial (`parameters_complete` False). It does so only while the periodic refresh stamp is still fresh, because an unset or expired stamp already re-runs the periodic refresh for every inverter on the retry floor. A partial result counts as a failed automatic read, so the #734 per-leg backoff spaces retries, and they stop after `_INCOMPLETE_PARAMETER_RETRY_LIMIT` consecutive failures. Healthy peers are not read. Before #765 a partial block counted as loaded, so its missing ranges waited for the next periodic refresh. LOCAL keeps its own per-device `_param_retry_pending` retry and is unchanged | `verified-against-code` in the #765 change set on base `cca5e00` (`coordinator_mixins.py` → `_inverters_needing_parameter_load`, `_refresh_missing_parameters`; `coordinator_http.py` → `_process_station_data`) |
 
 ### 6.1 Two poll-gate rules that have each caused a shipped bug
 
