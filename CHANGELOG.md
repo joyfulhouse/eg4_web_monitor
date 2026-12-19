@@ -13,7 +13,7 @@ Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b23](https://gith
 
 ### Added
 
-- New **Inverter Clock Offset** diagnostic sensor, disabled by default, on every inverter with a local connection (Modbus, WiFi dongle or RS485, in LOCAL or HYBRID mode). It shows how far the inverter's clock is from Home Assistant's local time, in seconds, by reading holding registers 12-14 in the background. Only EG4 hybrid inverters (18kPV, FlexBOSS and similar) are read in this release; on other inverters the sensor stays unavailable. Diagnostics and Capture Evidence now include an `inverter_clock` section with the readings and what a later DST correction would have done. This release only observes: it never writes the inverter clock, and it has no options or repair issues yet (#728).
+- New **Inverter Clock Offset** diagnostic sensor, disabled by default, on every inverter with a local connection (Modbus, WiFi dongle or RS485, in LOCAL or HYBRID mode). It shows how far the inverter's clock is from Home Assistant's local time, in seconds, by reading holding registers 12-14 in the background. Only EG4 hybrid inverters (18kPV, FlexBOSS and similar) are observed in this release; on other inverters the sensor stays unavailable. Local parameter reads on every inverter family also request registers 12-14 as optional evidence for Capture Evidence; a unit that refuses them does not fail the parameter read. Diagnostics and Capture Evidence now include an `inverter_clock` section with the readings and what a later DST correction would have done. This release only observes: it never writes the inverter clock, and it has no options or repair issues yet (#728).
 
 ### Changed
 
