@@ -26,6 +26,58 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### lint | Five pages cited the deleted transport_serialization.py; the endpoint lock row described a superseded lock (#789)
+
+#582 (`86428c0`) deleted `custom_components/eg4_web_monitor/transport_serialization.py`
+and the integration's rebinding of pylxpweb's `_op_lock` to its `EndpointOperationLock`.
+Five pages still cited the file. The serious case was the endpoint-lock row in
+[controls-and-writes](10-integration/controls-and-writes.md) §3.1. It graded the removed
+lock `verified-against-code`, and its symbol was missing at the page's own mainline pin
+`1a2c24e`. §3.1 is rewritten against `endpoint_bus.py` at `6689c0a` as per-claim rows:
+- which owner methods take a gate turn and which capability calls do not
+- the three admission classes set in `_EndpointBusOwner.invoke` (write, poll, ordinary)
+- task reentrancy and `transaction()` (`priority=True`), including
+  `write_quick_charge_dongle`, which takes it outside `_write_with_local_transport`
+- `poll_transaction()`, which hardcodes `poll=True`
+- `control_admission()`, a `@contextmanager` over the private `_CONTROL_ADMISSION`
+  ContextVar that only `invoke` consults for admission
+- the deadline rules, which bind only `deadline=True` acquires (`MAX_ENDPOINT_WAITERS`,
+  `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`, poll-only renewal)
+- the battery-bridge exception: `battery_bus.py` runs `BatteryModbusTransport` outside any
+  owner and only calls `reserve_external_endpoint`
+
+Caller sets are now `git grep` derivations with their blind spot (no guard limits new
+callers). The first version of this entry said `control_admission()`'s two callers wrap
+only a post-write readback. That is wrong at `6689c0a`. The clock caller is a hook
+(`EndpointBusClockPort.readback_admission`) that has no production caller. The coordinator
+caller (`async_refresh_device_parameters`) also runs deferred, from the seed-settle
+recheck timer, and not only inline after a write.
+The first version also said every local operation passes the owner, which the battery
+bridge disproves (#793 review).
+`canonical-for:` now names the lock layers on controls-and-writes and the admission order
+on [data-flow-by-mode](10-integration/data-flow-by-mode.md), with matching index "Owns:" text.
+[architecture](10-integration/architecture.md) §2.2,
+[repo-map](00-orientation/repo-map.md),
+data-flow-by-mode §3.2 and
+[dongle-emulation](40-hardware/dongle-emulation.md) §1 now cite
+`endpoint_bus.py` → `physical_endpoint_key`. Each re-pin is scoped to its row. The
+repo-map row had also been wrong before the deletion: the module serialized operations
+per endpoint and never did payload (de)serialisation. The dongle-emulation row also
+cited `coordinator.py` → `_endpoint_operation_lock_for_transport`, which #582 removed too.
+data-flow-by-mode §3's admission paragraph now points to controls-and-writes §3.1 for the
+deadline and renewal rules instead of restating them. Its old wording ("renew on two
+completions") read as unconditional. The rows were rechecked against `fa8b644` (#790 merge);
+the new `read_all_input_data` property takes no gate turn, and its forwarder enters `invoke`
+in the poll class, so no claim changed.
+Two adjacent descriptions of an "endpoint lock" were also brought in line: the
+`_write_with_local_transport` row in controls-and-writes §3 and the `coordinator.py` row in
+architecture §2.2.
+Lint for other #582 deletions: `git show --diff-filter=D 86428c0` lists only
+`transport_serialization.py`. A grep of `llmwiki/` for every function, class and
+module-level name #582 removed (`_ENDPOINT_OPERATION_LOCKS_DATA`,
+`_LOCAL_REGISTER_TRANSPORTS` among them) found no citation except the two above. No code
+was changed.
+
 ### ingest | #790 combined local input read through the endpoint bus
 
 [Data flow by mode](10-integration/data-flow-by-mode.md) gains the #790 note. From

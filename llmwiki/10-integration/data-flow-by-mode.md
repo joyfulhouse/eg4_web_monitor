@@ -8,6 +8,7 @@ canonical-for:
   - poll intervals, throttles, cache TTLs
   - LOCAL static first-refresh phase
   - combined local input read and its raw-snapshot completeness rule
+  - local endpoint bus admission order across gate classes (#738)
 sources:
   - resource: custom_components/eg4_web_monitor/endpoint_bus.py
   - resource: tests/test_endpoint_bus_owner.py
@@ -42,6 +43,9 @@ verified-against:
 # Endpoint admission only: #738 change set on base 48bb861.
 # LOCAL endpoint grouping only: #738 follow-up on base a2c8ea6.
 # Control readback admission only: #738 readback change set on base cca5e00.
+# Serial-bus sequential-refresh note in section 3.2, and the section 3 admission paragraph's
+# pointer to controls-and-writes section 3.1, only: re-verified at 6689c0a on 2026-12-18 (#789),
+# rechecked unchanged against fa8b644.
 # Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
 # Incomplete-block targeted retry row, and the #765 note in the automatic
 # parameter-read backoff row, only: #765 change set (PR #777) on base e8be518,
@@ -122,8 +126,9 @@ Entry point: `_async_update_local_data` (`coordinator_local.py:1946-2221`). Evid
 [#738](https://github.com/joyfulhouse/eg4_web_monitor/issues/738) change set:
 `endpoint_bus.py` → `_TaskReentrantGate` alternates waiting poll operations
 with direct writes and control transactions, keeping other operations as
-ordering barriers. A poll can renew its admission budget on two completions;
-writes and link probes cannot. This bounds queueing, not time on the wire.
+ordering barriers. The deadline and renewal rules per class are owned by
+[controls-and-writes.md](controls-and-writes.md) §3.1. This bounds queueing,
+not time on the wire.
 `tests/test_endpoint_bus_owner.py` exercises cancellation at handoff and
 write priority during a poll. No live latency improvement is inferred.
 
@@ -312,9 +317,14 @@ it does not accelerate the first poll or create never-observed transport keys.
 | Deferred load | After the first successful refresh, a background `_deferred_local_parameter_load()` loads parameters + feature detection, so controls appear on a later cycle | `:2208-2219` |
 
 > **Serial-bus devices must refresh sequentially.** Concurrent frames on one RS485 adapter
-> interleave and corrupt (#233). The endpoint grouping is what enforces this, and it avoids the
-> bogus `":0"` endpoint collapse (`verified-against-code` — `coordinator_http.py:249-256`,
-> `transport_serialization.py:physical_endpoint_key`).
+> interleave and corrupt (#233). Two mechanisms enforce this. The bus owner for the adapter
+> admits one capability operation at a time, and the poll grouping refreshes that adapter's
+> devices one after another. Both key a serial endpoint by its path, which avoids the bogus
+> `":0"` endpoint collapse (`verified-against-code` at `6689c0a` — `endpoint_bus.py` →
+> `physical_endpoint_key`, `_TaskReentrantGate`, `_EndpointBusOwner.invoke`;
+> `coordinator_local.py` → `_async_update_local_data` groups LOCAL configs by
+> `physical_endpoint_key()`; `coordinator_http.py` → `_refresh_station_devices` groups
+> HYBRID devices by bus `owner_identity`).
 
 ## 4. HYBRID mode
 
