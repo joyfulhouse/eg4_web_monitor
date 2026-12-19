@@ -7,6 +7,7 @@ canonical-for:
   - the fact that HYBRID is not a third code path
   - poll intervals, throttles, cache TTLs
   - LOCAL static first-refresh phase
+  - combined local input read and its raw-snapshot completeness rule
 sources:
   - resource: custom_components/eg4_web_monitor/endpoint_bus.py
   - resource: tests/test_endpoint_bus_owner.py
@@ -27,6 +28,9 @@ sources:
   - resource: tests/test_issue_765_missing_parameter_block.py
   - resource: tests/test_local_startup_snapshot.py
   - resource: tests/test_hybrid_startup_registry.py
+  - resource: tests/test_issue_790_dongle_reset_recovery.py
+  - resource: tests/test_endpoint_raw_snapshot.py
+  - resource: eg4_web_monitor issue #790 (discussion #746)
 verified-against:
   eg4_web_monitor: 9f6d6e2
   # This pylxpweb pin backs the control readback admission note (#738); the #765
@@ -42,6 +46,8 @@ verified-against:
 # Incomplete-block targeted retry row, and the #765 note in the automatic
 # parameter-read backoff row, only: #765 change set (PR #777) on base e8be518,
 # with the library read routing they rely on checked at pylxpweb v0.10.0b22 (767a08b).
+# Combined local input read (#790) only: change set on base 6689c0a, with the
+# library behaviour it relies on checked at pylxpweb v0.10.0b23 (9a760c5).
 last-verified: 2026-12-18
 see-also:
   - ../00-orientation/repo-map.md
@@ -120,6 +126,105 @@ ordering barriers. A poll can renew its admission budget on two completions;
 writes and link probes cannot. This bounds queueing, not time on the wire.
 `tests/test_endpoint_bus_owner.py` exercises cancellation at handoff and
 write priority during a poll. No live latency improvement is inferred.
+
+**Combined local input read (#790).** `verified-against-code` in the #790
+change set on `6689c0a` (v3.5.2-beta.7), with the library behaviour checked at
+pylxpweb v0.10.0b23 (`9a760c5`). pylxpweb `BaseInverter.refresh()`
+(`devices/inverters/base.py`) takes the combined path only when
+`getattr(transport, "read_all_input_data", None)` is set and runtime is due;
+otherwise it gathers `_fetch_runtime`, `_fetch_energy` and `_fetch_battery` as
+three tracked reads, and `BaseDevice._record_transport_read_failure` counts each
+failed read toward `TRANSPORT_LINK_DOWN_THRESHOLD` (3). From #582 until #790,
+`EndpointBusCapability` did not expose the method, so every local inverter took
+the fan-out. The three reads queue on the gate above, and a sibling that misses
+its admission deadline raises `EndpointAdmissionError` without touching the
+wire. That error is still a failed read. Two consequences:
+
+- One stalled runtime read plus two admission failures trip link-down in a
+  single cycle.
+- When the runtime read alone outlasts `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`
+  (10 s), so on a slow dongle, the queued energy and battery reads fail in the
+  queue on every cycle in which all three caches are due. The stale bank hides
+  that until link-down's `_on_transport_link_down` clears `_transport_battery`;
+  after that the bank never repopulates, while runtime keeps recovering.
+
+*Method.* Both were reproduced offline, never on hardware. A loopback fake
+dongle drove the real coordinator, capability and `DongleTransport` under the
+pytest `hass` fixture, on eg4 v3.5.1 with pylxpweb v0.10.0b15 and on
+`3b02f63` with v0.10.0b23. The fake reset every client socket while idle, then
+for 40 s refused connects, accepted and stayed mute, or accepted and reset;
+optional per-frame latency modelled a slow dongle, and a short cache TTL forced
+all three cache clocks due. Only "mute" reproduced link-down in one cycle. Under
+"refuse" and "reset" pylxpweb's `read_battery` swallowed its connect error and
+returned None, which counts as a successful read, so the counter peaked at 2 and
+that dongle stayed "available" on stale data. The starved bank reproduced with
+1.5 s per frame (runtime read 16 s) and all caches due. v3.5.0 with pylxpweb
+0.9.40 under "mute" stayed at one failure per cycle. The harness is
+`tests/manual_dongle_reset_repro_790.py.skip` in PR #792 commit `d503011`. It is
+not collected by pytest, and it was removed from the PR before merge, so it never
+reached main.
+
+*Fix.* `EndpointBusCapability.read_all_input_data` forwards the raw transport's
+combined read as one poll-class gate turn (`_POLL_OPERATIONS`). Support is
+decided once, from the raw transport, when `_EndpointBusOwner.add()` issues the
+capability, so the two lookups pylxpweb makes per refresh always agree, and a
+closed capability fails through `invoke()` as one failed read. One tracked read
+per cycle is what the raw transports gave before #582. A dead link, including a
+dongle that refuses connections, trips after three failed cycles, as in 3.5.0.
+Tests: `tests/test_issue_790_dongle_reset_recovery.py`.
+
+*Raw snapshot completeness.* A refresh publishes a complete frame only if every
+invoked read contributed observations (#583). The combined read emits on its
+degraded path too: pylxpweb `_register_data.read_all_input_data` treats a failed
+or short `bms_data` group (input 80-112) as non-fatal, notifies the other groups
+and returns a None battery. A combined invocation is therefore complete only if
+its observed INPUT segments cover 80-112 (`_covers_bms_data`). Every bms-ok path
+reads that span: the plain plan sets `bms_ok` only after a full-length read, and
+in a coalesced plan a failed or short block raises `_CoalescedReadFallback` and
+re-reads plain. Battery-less units read it too, so they keep publishing. Tests:
+`tests/test_endpoint_raw_snapshot.py` → `test_combined_read_without_bms_data_is_suppressed`,
+`test_battery_less_combined_read_publishes`.
+
+*Trade-off: one longer gate turn.* The combined read holds the gate across every
+input group, including in-read timeouts that it treats as non-fatal. A healthy
+read is about 10 frames (8 input groups, plus the battery header and the
+120-register battery block when batteries are present) with 7 inter-group
+sleeps. On a dongle (0.5 s sleep) that is about 6.5-9.5 s at 0.3-0.6 s per
+frame; on Modbus TCP (0.05 s sleep) about 0.5-1.5 s at 20-100 ms per frame. Both
+are `inferred` from those constants; the per-frame times are not measured. The
+fake measured 8.3-9.7 s at 0.4 s per frame, and `const/config_keys.py` states
+"WiFi dongle reads take ~8-10s" (`asserted-unverified`). A write or a
+control-readback read waits with a fixed 10 s deadline and no renewal, so on a
+slow or degraded dongle it can now miss admission behind one combined read where
+the fan-out let it in between reads. `refresh(include_parameters=True)` gathers
+the combined read beside `_fetch_parameters`, so those parameter reads queue
+behind it too. A queued poll's deadline is renewed only when another turn
+completes and releases the gate (at most twice), so one combined read that holds
+the gate past 10 s still expires a parameter read queued behind it, with no
+renewal (`endpoint_bus.py` → `_TaskReentrantGate._release_if_idle`). None of this
+was observed in the field.
+
+*Combined-path deltas from the fan-out* (pylxpweb v0.10.0b23, all
+`verified-against-code`; the first two match 3.5.0, which used the same path):
+
+- `_fetch_combined_input_data` never stamps `_battery_read_attempt_time`. A
+  battery-less unit's battery cache therefore always looks due, and a refresh
+  that runs before the runtime TTL expires, such as the deferred parameter load,
+  issues an extra `read_battery`.
+- With `validate_data`, corrupt energy discards the whole combined read,
+  runtime and battery included.
+- A non-fatal `bms_data` failure installs runtime with every input 80-112 field
+  None instead of keeping the cached runtime. That cycle, `battery_current`
+  (reg 98) and `bt_temperature` (reg 108) read unknown, and `fault_code` /
+  `warning_code` lose their BMS fallback (a BMS-only fault reads 0). The fan-out
+  failed the whole runtime read instead, counting a failure and keeping the
+  cached values.
+
+Known blind spots. That the reporter's dongle accepts TCP and then stays mute
+after its reset is `inferred` from the reported log (a socket error, then
+link-down, with no connect failures between). Field phase-lock of the three cache
+clocks is `inferred`. The admission gate is unchanged, so other concurrent poll
+operations can still raise `EndpointAdmissionError`.
 
 **Control readback admission (#738).** `verified-against-code` in the #738
 readback change set on `cca5e00`. A local `number.set_value` call does not

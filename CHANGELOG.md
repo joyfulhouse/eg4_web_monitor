@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Local inverters again read runtime, energy and battery data in one combined read per poll, as they did in 3.5.0 (#790). Since 3.5.1 the three were queued as separate reads. When a WiFi dongle reset its connection and took a while to answer again, the two queued reads timed out without reaching the dongle, so one reset counted as three failures and inverter entities went unavailable. On a slow dongle the queued battery read could also time out on every poll, so after the first connection drop the battery bank stayed unavailable until Home Assistant restarted. A dongle that stays unreachable for three polls in a row now marks its entities unavailable, as in 3.5.0. Since 3.5.1, a dongle that refused connections could instead stay available and keep showing stale values, so you may now see entities go unavailable during a long dongle outage that earlier 3.5.x versions hid. Tested offline only, against a simulated dongle.
+
 ## [3.5.2-beta.7] - 2026-12-18
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b23](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b23). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.6 and restart Home Assistant.
