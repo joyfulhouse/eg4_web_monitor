@@ -33,11 +33,24 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 so pylxpweb `refresh()` fanned runtime, energy and battery out as three tracked
 reads on the endpoint gate. Discussion #746 offered two causes: the endpoint-bus
 admission rework, or a slower re-dial. An offline loopback dongle (reset, then 40 s
-mute) on 3.5.1 and on current main supports the first and not the second: the two
-extra failures are `EndpointAdmissionError` raised in the queue, not wire errors.
-3.5.0 under the same fake stayed at one failure per cycle. The same queueing explains a battery bank that
-never comes back after link-down. The note grades the reporter's dongle behaviour
-and field cache phase-lock `inferred`; nothing was captured on hardware.
+mute) on v3.5.1 and on v3.5.2-beta.7 (`6689c0a`, pylxpweb 0.10.0b23) supports the
+first and not the second: the two extra failures are `EndpointAdmissionError`
+raised in the queue, not wire errors. v3.5.0 under the same fake stayed at one
+failure per cycle. The same queueing explains a battery bank that never comes back
+after link-down, but only on a slow dongle: the runtime read has to outlast the
+10 s admission deadline while all three cache clocks are due, so energy and battery
+starve every cycle. That condition reproduced offline at 1.5 s per frame; that the
+reporter's dongle meets it, and that it stays mute after its reset, are both
+`inferred` from the reported log. Nothing was captured on hardware.
+
+Review round 1 added two rules the first version missed. The combined read emits
+observer segments even when its `bms_data` group fails, so a raw-snapshot frame
+now publishes only if it covers input 80-112. Combined-read support is decided once
+when the capability is issued, because a closed capability that hid the method
+fell back to the three-read fan-out. The note also records the trade-off of one
+longer gate turn and three combined-path deltas from the fan-out. One of them puts
+`battery_current` and `bt_temperature` to unknown for a cycle when `bms_data`
+fails.
 
 ### ingest | 3.5.2-beta.7 ships #788 (inverter clock observation) on pylxpweb 0.10.0b23
 

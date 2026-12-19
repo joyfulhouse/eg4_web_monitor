@@ -172,6 +172,12 @@ def test_every_factory_raw_transport_offers_combined_read(raw_class: type) -> No
     assert callable(getattr(raw_class, "read_all_input_data", None))
 
 
+def _expire_all(inverter: HybridInverter) -> None:
+    """Make runtime, energy and battery all due, as a cold or long-idle poll is."""
+    inverter._runtime_cache_time = inverter._energy_cache_time = None
+    inverter._battery_cache_time = inverter._battery_read_attempt_time = None
+
+
 @pytest.mark.asyncio
 async def test_capability_forwards_combined_read_through_the_gate() -> None:
     capability, raw = _capability(_CombinedRaw)
@@ -184,7 +190,47 @@ async def test_capability_forwards_combined_read_through_the_gate() -> None:
     assert isinstance(energy, InverterEnergyData)
     assert battery is None
     assert raw.wire_calls == ["read_all_input_data"]
-    assert "read_all_input_data" in endpoint_bus._POLL_OPERATIONS
+
+
+class _GatedRaw(_CombinedRaw):
+    """Records wire order; each operation parks until ``release`` is set."""
+
+    def __init__(self, config: TransportConfig) -> None:
+        super().__init__(config)
+        self.release = asyncio.Event()
+        self.started = asyncio.Event()
+
+    async def _answer(self, name: str) -> None:
+        self.wire_calls.append(name)
+        self.started.set()
+        await self.release.wait()
+
+    async def write_parameters(self, parameters: dict[int, int]) -> bool:
+        await self._answer("write_parameters")
+        return True
+
+
+@pytest.mark.asyncio
+async def test_queued_combined_read_is_poll_class_behind_a_write() -> None:
+    """The combined read queues as a poll, so a queued write alternates past it.
+
+    An ordinary (non-poll) operation is an ordering barrier in
+    ``_TaskReentrantGate._grant_next``; a poll yields to a waiting write.
+    """
+    capability, raw = _capability(_GatedRaw)
+    combined = capability.read_all_input_data
+    assert combined is not None
+
+    active = asyncio.create_task(capability.read_runtime())
+    await raw.started.wait()
+    queued_poll = asyncio.create_task(combined())
+    await asyncio.sleep(0)
+    queued_write = asyncio.create_task(capability.write_parameters({21: 1}))
+    await asyncio.sleep(0)
+    raw.release.set()
+    await asyncio.gather(active, queued_poll, queued_write)
+
+    assert raw.wire_calls == ["read_runtime", "write_parameters", "read_all_input_data"]
 
 
 @pytest.mark.asyncio
@@ -196,11 +242,40 @@ async def test_capability_hides_combined_read_the_raw_lacks() -> None:
 
 
 @pytest.mark.asyncio
-async def test_closed_capability_hides_combined_read() -> None:
-    capability, _ = _capability(_CombinedRaw)
+async def test_closed_capability_fails_combined_read_as_one_failure() -> None:
+    """A closed capability keeps the forwarder: one failed read, not three."""
+    capability, raw = _capability(_CombinedRaw)
+    inverter = _inverter(capability)
     await capability.async_shutdown()
 
-    assert getattr(capability, "read_all_input_data", None) is None
+    assert getattr(capability, "read_all_input_data", None) is not None
+    _expire_all(inverter)
+    await inverter.refresh()
+
+    assert inverter.transport_consecutive_failures == 1
+    assert raw.wire_calls == []
+
+
+@pytest.mark.asyncio
+async def test_close_between_lookups_still_counts_the_failed_read() -> None:
+    """refresh() and _fetch_combined_input_data look the method up separately.
+
+    A close between the two lookups must not turn the cycle into a silent
+    no-op (zero failures with a stamped refresh).
+    """
+    capability, _ = _capability(_CombinedRaw)
+    inverter = _inverter(capability)
+    original = inverter._fetch_combined_input_data
+
+    async def close_then_fetch() -> None:
+        await capability.async_shutdown()
+        await original()
+
+    inverter._fetch_combined_input_data = close_then_fetch  # type: ignore[method-assign]
+    _expire_all(inverter)
+    await inverter.refresh()
+
+    assert inverter.transport_consecutive_failures == 1
 
 
 @pytest.mark.asyncio
@@ -213,8 +288,7 @@ async def test_individual_fanout_trips_link_down_in_one_cycle() -> None:
     assert not inverter.transport_link_down
 
     raw.muted = True
-    inverter._runtime_cache_time = inverter._energy_cache_time = None
-    inverter._battery_cache_time = inverter._battery_read_attempt_time = None
+    _expire_all(inverter)
     await inverter.refresh()
 
     assert inverter.transport_consecutive_failures >= TRANSPORT_LINK_DOWN_THRESHOLD
@@ -234,7 +308,7 @@ async def test_one_stalled_cycle_costs_one_failure_with_combined_read() -> None:
     assert inverter.transport_runtime is not None
 
     raw.muted = True
-    inverter._runtime_cache_time = None
+    _expire_all(inverter)
     await inverter.refresh()
 
     assert inverter.transport_consecutive_failures == 1
@@ -243,7 +317,7 @@ async def test_one_stalled_cycle_costs_one_failure_with_combined_read() -> None:
     assert inverter.transport_runtime is not None
 
     raw.muted = False
-    inverter._runtime_cache_time = None
+    _expire_all(inverter)
     await inverter.refresh()
 
     assert inverter.transport_consecutive_failures == 0
@@ -260,7 +334,7 @@ async def test_dead_link_still_goes_down_after_threshold_cycles() -> None:
 
     raw.muted = True
     for cycle in range(1, TRANSPORT_LINK_DOWN_THRESHOLD + 1):
-        inverter._runtime_cache_time = None
+        _expire_all(inverter)
         await inverter.refresh()
         assert inverter.transport_consecutive_failures == cycle
 
@@ -297,8 +371,7 @@ class _SlowCombinedRaw(_SlowRaw):
 async def _refresh_after_link_down(inverter: HybridInverter) -> None:
     """Clear caches as link-down does, then run one healthy, all-expired cycle."""
     inverter._on_transport_link_down()
-    inverter._runtime_cache_time = inverter._energy_cache_time = None
-    inverter._battery_cache_time = inverter._battery_read_attempt_time = None
+    _expire_all(inverter)
     await inverter.refresh()
 
 
