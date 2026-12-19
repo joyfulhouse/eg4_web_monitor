@@ -8,6 +8,7 @@ canonical-for:
   - poll intervals, throttles, cache TTLs
   - LOCAL static first-refresh phase
   - combined local input read and its raw-snapshot completeness rule
+  - local endpoint bus admission order across gate classes (#738)
 sources:
   - resource: custom_components/eg4_web_monitor/endpoint_bus.py
   - resource: tests/test_endpoint_bus_owner.py
@@ -317,8 +318,10 @@ it does not accelerate the first poll or create never-observed transport keys.
 > admits one capability operation at a time, and the poll grouping refreshes that adapter's
 > devices one after another. Both key a serial endpoint by its path, which avoids the bogus
 > `":0"` endpoint collapse (`verified-against-code` at `6689c0a` — `endpoint_bus.py` →
-> `physical_endpoint_key`, `_EndpointBusOwner.invoke`; `coordinator_http.py` →
-> `_refresh_station_devices` groups HYBRID devices by bus `owner_identity`).
+> `physical_endpoint_key`, `_TaskReentrantGate`, `_EndpointBusOwner.invoke`;
+> `coordinator_local.py` → `_async_update_local_data` groups LOCAL configs by
+> `physical_endpoint_key()`; `coordinator_http.py` → `_refresh_station_devices` groups
+> HYBRID devices by bus `owner_identity`).
 
 ## 4. HYBRID mode
 

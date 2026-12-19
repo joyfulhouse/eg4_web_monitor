@@ -10,6 +10,7 @@ canonical-for:
   - optimistic state, retention, and the 300s TTL coupling
   - post-write refresh judged by data-object identity
   - control write error surfacing
+  - the two lock layers - logical control-transaction locks and the endpoint bus owner (gate turns, admission classes, reentrancy, transaction / poll_transaction / control_admission, deadlines, the battery-bridge exception)
 sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/737
   - resource: tests/test_issue_724_link_down_cloud_params.py
@@ -28,6 +29,11 @@ sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/425
   - resource: custom_components/eg4_web_monitor/control_discovery.py
   - resource: memory/cloud-raw-register-write-broken.md
+  - resource: custom_components/eg4_web_monitor/endpoint_bus.py
+  - resource: custom_components/eg4_web_monitor/clock_discipline.py
+  - resource: custom_components/eg4_web_monitor/battery_bus.py
+  - resource: custom_components/eg4_web_monitor/_config_flow/battery.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/789
   - resource: memory/issue-476-green-mode-bit14.md
   - resource: memory/battery-control-mode-soc-vs-voltage.md
   - resource: eg4_web_monitor issues #310, #328, #362, #476, #485
@@ -457,7 +463,7 @@ evidence sweep that derived the full protected set is issue **#570**.
 | `write_named_parameter(param, value, serial)` | `transport.write_named_parameters({p: v})` | The default local write | `coordinator.py:1664-1710` |
 | `write_raw_parameter(address, value, serial)` | `transport.write_parameters({addr: val})` | Registers with **no name AND no cloud param** (e.g. reg 117) | `coordinator.py:1712-1750` |
 | `write_register(register, value, serial)` | same call | Packed schedule registers (FC06) | `coordinator.py:1752-1794` |
-| `_write_with_local_transport(...)` | shared shell | Acquire endpoint lock, reconnect if needed, write, translate errors to `HomeAssistantError` | `coordinator.py:1553-1594` |
+| `_write_with_local_transport(...)` | shared shell | Validate the owner-issued capability, take its bus `transaction()` (§3.1), reconnect if needed, recheck the control target, write, translate errors to `HomeAssistantError` | `coordinator.py` → `_write_with_local_transport` (`verified-against-code` at `6689c0a`; the other rows keep the page pin) |
 | `async_write_battery_control_mode` | two-bit reg-179 transaction under `control_transaction_lock` | Battery charge/discharge regime | `coordinator.py:1844-1943` |
 
 All rows: `verified-against-code`.
@@ -470,14 +476,38 @@ explicitly says "do not merge them piecemeal" (`verified-against-code` — `coor
 | Lock | Scope | Why | Cite |
 |---|---|---|---|
 | **Logical transaction locks** | Module-level `asyncio.Lock`s in `_CONTROL_TRANSACTION_LOCKS`, keyed `(serial, control)` and handed out by `control_transaction_lock` | The bus serializes single operations but cannot stop another service call from interleaving between the calls of one multi-call control (a schedule's hour/minute writes, the battery regime's charge/discharge writes). The locks are module level because a config-entry reload must not hand out a fresh lock while the old coordinator's write still holds the previous one | `coordinator.py` → `_CONTROL_TRANSACTION_LOCKS`, `control_transaction_lock`, and the reload-safety comment in `EG4DataUpdateCoordinator.__init__` that names `_CONTROL_TRANSACTION_LOCKS` |
-| **Endpoint bus owner** | One HA-scoped `EndpointBusRegistry` (`get_endpoint_bus_registry`, stored in `hass.data`) keeps one `_EndpointBusOwner` per `physical_endpoint_key`. Every `EndpointBusCapability` call on that endpoint, for every logical device and config entry, passes the owner's `_TaskReentrantGate` | **Writes.** `_write_with_local_transport` holds `EndpointBusCapability.transaction()` across the reconnect check, the control-target recheck and the write. `transaction()` acquires the gate with `priority=True` (the write class). The gate is **task-reentrant**: a nested capability call from the task that holds it increments a depth counter instead of queuing, so a multi-call transaction cannot deadlock itself. A direct `write_parameters` / `write_named_parameters` call also enters the write class (`invoke`). **Poll-class turns.** `poll_transaction()` acquires with `poll=True`, the same class as a background poll read, and never takes write priority; its only caller is the #728 clock read. **Readback.** `control_admission()` is a context variable under which poll-class reads enter the write class. Both callers wrap only a post-write readback: `_refresh_device_parameters(control_readback=True)` around `_fetch_parameters`, and `clock_discipline.py` → `readback_admission`, which has no write before it while `write_words` refuses every clock write (#728 Phase 0). **Deadlines.** A queued acquire raises `EndpointAdmissionError` after `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS` (`10.0`, `endpoint_bus.py`). Release can renew a poll-class waiter's deadline at most twice. A write-class waiter is never renewed. Admission order across classes is owned by [data-flow-by-mode.md](data-flow-by-mode.md) §3 | `endpoint_bus.py` → `EndpointBusRegistry.create_capability`, `get_endpoint_bus_registry`, `physical_endpoint_key`, `_TaskReentrantGate.acquire` / `_release_if_idle`, `_EndpointBusOwner.invoke` / `transaction` / `poll_transaction`, `control_admission`, `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`; `coordinator.py` → `_write_with_local_transport`; `coordinator_mixins.py` → `_refresh_device_parameters`; `clock_discipline.py` → `read_words`, `readback_admission` |
+| **Endpoint bus owner** | One HA-scoped `EndpointBusRegistry` (`get_endpoint_bus_registry`, stored in `hass.data`, shared across config entries) keeps one `_EndpointBusOwner` per `physical_endpoint_key`. Inverter and GridBOSS capabilities from `create_capability` / `create_discovery_capability` sit behind it. The battery bridge does not (below) | Wire operations on one physical adapter must not interleave, whichever logical device or config entry issues them | `endpoint_bus.py` → `EndpointBusRegistry.create_capability`, `get_endpoint_bus_registry`, `physical_endpoint_key`, `_EndpointBusOwner` |
 
-Both rows: `verified-against-code` at `6689c0a`. The endpoint row replaces an earlier one
-that described pylxpweb's `_op_lock` rebound to an `EndpointOperationLock` in
-`transport_serialization.py`. #582 (`86428c0`) deleted that file and the rebinding, so that
-row had cited a missing symbol at every pin since (#789). pylxpweb's own per-transport locks
-still run beneath the gate on the wire. [`20-pylxpweb/transports.md`](../20-pylxpweb/transports.md)
-owns them.
+Both rows: `verified-against-code` at `6689c0a`. The claims below define the endpoint row's
+semantics. Each is `verified-against-code` at `6689c0a`.
+
+| Claim | Cite |
+|---|---|
+| **What takes a gate turn.** `_EndpointBusOwner.invoke`, `transaction` and `poll_transaction` call `_TaskReentrantGate.acquire`. `shutdown` acquires with `deadline=False`, or holds the gate through `hold_if_locked` when the capability's wire tasks are still in flight. Nothing else acquires: capability properties (`get_property` / `set_property`), `status`, the snapshot accessors, `begin_shutdown`, and `check_link` on a raw transport that lacks it (that returns `True` without a turn). A capability method takes a turn (or, through `shutdown`, a hold) exactly when it reaches one of those four owner methods | `endpoint_bus.py` → `_EndpointBusOwner.invoke` / `transaction` / `poll_transaction` / `shutdown`, `EndpointBusCapability.check_link` |
+| **Three admission classes, set in `invoke`.** Write class (`priority=True`): a method in `_WRITE_OPERATIONS`, or a method in `_POLL_OPERATIONS` while `control_admission()` is active. Poll class (`poll=True`): a method in `_POLL_OPERATIONS` otherwise. Ordinary class (both `False`): every other method routed through `invoke`; at this pin that is `connect`, `disconnect`, `check_link` and the identity reads `read_device_type`, `read_firmware_version`, `read_parallel_config`, `read_serial_number`. The two sets are the code's; read them there rather than from this page. How the gate orders the classes is owned by [data-flow-by-mode.md](data-flow-by-mode.md) §3 | `endpoint_bus.py` → `_EndpointBusOwner.invoke`, `_POLL_OPERATIONS`, `_WRITE_OPERATIONS` |
+| **Task reentrancy.** If the task that holds the gate acquires again, `acquire` only increments a depth counter, whatever class it asks for. A multi-call `transaction()` therefore cannot deadlock itself | `endpoint_bus.py` → `_TaskReentrantGate.acquire` / `release` |
+| **`transaction()`** acquires with `priority=True`. `_write_with_local_transport` holds it across the reconnect check, the control-target recheck and the write. `write_quick_charge_dongle` takes `dongle.transaction()` directly, outside that shell | `endpoint_bus.py` → `_EndpointBusOwner.transaction`; `coordinator.py` → `_write_with_local_transport`, `write_quick_charge_dongle` |
+| **`poll_transaction()`** hardcodes `acquire(poll=True)`. It never takes write priority, and `control_admission()` does not change it | `endpoint_bus.py` → `_EndpointBusOwner.poll_transaction` |
+| **`control_admission()`** is a `@contextmanager` that sets the private `ContextVar` `_CONTROL_ADMISSION`. The only reader that changes admission is `invoke`, which promotes `_POLL_OPERATIONS` methods to the write class. Tasks created inside the block inherit the flag | `endpoint_bus.py` → `control_admission`, `_CONTROL_ADMISSION`, `_EndpointBusOwner.invoke` |
+| **Deadlines.** Only a `deadline=True` acquire that has to queue is bounded. It raises `EndpointAdmissionError` at once if `MAX_ENDPOINT_WAITERS` (`64`) are already queued, otherwise after `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS` (`10.0`). When the gate is released, each queued poll-class waiter's deadline is renewed, at most twice per waiter. Write-class and ordinary-class waiters are never renewed. `shutdown`'s `deadline=False` acquire has no timeout and ignores the waiter cap | `endpoint_bus.py` → `MAX_ENDPOINT_WAITERS`, `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`, `_TaskReentrantGate.acquire` / `_release_if_idle` |
+| **Exception: the battery bridge.** `battery_bus.py` → `BatteryBusCoordinator.__init__` and `_config_flow/battery.py` construct `BatteryModbusTransport` directly and run it outside any owner, serialized by `BatteryBusCoordinator._poll_lock` in steady state. They only call `EndpointBusRegistry.reserve_external_endpoint`, which keeps inverter and discovery owners off that endpoint (and refuses a reservation an owner already holds) | `battery_bus.py` → `BatteryBusCoordinator`; `_config_flow/battery.py`; `endpoint_bus.py` → `EndpointBusRegistry.reserve_external_endpoint` |
+
+**Derived caller sets.** The lists below come from `git grep` over `custom_components/` at
+`6689c0a`. **Blind spot:** no code guard limits these callers, so a new call site changes the
+set without touching this page. Re-run the grep before relying on it.
+
+| Grep at `6689c0a` | Production callers |
+|---|---|
+| `poll_transaction` | `clock_discipline.py` → `EndpointBusClockPort.read_words` (the #728 clock read) |
+| `\.transaction()` | `coordinator.py` → `_write_with_local_transport`, `write_quick_charge_dongle`; `clock_discipline.py` → `EndpointBusClockPort.transaction`, a `pylxpweb.clock.ClockPort` hook for the later write phase. The class docstring says Phase 0 never runs it, and `write_words` refuses every write |
+| `control_admission` | `coordinator_mixins.py` → `_refresh_device_parameters`, only when `control_readback=True`, around the awaited `_fetch_parameters`; `clock_discipline.py` → `_admitted`, a bare `with control_admission(): yield` adapter behind `EndpointBusClockPort.readback_admission`, which has **no production caller** (only `tests/test_clock_discipline.py` calls it) |
+| `control_readback=True` | `coordinator_mixins.py` → `async_refresh_device_parameters`. Its own callers settle a control write. Some run inline after the write (entity verification in `base_entity.py`, `number.py`, `select.py`, `switch.py`, `time.py`; the schedule clear in `button.py`). One runs deferred: `coordinator.py` → `_schedule_seed_settle_recheck` → `_recheck_refresh`, a one-shot `async_call_later` timer after a disagreeing post-write read |
+
+The endpoint row replaces an earlier one that described pylxpweb's `_op_lock` rebound to an
+`EndpointOperationLock` in `transport_serialization.py`. #582 (`86428c0`) deleted that file
+and the rebinding, so that row had cited a missing symbol at every pin since (#789).
+pylxpweb's own per-transport locks still run beneath the gate on the wire.
+[`20-pylxpweb/transports.md`](../20-pylxpweb/transports.md) owns them.
 
 ### 3.2 Routing convention
 

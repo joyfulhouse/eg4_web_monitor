@@ -6,6 +6,8 @@ canonical-for:
   - "Where code and documentation actually live in this repo"
   - "Path traps: _config_flow/, const/ package, the two firmware RE trees"
 sources:
+  - resource: custom_components/eg4_web_monitor/battery_bus.py
+  - resource: custom_components/eg4_web_monitor/endpoint_bus.py
   - resource: git ls-files at 9f6d6e2
   - resource: pylxpweb git ls-tree at 204b95d
   - resource: PR #557 (documentation-defect corrections)
@@ -74,7 +76,7 @@ There is **no `pyproject.toml`** and no top-level `utils/` package in this repo.
 | `coordinator_local.py` | Local transport fetch/processing |
 | `coordinator_mixins.py` | The behavioural mixins; `_TRANSPORT_OVERLAY`; `_breakered_cloud_call` |
 | `coordinator_mappings.py` | Property→sensor mapping tables; static local data construction |
-| `endpoint_bus.py` | Endpoint bus owner: one HA-scoped owner per physical endpoint (`EndpointBusRegistry`, `physical_endpoint_key`), through which every local transport operation passes. `verified-against-code` at `6689c0a`. It replaced `transport_serialization.py`, deleted by #582; that file serialized operations per endpoint and never did payload (de)serialisation, as this row used to say |
+| `endpoint_bus.py` | Endpoint bus owner: one HA-scoped owner per physical endpoint (`EndpointBusRegistry`, `physical_endpoint_key`). It gates the wire operations of the inverter and GridBOSS capabilities it issues. The battery bridge (`battery_bus.py`) is not behind it and only reserves its endpoint; [`10-integration/controls-and-writes.md`](../10-integration/controls-and-writes.md) §3.1 owns the details. `verified-against-code` at `6689c0a`. It replaced `transport_serialization.py`, deleted by #582; that file serialized operations per endpoint and never did payload (de)serialisation, as this row used to say |
 | `cloud_session.py`, `cloud_requests.py` | Portal session and request plumbing |
 
 Coordinator bases, in MRO order (`coordinator.py` → `class EG4DataUpdateCoordinator`):
