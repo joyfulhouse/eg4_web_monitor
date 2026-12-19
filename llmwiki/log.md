@@ -26,6 +26,10 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | 3.5.2-beta.8 ships #792 (#790 dongle reset recovery) on the unchanged pylxpweb 0.10.0b23 pin
+
+The prerelease contains one code change since 3.5.2-beta.7: #792, which forwards the combined input read through the endpoint bus so one dongle reset costs one failed poll again (#790; [data flow by mode](10-integration/data-flow-by-mode.md)). #793 is wiki-only. Besides this entry, the release commit changes only `manifest.json` and `CHANGELOG.md`. The fix is tested offline only; nothing was captured on hardware.
+
 ### lint | Five pages cited the deleted transport_serialization.py; the endpoint lock row described a superseded lock (#789)
 
 #582 (`86428c0`) deleted `custom_components/eg4_web_monitor/transport_serialization.py`
