@@ -189,6 +189,7 @@ _POLL_OPERATIONS = frozenset(
         "read_runtime",
         "read_energy",
         "read_battery",
+        "read_all_input_data",
         "read_midbox_runtime",
         "read_parameters",
         "read_named_parameters",
@@ -1201,6 +1202,31 @@ class EndpointBusCapability:
 
     async def read_midbox_runtime(self) -> Any:
         return await self._owner.invoke(self._token, "read_midbox_runtime")
+
+    @property
+    def read_all_input_data(self) -> Callable[[], Coroutine[Any, Any, Any]] | None:
+        """Forward the raw transport's combined input read, when it has one (#790).
+
+        ``BaseInverter.refresh()`` probes ``getattr(transport,
+        "read_all_input_data", None)``. Without the combined read it fans out
+        runtime, energy and battery as three tracked reads that queue on this
+        endpoint's admission gate. When the first read stalls on a dongle
+        reconnect, the queued siblings exceed their admission deadline, so one
+        peer reset counts as three link-health failures and trips link-down in
+        a single cycle. The combined read is one gate turn and one tracked read
+        per cycle, which is how the raw transports behaved before the endpoint
+        bus (#582). ``None`` keeps the individual path for a raw transport
+        without the method, or a capability that has already closed (its
+        reads then fail through ``invoke()`` as before).
+        """
+        try:
+            supported = self._owner.supports(self._token, "read_all_input_data")
+        except (EndpointCapabilityClosedError, EndpointOwnerClosingError):
+            return None
+        return self._read_all_input_data if supported else None
+
+    async def _read_all_input_data(self) -> Any:
+        return await self._owner.invoke(self._token, "read_all_input_data")
 
     async def check_link(self) -> bool:
         """Forward pylxpweb's cheap link-down probe (#587) through the gate.

@@ -26,6 +26,19 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | #790 combined local input read through the endpoint bus
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) gains the #790 note. From
+#582 until this fix, `EndpointBusCapability` did not expose `read_all_input_data`,
+so pylxpweb `refresh()` fanned runtime, energy and battery out as three tracked
+reads on the endpoint gate. Discussion #746 offered two causes: the endpoint-bus
+admission rework, or a slower re-dial. An offline loopback dongle (reset, then 40 s
+mute) on 3.5.1 and on current main supports the first and not the second: the two
+extra failures are `EndpointAdmissionError` raised in the queue, not wire errors.
+3.5.0 under the same fake stayed at one failure per cycle. The same queueing explains a battery bank that
+never comes back after link-down. The note grades the reporter's dongle behaviour
+and field cache phase-lock `inferred`; nothing was captured on hardware.
+
 ### ingest | 3.5.2-beta.7 ships #788 (inverter clock observation) on pylxpweb 0.10.0b23
 
 The prerelease contains one change since 3.5.2-beta.6: #788, Phase 0 of #728. It observes the inverter clock in holding registers 12-14 and never writes it. It moves the pylxpweb pin to 0.10.0b23, which carries the observe-only `pylxpweb.clock` package (pylxpweb #439). Besides this entry, the release commit changes only `manifest.json` and `CHANGELOG.md`; the page-level facts were filed by #788's own log entry on this date.
