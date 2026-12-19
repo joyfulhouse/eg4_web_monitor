@@ -77,7 +77,10 @@ verified-against:
 # Only those claims use this change-set reference; other claims retain their pins above.
 # Section 8 only, at the inline pins below.
 # #766 H68 exception in the section 1 local_write_blocked_reason row: base 392d303 plus the #766 change set. Other claims retain their pins.
-# Section 3.1 (both lock rows) re-verified at 6689c0a on 2026-12-18 for #789; other claims retain their pins.
+# #789, re-verified at 6689c0a on 2026-12-18: the section 3 _write_with_local_transport row and
+# all of section 3.1 (both lock-layer rows, the endpoint-bus semantics rows and the derived
+# caller sets). Rechecked unchanged against fa8b644 (#790 merge) the same day. Other claims
+# retain their pins.
 last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
@@ -489,7 +492,7 @@ semantics. Each is `verified-against-code` at `6689c0a`.
 | **`transaction()`** acquires with `priority=True`. `_write_with_local_transport` holds it across the reconnect check, the control-target recheck and the write. `write_quick_charge_dongle` takes `dongle.transaction()` directly, outside that shell | `endpoint_bus.py` → `_EndpointBusOwner.transaction`; `coordinator.py` → `_write_with_local_transport`, `write_quick_charge_dongle` |
 | **`poll_transaction()`** hardcodes `acquire(poll=True)`. It never takes write priority, and `control_admission()` does not change it | `endpoint_bus.py` → `_EndpointBusOwner.poll_transaction` |
 | **`control_admission()`** is a `@contextmanager` that sets the private `ContextVar` `_CONTROL_ADMISSION`. The only reader that changes admission is `invoke`, which promotes `_POLL_OPERATIONS` methods to the write class. Tasks created inside the block inherit the flag | `endpoint_bus.py` → `control_admission`, `_CONTROL_ADMISSION`, `_EndpointBusOwner.invoke` |
-| **Deadlines.** Only a `deadline=True` acquire that has to queue is bounded. It raises `EndpointAdmissionError` at once if `MAX_ENDPOINT_WAITERS` (`64`) are already queued, otherwise after `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS` (`10.0`). When the gate is released, each queued poll-class waiter's deadline is renewed, at most twice per waiter. Write-class and ordinary-class waiters are never renewed. `shutdown`'s `deadline=False` acquire has no timeout and ignores the waiter cap | `endpoint_bus.py` → `MAX_ENDPOINT_WAITERS`, `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`, `_TaskReentrantGate.acquire` / `_release_if_idle` |
+| **Deadlines.** Only a `deadline=True` acquire that has to queue is bounded. It raises `EndpointAdmissionError` at once if `MAX_ENDPOINT_WAITERS` (`64`) are already queued, otherwise after `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS` (`10.0`). Each time a turn completes and releases the gate, each still-queued poll-class waiter's deadline is renewed, at most twice per waiter; a single turn that holds the gate past the deadline therefore still expires the waiters behind it. Write-class and ordinary-class waiters are never renewed. `shutdown`'s `deadline=False` acquire has no timeout and ignores the waiter cap | `endpoint_bus.py` → `MAX_ENDPOINT_WAITERS`, `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`, `_TaskReentrantGate.acquire` / `_release_if_idle` |
 | **Exception: the battery bridge.** `battery_bus.py` → `BatteryBusCoordinator.__init__` and `_config_flow/battery.py` construct `BatteryModbusTransport` directly and run it outside any owner, serialized by `BatteryBusCoordinator._poll_lock` in steady state. They only call `EndpointBusRegistry.reserve_external_endpoint`, which keeps inverter and discovery owners off that endpoint (and refuses a reservation an owner already holds) | `battery_bus.py` → `BatteryBusCoordinator`; `_config_flow/battery.py`; `endpoint_bus.py` → `EndpointBusRegistry.reserve_external_endpoint` |
 
 **Derived caller sets.** The lists below come from `git grep` over `custom_components/` at

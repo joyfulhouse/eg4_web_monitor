@@ -40,7 +40,7 @@ lock `verified-against-code`, and its symbol was missing at the page's own mainl
   `write_quick_charge_dongle`, which takes it outside `_write_with_local_transport`
 - `poll_transaction()`, which hardcodes `poll=True`
 - `control_admission()`, a `@contextmanager` over the private `_CONTROL_ADMISSION`
-  ContextVar that only `invoke` consults
+  ContextVar that only `invoke` consults for admission
 - the deadline rules, which bind only `deadline=True` acquires (`MAX_ENDPOINT_WAITERS`,
   `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`, poll-only renewal)
 - the battery-bridge exception: `battery_bus.py` runs `BatteryModbusTransport` outside any
@@ -64,6 +64,11 @@ data-flow-by-mode §3.2 and
 repo-map row had also been wrong before the deletion: the module serialized operations
 per endpoint and never did payload (de)serialisation. The dongle-emulation row also
 cited `coordinator.py` → `_endpoint_operation_lock_for_transport`, which #582 removed too.
+data-flow-by-mode §3's admission paragraph now points to controls-and-writes §3.1 for the
+deadline and renewal rules instead of restating them. Its old wording ("renew on two
+completions") read as unconditional. The rows were rechecked against `fa8b644` (#790 merge);
+the new `read_all_input_data` property takes no gate turn, and its forwarder enters `invoke`
+in the poll class, so no claim changed.
 Two adjacent descriptions of an "endpoint lock" were also brought in line: the
 `_write_with_local_transport` row in controls-and-writes §3 and the `coordinator.py` row in
 architecture §2.2.

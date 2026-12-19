@@ -43,7 +43,9 @@ verified-against:
 # Endpoint admission only: #738 change set on base 48bb861.
 # LOCAL endpoint grouping only: #738 follow-up on base a2c8ea6.
 # Control readback admission only: #738 readback change set on base cca5e00.
-# Serial-bus sequential-refresh note in section 3.2 only: re-verified at 6689c0a on 2026-12-18 (#789).
+# Serial-bus sequential-refresh note in section 3.2, and the section 3 admission paragraph's
+# pointer to controls-and-writes section 3.1, only: re-verified at 6689c0a on 2026-12-18 (#789),
+# rechecked unchanged against fa8b644.
 # Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
 # Incomplete-block targeted retry row, and the #765 note in the automatic
 # parameter-read backoff row, only: #765 change set (PR #777) on base e8be518,
@@ -124,8 +126,9 @@ Entry point: `_async_update_local_data` (`coordinator_local.py:1946-2221`). Evid
 [#738](https://github.com/joyfulhouse/eg4_web_monitor/issues/738) change set:
 `endpoint_bus.py` → `_TaskReentrantGate` alternates waiting poll operations
 with direct writes and control transactions, keeping other operations as
-ordering barriers. A poll can renew its admission budget on two completions;
-writes and link probes cannot. This bounds queueing, not time on the wire.
+ordering barriers. The deadline and renewal rules per class are owned by
+[controls-and-writes.md](controls-and-writes.md) §3.1. This bounds queueing,
+not time on the wire.
 `tests/test_endpoint_bus_owner.py` exercises cancellation at handoff and
 write priority during a poll. No live latency improvement is inferred.
 
