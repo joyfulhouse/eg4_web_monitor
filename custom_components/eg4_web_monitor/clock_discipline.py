@@ -437,7 +437,9 @@ class ClockObserver:
                 # leaves the shutdown save something to persist.
                 self._dirty = True
             for member in report.members:
-                if member.reading is not None:
+                # Only a reading the policy accepted (classified, with an
+                # offset): an RTT- or host-rejected read keeps the last good one.
+                if member.reading is not None and member.offset is not None:
                     self._last_good[member.serial] = member
             due.append(report.next_tick_due)
             self._record_group_dry_run(key, manager, report)
@@ -526,6 +528,10 @@ class ClockObserver:
         hybrid = self._coordinator.connection_type == CONNECTION_TYPE_HYBRID
         managers: dict[str, ClockDisciplineManager] = {}
         built: list[ClockDisciplineManager] = []
+        # Scopes (and their members) whose manager is new: their cached
+        # reports, readings and dry runs came from another zone or membership.
+        rebuilt: set[str] = set()
+        rebuilt_members: set[str] = set()
         for scope in scopes:
             kept = self._managers.get(scope.key)
             if (
@@ -563,6 +569,8 @@ class ClockObserver:
             manager.restore_state(blob)
             managers[scope.key] = manager
             built.append(manager)
+            rebuilt.add(scope.key)
+            rebuilt_members.update(scope.members)
         if self._pending_flip is not None and built:
             for manager in built:
                 manager.note_cloud_dst_flip(self._pending_flip)
@@ -571,13 +579,18 @@ class ClockObserver:
         self._scopes = tuple(scopes)
         self._tz = tz
         self._tz_key = tz_key
+        kept_keys = set(managers) - rebuilt
         current = {serial for scope in scopes for serial in scope.members}
-        self._reports = {k: v for k, v in self._reports.items() if k in managers}
-        self._last_good = {k: v for k, v in self._last_good.items() if k in current}
-        self._group_dry_runs = {
-            k: v for k, v in self._group_dry_runs.items() if k in managers
+        self._reports = {k: v for k, v in self._reports.items() if k in kept_keys}
+        self._last_good = {
+            k: v
+            for k, v in self._last_good.items()
+            if k in current and k not in rebuilt_members
         }
-        self._errors = {k: v for k, v in self._errors.items() if k in managers}
+        self._group_dry_runs = {
+            k: v for k, v in self._group_dry_runs.items() if k in kept_keys
+        }
+        self._errors = {k: v for k, v in self._errors.items() if k in kept_keys}
         if built:
             self._dirty = True
 
@@ -709,7 +722,7 @@ class ClockObserver:
 
     def _fresh_member(self, serial: str) -> MemberReport | None:
         member = self._last_good.get(serial)
-        if member is None or member.reading is None:
+        if member is None or member.reading is None or member.offset is None:
             return None
         if self._manager_for(serial) is None:
             return None

@@ -910,25 +910,144 @@ async def test_state_change_survives_a_cancelled_tick_via_shutdown(
     assert saved[SERIAL]["phase"] == Phase.DST_GRACE.value
 
 
-async def test_failed_save_is_retried_on_the_next_tick(hass: HomeAssistant) -> None:
-    time_ = VirtualTime(datetime(2027, 6, 10, 16, tzinfo=UTC))
+async def test_failed_save_after_a_state_change_is_retried(
+    hass: HomeAssistant,
+) -> None:
+    """The save fails on a tick whose only dirt is its own state change, so
+    only the per-scope ``_dirty`` mark can get it persisted later."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    capability = FakeCapability(time_)
     observer, _ = await _observer(
-        hass, time_, {SERIAL: _inverter()}, {SERIAL: FakeCapability(time_)}
+        hass, time_, {SERIAL: _inverter()}, {SERIAL: capability}
     )
-    calls: list[int] = []
+    saved: list[Any] = []
+    fail = False
 
     async def flaky(data: Any) -> None:
-        calls.append(1)
-        if len(calls) == 1:
+        if fail:
             raise OSError("disk full")
+        saved.append(json.loads(json.dumps(data)))
 
     observer._store.async_save = flaky  # type: ignore[method-assign]
-    await observer._async_tick()  # the save fails; logged, not raised
-    assert observer._dirty is True
-    observer._next_due_mono = None
-    await observer._async_tick()  # nothing changed, but the save is retried
-    assert len(calls) == 2
+    await observer._async_tick()  # tick 1: build, read, saved
     assert observer._dirty is False
+    assert saved[-1]["members"][SERIAL]["phase"] == Phase.IDLE.value
+
+    fail = True
+    capability.error = -HOUR  # tick 2: this state change is the only dirt
+    time_.advance(2 * HOUR)
+    observer._next_due_mono = None
+    await observer._async_tick()  # the save fails; logged, not raised
+    assert observer._managers[SERIAL].states[SERIAL].phase is Phase.DST_GRACE
+    assert observer._dirty is True
+
+    fail = False
+    await observer.async_shutdown()  # saves only because _dirty survived
+    assert saved[-1]["members"][SERIAL]["phase"] == Phase.DST_GRACE.value
+    assert observer._dirty is False
+
+
+async def test_policy_rejected_read_keeps_the_last_accepted_reading(
+    hass: HomeAssistant,
+) -> None:
+    """Round 2 #1: a 2.5 s round trip is deferred (rtt_too_high) with no
+    offset; it must not replace the accepted reading an hour old."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    capability = FakeCapability(time_, error=timedelta(seconds=42))
+    observer, _ = await _observer(
+        hass, time_, {SERIAL: _inverter()}, {SERIAL: capability}
+    )
+    assert await _tick(hass, observer)
+    time_.advance(HOUR)
+    real_read = capability.read_parameters
+
+    async def slow(start: int, count: int) -> dict[int, int]:
+        result = await real_read(start, count)
+        time_.advance(timedelta(seconds=2.5))
+        return result
+
+    capability.read_parameters = slow  # type: ignore[method-assign]
+    assert await _tick(hass, observer)
+    (member,) = observer._reports[SERIAL].members
+    assert member.reading is not None and member.offset is None  # rejected
+    view = observer.member_view(SERIAL)
+    assert view is not None
+    assert view["offset_s"] == pytest.approx(42, abs=1.5)
+    assert observer.seconds_until_stale(SERIAL) == pytest.approx(2 * 3600, abs=10)
+    section, raw = observer.diagnostics(lambda serial: "SN_1", str)
+    assert section["scopes"][0]["members"]["SN_1"]["reading"]["offset_s"] == (
+        pytest.approx(42, abs=1.5)
+    )
+    assert "SN_1" in raw
+
+
+async def test_time_zone_change_drops_the_old_zones_cached_readings(
+    hass: HomeAssistant,
+) -> None:
+    """Round 2 #2: an offset computed for Los Angeles is never served for
+    New York, even if the first New York read fails."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    capability = FakeCapability(time_)
+    observer, _ = await _observer(
+        hass, time_, {SERIAL: _inverter()}, {SERIAL: capability}
+    )
+    assert await _tick(hass, observer)
+    assert observer.member_view(SERIAL) is not None
+    observer._errors[SERIAL] = "ValueError"
+    await hass.config.async_set_time_zone("America/New_York")
+    ny = dt_util.get_time_zone("America/New_York")
+    observer._sync_managers(observer._scopes and list(observer._scopes), ny)
+    assert observer._reports == {}
+    assert observer._last_good == {}
+    assert observer._errors == {}
+    assert observer.member_view(SERIAL) is None
+
+    capability.fail = TimeoutError()
+    time_.advance(timedelta(minutes=5))
+    observer._next_due_mono = None
+    assert await _tick(hass, observer)
+    assert observer.member_view(SERIAL) is None
+
+
+async def test_group_membership_change_drops_the_old_groups_caches(
+    hass: HomeAssistant,
+) -> None:
+    """Round 2 #2: same scope key, new membership: the old dry run, report
+    and readings do not carry over; an unchanged scope keeps its caches."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    devices: dict[str, Any] = {
+        SERIAL: _inverter(),
+        SERIAL_B: _inverter(),
+        "parallel_group_a": {
+            "type": "parallel_group",
+            "member_serials": [SERIAL, SERIAL_B],
+            "first_device_serial": SERIAL_B,
+        },
+    }
+    caps = {
+        SERIAL: FakeCapability(time_, -HOUR),
+        SERIAL_B: FakeCapability(time_, -HOUR),
+        "2222222222": FakeCapability(time_),
+        "3333333333": FakeCapability(time_),
+    }
+    observer, _, _ = await _settled_group(hass, devices, caps)
+    devices["2222222222"] = _inverter()  # a standalone scope joins
+    time_.advance(timedelta(minutes=5))
+    observer._next_due_mono = None
+    assert await _tick(hass, observer)
+    assert "parallel_group_a" in observer._group_dry_runs
+    standalone = observer._reports["2222222222"]
+    assert "2222222222" in observer._last_good
+
+    devices["3333333333"] = _inverter()
+    devices["parallel_group_a"]["member_serials"] = [SERIAL, SERIAL_B, "3333333333"]
+    observer._sync_managers(clock_scopes(devices, observer._eligible), observer._tz)
+    assert "parallel_group_a" not in observer._group_dry_runs
+    assert "parallel_group_a" not in observer._reports
+    assert SERIAL not in observer._last_good and SERIAL_B not in observer._last_good
+    # The unchanged standalone scope kept its manager, report and reading.
+    assert observer._reports["2222222222"] is standalone
+    assert "2222222222" in observer._last_good
 
 
 async def test_cloud_flip_before_the_first_tick_is_kept(hass: HomeAssistant) -> None:
@@ -1088,11 +1207,19 @@ async def test_offset_sensor_follows_ticks_and_expires(hass: HomeAssistant) -> N
     assert await _tick(hass, observer)  # no coordinator update in between
     state = hass.states.get(sensor.entity_id)
     assert float(state.state) == pytest.approx(42, abs=1.5)
+    assert sensor._cancel_expiry is not None  # armed for the reading's expiry
 
     # Age the reading past 3 h with no further tick: the timer re-evaluates.
-    time_.mono += 3 * 3600 + 5
+    time_.advance(timedelta(hours=3, seconds=5))
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=3, seconds=5))
     await hass.async_block_till_done()
     assert hass.states.get(sensor.entity_id).state == "unavailable"
+    assert sensor._cancel_expiry is None  # fired
+
+    # Removed mid-window: the pending expiry timer is cancelled too.
+    observer._next_due_mono = None
+    assert await _tick(hass, observer)
+    assert sensor._cancel_expiry is not None
     await platform.async_reset()
     assert observer._listeners == []
+    assert sensor._cancel_expiry is None
