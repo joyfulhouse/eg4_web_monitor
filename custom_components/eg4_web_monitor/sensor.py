@@ -2,15 +2,16 @@
 
 import logging
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
-from homeassistant.const import EntityCategory, UnitOfElectricPotential
+from homeassistant.const import EntityCategory, UnitOfElectricPotential, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 
 if TYPE_CHECKING:
     from homeassistant.components.sensor import SensorEntity
@@ -27,6 +28,7 @@ from .base_entity import (
     EG4StationEntity,
     device_present_and_healthy,
 )
+from .clock_discipline import ClockObserver
 from .const import (
     DISCHARGE_RECOVERY_SENSORS,
     DOMAIN,
@@ -356,6 +358,7 @@ async def async_setup_entry(
             phase2_entities.extend(
                 _create_reported_setting_sensors(coordinator, serial)
             )
+            phase2_entities.extend(_create_clock_offset_sensors(coordinator, serial))
             phase3_entities.extend(battery_entities)
         elif device_type == "parallel_group":
             phase1_entities.extend(
@@ -576,6 +579,7 @@ async def async_setup_entry(
                 new_entities.extend(
                     _create_reported_setting_sensors(coordinator, serial)
                 )
+                new_entities.extend(_create_clock_offset_sensors(coordinator, serial))
             for sensor_key in device_data.get("sensors", {}):
                 if sensor_key not in SENSOR_TYPES or sensor_key in known:
                     continue
@@ -775,6 +779,21 @@ def _create_reported_setting_sensors(
         EG4ReportedSettingSensor(coordinator, serial, spec)
         for spec in REPORTED_SETTING_SPECS
     ]
+
+
+def _create_clock_offset_sensors(
+    coordinator: EG4DataUpdateCoordinator, serial: str
+) -> "list[EG4InverterClockOffsetSensor]":
+    """Create the observe-only inverter clock offset sensor (#728).
+
+    Created wherever a config-based local register path exists, disabled by
+    default. Whether the clock is observed at all (EG4_HYBRID only in this
+    phase) is decided by the clock observer; an unobserved inverter's sensor
+    is unavailable rather than hidden by a capability guess.
+    """
+    if coordinator.has_local_register_path(serial) is not True:
+        return []
+    return [EG4InverterClockOffsetSensor(coordinator, serial)]
 
 
 def _create_inverter_sensors(
@@ -1192,6 +1211,102 @@ class EG4ReportedSettingSensor(EG4DeviceEntity, SensorEntity):
             attributes["control_range_min"] = low
             attributes["control_range_max"] = high
         return attributes
+
+
+class EG4InverterClockOffsetSensor(EG4DeviceEntity, SensorEntity):
+    """Inverter clock minus Home Assistant local time, observed only (#728).
+
+    The value is the clock-discipline observer's latest timed read of holding
+    registers 12-14 (never the parameter cache, whose words carry no
+    acquisition time). Diagnostic and disabled by default. There is no write
+    path: Phase 0 only observes.
+    """
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.SECONDS
+    _attr_suggested_display_precision = 1
+    _attr_translation_key = "inverter_clock_offset"
+    _attr_icon = "mdi:clock-alert-outline"
+
+    def __init__(self, coordinator: EG4DataUpdateCoordinator, serial: str) -> None:
+        """Initialize the clock offset sensor."""
+        super().__init__(coordinator, serial)
+        self._sensor_key = "inverter_clock_offset"
+        self._attr_unique_id = f"{serial}_inverter_clock_offset"
+        self._cancel_expiry: Callable[[], None] | None = None
+
+    def _observer(self) -> ClockObserver | None:
+        observer = getattr(self.coordinator, "_clock_observer", None)
+        return observer if isinstance(observer, ClockObserver) else None
+
+    def _view(self) -> dict[str, Any] | None:
+        observer = self._observer()
+        return observer.member_view(self._serial) if observer is not None else None
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the observer: its ticks run after the coordinator update."""
+        await super().async_added_to_hass()
+        observer = self._observer()
+        if observer is not None:
+            self.async_on_remove(observer.async_add_listener(self._handle_clock_tick))
+        self.async_on_remove(self._clear_expiry)
+        self._arm_expiry()
+
+    @callback
+    def _handle_clock_tick(self) -> None:
+        self._arm_expiry()
+        self.async_write_ha_state()
+
+    @callback
+    def _clear_expiry(self) -> None:
+        if self._cancel_expiry is not None:
+            self._cancel_expiry()
+            self._cancel_expiry = None
+
+    @callback
+    def _arm_expiry(self) -> None:
+        """Re-evaluate when the shown reading ages out, even with no update."""
+        self._clear_expiry()
+        observer = self._observer()
+        remaining = (
+            observer.seconds_until_stale(self._serial) if observer is not None else None
+        )
+        if remaining is None:
+            return
+
+        @callback
+        def _expired(_now: Any) -> None:
+            self._cancel_expiry = None
+            self.async_write_ha_state()
+
+        self._cancel_expiry = async_call_later(self.hass, remaining + 1, _expired)
+
+    @property
+    def available(self) -> bool:
+        """Available while the device is healthy and a fresh reading exists."""
+        view = self._view()
+        return (
+            device_present_and_healthy(self.coordinator, self._serial)
+            and view is not None
+            and view.get("offset_s") is not None
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the offset in seconds (positive: the inverter runs ahead)."""
+        view = self._view()
+        return view.get("offset_s") if view is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose the bucket, round trip, read time and drift projection."""
+        view = self._view()
+        if view is None:
+            return None
+        return {key: value for key, value in view.items() if key != "offset_s"}
 
 
 class EG4BatteryBankSensor(EG4BatteryBankEntity, SensorEntity):

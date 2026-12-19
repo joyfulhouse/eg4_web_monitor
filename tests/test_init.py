@@ -1519,6 +1519,25 @@ class TestAsyncRemoveEntry:
         )
         store.async_remove.assert_awaited_once_with()
 
+    async def test_remove_entry_deletes_the_clock_store(
+        self, hass: HomeAssistant, mock_config_entry, hass_storage
+    ):
+        """#728: the observe-only clock Store goes with its entry."""
+        mock_config_entry.add_to_hass(hass)
+        key = f"eg4_web_monitor_clock_{mock_config_entry.entry_id}"
+        hass_storage[key] = {
+            "version": 1,
+            "minor_version": 1,
+            "key": key,
+            "data": {"members": {}},
+        }
+        pv_store = MagicMock()
+        pv_store.async_remove = AsyncMock()
+        with patch("custom_components.eg4_web_monitor.Store", return_value=pv_store):
+            await async_remove_entry(hass, mock_config_entry)
+        await hass.async_block_till_done()
+        assert key not in hass_storage
+
 
 class TestAsyncMigrateEntry:
     """Test async_migrate_entry function."""

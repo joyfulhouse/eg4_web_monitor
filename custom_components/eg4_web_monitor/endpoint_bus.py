@@ -885,6 +885,23 @@ class _EndpointBusOwner:
         finally:
             self._gate.release()
 
+    @asynccontextmanager
+    async def poll_transaction(self, token: int) -> AsyncIterator[None]:
+        """Hold one poll-class turn across nested reads.
+
+        Admitted like a poll read (ordinary class, poll deadline renewals),
+        never with the write/control priority ``transaction()`` takes. Nested
+        operations by the holding task are reentrant, so code inside can time a
+        read without counting its queueing (#728 clock observation).
+        """
+        self._open_record(token)
+        await self._gate.acquire(poll=True)
+        try:
+            self._open_record(token)
+            yield
+        finally:
+            self._gate.release()
+
     def begin_shutdown(self, token: int) -> None:
         """Synchronously close admission for one capability.
 
@@ -1089,6 +1106,10 @@ class EndpointBusCapability:
     def transaction(self) -> Any:
         """Return an async context for an indivisible nested operation."""
         return self._owner.transaction(self._token)
+
+    def poll_transaction(self) -> Any:
+        """Return an async context holding one poll-class turn (reads only)."""
+        return self._owner.poll_transaction(self._token)
 
     async def connect(self) -> None:
         await self._owner.invoke(self._token, "connect")

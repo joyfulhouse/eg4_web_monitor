@@ -26,6 +26,27 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | H12-H14 inverter clock keeper rows for #728 Phase 0 (observe only)
+
+The [keeper](40-hardware/registers.md) gains two H12-H14 rows. The `HOLD_TIME`
+field claim is `portal-correlated`: all 13 portal parameter dumps in pylxpweb
+`docs/inverters/` at `9a760c5` (v0.10.0b23) name start 12, count 3. The byte
+packing is `inferred`: raw words were checked against independently recorded
+capture times in two firmware-RE probe documents and the #760 CHAA-0606 table.
+The live probe document had proposed `firmware_build_number` for H12 and
+`hardware_version` ("packed 12.13") for H13. Under the packing those words are
+the probe's own date and time, so the rows record those names as not adopted
+rather than inheriting them. The packing is not promoted: no raw capture yet
+shows an hour of 13 or later, or a date rollover. Accounting goes from 457 to
+459 claims; the proven count is unchanged.
+
+The code change is observe only: an optional `(12, 3)` evidence range, timed
+reads in `clock_discipline.py` and a disabled-by-default offset sensor, whose
+identity and availability rule are filed in
+[entities-identity-availability](10-integration/entities-identity-availability.md).
+No row claims anything about write semantics. A readback could not establish
+them anyway (#476, #558).
+
 ### ingest | 3.5.2-beta.6 ships #783, #777 and #769 on the unchanged pylxpweb 0.10.0b22 pin
 
 The prerelease bundles three changes merged after 3.5.2-beta.5: the battery-bridge `master_reconstruction` diagnostics (#783, pylxpweb #384), the unknown-state and partial-block retry fix for missing inverter parameters (#777, #765), and the display-verified local H68 write on one 12000XP 15 kW firmware build (#769, #766). Each was adversarially re-reviewed on its final head and merged with green CI. The pylxpweb pin and the test requirements are unchanged from beta.5, so no library claim in this wiki moves. Besides this entry, the release commit changes only `manifest.json` and `CHANGELOG.md`; the page-level facts were filed by each PR's own log entry on this date.

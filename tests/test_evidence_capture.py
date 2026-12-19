@@ -367,6 +367,86 @@ async def test_plant_id_equal_to_frame_integers_keeps_layout(hass, plant_id):
     assert SERIAL not in json.dumps(diagnostics)
 
 
+class _ClockObserverStub:
+    """Shapes like ``ClockObserver.diagnostics``: aliases its own keys.
+
+    ``leaky`` skips ``clean_text`` for its free text, which is what the
+    diagnostics backstop (a known serial still in the section) must catch.
+    """
+
+    def __init__(
+        self, words: list[int], *, fail: bool = False, leaky: bool = False
+    ) -> None:
+        self.words = words
+        self.fail = fail
+        self.leaky = leaky
+
+    async def async_shutdown(self) -> None:
+        """Coordinator teardown awaits this."""
+
+    def diagnostics(self, alias, clean_text):
+        if self.fail:
+            raise RuntimeError(f"boom {SERIAL}")
+        name = alias(SERIAL) or "unaliased_1"
+        error = f"x {SERIAL}"
+        section = {
+            "mode": "observe",
+            "writes": "never (Phase 0)",
+            "tick_at": datetime(4321, 1, 2, 3, 4, 5, tzinfo=dt_util.UTC),
+            "scopes": [
+                {
+                    "members": {
+                        name: {"read_error": error if self.leaky else clean_text(error)}
+                    }
+                }
+            ],
+        }
+        return section, {name: {"words": list(self.words), "inverter_wall": None}}
+
+
+@pytest.mark.parametrize("leaky", [False, True])
+async def test_inverter_clock_section_in_evidence_and_diagnostics(hass, entry, leaky):
+    """#728: the observe-only clock section reaches both downloads, without a
+    serial, and its raw H12-H14 words bypass integer aliasing."""
+    coordinator = _coordinator(hass, entry)
+    # The middle word equals the numeric plant id: aliasing must not touch it.
+    coordinator._clock_observer = _ClockObserverStub(
+        [1050, int(PLANT_ID), 8986], leaky=leaky
+    )
+    entry.runtime_data = coordinator
+
+    bundle = await async_capture_evidence(hass, entry)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+
+    for section in (
+        bundle["inverter_clock"],
+        diagnostics["coordinator"]["inverter_clock"],
+    ):
+        assert section["mode"] == "observe"
+        assert section["raw_readings"] == {
+            "SN_3": {"words": [1050, int(PLANT_ID), 8986], "inverter_wall": None}
+        }
+        assert section["scopes"][0]["members"]["SN_3"]["read_error"] == "x SN_3"
+        assert SERIAL not in json.dumps(section)
+        # The year equals the plant id; a typed timestamp keeps it either way.
+        assert section["tick_at"].startswith("4321-")
+    assert SERIAL not in json.dumps(bundle)
+
+
+async def test_inverter_clock_failure_keeps_the_download(hass, entry):
+    coordinator = _coordinator(hass, entry)
+    coordinator._clock_observer = _ClockObserverStub([], fail=True)
+    entry.runtime_data = coordinator
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert diagnostics["coordinator"]["inverter_clock"] == {
+        "available": False,
+        "reason": "<RuntimeError>",
+    }
+    assert diagnostics["evidence"]["inverter_clock"]["available"] is False
+
+
 async def test_evidence_failure_keeps_the_diagnostics_download(hass, entry):
     entry.runtime_data = _coordinator(hass, entry)
     with patch(

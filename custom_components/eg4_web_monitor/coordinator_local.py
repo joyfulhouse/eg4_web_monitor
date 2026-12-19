@@ -108,7 +108,16 @@ _LOGGER = logging.getLogger(__name__)
 # "99" key; pylxpweb's attached-transport read already covers it inside its
 # contiguous (0, 125) range in HYBRID.
 _REG99_RANGE: tuple[int, int] = (99, 1)
-_OPTIONAL_PARAMETER_RANGES: frozenset[tuple[int, int]] = frozenset({_REG99_RANGE})
+# Holding registers 12-14 are the inverter clock (#728). This cached read is
+# EVIDENCE ONLY: the words carry no acquisition time, so the clock-discipline
+# policy never uses them (clock_discipline.py takes its own timed reads). It
+# is optional for the same reasons as register 99, and like it surfaces under
+# the raw "12"/"13"/"14" keys because pylxpweb has no name for them. Nothing in
+# the integration writes these registers.
+_CLOCK_RANGE: tuple[int, int] = (12, 3)
+_OPTIONAL_PARAMETER_RANGES: frozenset[tuple[int, int]] = frozenset(
+    {_REG99_RANGE, _CLOCK_RANGE}
+)
 
 
 if TYPE_CHECKING:
@@ -661,6 +670,9 @@ class LocalTransportMixin(_MixinBase):
             # Read all parameter ranges using library's register-to-name mapping
             # The library handles bit field extraction automatically
             register_ranges = [
+                # Inverter clock words (12-14): optional evidence read (#728),
+                # see _OPTIONAL_PARAMETER_RANGES above.
+                _CLOCK_RANGE,
                 (
                     20,
                     3,
@@ -746,7 +758,7 @@ class LocalTransportMixin(_MixinBase):
                     if (start, count) in _OPTIONAL_PARAMETER_RANGES:
                         _LOGGER.debug(
                             "Optional param register range %d-%d not read (%s); "
-                            "its read-only diagnostic stays unavailable",
+                            "the parameter read stays complete",
                             start,
                             start + count - 1,
                             range_err,

@@ -553,6 +553,52 @@ if reg1 & 0x100:
 > **Note**: See `pylxpweb/docs/DEVICE_TYPES.md` for full bit layout documentation,
 > validated device table, and example decodings.
 
+### Inverter Clock (Registers 12-14) — observed, never written ([#728](https://github.com/joyfulhouse/eg4_web_monitor/issues/728))
+
+The inverter's wall clock, in station-local time. pylxpweb has no local name
+for these registers, so local reads surface them under the raw `"12"`, `"13"`
+and `"14"` keys. The byte layout (`pylxpweb.clock` → `decode_clock`) is:
+
+| Register | High byte | Low byte |
+|---|---|---|
+| 12 | month | year − 2000 |
+| 13 | hour | day |
+| 14 | second | minute |
+
+Evidence grades and sources are in
+[`llmwiki/40-hardware/registers.md`](../llmwiki/40-hardware/registers.md).
+
+- **Parameter read:** LOCAL reads add `(12, 3)` as an **optional** range, as
+  for register 99. A rejected read is logged at debug and leaves the parameter
+  read complete. These cached words are evidence only. They carry no
+  acquisition time, so nothing computes an offset from them.
+- **Observer** (`clock_discipline.py`): entries with a local register path
+  (LOCAL and HYBRID, and the legacy `modbus` and `dongle` connection types)
+  take their own timed `(12, 3)` read of each `EG4_HYBRID` inverter with a
+  local register path. The read holds one poll-class endpoint bus turn
+  (`poll_transaction()`: no write priority), never reconnects a dropped
+  link, and runs as a tracked background task after a successful update, at
+  the pylxpweb manager's cadence. A parallel group is one scope; a member
+  that is not read (another family, or no local path) still counts in the
+  group dry run, so it can never pass on a partial group. Observation is
+  suspended while Home Assistant's time zone cannot be resolved.
+- **Sensor:** `inverter_clock_offset` is diagnostic and disabled by default.
+  It is created on every inverter with a local register path, and has a value
+  only for observed (`EG4_HYBRID`) inverters. It shows the inverter clock
+  minus HA local time in seconds (positive means the inverter runs ahead).
+  Its attributes are `bucket`, `rtt_s`, `read_at`, `phase`,
+  `drift_s_per_day`, `projected_trims_per_year` and `projection_threshold_s`.
+  It updates after every observer tick. A failed read keeps the last good
+  reading; a reading more than 3 hours old (measured on the monotonic clock)
+  makes the sensor unavailable.
+- **Diagnostics and Capture Evidence** carry an `inverter_clock` section:
+  policy state, decisions, guard dry runs and the group dry run, with every
+  serial aliased. `raw_readings` holds each member's raw words and naive
+  inverter wall time.
+- **No writes.** The observer runs pylxpweb's manager in `observe` mode, its
+  port refuses `write_words`, and `pylxpweb.clock.CLOCK_WRITE_SCOPE` is empty.
+  There are no options and no Repairs issues in this phase.
+
 ### Function Enable Bitfield (Register 21)
 
 | Bit | HA Entity Key | Entity Type | Purpose |

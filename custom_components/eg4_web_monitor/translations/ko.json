@@ -850,6 +850,9 @@
       },
       "reported_pv_start_voltage": {
         "name": "PV Start Voltage (Reported)"
+      },
+      "inverter_clock_offset": {
+        "name": "Inverter Clock Offset"
       }
     },
     "switch": {

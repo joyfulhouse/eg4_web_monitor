@@ -263,6 +263,26 @@ class TestCoordinatorDataFetching:
         # Verify refresh_all_data was called (not load)
         mock_station_object.refresh_all_data.assert_called()
 
+    async def test_successful_update_offers_a_clock_tick_and_shutdown_saves(
+        self, hass, mock_config_entry, mock_station_object
+    ):
+        """#728: each successful update offers the clock observer a tick
+        (it decides whether one is due), and shutdown lets it persist."""
+        coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
+        coordinator.station = mock_station_object
+        observer = coordinator._clock_observer
+        # A cloud-only entry is never observed.
+        assert observer.enabled is False
+
+        with (
+            patch.object(observer, "maybe_schedule") as maybe_schedule,
+            patch.object(observer, "async_shutdown", AsyncMock()) as shutdown,
+        ):
+            await coordinator._async_update_data()
+            maybe_schedule.assert_called_once_with()
+            await coordinator.async_shutdown()
+            shutdown.assert_awaited_once_with()
+
     async def test_fetch_data_auth_error(self, hass, mock_config_entry):
         """Test auth error raises ConfigEntryAuthFailed."""
         coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
@@ -512,6 +532,77 @@ class TestDSTSynchronization:
 
         mock_station_object.sync_dst_setting.assert_awaited_once()
         assert mock_station_object.daylight_saving_time is True
+        assert coordinator._last_dst_sync is not None
+
+    @pytest.mark.parametrize(
+        ("flips", "result", "expected_notes"),
+        [
+            (True, True, 1),  # our write changed the cloud flag
+            (False, True, 0),  # no-op verification also returns True
+            (False, False, 0),  # failed sync
+        ],
+    )
+    async def test_perform_dst_sync_clock_hint_only_on_real_flag_change(
+        self,
+        hass,
+        mock_config_entry,
+        mock_station_object,
+        flips,
+        result,
+        expected_notes,
+    ):
+        """The #728 HYBRID clock hint fires only when the flag really changed.
+
+        ``sync_dst_setting`` returns True for a no-op, so its result alone
+        would extend the observer's DST grace on every hourly check.
+        """
+        coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
+        coordinator.station = mock_station_object
+        coordinator._clock_observer = MagicMock(async_shutdown=AsyncMock())
+        mock_station_object.detect_dst_status = MagicMock(return_value=True)
+        mock_station_object.daylight_saving_time = False
+        mock_station_object.get_daylight_saving_time_enabled = AsyncMock(
+            return_value=False
+        )
+
+        async def sync() -> bool:
+            if flips:
+                mock_station_object.daylight_saving_time = True
+            return result
+
+        mock_station_object.sync_dst_setting = AsyncMock(side_effect=sync)
+
+        await coordinator._perform_dst_sync()
+
+        assert (
+            coordinator._clock_observer.note_cloud_dst_flip.call_count == expected_notes
+        )
+
+    async def test_perform_dst_sync_clock_hint_failure_is_isolated(
+        self, hass, mock_config_entry, mock_station_object, caplog
+    ):
+        """A clock-side error after a successful cloud write is not a sync error."""
+        coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
+        coordinator.station = mock_station_object
+        coordinator._clock_observer = MagicMock(async_shutdown=AsyncMock())
+        coordinator._clock_observer.note_cloud_dst_flip.side_effect = RuntimeError(
+            "clock"
+        )
+        mock_station_object.detect_dst_status = MagicMock(return_value=True)
+        mock_station_object.daylight_saving_time = False
+        mock_station_object.get_daylight_saving_time_enabled = AsyncMock(
+            return_value=False
+        )
+
+        async def sync() -> bool:
+            mock_station_object.daylight_saving_time = True
+            return True
+
+        mock_station_object.sync_dst_setting = AsyncMock(side_effect=sync)
+
+        await coordinator._perform_dst_sync()
+
+        assert "Error during DST sync" not in caplog.text
         assert coordinator._last_dst_sync is not None
 
 

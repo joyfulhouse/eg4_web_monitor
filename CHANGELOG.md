@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New **Inverter Clock Offset** diagnostic sensor, disabled by default, on every inverter with a local connection (Modbus, WiFi dongle or RS485, in LOCAL or HYBRID mode). It shows how far the inverter's clock is from Home Assistant's local time, in seconds, by reading holding registers 12-14 in the background. Only EG4 hybrid inverters (18kPV, FlexBOSS and similar) are read in this release; on other inverters the sensor stays unavailable. Diagnostics and Capture Evidence now include an `inverter_clock` section with the readings and what a later DST correction would have done. This release only observes: it never writes the inverter clock, and it has no options or repair issues yet (#728).
+
+### Changed
+
+- Requires [pylxpweb 0.10.0b23](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b23).
+
 ## [3.5.2-beta.6] - 2026-12-18
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b22](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b22), the same library as beta.5. Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.5 and restart Home Assistant.

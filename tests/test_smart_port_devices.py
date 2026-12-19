@@ -87,6 +87,9 @@ class _Coordinator(DeviceInfoMixin):
     def has_configured_local_transport(self, serial: str) -> bool:
         return self._local
 
+    def has_local_register_path(self, serial: str) -> bool:
+        return self._local
+
     def has_http_api(self) -> bool:
         return not self._local
 
