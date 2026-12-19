@@ -52,6 +52,11 @@ longer gate turn and three combined-path deltas from the fan-out. One of them pu
 `battery_current` and `bt_temperature` to unknown for a cycle when `bms_data`
 fails.
 
+Review round 2 corrected the trade-off note. A queued poll's deadline is renewed
+only when another turn completes, so a parameter read queued behind one combined
+read that runs past 10 s gets no renewal. The method paragraph now names the
+offline harness, which is in PR #792 commit `d503011` and was removed before merge.
+
 ### ingest | 3.5.2-beta.7 ships #788 (inverter clock observation) on pylxpweb 0.10.0b23
 
 The prerelease contains one change since 3.5.2-beta.6: #788, Phase 0 of #728. It observes the inverter clock in holding registers 12-14 and never writes it. It moves the pylxpweb pin to 0.10.0b23, which carries the observe-only `pylxpweb.clock` package (pylxpweb #439). Besides this entry, the release commit changes only `manifest.json` and `CHANGELOG.md`; the page-level facts were filed by #788's own log entry on this date.

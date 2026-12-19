@@ -159,7 +159,10 @@ all three cache clocks due. Only "mute" reproduced link-down in one cycle. Under
 returned None, which counts as a successful read, so the counter peaked at 2 and
 that dongle stayed "available" on stale data. The starved bank reproduced with
 1.5 s per frame (runtime read 16 s) and all caches due. v3.5.0 with pylxpweb
-0.9.40 under "mute" stayed at one failure per cycle.
+0.9.40 under "mute" stayed at one failure per cycle. The harness is
+`tests/manual_dongle_reset_repro_790.py.skip` in PR #792 commit `d503011`. It is
+not collected by pytest, and it was removed from the PR before merge, so it never
+reached main.
 
 *Fix.* `EndpointBusCapability.read_all_input_data` forwards the raw transport's
 combined read as one poll-class gate turn (`_POLL_OPERATIONS`). Support is
@@ -195,7 +198,11 @@ control-readback read waits with a fixed 10 s deadline and no renewal, so on a
 slow or degraded dongle it can now miss admission behind one combined read where
 the fan-out let it in between reads. `refresh(include_parameters=True)` gathers
 the combined read beside `_fetch_parameters`, so those parameter reads queue
-behind it too (polls renew twice). None of this was observed in the field.
+behind it too. A queued poll's deadline is renewed only when another turn
+completes and releases the gate (at most twice), so one combined read that holds
+the gate past 10 s still expires a parameter read queued behind it, with no
+renewal (`endpoint_bus.py` → `_TaskReentrantGate._release_if_idle`). None of this
+was observed in the field.
 
 *Combined-path deltas from the fan-out* (pylxpweb v0.10.0b23, all
 `verified-against-code`; the first two match 3.5.0, which used the same path):
