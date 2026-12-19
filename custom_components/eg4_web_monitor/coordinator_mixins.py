@@ -5922,7 +5922,12 @@ class DSTSyncMixin(_MixinBase):
             if sync_result and self.station.daylight_saving_time != flag_before:
                 clock_observer = getattr(self, "_clock_observer", None)
                 if clock_observer is not None:
-                    clock_observer.note_cloud_dst_flip()
+                    try:
+                        clock_observer.note_cloud_dst_flip()
+                    except Exception:  # noqa: BLE001 - the cloud sync already succeeded
+                        _LOGGER.debug(
+                            "Inverter clock DST hint not recorded", exc_info=True
+                        )
             if sync_result:
                 _LOGGER.debug(
                     "DST setting verified/synchronized for station %s (actual DST: %s)",

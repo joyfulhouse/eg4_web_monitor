@@ -758,7 +758,7 @@ class LocalTransportMixin(_MixinBase):
                     if (start, count) in _OPTIONAL_PARAMETER_RANGES:
                         _LOGGER.debug(
                             "Optional param register range %d-%d not read (%s); "
-                            "its read-only diagnostic stays unavailable",
+                            "the parameter read stays complete",
                             start,
                             start + count - 1,
                             range_err,

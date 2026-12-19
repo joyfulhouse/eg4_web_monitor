@@ -2,7 +2,7 @@
 
 import logging
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 
 if TYPE_CHECKING:
     from homeassistant.components.sensor import SensorEntity
@@ -27,6 +28,7 @@ from .base_entity import (
     EG4StationEntity,
     device_present_and_healthy,
 )
+from .clock_discipline import ClockObserver
 from .const import (
     DISCHARGE_RECOVERY_SENSORS,
     DOMAIN,
@@ -1234,13 +1236,53 @@ class EG4InverterClockOffsetSensor(EG4DeviceEntity, SensorEntity):
         super().__init__(coordinator, serial)
         self._sensor_key = "inverter_clock_offset"
         self._attr_unique_id = f"{serial}_inverter_clock_offset"
+        self._cancel_expiry: Callable[[], None] | None = None
+
+    def _observer(self) -> ClockObserver | None:
+        observer = getattr(self.coordinator, "_clock_observer", None)
+        return observer if isinstance(observer, ClockObserver) else None
 
     def _view(self) -> dict[str, Any] | None:
-        observer = getattr(self.coordinator, "_clock_observer", None)
-        if observer is None:
-            return None
-        view = observer.member_view(self._serial)
-        return view if isinstance(view, dict) else None
+        observer = self._observer()
+        return observer.member_view(self._serial) if observer is not None else None
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the observer: its ticks run after the coordinator update."""
+        await super().async_added_to_hass()
+        observer = self._observer()
+        if observer is not None:
+            self.async_on_remove(observer.async_add_listener(self._handle_clock_tick))
+        self.async_on_remove(self._clear_expiry)
+        self._arm_expiry()
+
+    @callback
+    def _handle_clock_tick(self) -> None:
+        self._arm_expiry()
+        self.async_write_ha_state()
+
+    @callback
+    def _clear_expiry(self) -> None:
+        if self._cancel_expiry is not None:
+            self._cancel_expiry()
+            self._cancel_expiry = None
+
+    @callback
+    def _arm_expiry(self) -> None:
+        """Re-evaluate when the shown reading ages out, even with no update."""
+        self._clear_expiry()
+        observer = self._observer()
+        remaining = (
+            observer.seconds_until_stale(self._serial) if observer is not None else None
+        )
+        if remaining is None:
+            return
+
+        @callback
+        def _expired(_now: Any) -> None:
+            self._cancel_expiry = None
+            self.async_write_ha_state()
+
+        self._cancel_expiry = async_call_later(self.hass, remaining + 1, _expired)
 
     @property
     def available(self) -> bool:

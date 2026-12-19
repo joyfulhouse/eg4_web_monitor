@@ -2412,3 +2412,105 @@ def test_dedicated_battery_io_exception_does_not_allow_inverter_escape():
                 source, owner_module=False, reserved_battery_io=allowed
             )
         )
+
+
+# ---------------------------------------------------------------------------
+# #728 clock observation over a real owner-issued capability
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_poll_transaction_is_poll_class_and_nested_reads_reenter() -> None:
+    from custom_components.eg4_web_monitor.clock_discipline import (
+        EndpointBusClockPort,
+    )
+
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    capability = registry.create_capability(_config("SYNTH00001"))
+    await capability.connect()
+    gate = capability._owner._gate
+    calls: list[dict[str, Any]] = []
+    real_acquire = gate.acquire
+
+    async def spy(**kwargs: Any) -> None:
+        calls.append(kwargs)
+        await real_acquire(**kwargs)
+
+    gate.acquire = spy  # type: ignore[method-assign]
+    raw = await EndpointBusClockPort(lambda: capability).read_words()
+    assert raw.words == (0, 0, 0)
+    # One poll-class turn, then the nested read re-enters it (same task).
+    assert calls[0] == {"poll": True}
+    assert all(not call.get("priority") for call in calls)
+    assert probe.operations[-1] == ("read_parameters", (12, 3))
+
+
+@pytest.mark.asyncio
+async def test_queued_clock_read_never_takes_a_waiting_writes_priority_turn() -> None:
+    """Indep #3: with ``transaction()`` (priority) the clock read would be
+    granted ahead of a user write queued behind the same poll."""
+    from custom_components.eg4_web_monitor.clock_discipline import (
+        EndpointBusClockPort,
+    )
+
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    poller = registry.create_capability(_config("SYNTH00001"))
+    control = registry.create_capability(_config("SYNTH00002"))
+    await poller.connect()
+    await control.connect()
+    probe.operations.clear()
+    probe.release.clear()
+    poll = asyncio.create_task(poller.read_runtime())
+    await probe.started.wait()
+    clock = asyncio.create_task(EndpointBusClockPort(lambda: poller).read_words())
+    await asyncio.sleep(0)
+    write = asyncio.create_task(control.write_parameters({21: 1}))
+    await asyncio.sleep(0)
+    probe.release.set()
+    await asyncio.gather(poll, clock, write)
+    names = [name for name, _ in probe.operations]
+    assert names == ["read_runtime", "write_parameters", "read_parameters"]
+
+
+@pytest.mark.asyncio
+async def test_clock_read_refuses_disconnected_closed_and_rejected_capabilities() -> (
+    None
+):
+    from pylxpweb.clock import ClockUnavailable
+
+    from custom_components.eg4_web_monitor.clock_discipline import (
+        EndpointBusClockPort,
+    )
+
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    config = _config("SYNTH00001")
+    capability = registry.create_capability(config)
+
+    # Never connected: refused without any wire operation (no reconnect).
+    with pytest.raises(ClockUnavailable, match="not connected"):
+        await EndpointBusClockPort(lambda: capability).read_words()
+    assert probe.operations == []
+
+    # A capability for another endpoint is rejected by validate_capability.
+    other = _config("SYNTH00001", host="other.example.invalid")
+    assert (
+        registry.validate_capability(
+            capability, serial="SYNTH00001", expected_config=other
+        )
+        is None
+    )
+
+    await capability.connect()
+    await registry.async_shutdown_capabilities((capability,))
+    # Closed: is_connected itself raises; the port contains it.
+    with pytest.raises(ClockUnavailable, match="bus refused"):
+        await EndpointBusClockPort(lambda: capability).read_words()
+    assert (
+        registry.validate_capability(
+            capability, serial="SYNTH00001", expected_config=config
+        )
+        is None
+    )

@@ -6,6 +6,7 @@ virtual inverter clock and fails the test if anything tries to write.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -19,7 +20,9 @@ import pytest
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 from pylxpweb.clock import (
+    CLOCK_WRITE_SCOPE,
     ClockUnavailable,
     ClockWriteNotPermitted,
     DeviceClockState,
@@ -27,6 +30,13 @@ from pylxpweb.clock import (
     TransportKind,
     encode_clock,
 )
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    MockEntityPlatform,
+    async_fire_time_changed,
+)
+
+from custom_components.eg4_web_monitor import diagnostics
 
 from custom_components.eg4_web_monitor.clock_discipline import (
     CLOCK_STORAGE_KEY,
@@ -37,6 +47,7 @@ from custom_components.eg4_web_monitor.clock_discipline import (
     clock_scopes,
 )
 from custom_components.eg4_web_monitor.const import (
+    CONF_PLANT_ID,
     CONNECTION_TYPE_HTTP,
     CONNECTION_TYPE_HYBRID,
     CONNECTION_TYPE_LOCAL,
@@ -83,23 +94,42 @@ class FakeCapability:
         self.error = error  # inverter wall minus HA local wall
         self.is_connected = True
         self.transport_type = "modbus_tcp"
-        self.in_transaction = False
-        self.reads: list[tuple[int, int, bool]] = []
+        self.in_poll_turn = False
+        self.in_priority_transaction = False
+        # (start, count, inside a poll-class turn, inside a priority transaction)
+        self.reads: list[tuple[int, int, bool, bool]] = []
         self.fail: Exception | None = None
+        # Drops the link once the turn is held (the queued-behind-a-poll race).
+        self.drop_in_turn = False
 
     @asynccontextmanager
-    async def _transaction(self) -> AsyncIterator[None]:
-        self.in_transaction = True
+    async def _poll_turn(self) -> AsyncIterator[None]:
+        self.in_poll_turn = True
+        if self.drop_in_turn:
+            self.is_connected = False
         try:
             yield
         finally:
-            self.in_transaction = False
+            self.in_poll_turn = False
+
+    @asynccontextmanager
+    async def _priority(self) -> AsyncIterator[None]:
+        self.in_priority_transaction = True
+        try:
+            yield
+        finally:
+            self.in_priority_transaction = False
+
+    def poll_transaction(self) -> Any:
+        return self._poll_turn()
 
     def transaction(self) -> Any:
-        return self._transaction()
+        return self._priority()
 
     async def read_parameters(self, start: int, count: int) -> dict[int, int]:
-        self.reads.append((start, count, self.in_transaction))
+        self.reads.append(
+            (start, count, self.in_poll_turn, self.in_priority_transaction)
+        )
         if self.fail is not None:
             raise self.fail
         local = self.time.now.astimezone(LA).replace(tzinfo=None) + self.error
@@ -173,14 +203,15 @@ async def _tick(hass: HomeAssistant, observer: ClockObserver) -> bool:
 # ---------------------------------------------------------------------------
 
 
-async def test_port_times_the_read_inside_the_transaction() -> None:
+async def test_port_times_the_read_inside_a_poll_class_turn() -> None:
     time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
     capability = FakeCapability(time_)
     port = EndpointBusClockPort(
         lambda: capability, wall=time_.wall, monotonic=time_.monotonic
     )
     raw = await port.read_words()
-    assert capability.reads == [(12, 3, True)]
+    # Inside a poll-class turn, never the write-priority transaction.
+    assert capability.reads == [(12, 3, True, False)]
     assert raw.sent_utc == time_.now
     assert port.transport_kind is TransportKind.MODBUS_TCP
     capability.transport_type = "wifi_dongle"
@@ -208,12 +239,45 @@ async def test_port_refuses_writes_and_unusable_capabilities() -> None:
         await port.read_words()
 
 
+async def test_port_rechecks_the_link_inside_the_turn() -> None:
+    """The link can drop while the read queues; it must not read (reconnect)."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, tzinfo=UTC))
+    capability = FakeCapability(time_)
+    capability.drop_in_turn = True
+    port = EndpointBusClockPort(lambda: capability, wall=time_.wall)
+    with pytest.raises(ClockUnavailable, match="not connected"):
+        await port.read_words()
+    assert capability.reads == []
+
+
+async def test_port_contains_a_closed_capability_and_resolver_faults() -> None:
+    """``is_connected`` on a closed capability raises; so can the resolver."""
+
+    class Closed:
+        transport_type = "modbus_tcp"
+
+        @property
+        def is_connected(self) -> bool:
+            raise RuntimeError("Endpoint capability is closed")
+
+    port = EndpointBusClockPort(lambda: Closed())  # type: ignore[arg-type,return-value]
+    with pytest.raises(ClockUnavailable, match="RuntimeError"):
+        await port.read_words()
+
+    def broken() -> Any:
+        raise RuntimeError("registry gone")
+
+    assert EndpointBusClockPort(broken).transport_kind is TransportKind.UNKNOWN
+    with pytest.raises(ClockUnavailable, match="RuntimeError"):
+        await EndpointBusClockPort(broken).read_words()
+
+
 async def test_port_missing_words_and_readback_admission() -> None:
     capability = MagicMock()
     capability.is_connected = True
-    capability.transaction = FakeCapability(
-        VirtualTime(datetime(2027, 1, 1, tzinfo=UTC))
-    ).transaction
+    fake = FakeCapability(VirtualTime(datetime(2027, 1, 1, tzinfo=UTC)))
+    capability.transaction = fake.transaction
+    capability.poll_transaction = fake.poll_transaction
     capability.read_parameters = AsyncMock(return_value={12: 1})
     port = EndpointBusClockPort(lambda: capability)
     with pytest.raises(ClockUnavailable, match="missing"):
@@ -254,6 +318,7 @@ def test_scopes_cover_eg4_hybrid_local_inverters_and_groups() -> None:
             kind="parallel_group",
             members=(SERIAL, SERIAL_B),
             primary=SERIAL_B,
+            group_members=(SERIAL, SERIAL_B),
         ),
         ClockScope(key="2222222222", kind="inverter", members=("2222222222",)),
     ]
@@ -287,7 +352,7 @@ async def test_first_poll_ticks_then_waits_for_the_cadence(hass: HomeAssistant) 
         hass, time_, {SERIAL: _inverter()}, {SERIAL: capability}
     )
     assert await _tick(hass, observer)  # None sentinel: the first poll ticks
-    assert capability.reads == [(12, 3, True)]
+    assert capability.reads == [(12, 3, True, False)]
     assert coordinator._background_tasks == set()  # tracked, then removed
     view = observer.member_view(SERIAL)
     assert view is not None
@@ -325,7 +390,7 @@ async def test_failures_are_contained(hass: HomeAssistant) -> None:
     assert await _tick(hass, observer)
     assert observer.member_view(SERIAL) is not None
     assert observer.member_view("2222222222") is None
-    section, _ = observer.diagnostics(lambda serial: serial)
+    section, _ = observer.diagnostics(lambda serial: serial, str)
     errors = {
         m: e["read_error"] for s in section["scopes"] for m, e in s["members"].items()
     }
@@ -446,7 +511,7 @@ async def test_group_dry_run_records_preflight_and_order(hass: HomeAssistant) ->
     assert all(
         (start_, count) == (12, 3)
         for c in caps.values()
-        for start_, count, _ in c.reads
+        for start_, count, _, _ in c.reads
     )
 
 
@@ -483,7 +548,7 @@ async def test_simulated_year_makes_no_writes_and_no_repairs(
         time_.advance(max(report.next_tick_due - time_.now, timedelta(seconds=60)))
     assert proposals > 0  # it would have stepped; observe mode never does
     assert saves.await_count > 0
-    assert all(start == 12 and count == 3 for start, count, _ in capability.reads)
+    assert all(start == 12 and count == 3 for start, count, *_ in capability.reads)
     issues = ir.async_get(hass).issues
     assert not [key for key in issues if key[0] == DOMAIN]
 
@@ -496,16 +561,23 @@ async def test_diagnostics_section_aliases_members_and_attaches_words(
         hass, time_, {SERIAL: _inverter()}, {SERIAL: FakeCapability(time_)}
     )
     assert await _tick(hass, observer)
-    section, words = observer.diagnostics(
-        lambda serial: "SN_1" if serial == SERIAL else None
+    section, raw = observer.diagnostics(
+        lambda serial: "SN_1" if serial == SERIAL else None, str
     )
-    dump = json.dumps(section)
+    dump = json.dumps(section, default=str)
     assert SERIAL not in dump
     assert section["mode"] == "observe"
+    assert section["time_zone"] == "America/Los_Angeles"
     member = section["scopes"][0]["members"]["SN_1"]
     assert member["reading"]["bucket"] == "in_sync"
     assert member["state"]["version"] == 1
-    assert words == {"SN_1": list(encode_clock(datetime(2027, 6, 10, 9, 0, 20)))}
+    assert section["scopes"][0]["scope"] == "SN_1"
+    assert raw == {
+        "SN_1": {
+            "words": list(encode_clock(datetime(2027, 6, 10, 9, 0, 20))),
+            "inverter_wall": "2027-06-10T09:00:20.500000",  # +0.5 s centring
+        }
+    }
 
 
 async def test_hybrid_entry_is_observed_as_hybrid(hass: HomeAssistant) -> None:
@@ -594,3 +666,433 @@ def test_clock_offset_sensor_ignores_a_missing_or_foreign_observer() -> None:
         assert sensor.available is False
         assert sensor.native_value is None
         assert sensor.extra_state_attributes is None
+
+
+# ---------------------------------------------------------------------------
+# Review round 1 regressions (#788)
+# ---------------------------------------------------------------------------
+
+
+def test_clock_write_scope_is_empty_in_this_release() -> None:
+    """The keeper row's 'nothing writes them' rests on this, so assert it."""
+    assert dict(CLOCK_WRITE_SCOPE) == {}
+
+
+@pytest.mark.parametrize(
+    "features",
+    [
+        {"inverter_family": None},
+        {"inverter_family": "UNKNOWN"},
+        {},
+        None,
+    ],
+)
+def test_scopes_skip_an_unresolved_family(features: Any) -> None:
+    device: dict[str, Any] = {"type": "inverter", "sensors": {}}
+    if features is not None:
+        device["features"] = features
+    assert clock_scopes({SERIAL: device}, lambda serial: True) == []
+
+
+def test_partial_group_keeps_the_whole_group_and_its_primary() -> None:
+    """Indep #4: an uncovered member is never dropped from the group."""
+    devices = {
+        SERIAL: _inverter(),
+        SERIAL_B: _inverter(INVERTER_FAMILY_EG4_OFFGRID),
+        "parallel_group_a": {
+            "type": "parallel_group",
+            "member_serials": [SERIAL, SERIAL_B],
+            "first_device_serial": SERIAL_B,
+        },
+    }
+    (scope,) = clock_scopes(devices, lambda serial: True)
+    assert scope.members == (SERIAL,)  # only the covered member is read
+    assert scope.group_members == (SERIAL, SERIAL_B)
+    assert scope.primary == SERIAL_B
+
+
+async def _settled_group(
+    hass: HomeAssistant, devices: dict[str, Any], caps: dict[str, FakeCapability]
+) -> tuple[ClockObserver, VirtualTime, Any]:
+    """An observer whose stale group has settled, so a DST step is proposed."""
+    time_ = next(iter(caps.values())).time
+    observer, coordinator = await _observer(hass, time_, devices, caps)
+    old = DeviceClockState.initial(time_.now - 3 * HOUR).to_dict()
+    observer._persisted = {"members": dict.fromkeys(caps, old)}
+    observer._loaded = True
+    assert await _tick(hass, observer)
+    time_.advance(timedelta(minutes=11))
+    observer._next_due_mono = None
+    assert await _tick(hass, observer)
+    return observer, time_, coordinator
+
+
+async def test_partial_group_dry_run_fails_preflight_over_the_whole_group(
+    hass: HomeAssistant,
+) -> None:
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    devices = {
+        SERIAL: _inverter(),
+        SERIAL_B: _inverter(INVERTER_FAMILY_EG4_OFFGRID),
+        "parallel_group_a": {
+            "type": "parallel_group",
+            "member_serials": [SERIAL, SERIAL_B],
+            "first_device_serial": SERIAL_B,
+        },
+    }
+    caps = {SERIAL: FakeCapability(time_, -HOUR), SERIAL_B: FakeCapability(time_)}
+    observer, _, _ = await _settled_group(hass, devices, caps)
+    dry_run = observer._group_dry_runs["parallel_group_a"]
+    assert dry_run["proposed_by"] == [SERIAL]
+    assert dry_run["preflight"]["ok"] is False
+    assert SERIAL_B in dry_run["preflight"]["members"]
+    # The order covers the whole group, primary first.
+    assert dry_run["would_order"] == [SERIAL_B, SERIAL]
+    assert caps[SERIAL_B].reads == []  # an out-of-scope family is never read
+
+
+@pytest.mark.parametrize("name", [None, "", "Invalid/Zone"])
+async def test_unresolvable_time_zone_suspends_observation(
+    hass: HomeAssistant, name: str | None
+) -> None:
+    """Indep #1: fail closed, never evaluate against UTC."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, tzinfo=UTC))
+    capability = FakeCapability(time_)
+    observer, _ = await _observer(
+        hass, time_, {SERIAL: _inverter()}, {SERIAL: capability}
+    )
+    hass.config.time_zone = name  # type: ignore[assignment]  # bypasses HA's check
+    assert await _tick(hass, observer) is False  # no tick counted
+    assert observer._managers == {}
+    assert capability.reads == []
+    section, _ = observer.diagnostics(lambda serial: "SN_1", str)
+    assert section["suspended"] == "time_zone_unavailable"
+    assert observer._next_due_mono == pytest.approx(time_.mono + 15 * 60)
+
+    await hass.config.async_set_time_zone("America/Los_Angeles")
+    observer._next_due_mono = None
+    assert await _tick(hass, observer)
+    assert observer.member_view(SERIAL) is not None
+
+
+async def test_runtime_time_zone_change_rebuilds_with_the_new_zone(
+    hass: HomeAssistant,
+) -> None:
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    capability = FakeCapability(time_, -HOUR)
+    observer, _ = await _observer(
+        hass, time_, {SERIAL: _inverter()}, {SERIAL: capability}
+    )
+    assert await _tick(hass, observer)
+    start = observer._managers[SERIAL].states[SERIAL].manager_start
+    await hass.config.async_set_time_zone("America/New_York")
+    time_.advance(2 * HOUR)
+    assert await _tick(hass, observer)
+    manager = observer._managers[SERIAL]
+    assert str(manager._tz) == "America/New_York"
+    assert observer._tz is manager._tz  # the dry run uses the same zone
+    assert manager.states[SERIAL].manager_start == start  # state carried over
+
+
+async def test_unchanged_scope_keeps_its_manager_when_another_appears(
+    hass: HomeAssistant,
+) -> None:
+    """Indep #7: a topology change does not reset unchanged scopes."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, tzinfo=UTC))
+    devices: dict[str, Any] = {SERIAL: _inverter()}
+    caps = {SERIAL: FakeCapability(time_), "2222222222": FakeCapability(time_)}
+    observer, _ = await _observer(hass, time_, devices, caps)
+    assert await _tick(hass, observer)
+    first = observer._managers[SERIAL]
+    devices["2222222222"] = _inverter()
+    time_.advance(2 * HOUR)
+    assert await _tick(hass, observer)
+    assert observer._managers[SERIAL] is first
+
+
+async def test_member_that_leaves_and_returns_keeps_its_state(
+    hass: HomeAssistant,
+) -> None:
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    devices: dict[str, Any] = {SERIAL: _inverter()}
+    observer, _ = await _observer(
+        hass, time_, devices, {SERIAL: FakeCapability(time_, -HOUR)}
+    )
+    observer._async_save = AsyncMock()  # nothing persisted: memory must hold it
+    assert await _tick(hass, observer)
+    grace = observer._managers[SERIAL].states[SERIAL].grace_until
+    assert grace is not None
+    del devices[SERIAL]
+    time_.advance(timedelta(minutes=20))
+    assert not await _tick(hass, observer)  # no scope: nothing to tick
+    devices[SERIAL] = _inverter()
+    observer._next_due_mono = None
+    assert await _tick(hass, observer)
+    state = observer._managers[SERIAL].states[SERIAL]
+    assert state.grace_until == grace
+    assert state.trim_suspend_reason is None
+
+
+async def test_state_loss_covers_members_discovered_later(
+    hass: HomeAssistant, hass_storage
+) -> None:
+    """Indep #7 / spec L2: the Store loss holds for later discoveries too."""
+    hass_storage[f"{CLOCK_STORAGE_KEY}_{ENTRY_ID}"] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": f"{CLOCK_STORAGE_KEY}_{ENTRY_ID}",
+        "data": "garbage",
+    }
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, tzinfo=UTC))
+    devices: dict[str, Any] = {SERIAL: _inverter()}
+    caps = {SERIAL: FakeCapability(time_), SERIAL_B: FakeCapability(time_)}
+    observer, _ = await _observer(hass, time_, devices, caps)
+    assert await _tick(hass, observer)
+    devices[SERIAL_B] = _inverter()  # family resolved one tick later
+    time_.advance(2 * HOUR)
+    assert await _tick(hass, observer)
+    late = observer._managers[SERIAL_B].states[SERIAL_B]
+    assert late.trim_suspend_reason == "state_lost"
+    assert late.correct_back_forbidden
+
+
+async def test_errors_are_pruned_with_their_scope(hass: HomeAssistant) -> None:
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, tzinfo=UTC))
+    devices: dict[str, Any] = {SERIAL: _inverter()}
+    observer, _ = await _observer(hass, time_, devices, {SERIAL: FakeCapability(time_)})
+    observer._errors[SERIAL] = "ValueError"
+    observer._errors["gone"] = "ValueError"
+    del devices[SERIAL]
+    assert not await _tick(hass, observer)
+    assert observer._errors == {}
+
+
+async def test_state_change_survives_a_cancelled_tick_via_shutdown(
+    hass: HomeAssistant, hass_storage
+) -> None:
+    """Indep #2 / spec M2: a changed state is dirty at once, not at loop end."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    first = FakeCapability(time_)
+    hang = FakeCapability(time_)
+    observer, coordinator = await _observer(
+        hass,
+        time_,
+        {SERIAL: _inverter(), "2222222222": _inverter()},
+        {SERIAL: first, "2222222222": hang},
+    )
+    assert await _tick(hass, observer)
+    assert observer._dirty is False  # saved
+
+    gate = asyncio.Event()
+    real_read = hang.read_parameters
+
+    async def stuck(start: int, count: int) -> dict[int, int]:
+        await gate.wait()
+        return await real_read(start, count)
+
+    hang.read_parameters = stuck  # type: ignore[method-assign]
+    first.error = -HOUR  # the first scope enters DST grace this tick
+    time_.advance(2 * HOUR)
+    observer.maybe_schedule()
+    task = observer._task
+    assert task is not None
+    for _ in range(50):
+        if observer._dirty:
+            break
+        await asyncio.sleep(0)
+    assert observer._dirty  # marked before the second scope finished
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    await observer.async_shutdown()
+    await hass.async_block_till_done()
+    saved = hass_storage[f"{CLOCK_STORAGE_KEY}_{ENTRY_ID}"]["data"]["members"]
+    assert saved[SERIAL]["phase"] == Phase.DST_GRACE.value
+
+
+async def test_failed_save_is_retried_on_the_next_tick(hass: HomeAssistant) -> None:
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, tzinfo=UTC))
+    observer, _ = await _observer(
+        hass, time_, {SERIAL: _inverter()}, {SERIAL: FakeCapability(time_)}
+    )
+    calls: list[int] = []
+
+    async def flaky(data: Any) -> None:
+        calls.append(1)
+        if len(calls) == 1:
+            raise OSError("disk full")
+
+    observer._store.async_save = flaky  # type: ignore[method-assign]
+    await observer._async_tick()  # the save fails; logged, not raised
+    assert observer._dirty is True
+    observer._next_due_mono = None
+    await observer._async_tick()  # nothing changed, but the save is retried
+    assert len(calls) == 2
+    assert observer._dirty is False
+
+
+async def test_cloud_flip_before_the_first_tick_is_kept(hass: HomeAssistant) -> None:
+    """Indep #6 / spec M3: HYBRID's first refresh syncs DST before any tick."""
+    start = datetime(2027, 6, 10, 16, tzinfo=UTC)
+    time_ = VirtualTime(start)
+    observer, _ = await _observer(
+        hass,
+        time_,
+        {SERIAL: _inverter()},
+        {SERIAL: FakeCapability(time_, -HOUR)},
+        connection_type=CONNECTION_TYPE_HYBRID,
+    )
+    flip = start - timedelta(minutes=5)
+    observer.note_cloud_dst_flip(flip)
+    assert observer._managers == {}
+    assert await _tick(hass, observer)
+    assert observer._managers[SERIAL].states[SERIAL].cloud_flip_utc == flip
+    assert observer._pending_flip is None
+
+
+async def test_backward_wall_step_cannot_stall_the_next_tick(
+    hass: HomeAssistant,
+) -> None:
+    """Indep #9: the gap is clamped to the manager's longest cadence."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, tzinfo=UTC))
+    jumper = FakeCapability(time_)
+    real_read = jumper.read_parameters
+
+    async def step_back(start: int, count: int) -> dict[int, int]:
+        result = await real_read(start, count)
+        time_.now -= timedelta(days=30)  # NTP steps the wall, mono unchanged
+        return result
+
+    jumper.read_parameters = step_back  # type: ignore[method-assign]
+    observer, _ = await _observer(
+        hass,
+        time_,
+        {SERIAL: _inverter(), "2222222222": _inverter()},
+        {SERIAL: FakeCapability(time_), "2222222222": jumper},
+    )
+    assert await _tick(hass, observer)
+    assert observer._next_due_mono is not None
+    assert observer._next_due_mono - time_.mono <= 3600
+
+
+async def test_port_uses_the_observer_monotonic_clock(hass: HomeAssistant) -> None:
+    """Indep #10b / spec L1: a read during which time advances is accepted."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, tzinfo=UTC))
+    slow = FakeCapability(time_)
+    real_read = slow.read_parameters
+
+    async def takes_time(start: int, count: int) -> dict[int, int]:
+        result = await real_read(start, count)
+        time_.advance(timedelta(milliseconds=300))
+        return result
+
+    slow.read_parameters = takes_time  # type: ignore[method-assign]
+    observer, _ = await _observer(hass, time_, {SERIAL: _inverter()}, {SERIAL: slow})
+    assert await _tick(hass, observer)
+    member = observer._reports[SERIAL].members[0]
+    assert member.read_error is None
+    assert member.reading is not None
+    assert member.reading.rtt_s == pytest.approx(0.3)
+
+
+async def test_one_failed_read_keeps_the_last_fresh_reading(
+    hass: HomeAssistant,
+) -> None:
+    """Indep #8: availability follows reading age, not the last attempt."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    capability = FakeCapability(time_, error=timedelta(seconds=42))
+    observer, _ = await _observer(
+        hass, time_, {SERIAL: _inverter()}, {SERIAL: capability}
+    )
+    assert await _tick(hass, observer)
+    time_.advance(HOUR)
+    capability.fail = TimeoutError()
+    assert await _tick(hass, observer)
+    assert observer._reports[SERIAL].members[0].reading is None
+    view = observer.member_view(SERIAL)
+    assert view is not None
+    assert view["offset_s"] == pytest.approx(42, abs=1.5)
+    assert observer.seconds_until_stale(SERIAL) == pytest.approx(2 * 3600, abs=5)
+    # A host wall step backward does not keep it alive: age is monotonic.
+    time_.mono += 2 * 3600 + 10
+    time_.now -= timedelta(days=1)
+    assert observer.member_view(SERIAL) is None
+
+
+async def test_diagnostics_alias_every_serial_and_keep_timestamps(
+    hass: HomeAssistant,
+) -> None:
+    """Indep #5 / spec L3: dry-run serials, unique fallbacks, plant-id years."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    devices = {
+        SERIAL: _inverter(),
+        SERIAL_B: _inverter(),
+        "parallel_group_a": {
+            "type": "parallel_group",
+            "member_serials": [SERIAL, SERIAL_B],
+            "first_device_serial": SERIAL_B,
+        },
+    }
+    caps = {
+        SERIAL: FakeCapability(time_, -HOUR),
+        SERIAL_B: FakeCapability(time_, -HOUR),
+    }
+    observer, _, coordinator = await _settled_group(hass, devices, caps)
+    assert "parallel_group_a" in observer._group_dry_runs
+
+    # The real diagnostics pipeline, with a plant id equal to the year.
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_PLANT_ID: "2027"})
+    coordinator._clock_observer = observer
+    section = diagnostics._inverter_clock(
+        coordinator, diagnostics._Redactor(entry, coordinator)
+    )
+    assert section is not None
+    dump = json.dumps(section)
+    assert SERIAL not in dump and SERIAL_B not in dump
+    assert "parallel_group_a" not in dump
+    (scope,) = section["scopes"]
+    dry_run = scope["group_dry_run"]
+    names = set(scope["members"])
+    assert set(dry_run["proposed_by"]) == names
+    assert set(dry_run["preflight"]["members"]) == names
+    assert set(dry_run["would_order"]) == names
+    assert dry_run["at"].startswith("2027-06-10T")  # not "PLANT_1-06-10..."
+    assert scope["tick_at"].startswith("2027-")
+    first = next(iter(scope["members"].values()))
+    assert first["state"]["manager_start"].startswith("2027-")
+    assert set(section["raw_readings"]) == names
+
+    # Unaliased serials never collide.
+    plain, raw = observer.diagnostics(lambda serial: None, str)
+    fallback = [*plain["scopes"][0]["members"], plain["scopes"][0]["scope"]]
+    assert len(set(fallback)) == 3
+    assert all(n.startswith("unaliased_") for n in fallback)
+    assert len(raw) == 2
+
+
+async def test_offset_sensor_follows_ticks_and_expires(hass: HomeAssistant) -> None:
+    """Indep #8: a registered entity updates after a tick and at expiry."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    capability = FakeCapability(time_, error=timedelta(seconds=42))
+    observer, _ = await _observer(
+        hass, time_, {SERIAL: _inverter()}, {SERIAL: capability}
+    )
+    coordinator = _sensor_coordinator(True, observer)
+    (sensor,) = _create_clock_offset_sensors(coordinator, SERIAL)
+    sensor._attr_entity_registry_enabled_default = True
+    platform = MockEntityPlatform(hass, domain="sensor", platform_name=DOMAIN)
+    await platform.async_add_entities([sensor])
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor.entity_id).state == "unavailable"
+
+    assert await _tick(hass, observer)  # no coordinator update in between
+    state = hass.states.get(sensor.entity_id)
+    assert float(state.state) == pytest.approx(42, abs=1.5)
+
+    # Age the reading past 3 h with no further tick: the timer re-evaluates.
+    time_.mono += 3 * 3600 + 5
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=3, seconds=5))
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor.entity_id).state == "unavailable"
+    await platform.async_reset()
+    assert observer._listeners == []

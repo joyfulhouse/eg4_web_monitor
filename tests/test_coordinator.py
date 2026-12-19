@@ -578,6 +578,33 @@ class TestDSTSynchronization:
             coordinator._clock_observer.note_cloud_dst_flip.call_count == expected_notes
         )
 
+    async def test_perform_dst_sync_clock_hint_failure_is_isolated(
+        self, hass, mock_config_entry, mock_station_object, caplog
+    ):
+        """A clock-side error after a successful cloud write is not a sync error."""
+        coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
+        coordinator.station = mock_station_object
+        coordinator._clock_observer = MagicMock(async_shutdown=AsyncMock())
+        coordinator._clock_observer.note_cloud_dst_flip.side_effect = RuntimeError(
+            "clock"
+        )
+        mock_station_object.detect_dst_status = MagicMock(return_value=True)
+        mock_station_object.daylight_saving_time = False
+        mock_station_object.get_daylight_saving_time_enabled = AsyncMock(
+            return_value=False
+        )
+
+        async def sync() -> bool:
+            mock_station_object.daylight_saving_time = True
+            return True
+
+        mock_station_object.sync_dst_setting = AsyncMock(side_effect=sync)
+
+        await coordinator._perform_dst_sync()
+
+        assert "Error during DST sync" not in caplog.text
+        assert coordinator._last_dst_sync is not None
+
 
 class TestParameterRefresh:
     """Test hourly parameter refresh."""

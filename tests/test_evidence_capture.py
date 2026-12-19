@@ -368,34 +368,51 @@ async def test_plant_id_equal_to_frame_integers_keeps_layout(hass, plant_id):
 
 
 class _ClockObserverStub:
-    """Shapes like ``ClockObserver.diagnostics``: aliases its own keys."""
+    """Shapes like ``ClockObserver.diagnostics``: aliases its own keys.
 
-    def __init__(self, words: list[int], *, fail: bool = False) -> None:
+    ``leaky`` skips ``clean_text`` for its free text, which is what the
+    diagnostics backstop (a known serial still in the section) must catch.
+    """
+
+    def __init__(
+        self, words: list[int], *, fail: bool = False, leaky: bool = False
+    ) -> None:
         self.words = words
         self.fail = fail
+        self.leaky = leaky
 
     async def async_shutdown(self) -> None:
         """Coordinator teardown awaits this."""
 
-    def diagnostics(self, alias):
+    def diagnostics(self, alias, clean_text):
         if self.fail:
             raise RuntimeError(f"boom {SERIAL}")
-        name = alias(SERIAL) or "unaliased"
+        name = alias(SERIAL) or "unaliased_1"
+        error = f"x {SERIAL}"
         section = {
             "mode": "observe",
             "writes": "never (Phase 0)",
-            # A stray serial in free text must still be scrubbed.
-            "scopes": [{"members": {name: {"read_error": f"x {SERIAL}"}}}],
+            "tick_at": datetime(4321, 1, 2, 3, 4, 5, tzinfo=dt_util.UTC),
+            "scopes": [
+                {
+                    "members": {
+                        name: {"read_error": error if self.leaky else clean_text(error)}
+                    }
+                }
+            ],
         }
-        return section, {name: list(self.words)}
+        return section, {name: {"words": list(self.words), "inverter_wall": None}}
 
 
-async def test_inverter_clock_section_in_evidence_and_diagnostics(hass, entry):
+@pytest.mark.parametrize("leaky", [False, True])
+async def test_inverter_clock_section_in_evidence_and_diagnostics(hass, entry, leaky):
     """#728: the observe-only clock section reaches both downloads, without a
     serial, and its raw H12-H14 words bypass integer aliasing."""
     coordinator = _coordinator(hass, entry)
     # The middle word equals the numeric plant id: aliasing must not touch it.
-    coordinator._clock_observer = _ClockObserverStub([1050, int(PLANT_ID), 8986])
+    coordinator._clock_observer = _ClockObserverStub(
+        [1050, int(PLANT_ID), 8986], leaky=leaky
+    )
     entry.runtime_data = coordinator
 
     bundle = await async_capture_evidence(hass, entry)
@@ -406,9 +423,13 @@ async def test_inverter_clock_section_in_evidence_and_diagnostics(hass, entry):
         diagnostics["coordinator"]["inverter_clock"],
     ):
         assert section["mode"] == "observe"
-        assert section["raw_words"] == {"SN_3": [1050, int(PLANT_ID), 8986]}
-        assert "SN_3" in section["scopes"][0]["members"]
+        assert section["raw_readings"] == {
+            "SN_3": {"words": [1050, int(PLANT_ID), 8986], "inverter_wall": None}
+        }
+        assert section["scopes"][0]["members"]["SN_3"]["read_error"] == "x SN_3"
         assert SERIAL not in json.dumps(section)
+        # The year equals the plant id; a typed timestamp keeps it either way.
+        assert section["tick_at"].startswith("4321-")
     assert SERIAL not in json.dumps(bundle)
 
 

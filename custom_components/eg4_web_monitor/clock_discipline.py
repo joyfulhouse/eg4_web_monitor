@@ -12,19 +12,25 @@ manager refuses any mode but observe, the port below refuses
 
 Scope (DESIGN v4 §1, §8):
 
-- Only LOCAL and HYBRID entries; an HTTP-only entry builds no manager.
+- Entries with a local register path (LOCAL and HYBRID, plus the legacy
+  ``modbus`` and ``dongle`` connection types); an HTTP-only entry builds no
+  manager.
 - Only inverters positively identified as ``EG4_HYBRID`` with a local
-  register path. GridBOSS, ``EG4_OFFGRID`` and LXP wait for their own
-  evidence.
+  register path are read. GridBOSS, ``EG4_OFFGRID`` and LXP wait for their
+  own evidence.
 - One manager per standalone inverter and one per parallel group, so a group's
-  members are always evaluated in the same tick. A group step is never
-  executed in this phase; when a member proposes one, the group preflight and
-  the step order are recorded as a dry run.
+  covered members are always evaluated in the same tick. A group step is never
+  executed in this phase; when a member proposes one, the group preflight over
+  the **whole** group (an uncovered member fails it) and the step order are
+  recorded as a dry run.
+- No time zone, no observation: an unresolvable Home Assistant time zone
+  suspends every manager instead of evaluating against UTC.
 
 Each tick is one tracked background task. A failure is contained here and
 never fails a poll. Every read is timestamped inside the endpoint bus's
-``transaction()``, so time spent queueing behind polls does not inflate the
-measured round trip.
+``poll_transaction()``: a poll-class turn (no write priority, poll deadline
+renewals) whose nested read is reentrant, so time spent queueing behind other
+operations does not inflate the measured round trip.
 
 Known transient of the later trim phase (DESIGN v4 L6; nothing in Phase 0
 trims): before the very first trim on a heavily drifted parallel pair (a
@@ -40,7 +46,7 @@ import asyncio
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 import logging
 import time
 from typing import TYPE_CHECKING, Any
@@ -58,6 +64,7 @@ from pylxpweb.clock import (
     ClockWriteNotPermitted,
     DeviceClockState,
     MemberPreflight,
+    MemberReport,
     RawClockRead,
     TickReport,
     TransportKind,
@@ -105,6 +112,8 @@ RETRY_DELAY = timedelta(minutes=15)
 MIN_TICK_GAP = timedelta(seconds=60)
 #: A reading older than this no longer backs the offset sensor.
 READING_MAX_AGE = timedelta(hours=3)
+#: Suspension reason when Home Assistant's time zone cannot be resolved.
+SUSPENDED_NO_TIME_ZONE = "time_zone_unavailable"
 
 _TRANSPORT_KINDS = {
     "modbus_tcp": TransportKind.MODBUS_TCP,
@@ -121,10 +130,11 @@ class EndpointBusClockPort:
     """``pylxpweb.clock.ClockPort`` over the integration's endpoint bus.
 
     The capability is resolved per read, so a reconnect or a reconfigure that
-    replaces it is picked up without rebuilding the manager. ``transaction()``
-    and ``readback_admission()`` follow DESIGN v4 §5.5: the transaction covers
-    only read, guards and write, and the admission wraps only the single
-    post-write readback. Phase 0 never writes, so only ``read_words`` runs.
+    replaces it is picked up without rebuilding the manager. ``read_words``
+    holds a poll-class turn only around its one timed read. ``transaction()``
+    and ``readback_admission()`` follow DESIGN v4 §5.5 for the later write
+    phase (read, guards and write in one transaction; the admission wraps only
+    the single post-write readback); Phase 0 never writes, so neither runs.
     """
 
     def __init__(
@@ -148,29 +158,34 @@ class EndpointBusClockPort:
     @property
     def transport_kind(self) -> TransportKind:
         """The local transport class (sets the trim floor)."""
-        capability = self._resolve()
-        if capability is None:
-            return TransportKind.UNKNOWN
         try:
+            capability = self._resolve()
+            if capability is None:
+                return TransportKind.UNKNOWN
             kind = str(capability.transport_type)
         except Exception:  # noqa: BLE001 - a closed capability has no type
             return TransportKind.UNKNOWN
         return _TRANSPORT_KINDS.get(kind, TransportKind.UNKNOWN)
 
     async def read_words(self) -> RawClockRead:
-        """Read H12-H14 in one request, timed inside the bus transaction.
+        """Read H12-H14 in one request, timed inside a poll-class bus turn.
 
         Raises:
             ClockUnavailable: No capability, not connected, the bus refused
-                the operation, or the reply lacks a clock register.
+                or closed the operation, or the reply lacks a clock register.
             LuxpowerError: The transport reported a read error.
         """
-        capability: EndpointBusCapability = self._capability()
-        if not capability.is_connected:
-            # The poll owns reconnects; a clock read never starts one.
-            raise ClockUnavailable("local transport not connected")
         try:
-            async with capability.transaction():
+            capability: EndpointBusCapability = self._capability()
+            if not capability.is_connected:
+                # The poll owns reconnects; a clock read never starts one.
+                raise ClockUnavailable("local transport not connected")
+            async with capability.poll_transaction():
+                # Re-checked inside the turn: the link may have dropped while
+                # this read queued, and a read on a dropped dongle would start
+                # a reconnect (with backoff) inside the held turn.
+                if not capability.is_connected:
+                    raise ClockUnavailable("local transport not connected")
                 sent_utc = self._wall()
                 sent_mono = self._monotonic()
                 values = await capability.read_parameters(
@@ -226,12 +241,19 @@ async def _admitted() -> AsyncIterator[None]:
 
 @dataclass(frozen=True, slots=True)
 class ClockScope:
-    """One manager's members: a standalone inverter or a parallel group."""
+    """One manager's scope: a standalone inverter or a parallel group.
+
+    ``members`` are the covered serials the manager reads. For a group,
+    ``group_members`` is the whole group as discovery reports it and
+    ``primary`` its first device, so the group dry run is never computed over
+    a partial group.
+    """
 
     key: str
     kind: str
     members: tuple[str, ...]
     primary: str | None = None
+    group_members: tuple[str, ...] = ()
 
 
 def clock_scopes(
@@ -239,9 +261,10 @@ def clock_scopes(
 ) -> list[ClockScope]:
     """Derive the managers' scopes from coordinator data.
 
-    A parallel group with at least one eligible member is one scope; every
-    other eligible inverter is its own scope. ``eligible`` decides the
-    per-serial local register path; the family gate is applied here.
+    A parallel group with at least one covered member is one scope that keeps
+    the whole member list and the reported primary; every other covered
+    inverter is its own scope. ``eligible`` decides the per-serial local
+    register path; the family gate is applied here.
     """
 
     def covered(serial: str) -> bool:
@@ -259,9 +282,11 @@ def clock_scopes(
         device = devices[key]
         if not isinstance(device, Mapping) or device.get("type") != "parallel_group":
             continue
-        raw_members = device.get("member_serials") or []
-        members = tuple(sorted(str(s) for s in raw_members if s and covered(str(s))))
-        grouped.update(str(s) for s in raw_members if s)
+        raw_members = tuple(
+            sorted({str(s) for s in device.get("member_serials") or [] if s})
+        )
+        grouped.update(raw_members)
+        members = tuple(s for s in raw_members if covered(s))
         if not members:
             continue
         primary = str(device.get("first_device_serial") or "")
@@ -270,7 +295,8 @@ def clock_scopes(
                 key=key,
                 kind="parallel_group",
                 members=members,
-                primary=primary if primary in members else members[0],
+                primary=primary if primary in raw_members else raw_members[0],
+                group_members=raw_members,
             )
         )
     for serial in sorted(devices):
@@ -280,7 +306,8 @@ def clock_scopes(
     return scopes
 
 
-def _iso(value: datetime | None) -> str | None:
+def _naive_iso(value: datetime | None) -> str | None:
+    """A naive inverter wall time as text (it never carries an identifier)."""
     return None if value is None else value.isoformat()
 
 
@@ -306,25 +333,36 @@ class ClockObserver:
         self._wall = wall
         self._monotonic = monotonic
         self._config = ClockDisciplineConfig()
+        self._max_gap = max(self._config.tick_idle, self._config.tick_active)
         self._store = Store[dict[str, Any]](
             hass, CLOCK_STORAGE_VERSION, f"{CLOCK_STORAGE_KEY}_{entry_id}"
         )
         self._loaded = False
-        # None: first install (no Store yet). A dict: persisted member states.
-        # _store_lost: the Store was unreadable, so the next manager build
-        # restores every member as state loss.
+        # None: first install (no Store yet). A dict: persisted member states,
+        # including members whose manager is gone (kept until they return).
         self._persisted: dict[str, Any] | None = None
+        # The Store was unreadable: for this observer's lifetime, a member with
+        # no live or persisted state restores as state loss, not a fresh start.
         self._store_lost = False
+        self._tz: tzinfo | None = None
+        self._tz_key: str | None = None
+        self._suspended: str | None = None
         self._scopes: tuple[ClockScope, ...] = ()
         self._managers: dict[str, ClockDisciplineManager] = {}
         self._reports: dict[str, TickReport] = {}
+        # Last member report with a reading, so one failed read does not
+        # withdraw a reading that is still fresh.
+        self._last_good: dict[str, MemberReport] = {}
         self._group_dry_runs: dict[str, dict[str, Any]] = {}
         self._errors: dict[str, str] = {}
+        # A cloud DST flip seen while no manager existed yet (first refresh).
+        self._pending_flip: datetime | None = None
         self._dirty = False
         # None sentinel: never ticked, so the first eligible poll ticks.
         self._next_due_mono: float | None = None
         self._task: asyncio.Task[None] | None = None
         self._ticks = 0
+        self._listeners: list[Callable[[], None]] = []
 
     # ------------------------------------------------------------------
     # Scheduling
@@ -368,19 +406,24 @@ class ClockObserver:
         except Exception:  # noqa: BLE001 - contained: never breaks a poll
             _LOGGER.warning("Inverter clock observation failed", exc_info=True)
             self._defer(RETRY_DELAY)
+        self._notify()
 
     async def _tick_once(self) -> None:
         if not self._loaded:
             await self._async_load()
+        tz = self._time_zone()
+        self._suspended = None if tz is not None else SUSPENDED_NO_TIME_ZONE
         data = self._coordinator.data or {}
         devices = data.get("devices") or {}
-        self._sync_managers(clock_scopes(devices, self._eligible))
+        scopes = clock_scopes(devices, self._eligible) if tz is not None else []
+        self._sync_managers(scopes, tz)
         if not self._managers:
             self._defer(RETRY_DELAY)
+            if self._dirty:
+                await self._async_save()
             return
-        changed = self._dirty
         due: list[datetime] = []
-        for key, manager in self._managers.items():
+        for key, manager in list(self._managers.items()):
             try:
                 report = await manager.tick()
             except Exception as err:  # noqa: BLE001 - one scope never blocks the rest
@@ -389,20 +432,55 @@ class ClockObserver:
                 continue
             self._errors.pop(key, None)
             self._reports[key] = report
-            changed = changed or report.state_changed
+            if report.state_changed:
+                # Marked at once, so a tick cancelled before its save still
+                # leaves the shutdown save something to persist.
+                self._dirty = True
+            for member in report.members:
+                if member.reading is not None:
+                    self._last_good[member.serial] = member
             due.append(report.next_tick_due)
             self._record_group_dry_run(key, manager, report)
         self._ticks += 1
         wall = self._wall()
         gap = min((d - wall for d in due), default=RETRY_DELAY)
-        self._defer(max(gap, MIN_TICK_GAP))
-        if changed:
+        # Clamped both ways: a host wall step between the manager's read and
+        # this subtraction must not stall observation for the size of the step.
+        self._defer(min(max(gap, MIN_TICK_GAP), self._max_gap))
+        if self._dirty:
             await self._async_save()
+
+    def _time_zone(self) -> tzinfo | None:
+        name = self._hass.config.time_zone
+        if not isinstance(name, str) or not name:
+            return None
+        return dt_util.get_time_zone(name)
 
     def _eligible(self, serial: str) -> bool:
         # Config-based and stable from setup; the capability itself is
         # resolved (and validated) per read.
         return self._coordinator.has_local_register_path(serial) is True
+
+    # ------------------------------------------------------------------
+    # Listeners (the offset sensor)
+    # ------------------------------------------------------------------
+
+    def async_add_listener(self, update: Callable[[], None]) -> Callable[[], None]:
+        """Call ``update`` after every tick; returns the remover."""
+        self._listeners.append(update)
+
+        def remove() -> None:
+            if update in self._listeners:
+                self._listeners.remove(update)
+
+        return remove
+
+    def _notify(self) -> None:
+        for update in list(self._listeners):
+            try:
+                update()
+            except Exception:  # noqa: BLE001 - a listener never breaks a tick
+                _LOGGER.debug("Clock observer listener failed", exc_info=True)
 
     # ------------------------------------------------------------------
     # Managers and persistence
@@ -429,18 +507,40 @@ class ClockObserver:
             states.update(manager.states)
         return states
 
-    def _sync_managers(self, scopes: list[ClockScope]) -> None:
-        if tuple(scopes) == self._scopes:
+    def _sync_managers(self, scopes: list[ClockScope], tz: tzinfo | None) -> None:
+        tz_key = str(tz) if tz is not None else None
+        if tuple(scopes) == self._scopes and tz_key == self._tz_key:
             return
+        # Every live state is kept (in memory, and persisted by the next save)
+        # before any manager is dropped, so a member that leaves and returns,
+        # or a time zone change, resumes from its state rather than losing it.
         live = self._member_states()
+        if live:
+            members = dict((self._persisted or {}).get("members") or {})
+            members.update({serial: st.to_dict() for serial, st in live.items()})
+            self._persisted = {"members": members}
+            self._dirty = True
+        persisted = (self._persisted or {}).get("members") or {}
+        previous = {scope.key: scope for scope in self._scopes}
         now = self._wall()
-        tz = dt_util.get_time_zone(self._hass.config.time_zone) or UTC
         hybrid = self._coordinator.connection_type == CONNECTION_TYPE_HYBRID
         managers: dict[str, ClockDisciplineManager] = {}
-        persisted = (self._persisted or {}).get("members") or {}
+        built: list[ClockDisciplineManager] = []
         for scope in scopes:
+            kept = self._managers.get(scope.key)
+            if (
+                kept is not None
+                and previous.get(scope.key) == scope
+                and tz_key == self._tz_key
+            ):
+                # Unchanged scope and zone: keep the manager (host trust too).
+                managers[scope.key] = kept
+                continue
+            assert tz is not None  # scopes is empty without a time zone
             ports = {
-                serial: EndpointBusClockPort(self._resolver(serial), wall=self._wall)
+                serial: EndpointBusClockPort(
+                    self._resolver(serial), wall=self._wall, monotonic=self._monotonic
+                )
                 for serial in scope.members
             }
             manager = ClockDisciplineManager(
@@ -453,25 +553,33 @@ class ClockObserver:
             )
             blob: dict[str, Any] = {}
             for serial in scope.members:
-                if serial in live:
-                    blob[serial] = live[serial].to_dict()
+                if serial in persisted:
+                    blob[serial] = persisted[serial]
                 elif self._store_lost:
                     blob[serial] = None  # restores as state loss
-                elif serial in persisted:
-                    blob[serial] = persisted[serial]
                 else:
                     # Seen for the first time: a fresh start, not a loss.
                     blob[serial] = DeviceClockState.initial(now).to_dict()
             manager.restore_state(blob)
             managers[scope.key] = manager
+            built.append(manager)
+        if self._pending_flip is not None and built:
+            for manager in built:
+                manager.note_cloud_dst_flip(self._pending_flip)
+            self._pending_flip = None
         self._managers = managers
         self._scopes = tuple(scopes)
+        self._tz = tz
+        self._tz_key = tz_key
+        current = {serial for scope in scopes for serial in scope.members}
         self._reports = {k: v for k, v in self._reports.items() if k in managers}
+        self._last_good = {k: v for k, v in self._last_good.items() if k in current}
         self._group_dry_runs = {
             k: v for k, v in self._group_dry_runs.items() if k in managers
         }
-        self._store_lost = False
-        self._dirty = True
+        self._errors = {k: v for k, v in self._errors.items() if k in managers}
+        if built:
+            self._dirty = True
 
     async def _async_load(self) -> None:
         try:
@@ -499,6 +607,8 @@ class ClockObserver:
         persisted.update(members)
         self._persisted = {"members": persisted}
         await self._store.async_save(self._persisted)
+        # Cleared only after a successful write: a failed save is retried on
+        # the next tick and at shutdown.
         self._dirty = False
 
     # ------------------------------------------------------------------
@@ -506,8 +616,15 @@ class ClockObserver:
     # ------------------------------------------------------------------
 
     def note_cloud_dst_flip(self, at_utc: datetime | None = None) -> None:
-        """Record a real change of the cloud DST flag (HYBRID hint, §6)."""
+        """Record a real change of the cloud DST flag (HYBRID hint, §6).
+
+        A flip seen before any manager exists (HYBRID's first refresh runs the
+        DST sync before the first tick) is held for the managers built next.
+        """
         at = at_utc or self._wall()
+        if not self._managers:
+            self._pending_flip = at
+            return
         for manager in self._managers.values():
             manager.note_cloud_dst_flip(at)
         self._dirty = True
@@ -516,7 +633,7 @@ class ClockObserver:
         self, key: str, manager: ClockDisciplineManager, report: TickReport
     ) -> None:
         scope = next((s for s in self._scopes if s.key == key), None)
-        if scope is None or scope.kind != "parallel_group":
+        if scope is None or scope.kind != "parallel_group" or self._tz is None:
             return
         proposals = [
             m
@@ -530,15 +647,23 @@ class ClockObserver:
         devices = (self._coordinator.data or {}).get("devices") or {}
         by_serial = {m.serial: m for m in report.members}
         preflight_members: dict[str, MemberPreflight] = {}
-        for serial in scope.members:
+        # The whole group: a member this observer does not read is unhealthy
+        # and out of scope, so the preflight can never pass on a partial group.
+        for serial in scope.group_members or scope.members:
             member = by_serial.get(serial)
             state = states.get(serial)
             device = devices.get(serial) or {}
             features = device.get("features") or {}
-            firmware = (device.get("sensors") or {}).get("firmware_version")
-            capability = write_capability(
-                features.get("inverter_family"),
-                str(firmware) if firmware else None,
+            firmware = device.get("firmware_version") or (
+                device.get("sensors") or {}
+            ).get("firmware_version")
+            capability = (
+                write_capability(
+                    features.get("inverter_family"),
+                    str(firmware) if firmware else None,
+                )
+                if serial in scope.members
+                else None
             )
             epoch = state.epoch if state is not None else None
             preflight_members[serial] = MemberPreflight(
@@ -552,19 +677,20 @@ class ClockObserver:
             (s.epoch.transition_utc for s in states.values() if s.epoch is not None),
             None,
         )
+        group = scope.group_members or scope.members
         plan = (
             plan_group_dst_step(
-                scope.members,
-                scope.primary or scope.members[0],
+                group,
+                scope.primary or group[0],
                 transition,
                 now_utc=report.at,
-                tz=dt_util.get_time_zone(self._hass.config.time_zone) or UTC,
+                tz=self._tz,
             )
             if transition is not None
             else None
         )
         self._group_dry_runs[key] = {
-            "at": _iso(report.at),
+            "at": report.at,
             "proposed_by": sorted(m.serial for m in proposals),
             "preflight": {
                 "ok": preflight.ok,
@@ -575,18 +701,40 @@ class ClockObserver:
             "started_on": plan.started_on.isoformat() if plan is not None else None,
         }
 
+    def _manager_for(self, serial: str) -> ClockDisciplineManager | None:
+        for scope in self._scopes:
+            if serial in scope.members:
+                return self._managers.get(scope.key)
+        return None
+
+    def _fresh_member(self, serial: str) -> MemberReport | None:
+        member = self._last_good.get(serial)
+        if member is None or member.reading is None:
+            return None
+        if self._manager_for(serial) is None:
+            return None
+        # Monotonic age: a host wall step can neither freeze nor revive it.
+        age = self._monotonic() - member.reading.mono_mid
+        if age < 0 or age > READING_MAX_AGE.total_seconds():
+            return None
+        return member
+
     def member_view(self, serial: str) -> dict[str, Any] | None:
         """The latest fresh reading for one inverter, for the offset sensor."""
-        for key, report in self._reports.items():
-            for member in report.members:
-                if member.serial != serial or member.reading is None:
-                    continue
-                reading: ClockReading = member.reading
-                if self._wall() - reading.utc_mid > READING_MAX_AGE:
-                    return None
-                state = self._managers[key].states.get(serial)
-                return self._view(member.bucket, member.offset, reading, state)
-        return None
+        member = self._fresh_member(serial)
+        if member is None or member.reading is None:
+            return None
+        manager = self._manager_for(serial)
+        state = manager.states.get(serial) if manager is not None else None
+        return self._view(member.bucket, member.offset, member.reading, state)
+
+    def seconds_until_stale(self, serial: str) -> float | None:
+        """Seconds until the sensor's reading expires, or None if none."""
+        member = self._fresh_member(serial)
+        if member is None or member.reading is None:
+            return None
+        age = self._monotonic() - member.reading.mono_mid
+        return max(READING_MAX_AGE.total_seconds() - age, 0.0)
 
     def _view(
         self,
@@ -616,24 +764,42 @@ class ClockObserver:
         }
 
     def diagnostics(
-        self, alias: Callable[[str], str | None]
+        self,
+        alias: Callable[[str], str | None],
+        clean_text: Callable[[str], str],
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Return the redactable section and the raw words, separately.
+        """Return the section and the raw readings, both already redacted.
 
-        Member and scope keys are aliased here. The raw words are returned
-        outside the section because the shared redaction pass aliases integers
-        equal to a numeric plant id; they carry no identifier (DESIGN v4 §8).
+        Every serial is replaced here: member, scope and dry-run serials by
+        ``alias`` (an unaliased serial gets a unique ``unaliased_<n>`` name, so
+        two can never collide), and free text by ``clean_text``. Everything
+        else is identifier-free by construction (states, enums, numbers and
+        timestamps), so the section is NOT passed through the shared substring
+        aliasing: a numeric plant id such as ``2027`` would otherwise rewrite
+        the year inside timestamps. Aware datetimes stay datetimes for the
+        caller's JSON pass. The raw words and the naive inverter wall time are
+        returned separately (DESIGN v4 §8).
         """
+        fallback: dict[str, str] = {}
 
         def name(serial: str) -> str:
-            return alias(serial) or "unknown"
+            aliased = alias(serial)
+            if aliased:
+                return aliased
+            return fallback.setdefault(serial, f"unaliased_{len(fallback) + 1}")
+
+        def text(value: str | None) -> str | None:
+            return None if value is None else clean_text(value)
 
         section: dict[str, Any] = {
             "mode": "observe",
             "enabled": self.enabled,
+            "suspended": self._suspended,
             "writes": "never (Phase 0)",
             "ticks": self._ticks,
             "store_loaded": self._loaded,
+            "store_lost": self._store_lost,
+            "time_zone": self._tz_key,
             "next_tick_in_s": (
                 round(self._next_due_mono - self._monotonic(), 1)
                 if self._next_due_mono is not None
@@ -641,69 +807,84 @@ class ClockObserver:
             ),
             "scopes": [],
         }
-        words: dict[str, Any] = {}
+        raw: dict[str, Any] = {}
         for scope in self._scopes:
             manager = self._managers.get(scope.key)
             report = self._reports.get(scope.key)
             states = manager.states if manager is not None else {}
+            by_serial = {m.serial: m for m in (report.members if report else ())}
             members: dict[str, Any] = {}
             for serial in scope.members:
                 state = states.get(serial)
-                member = next(
-                    (
-                        m
-                        for m in (report.members if report else ())
-                        if m.serial == serial
-                    ),
-                    None,
-                )
+                member = by_serial.get(serial)
                 entry: dict[str, Any] = {
                     "state": state.to_dict() if state is not None else None,
                 }
                 if member is not None:
-                    entry["decision"] = repr(member.decision)
+                    entry["decision"] = text(repr(member.decision))
                     entry["events"] = [
-                        {"kind": e.kind, "at": _iso(e.at), "detail": e.detail}
+                        {"kind": e.kind, "at": e.at, "detail": text(e.detail)}
                         for e in member.events
                     ]
                     entry["issue_signals"] = [s.value for s in member.issue_signals]
-                    entry["read_error"] = member.read_error
+                    entry["read_error"] = text(member.read_error)
                     entry["dry_run"] = (
                         None
                         if member.dry_run is None
                         else {
                             "ok": member.dry_run.ok,
-                            "reason": member.dry_run.reason,
-                            "target_wall": _iso(member.dry_run.target_wall),
+                            "reason": text(member.dry_run.reason),
+                            "target_wall": _naive_iso(member.dry_run.target_wall),
                         }
                     )
-                    if member.reading is not None:
-                        entry["reading"] = self._view(
-                            member.bucket, member.offset, member.reading, state
-                        )
-                        entry["reading"]["read_at"] = _iso(member.reading.utc_mid)
-                        entry["reading"]["inverter_wall"] = _iso(
-                            member.reading.inverter_wall
-                        )
-                        words[name(serial)] = list(member.reading.words)
+                good = self._last_good.get(serial)
+                if good is not None and good.reading is not None:
+                    entry["reading"] = self._view(
+                        good.bucket, good.offset, good.reading, state
+                    )
+                    raw[name(serial)] = {
+                        "words": list(good.reading.words),
+                        "inverter_wall": _naive_iso(good.reading.inverter_wall),
+                    }
                 members[name(serial)] = entry
+            dry_run = self._group_dry_runs.get(scope.key)
             section["scopes"].append(
                 {
                     "kind": scope.kind,
-                    "scope": name(scope.key) if scope.kind == "inverter" else scope.key,
+                    "scope": name(scope.key),
                     "members": members,
+                    "group_members": [name(s) for s in scope.group_members],
+                    "primary": name(scope.primary) if scope.primary else None,
                     "host_trusted": report.host_trusted if report else None,
-                    "tick_at": _iso(report.at) if report else None,
-                    "next_tick_due": _iso(report.next_tick_due) if report else None,
+                    "tick_at": report.at if report else None,
+                    "next_tick_due": report.next_tick_due if report else None,
                     "error": self._errors.get(scope.key),
-                    "group_dry_run": self._group_dry_runs.get(scope.key),
+                    "group_dry_run": (
+                        None
+                        if dry_run is None
+                        else {
+                            **dry_run,
+                            "proposed_by": [name(s) for s in dry_run["proposed_by"]],
+                            "preflight": {
+                                **dry_run["preflight"],
+                                "members": [
+                                    name(s) for s in dry_run["preflight"]["members"]
+                                ],
+                            },
+                            "would_order": (
+                                None
+                                if dry_run["would_order"] is None
+                                else [name(s) for s in dry_run["would_order"]]
+                            ),
+                        }
+                    ),
                 }
             )
-        return section, words
+        return section, raw
 
     async def async_shutdown(self) -> None:
         """Persist pending state; the coordinator cancels the tick task."""
-        if self._loaded and self._dirty and self._managers:
+        if self._loaded and self._dirty and (self._managers or self._persisted):
             try:
                 await self._async_save()
             except Exception:  # noqa: BLE001 - teardown must not fail on storage

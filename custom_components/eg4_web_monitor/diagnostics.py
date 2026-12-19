@@ -16,10 +16,11 @@ are added or removed between downloads.
 
 from __future__ import annotations
 
-import logging
-import re
 from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
+import json
+import logging
+import re
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -267,24 +268,32 @@ class _Redactor:
 def _inverter_clock(
     coordinator: EG4DataUpdateCoordinator, redactor: _Redactor
 ) -> dict[str, Any] | None:
-    """The observe-only clock section (#728), redacted, raw words attached.
+    """The observe-only clock section (#728), redacted, raw readings attached.
 
-    The observer aliases its own member keys. Its raw H12-H14 words are
-    attached after the redaction pass for the same reason as the raw register
-    section: integer aliasing would rewrite a word equal to a numeric plant
-    id. Clock words encode a date and time, never an identifier.
+    The observer aliases every serial it places in the section with this
+    redactor's aliases, and passes its free text through ``redactor.clean``.
+    The rest is identifier-free by construction, so the section skips the
+    substring aliasing pass, which would rewrite a year equal to a numeric
+    plant id inside its many timestamps. As a backstop, if any known serial
+    still appears in the section, the shared pass runs anyway. The raw H12-H14
+    words and naive inverter wall times are attached afterwards, for the same
+    reason as the raw register section.
     """
     observer = getattr(coordinator, "_clock_observer", None)
     if observer is None:
         return None
     try:
-        section, words = observer.diagnostics(
-            lambda serial: redactor.aliases.get(serial.upper())
+        section, raw = observer.diagnostics(
+            lambda serial: redactor.aliases.get(serial.upper()),
+            lambda text: str(redactor.clean(text)),
         )
     except Exception as err:  # noqa: BLE001 - never cost the download
         return {"available": False, "reason": f"<{type(err).__name__}>"}
-    cleaned: dict[str, Any] = redactor.clean(section)
-    cleaned["raw_words"] = _jsonable(words)
+    cleaned: dict[str, Any] = _jsonable(section)
+    dump = json.dumps(cleaned).upper()
+    if any(serial.upper() in dump for serial in redactor.serials):
+        cleaned = redactor.clean(section)
+    cleaned["raw_readings"] = _jsonable(raw)
     return cleaned
 
 
