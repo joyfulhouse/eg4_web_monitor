@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.2-beta.7] - 2026-12-18
+
+Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b23](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b23). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.6 and restart Home Assistant.
+
 ### Added
 
-- New **Inverter Clock Offset** diagnostic sensor, disabled by default, on every inverter with a local connection (Modbus, WiFi dongle or RS485, in LOCAL or HYBRID mode). It shows how far the inverter's clock is from Home Assistant's local time, in seconds, by reading holding registers 12-14 in the background. Only EG4 hybrid inverters (18kPV, FlexBOSS and similar) are read in this release; on other inverters the sensor stays unavailable. Diagnostics and Capture Evidence now include an `inverter_clock` section with the readings and what a later DST correction would have done. This release only observes: it never writes the inverter clock, and it has no options or repair issues yet (#728).
+- New **Inverter Clock Offset** diagnostic sensor, disabled by default, on every inverter with a local connection (Modbus, WiFi dongle or RS485, in LOCAL or HYBRID mode). It shows how far the inverter's clock is from Home Assistant's local time, in seconds, by reading holding registers 12-14 in the background. Only EG4 hybrid inverters (18kPV, FlexBOSS and similar) are observed in this release; on other inverters the sensor stays unavailable. Local parameter reads on every inverter family also request registers 12-14 as optional evidence for Capture Evidence; a unit that refuses them does not fail the parameter read. Diagnostics and Capture Evidence now include an `inverter_clock` section with the readings and what a later DST correction would have done. This release only observes: it never writes the inverter clock, and it has no options or repair issues yet (#728).
 
 ### Changed
 
@@ -1408,7 +1412,8 @@ The biggest release in the integration's history: 279 commits, 43 beta/RC releas
 
 - Requires `pylxpweb>=0.4.4`
 
-[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.6...HEAD
+[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.7...HEAD
+[3.5.2-beta.7]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.6...v3.5.2-beta.7
 [3.5.2-beta.6]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.5...v3.5.2-beta.6
 [3.5.2-beta.5]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.4...v3.5.2-beta.5
 [3.5.2-beta.4]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.3...v3.5.2-beta.4

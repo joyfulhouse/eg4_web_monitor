@@ -26,6 +26,10 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### ingest | 3.5.2-beta.7 ships #788 (inverter clock observation) on pylxpweb 0.10.0b23
+
+The prerelease contains one change since 3.5.2-beta.6: #788, Phase 0 of #728. It observes the inverter clock in holding registers 12-14 and never writes it. It moves the pylxpweb pin to 0.10.0b23, which carries the observe-only `pylxpweb.clock` package (pylxpweb #439). Besides this entry, the release commit changes only `manifest.json` and `CHANGELOG.md`; the page-level facts were filed by #788's own log entry on this date.
+
 ### ingest | H12-H14 inverter clock keeper rows for #728 Phase 0 (observe only)
 
 The [keeper](40-hardware/registers.md) gains two H12-H14 rows. The `HOLD_TIME`
