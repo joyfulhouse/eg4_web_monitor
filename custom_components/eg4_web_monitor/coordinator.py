@@ -93,6 +93,7 @@ from .const import (
     PARAMETER_KEYS_WITH_TWO_MEANINGS,
 )
 from .battery_migration import async_migrate_battery_keys
+from .clock_discipline import ClockObserver
 from .bus_eligibility import evaluate_bus_owner_eligibility
 from .cloud_requests import (
     CloudRequestLimiter,
@@ -743,6 +744,10 @@ class EG4DataUpdateCoordinator(
         )
         self._pv_string_lifetime_store_lock = asyncio.Lock()
 
+        # Observe-only inverter clock discipline (#728 Phase 0): reads H12-H14
+        # on a tracked background tick, never writes. Idle on HTTP entries.
+        self._clock_observer = ClockObserver(hass, self, entry.entry_id)
+
         # Per-serial Quick Charge duration preference (minutes), set via the
         # Quick Charge Duration number entity. Defaults to
         # QUICK_CHARGE_DURATION_DEFAULT when a serial has no stored value.
@@ -1103,6 +1108,12 @@ class EG4DataUpdateCoordinator(
                     "deletions stay refused until it recovers",
                     exc_info=True,
                 )
+
+            # Inverter clock observation (#728): a tracked background task
+            # when due; it never delays or fails this update.
+            observer = getattr(self, "_clock_observer", None)
+            if observer is not None:
+                observer.maybe_schedule()
 
             return data
         except ConfigEntryAuthFailed:

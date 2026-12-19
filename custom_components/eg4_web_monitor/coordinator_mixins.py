@@ -5915,7 +5915,14 @@ class DSTSyncMixin(_MixinBase):
                     err,
                 )
 
+            flag_before = self.station.daylight_saving_time
             sync_result = await self.station.sync_dst_setting()
+            # #728 HYBRID hint: only a real change of the cloud flag extends
+            # the clock observer's DST grace, never a no-op verification.
+            if sync_result and self.station.daylight_saving_time != flag_before:
+                clock_observer = getattr(self, "_clock_observer", None)
+                if clock_observer is not None:
+                    clock_observer.note_cloud_dst_flip()
             if sync_result:
                 _LOGGER.debug(
                     "DST setting verified/synchronized for station %s (actual DST: %s)",
@@ -6014,6 +6021,10 @@ class BackgroundTaskMixin(_MixinBase):
 
         # 3. Cancel our background tasks (parameter loads, DST sync, etc.)
         await self._cancel_background_tasks()
+        # Persist any clock-observation state the cancelled tick left dirty.
+        clock_observer = getattr(self, "_clock_observer", None)
+        if clock_observer is not None:
+            await clock_observer.async_shutdown()
         self._release_shared_cloud_request_budget()
         await self._release_shared_firmware_status()
 

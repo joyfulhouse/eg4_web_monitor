@@ -55,6 +55,7 @@ from .const import (
     OFFGRID_EXCLUDED_SENSORS,
     OFFGRID_EXCLUDED_SWITCHES,
 )
+from .clock_discipline import async_remove_clock_store
 from .coordinator import (
     PV_STRING_LIFETIME_STORAGE_KEY,
     PV_STRING_LIFETIME_STORAGE_VERSION,
@@ -1724,6 +1725,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> None
         PV_STRING_LIFETIME_STORAGE_VERSION,
         f"{PV_STRING_LIFETIME_STORAGE_KEY}_{entry.entry_id}",
     ).async_remove()
+    await async_remove_clock_store(hass, entry.entry_id)
 
     # Removing the losing entry is the recovery this entry's duplicate Repair
     # asks the user to perform, so clear that Repair here (no-op when none exists).

@@ -7,6 +7,12 @@ canonical-for:
   - cloud-only inverter AC Couple End SOC value domain (101 and 255)
 sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/728
+  - resource: pylxpweb@9a760c5:src/pylxpweb/clock/codec.py
+  - resource: pylxpweb@9a760c5:docs/inverters
+  - resource: docs/reference/firmware/re/REGISTER_MAP_LIVE_PROBE.md
+  - resource: docs/reference/firmware/re/REGISTER_MAP_FROM_FIRMWARE.md
+  - resource: custom_components/eg4_web_monitor/clock_discipline.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7750889216
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7763123445
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7833299587
@@ -111,12 +117,14 @@ verified-against:
 # and diagnostics.
 # SNA PRO-EU #760 section: reporter captures to 2026-12-18, pylxpweb fe501a3; other claims retain their pins.
 # H68 tested-unit rows and the #766 schedule-routing exception added 2026-12-18; accounting recomputed.
+# H12-H14 rows added 2026-12-18 for #728 Phase 0 against pylxpweb 9a760c5 (v0.10.0b23) and the
+# fix/728-clock-observe change set (base a12d55e); accounting recomputed. Other claims retain their pins.
 last-verified: 2026-12-18
 ---
 
 # Register ground truth
 
-> **Audited result: 45 of 457 counted current register claims are proven: 33 `firmware-proven` + 12 `hardware-toggle-proven` = 45; 33 + 12 + 276 `portal-correlated` + 135 `lineage-inferred` + 1 `inferred` = 457.** The arithmetic and row contributions are reproducible from the audit command below; this accounting assertion is `asserted-unverified`, not a code-behavior claim. Register semantics retain their own row grades.
+> **Audited result: 45 of 459 counted current register claims are proven: 33 `firmware-proven` + 12 `hardware-toggle-proven` = 45; 33 + 12 + 277 `portal-correlated` + 135 `lineage-inferred` + 2 `inferred` = 459.** The arithmetic and row contributions are reproducible from the audit command below; this accounting assertion is `asserted-unverified`, not a code-behavior claim. Register semantics retain their own row grades.
 
 This page is canonical for register semantics and evidence status. **When it conflicts with [`docs/DATA_MAPPING.md`](../../docs/DATA_MAPPING.md), this page wins.** `DATA_MAPPING.md` remains a useful implementation/derivation source, but its names and derivations are subordinate to the family scope, evidence grade, and status recorded here.
 
@@ -129,12 +137,12 @@ The grade vocabulary is owned by the [llmwiki evidence-grade legend](../README.m
 | `firmware-proven` | 33 | yes |
 | `hardware-toggle-proven` | 12 | yes |
 | `app-write-path-proven` | 0 | no |
-| `portal-correlated` | 276 | no |
+| `portal-correlated` | 277 | no |
 | `lineage-inferred` | 135 | no |
-| `inferred` | 1 | no |
+| `inferred` | 2 | no |
 | `verified-against-code` | 0 | no |
 | `asserted-unverified` | 0 | no; candidate rows are excluded |
-| **Current total** | **457** | **45 proven (9.8%)** |
+| **Current total** | **459** | **45 proven (9.8%)** |
 
 The `Claim count` column is the machine-checkable contribution. One separately named semantic is one claim; a U32 low/high pair is one; family-specific meanings are separate; a compound packed-word contract is one claim unless its bits are separately exposed as independent semantics. Structural-only, candidate, unknown, and `asserted-unverified` rows contribute zero. Refuted historic labels are outside the counted ledger. The markers around the ledger allow an `awk -F'|'` sum of column 7 to reproduce every subtotal.
 
@@ -265,6 +273,8 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | Register(s) | Current semantic | Scope | Evidence | Status | Claim count | Durable basis and qualification |
 |---|---|---|---|---|---:|---|
 | H0-H1 | Model rating bits and FlexBOSS offset bit | inverters | `lineage-inferred` | current | 2 | `DATA_MAPPING.md` model detection. |
+| H12-H14 | Inverter wall clock: one 3-register `HOLD_TIME` field, in station-local wall time | the families in the cited dumps (EG4 hybrid, LXP and SNA inverters; GridBOSS) | `portal-correlated` | current | 1 | Each of the 13 portal parameter dumps under [`pylxpweb@9a760c5:docs/inverters/`](https://github.com/joyfulhouse/pylxpweb/tree/9a760c52e9c86eed9fb3ae79279189efcf9030b4/docs/inverters) (pylxpweb v0.10.0b23) names start 12, count 3 as `HOLD_TIME` with a local date-time string. pylxpweb has no local name for these registers, so local reads surface them under the raw `"12"`-`"14"` keys. Read-only in this integration, [#728](https://github.com/joyfulhouse/eg4_web_monitor/issues/728) Phase 0: LOCAL adds `(12, 3)` to `coordinator_local.py` → `_OPTIONAL_PARAMETER_RANGES` as cached evidence only, and `clock_discipline.py` → `EndpointBusClockPort.read_words` takes its own timed read for the disabled-by-default `inverter_clock_offset` sensor. Nothing writes them: the port's `write_words` raises `ClockWriteNotPermitted` and `pylxpweb.clock.CLOCK_WRITE_SCOPE` is empty at `9a760c5` (`verified-against-code`, `tests/test_clock_discipline.py`). No write semantics are established: FC16 acceptance, whether the RTC adopts a written hour, side effects and flash persistence are all unproven. |
+| H12-H14 | Byte packing, high byte then low byte: H12 month, year − 2000; H13 hour, day; H14 second, minute | the units in the cited captures (component firmware `FAAB-2727`; `CHAA-0606`) | `inferred` | current on the captured units | 1 | Raw words checked against independently recorded capture times: [`REGISTER_MAP_LIVE_PROBE.md`](../../docs/reference/firmware/re/REGISTER_MAP_LIVE_PROBE.md) records 1050, 3085, 8986 at a probe stamped 2026-04-13 19:26:54 UTC, which decodes to 2026-04-13 12:26:35 station time; [`REGISTER_MAP_FROM_FIRMWARE.md`](../../docs/reference/firmware/re/REGISTER_MAP_FROM_FIRMWARE.md) records H13 = 2829 (0x0B0D, hour 11 with day 13 unchanged) earlier the same day; and [#760 comment 7833299587](https://github.com/joyfulhouse/eg4_web_monitor/issues/760#issuecomment-7833299587). The decode is `verified-against-code` (`pylxpweb@9a760c5:src/pylxpweb/clock/codec.py` → `decode_clock`). The live probe's recommended names for H12 (`firmware_build_number`) and H13 (`hardware_version`, "packed 12.13") are not adopted: under this packing the same words are the probe's own date and time. Bounds still uncaptured: an hour of 13 or later in raw words, and a day, month or year rollover. A passive read across those boundaries, paired with a portal `HOLD_TIME` read, would make the packing `portal-correlated`. |
 | H19 | Device-type code | inverter/MID/GridBOSS discovery | `portal-correlated` | current | 1 | Device-type/model table correlation. |
 | H21 | Function-enable bitmap | lineage-wide, feature-gated | `lineage-inferred` | current | 1 | `DATA_MAPPING.md` §3; peak shaving is not located here. |
 | H21 b7 | Stored and readback-visible but **never consumed — inert as the off-grid AC-charge gate**: the ARM→DSP function mapper enumerates bits 1, 4, 6, 9–13, 15, 16, 19, 23, 26, 30, 31 and skips b7; the charge decision combines the H68–H73 schedule evaluator (runtime bit 23) with battery-control mode, never b7 | decoded CEAA/CCAA off-grid images | `firmware-proven` | current | 1 | [`fw-verify-offgrid-writes` verdicts on #570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5273044579) (2026-08-12). A negative claim proven by disassembly (legend: negative claims). Confirms the #563 suppression of the off-grid AC Charge switch. Scope: these two lineages' decoded builds only. |

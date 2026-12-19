@@ -264,6 +264,30 @@ class _Redactor:
         )
 
 
+def _inverter_clock(
+    coordinator: EG4DataUpdateCoordinator, redactor: _Redactor
+) -> dict[str, Any] | None:
+    """The observe-only clock section (#728), redacted, raw words attached.
+
+    The observer aliases its own member keys. Its raw H12-H14 words are
+    attached after the redaction pass for the same reason as the raw register
+    section: integer aliasing would rewrite a word equal to a numeric plant
+    id. Clock words encode a date and time, never an identifier.
+    """
+    observer = getattr(coordinator, "_clock_observer", None)
+    if observer is None:
+        return None
+    try:
+        section, words = observer.diagnostics(
+            lambda serial: redactor.aliases.get(serial.upper())
+        )
+    except Exception as err:  # noqa: BLE001 - never cost the download
+        return {"available": False, "reason": f"<{type(err).__name__}>"}
+    cleaned: dict[str, Any] = redactor.clean(section)
+    cleaned["raw_words"] = _jsonable(words)
+    return cleaned
+
+
 def _redacted_evidence(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -294,6 +318,7 @@ def _redacted_evidence(
             block["words"] = values
         record["words_blanked_for_serials"] = blanked
     cleaned["raw_registers"] = _jsonable(raw_section)
+    cleaned["inverter_clock"] = _inverter_clock(coordinator, redactor)
     return cleaned
 
 
@@ -393,6 +418,7 @@ async def async_get_config_entry_diagnostics(
             "provenance": coordinator._bus_owner_eligibility.provenance.value,
         },
         "data": _clean(coordinator.data or {}),
+        "inverter_clock": _inverter_clock(coordinator, redactor),
     }
     try:
         result["evidence"] = _redacted_evidence(hass, entry, coordinator, redactor)

@@ -36,6 +36,8 @@ sources:
   - resource: tests/test_issue_765_missing_parameter_block.py
   - resource: custom_components/eg4_web_monitor/switch.py
   - resource: custom_components/eg4_web_monitor/select.py
+  - resource: custom_components/eg4_web_monitor/clock_discipline.py
+  - resource: tests/test_clock_discipline.py
 verified-against:
   pylxpweb: 79be983
   eg4_web_monitor: e42ed86
@@ -55,6 +57,7 @@ verified-against:
 # Only the cloud Smart Load binary sensor row rechecked in #729 on base f3c01b9.
 # Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
 # Reported-setting sensor subsection and table row added 2026-12-18 in the #626/#617 change set. Other pins retained.
+# Inverter clock offset subsection, tree line and table row added 2026-12-18 in the #728 Phase 0 change set (base a12d55e, pylxpweb 9a760c5). Other pins retained.
 # Only the section 2.4 absent-state paragraph is verified in the #765 change set
 # (PR #777) on base e8be518; other pins retained.
 last-verified: 2026-12-18
@@ -83,6 +86,7 @@ CoordinatorEntity
 │   │       ├── EG4LastEventSensor             sensor.py:696
 │   │       └── EG4QuickChargeRemainingSensor  sensor.py:731
 │   ├── EG4ReportedSettingSensor               sensor.py (#626/#617; not an EG4BaseSensor)
+│   ├── EG4InverterClockOffsetSensor           sensor.py (#728; not an EG4BaseSensor)
 │   ├── EG4BatteryBankEntity                   base_entity.py:600
 │   │   └── EG4BatteryBankSensor               sensor.py:755
 │   ├── EG4OffGridBinarySensor                 binary_sensor.py:55
@@ -160,6 +164,10 @@ Cloud register 99 has no captured format and is always unavailable. Unlike the
 (`tests/test_reported_register_settings.py`, offline; no live hardware). It
 proves what the decoder accepts, not that every reported value is right.
 
+### Inverter clock offset sensor (#728 Phase 0)
+
+`EG4InverterClockOffsetSensor` also derives from `EG4DeviceEntity` directly. `_create_clock_offset_sensors` creates it at setup and in late device discovery, but only where `coordinator.has_local_register_path(serial) is True`. The identity test matters: a mock's truthy return creates nothing. It is diagnostic, `entity_registry_enabled_default=False`, and named by `translation_key` `inverter_clock_offset`. Its unique ID is `{serial}_inverter_clock_offset`. The value is `ClockObserver.member_view(serial)["offset_s"]` from the observer's own timed read of H12-H14, never from the parameter cache. A reading older than `READING_MAX_AGE` (3 h), or an inverter outside the observer's scope (`EG4_HYBRID` only in this phase), makes the entity **unavailable**. The class has no write method. `verified-against-code` (`sensor.py`, `clock_discipline.py`, `tests/test_clock_discipline.py`, offline).
+
 ## 2. Availability semantics DIFFER per base class
 
 This is the single most-cited non-obvious mechanic in this codebase. There is **no** shared
@@ -187,6 +195,7 @@ availability rule.
 | `EG4OffGridBinarySensor` | mirrors `EG4BaseSensor` on purpose (calls the same helper) | Yes | Yes | No | `binary_sensor.py:90-100` |
 | `EG4FirmwareUpdateEntity` | `last_update_success` + serial present | Yes | No | No | `update.py:184-190` |
 | `EG4ReportedSettingSensor` | `device_present_and_healthy()` **and** a value that decodes for its register | Yes | Yes | **Yes (parameter key, in the representation its source implies)** | `sensor.py` → `EG4ReportedSettingSensor.available`; `reported_settings.py` → `decode_reported_setting` |
+| `EG4InverterClockOffsetSensor` | `device_present_and_healthy()` **and** a fresh observer reading with an offset | Yes | Yes | **Yes (observer reading, at most 3 h old)** | `sensor.py` → `EG4InverterClockOffsetSensor.available`; `clock_discipline.py` → `ClockObserver.member_view` |
 
 Every row: `verified-against-code`.
 
