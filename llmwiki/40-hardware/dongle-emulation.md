@@ -21,7 +21,9 @@ sources:
 verified-against:
   eg4_web_monitor: 8ccc734
   pylxpweb: 204b95d
-last-verified: 2026-08-13
+# Section 1 endpoint-serialization row only: re-verified at eg4_web_monitor 6689c0a
+# on 2026-12-18 (#789); other claims retain the pins above; prior last-verified: 2026-08-13.
+last-verified: 2026-12-18
 see-also:
   - firmware-re.md
   - registers.md
@@ -44,7 +46,7 @@ runtime secrets, not specification data, examples, fixtures, logs or diagnostics
 
 | Claim | Evidence | Grade | Consequence |
 |---|---|---|---|
-| Current local paths already serialize access for devices sharing a normalized physical endpoint. | `transport_serialization.py` → `physical_endpoint_key`, `EndpointOperationLock`; `coordinator.py` → `_endpoint_operation_lock_for_transport`; `20-pylxpweb/transports.md` owns the transport contract. | `verified-against-code` | Reuse the endpoint-identity seam, but replace shared-lock convention with an owner object that cannot be bypassed. |
+| Current local paths already serialize access for devices sharing a normalized physical endpoint. Since #582 they do it through one owner object per endpoint, not a shared-lock convention. | `endpoint_bus.py` → `physical_endpoint_key`, `EndpointBusRegistry`, `_EndpointBusOwner`, at `6689c0a`; [`10-integration/controls-and-writes.md`](../10-integration/controls-and-writes.md) §3.1 owns the lock semantics, and `20-pylxpweb/transports.md` owns the transport contract. | `verified-against-code` | Reuse the endpoint-identity seam and the owner. The shared-lock convention this row originally described (`transport_serialization.py` → `EndpointOperationLock`, `coordinator.py` → `_endpoint_operation_lock_for_transport`) was removed by #582. |
 | The existing local acquisition path is configured to poll more frequently than the WLAN-dongle path. | `const/config_keys.py` → `DEFAULT_MODBUS_UPDATE_INTERVAL`, `DEFAULT_DONGLE_UPDATE_INTERVAL`; `10-integration/data-flow-by-mode.md` owns the defaults. | `verified-against-code` | Emission consumes completed local snapshots and schedules no duplicate periodic reads. |
 | The V1.1 WLAN firmware contains a port-8000 local server and dispatches `C1`–`C4`; V1.2 changes the listener security contract to TLS-PSK. | `40-hardware/firmware-re.md` and its cited shipped application images/functions. | `firmware-proven` | This documents physical-dongle behavior only. The software emulator never provides a local listener or port-8000 compatibility surface. |
 | Current pylxpweb local-dongle framing validates outer and inner identity, function, range and CRC, assembles fragmented TCP frames, and never blindly replays an ambiguous write. | `src/pylxpweb/transports/dongle.py` → `_build_packet`, `_receive_frame`, `_parse_response`, `_write_holding_registers` at pylxpweb `204b95d`; `20-pylxpweb/transports.md` owns the transport contract. | `verified-against-code` | The emulator parser and scheduler preserve these invariants on both protocol planes. |

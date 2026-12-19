@@ -71,6 +71,7 @@ verified-against:
 # Only those claims use this change-set reference; other claims retain their pins above.
 # Section 8 only, at the inline pins below.
 # #766 H68 exception in the section 1 local_write_blocked_reason row: base 392d303 plus the #766 change set. Other claims retain their pins.
+# Section 3.1 (both lock rows) re-verified at 6689c0a on 2026-12-18 for #789; other claims retain their pins.
 last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
@@ -468,10 +469,15 @@ explicitly says "do not merge them piecemeal" (`verified-against-code` — `coor
 
 | Lock | Scope | Why | Cite |
 |---|---|---|---|
-| **Logical transaction locks** | module level, keyed `(serial, control)` | A config-entry reload must not hand out a fresh lock mid-write | `coordinator.py:151`, `:1798-1810` |
-| **Endpoint locks** | pylxpweb's `_op_lock` rebound to a HA-scoped, **task-reentrant** `EndpointOperationLock`, keyed by physical `host:port` or tty | pylxpweb's named-parameter read-modify-write **nests** the op lock; a plain `asyncio.Lock` deadlocks | `coordinator.py:1596-1636`, `transport_serialization.py:26-57` |
+| **Logical transaction locks** | Module-level `asyncio.Lock`s in `_CONTROL_TRANSACTION_LOCKS`, keyed `(serial, control)` and handed out by `control_transaction_lock` | The bus serializes single operations but cannot stop another service call from interleaving between the calls of one multi-call control (a schedule's hour/minute writes, the battery regime's charge/discharge writes). The locks are module level because a config-entry reload must not hand out a fresh lock while the old coordinator's write still holds the previous one | `coordinator.py` → `_CONTROL_TRANSACTION_LOCKS`, `control_transaction_lock`, and the reload-safety comment in `EG4DataUpdateCoordinator.__init__` that names `_CONTROL_TRANSACTION_LOCKS` |
+| **Endpoint bus owner** | One HA-scoped `EndpointBusRegistry` (`get_endpoint_bus_registry`, stored in `hass.data`) keeps one `_EndpointBusOwner` per `physical_endpoint_key`. Every `EndpointBusCapability` call on that endpoint, for every logical device and config entry, passes the owner's `_TaskReentrantGate` | **Writes.** `_write_with_local_transport` holds `EndpointBusCapability.transaction()` across the reconnect check, the control-target recheck and the write. `transaction()` acquires the gate with `priority=True` (the write class). The gate is **task-reentrant**: a nested capability call from the task that holds it increments a depth counter instead of queuing, so a multi-call transaction cannot deadlock itself. A direct `write_parameters` / `write_named_parameters` call also enters the write class (`invoke`). **Poll-class turns.** `poll_transaction()` acquires with `poll=True`, the same class as a background poll read, and never takes write priority; its only caller is the #728 clock read. **Readback.** `control_admission()` is a context variable under which poll-class reads enter the write class. Both callers wrap only a post-write readback: `_refresh_device_parameters(control_readback=True)` around `_fetch_parameters`, and `clock_discipline.py` → `readback_admission`, which has no write before it while `write_words` refuses every clock write (#728 Phase 0). **Deadlines.** A queued acquire raises `EndpointAdmissionError` after `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS` (`10.0`, `endpoint_bus.py`). Release can renew a poll-class waiter's deadline at most twice. A write-class waiter is never renewed. Admission order across classes is owned by [data-flow-by-mode.md](data-flow-by-mode.md) §3 | `endpoint_bus.py` → `EndpointBusRegistry.create_capability`, `get_endpoint_bus_registry`, `physical_endpoint_key`, `_TaskReentrantGate.acquire` / `_release_if_idle`, `_EndpointBusOwner.invoke` / `transaction` / `poll_transaction`, `control_admission`, `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`; `coordinator.py` → `_write_with_local_transport`; `coordinator_mixins.py` → `_refresh_device_parameters`; `clock_discipline.py` → `read_words`, `readback_admission` |
 
-All rows: `verified-against-code`.
+Both rows: `verified-against-code` at `6689c0a`. The endpoint row replaces an earlier one
+that described pylxpweb's `_op_lock` rebound to an `EndpointOperationLock` in
+`transport_serialization.py`. #582 (`86428c0`) deleted that file and the rebinding, so that
+row had cited a missing symbol at every pin since (#789). pylxpweb's own per-transport locks
+still run beneath the gate on the wire. [`20-pylxpweb/transports.md`](../20-pylxpweb/transports.md)
+owns them.
 
 ### 3.2 Routing convention
 

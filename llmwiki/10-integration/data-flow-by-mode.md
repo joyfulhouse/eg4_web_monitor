@@ -42,6 +42,7 @@ verified-against:
 # Endpoint admission only: #738 change set on base 48bb861.
 # LOCAL endpoint grouping only: #738 follow-up on base a2c8ea6.
 # Control readback admission only: #738 readback change set on base cca5e00.
+# Serial-bus sequential-refresh note in section 3.2 only: re-verified at 6689c0a on 2026-12-18 (#789).
 # Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
 # Incomplete-block targeted retry row, and the #765 note in the automatic
 # parameter-read backoff row, only: #765 change set (PR #777) on base e8be518,
@@ -312,9 +313,12 @@ it does not accelerate the first poll or create never-observed transport keys.
 | Deferred load | After the first successful refresh, a background `_deferred_local_parameter_load()` loads parameters + feature detection, so controls appear on a later cycle | `:2208-2219` |
 
 > **Serial-bus devices must refresh sequentially.** Concurrent frames on one RS485 adapter
-> interleave and corrupt (#233). The endpoint grouping is what enforces this, and it avoids the
-> bogus `":0"` endpoint collapse (`verified-against-code` — `coordinator_http.py:249-256`,
-> `transport_serialization.py:physical_endpoint_key`).
+> interleave and corrupt (#233). Two mechanisms enforce this. The bus owner for the adapter
+> admits one capability operation at a time, and the poll grouping refreshes that adapter's
+> devices one after another. Both key a serial endpoint by its path, which avoids the bogus
+> `":0"` endpoint collapse (`verified-against-code` at `6689c0a` — `endpoint_bus.py` →
+> `physical_endpoint_key`, `_EndpointBusOwner.invoke`; `coordinator_http.py` →
+> `_refresh_station_devices` groups HYBRID devices by bus `owner_identity`).
 
 ## 4. HYBRID mode
 

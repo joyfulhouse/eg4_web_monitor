@@ -26,6 +26,32 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-18
 
+### lint | Five pages cited the deleted transport_serialization.py; the endpoint lock row described a superseded lock (#789)
+
+#582 (`86428c0`) deleted `custom_components/eg4_web_monitor/transport_serialization.py`
+and the integration's rebinding of pylxpweb's `_op_lock` to its `EndpointOperationLock`.
+Five pages still cited the file. The serious case was the endpoint-lock row in
+[controls-and-writes](10-integration/controls-and-writes.md) §3.1. It graded the removed
+lock `verified-against-code`, and its symbol was missing at the page's own mainline pin
+`1a2c24e`. That row is rewritten against `endpoint_bus.py` at `6689c0a`. It now covers the
+HA-scoped `EndpointBusRegistry` with one owner per `physical_endpoint_key`, and the
+task-reentrant `transaction()`, which acquires with `priority=True`. It also covers
+`poll_transaction()` (`poll=True`, renewable), `control_admission()`, which both of its
+callers wrap around a post-write readback only, and `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`.
+Admission order stays owned by [data-flow-by-mode](10-integration/data-flow-by-mode.md) §3.
+The logical-lock row in the same table moved from line numbers to symbols at the same pin.
+[architecture](10-integration/architecture.md) §2.2,
+[repo-map](00-orientation/repo-map.md),
+[data-flow-by-mode](10-integration/data-flow-by-mode.md) §3.2 and
+[dongle-emulation](40-hardware/dongle-emulation.md) §1 now cite
+`endpoint_bus.py` → `physical_endpoint_key`. Each re-pin is scoped to its row. The
+repo-map row had also been wrong before the deletion: the module serialized operations
+per endpoint and never did payload (de)serialisation. The dongle-emulation row also
+cited `coordinator.py` → `_endpoint_operation_lock_for_transport`, which #582 removed too.
+Lint for other #582 deletions: `git show --diff-filter=D 86428c0` lists only
+`transport_serialization.py`. A grep of `llmwiki/` for every function and class that
+#582 removed found no citation except the two above. No code was changed.
+
 ### ingest | #790 combined local input read through the endpoint bus
 
 [Data flow by mode](10-integration/data-flow-by-mode.md) gains the #790 note. From

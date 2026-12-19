@@ -13,7 +13,9 @@ sources:
 verified-against:
   eg4_web_monitor: 9f6d6e2
   pylxpweb: 204b95d
-last-verified: 2026-08-08
+# The endpoint_bus.py row only: re-verified at 6689c0a on 2026-12-18 (#789);
+# other rows retain the pins above; prior last-verified: 2026-08-08.
+last-verified: 2026-12-18
 see-also:
   - what-this-project-is.md
   - ../60-history/superseded-claims.md
@@ -72,7 +74,7 @@ There is **no `pyproject.toml`** and no top-level `utils/` package in this repo.
 | `coordinator_local.py` | Local transport fetch/processing |
 | `coordinator_mixins.py` | The behavioural mixins; `_TRANSPORT_OVERLAY`; `_breakered_cloud_call` |
 | `coordinator_mappings.py` | Property→sensor mapping tables; static local data construction |
-| `transport_serialization.py` | Transport payload (de)serialisation |
+| `endpoint_bus.py` | Endpoint bus owner: one HA-scoped owner per physical endpoint (`EndpointBusRegistry`, `physical_endpoint_key`), through which every local transport operation passes. `verified-against-code` at `6689c0a`. It replaced `transport_serialization.py`, deleted by #582; that file serialized operations per endpoint and never did payload (de)serialisation, as this row used to say |
 | `cloud_session.py`, `cloud_requests.py` | Portal session and request plumbing |
 
 Coordinator bases, in MRO order (`coordinator.py` → `class EG4DataUpdateCoordinator`):
