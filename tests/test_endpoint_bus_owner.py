@@ -56,6 +56,12 @@ from custom_components.eg4_web_monitor.endpoint_bus import (
 )
 
 
+#: Upper bound on waiting for a condition a test expects to happen. A passing
+#: test never comes near it; it only turns a regression's hang into a failure,
+#: so a loaded host cannot make a correct run fail (#785).
+_HANG_GUARD_SECONDS = 30.0
+
+
 class _WireProbe:
     """Deterministic endpoint-wide concurrency and operation recorder."""
 
@@ -605,12 +611,18 @@ async def test_terminal_shutdown_interrupts_nonreturning_wire_operation() -> Non
     await probe.started.wait()
 
     closing = asyncio.create_task(capability.async_shutdown())
-    done, _ = await asyncio.wait({closing}, timeout=0.05)
+    # The probe is not released while shutdown runs, so the wire operation can
+    # only end by being interrupted: shutdown completing at all is the condition
+    # under test, with no wall-clock budget (#785). The guard only bounds a
+    # regression's hang; asyncio.wait does not cancel ``closing`` when it expires.
+    done, _ = await asyncio.wait({closing}, timeout=_HANG_GUARD_SECONDS)
+    probe.release.set()
     if not done:
-        probe.release.set()
         await closing
 
-    assert done == {closing}
+    assert done == {closing}, "terminal shutdown did not interrupt the wire read"
+    assert probe.cancelled == 1  # the wire operation was interrupted
+    assert probe.in_flight == 0
     assert raw_transports[0].shutdown_calls == 1
     with pytest.raises(asyncio.CancelledError):
         await read
@@ -841,8 +853,12 @@ async def test_expired_endpoint_waiter_never_reaches_wire_and_slot_recovers(
     active = asyncio.create_task(active_capability.read_runtime())
     await probe.started.wait()
 
+    # The admission deadline (patched to 0.01 s) is what expires the waiter;
+    # the outer guard is only a hang bound, not a budget it must beat (#785).
     with pytest.raises(endpoint_bus.EndpointAdmissionError):
-        await asyncio.wait_for(waiting_capability.read_energy(), timeout=0.1)
+        await asyncio.wait_for(
+            waiting_capability.read_energy(), timeout=_HANG_GUARD_SECONDS
+        )
 
     probe.release.set()
     await active
