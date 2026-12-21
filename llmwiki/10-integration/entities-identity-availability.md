@@ -60,6 +60,9 @@ verified-against:
 # Inverter clock offset subsection, tree line and table row added 2026-12-18 in the #728 Phase 0 change set (base a12d55e, pylxpweb 9a760c5). Other pins retained.
 # Only the section 2.4 absent-state paragraph is verified in the #765 change set
 # (PR #777) on base e8be518; other pins retained.
+# Only the device-info construction paragraph after the device identity table is verified in
+# PR #801 (https://github.com/joyfulhouse/eg4_web_monitor/pull/801, #796) against Home Assistant
+# homeassistant/helpers/device_registry.py at tags 2026.11.0, 2026.11.1 and 2026.12.3; other pins retained.
 last-verified: 2026-12-18
 see-also:
   - ../60-history/open-contradictions.md
@@ -520,7 +523,7 @@ This table and paragraph were re-verified in the change that introduced `via_dev
 ² Added and verified with the smart-port devices change (branch `feat/smart-port-devices`).
 
 **Every row is a real `DeviceInfo` built by constructor keywords and read by attribute**
-(`verified-against-code`, re-verified 2026-12-21 in the #796 change set, base `88e1985`).
+(`verified-against-code` in [PR #801](https://github.com/joyfulhouse/eg4_web_monitor/pull/801), 2026-12-21; see the scoped pin in the front matter).
 `via_device_link` returns a plain `dict` of keywords that callers unpack into the
 constructor (`DeviceInfo(..., **link)`), and `get_station_device_info` sets
 `configuration_url` as an attribute. HA 2026.12 deprecates the `DeviceInfo` mapping methods

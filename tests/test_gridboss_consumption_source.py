@@ -299,10 +299,11 @@ async def test_restart_preserves_group_source(hass, mode, history):
             _entry_device(registry, entry.entry_id, group_id).model_id
             == expected_marker
         )
-        assert first.get_device_info(group_id)["model_id"] == expected_marker
+        assert first.get_device_info(group_id).model_id == expected_marker
         if initial_ct and history != "ct_first_error":
             registry.async_get_or_create(
-                config_entry_id=entry.entry_id, **first.get_device_info("GB001")
+                config_entry_id=entry.entry_id,
+                **first.get_device_info("GB001").as_dict(),
             )
         elif history == "ct_first_error":
             # No GridBOSS entity was registered: the positive association alone
@@ -477,7 +478,7 @@ async def test_cached_group_role_is_not_republished_after_ownership_changes(hass
         }
     }
     assert (
-        coordinator.get_device_info("parallel_group_a")["model_id"]
+        coordinator.get_device_info("parallel_group_a").model_id
         == INVERTER_GROUP_MODEL_ID
     )
     other_device = registry.async_get_or_create(

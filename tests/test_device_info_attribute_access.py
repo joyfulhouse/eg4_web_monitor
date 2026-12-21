@@ -1,11 +1,11 @@
 """Device infos are built and read by attribute, never as mappings (#796).
 
-Home Assistant 2026.12 made ``DeviceInfo`` a dataclass whose mapping methods
+``DeviceInfo`` is a dataclass with a compatibility mapping layer in Home
+Assistant 2026.11, the minimum in ``hacs.json``, where the mapping methods
 (``update()``, ``info[key]`` reads and writes, ``in``, ``get()``, ``keys()``,
-``items()``) log a deprecation warning and stop working in 2027.12. HA
-2026.11, the minimum in ``hacs.json``, already ships the dataclass with a
-silent mapping layer, so attribute access and constructor keywords work on
-both. These tests make every mapping method raise and then build each kind of
+``items()``) are silent. HA 2026.12 makes each of them log a deprecation
+warning, and they stop working in 2027.12. Attribute access and constructor
+keywords work on both. These tests make every mapping method raise and then build each kind of
 device info the integration publishes, so a reintroduced dict-style access
 fails here instead of warning in a user's log.
 """
@@ -24,6 +24,10 @@ from custom_components.eg4_web_monitor import coordinator_mixins
 from custom_components.eg4_web_monitor.base_entity import EG4BatteryBankEntity
 from custom_components.eg4_web_monitor.const import DOMAIN
 from custom_components.eg4_web_monitor.coordinator_mixins import DeviceInfoMixin
+from custom_components.eg4_web_monitor.gridboss_topology import (
+    GRIDBOSS_GROUP_MODEL_ID,
+    GRIDBOSS_MODEL_ID,
+)
 
 SERIAL = "1234567890"
 GRIDBOSS = "9876543210"
@@ -138,7 +142,8 @@ def test_every_device_info_builds_by_attribute(
     assert inverter.model == "18kPV"
     assert inverter.serial_number == SERIAL
     assert inverter.sw_version == "FAAB-2727"
-    assert group.model_id is not None
+    assert group.model_id == GRIDBOSS_GROUP_MODEL_ID
+    assert gridboss.model_id == GRIDBOSS_MODEL_ID
     assert bank is not None and battery is not None and port is not None
     assert bank.name == f"Battery Bank {SERIAL}"
     assert bank.model == "18KPV Battery Bank"
