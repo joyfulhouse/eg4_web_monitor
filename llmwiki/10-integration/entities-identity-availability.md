@@ -58,6 +58,7 @@ verified-against:
 # Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
 # Reported-setting sensor subsection and table row added 2026-12-18 in the #626/#617 change set. Other pins retained.
 # Inverter clock offset subsection, tree line and table row added 2026-12-18 in the #728 Phase 0 change set (base a12d55e, pylxpweb 9a760c5). Other pins retained.
+# Clock offset observer scope (CLOCK_FAMILIES) re-verified 2026-12-21 against the fix/728-clock-observer-families change set (base 88e1985). Other pins retained.
 # Only the section 2.4 absent-state paragraph is verified in the #765 change set
 # (PR #777) on base e8be518; other pins retained.
 last-verified: 2026-12-18
@@ -166,7 +167,7 @@ proves what the decoder accepts, not that every reported value is right.
 
 ### Inverter clock offset sensor (#728 Phase 0)
 
-`EG4InverterClockOffsetSensor` also derives from `EG4DeviceEntity` directly. `_create_clock_offset_sensors` creates it at setup and in late device discovery, but only where `coordinator.has_local_register_path(serial) is True`. The identity test matters: a mock's truthy return creates nothing. It is diagnostic, `entity_registry_enabled_default=False`, and named by `translation_key` `inverter_clock_offset`. Its unique ID is `{serial}_inverter_clock_offset`. The value is `ClockObserver.member_view(serial)["offset_s"]` from the observer's own timed read of H12-H14, never from the parameter cache. A failed read keeps the last good reading. A reading older than `READING_MAX_AGE` (3 h, measured on the monotonic clock), or an inverter outside the observer's scope (`EG4_HYBRID` only in this phase), makes the entity **unavailable**. The entity subscribes to `ClockObserver.async_add_listener`, because ticks run after the coordinator update, and arms a timer for the reading's expiry. The class has no write method. `verified-against-code` (`sensor.py`, `clock_discipline.py`, `tests/test_clock_discipline.py`, offline).
+`EG4InverterClockOffsetSensor` also derives from `EG4DeviceEntity` directly. `_create_clock_offset_sensors` creates it at setup and in late device discovery, but only where `coordinator.has_local_register_path(serial) is True`. The identity test matters: a mock's truthy return creates nothing. It is diagnostic, `entity_registry_enabled_default=False`, and named by `translation_key` `inverter_clock_offset`. Its unique ID is `{serial}_inverter_clock_offset`. The value is `ClockObserver.member_view(serial)["offset_s"]` from the observer's own timed read of H12-H14, never from the parameter cache. A failed read keeps the last good reading. A reading older than `READING_MAX_AGE` (3 h, measured on the monotonic clock), or an inverter outside the observer's scope (a family not in `clock_discipline.py` → `CLOCK_FAMILIES`, which holds `EG4_HYBRID`, `LXP` and `EG4_OFFGRID` since #728's LXP fix; a missing or `UNKNOWN` family is never read), makes the entity **unavailable**. The entity subscribes to `ClockObserver.async_add_listener`, because ticks run after the coordinator update, and arms a timer for the reading's expiry. The class has no write method. `verified-against-code` (`sensor.py`, `clock_discipline.py`, `tests/test_clock_discipline.py`, offline).
 
 ## 2. Availability semantics DIFFER per base class
 

@@ -39,6 +39,7 @@ from pytest_homeassistant.common import (
 from custom_components.eg4_web_monitor import diagnostics
 
 from custom_components.eg4_web_monitor.clock_discipline import (
+    CLOCK_FAMILIES,
     CLOCK_STORAGE_KEY,
     ClockObserver,
     ClockScope,
@@ -48,12 +49,14 @@ from custom_components.eg4_web_monitor.clock_discipline import (
 )
 from custom_components.eg4_web_monitor.const import (
     CONF_PLANT_ID,
+    CONNECTION_TYPE_DONGLE,
     CONNECTION_TYPE_HTTP,
     CONNECTION_TYPE_HYBRID,
     CONNECTION_TYPE_LOCAL,
     DOMAIN,
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
+    INVERTER_FAMILY_LXP,
 )
 from custom_components.eg4_web_monitor.endpoint_bus import control_admission_active
 from custom_components.eg4_web_monitor.sensor import (
@@ -295,13 +298,13 @@ async def test_port_missing_words_and_readback_admission() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_scopes_cover_eg4_hybrid_local_inverters_and_groups() -> None:
+def test_scopes_cover_documented_family_local_inverters_and_groups() -> None:
     devices = {
         SERIAL: _inverter(),
         SERIAL_B: _inverter(),
         "2222222222": _inverter(),
         "3333333333": _inverter(INVERTER_FAMILY_EG4_OFFGRID),
-        "4444444444": _inverter("LXP"),
+        "4444444444": _inverter(INVERTER_FAMILY_LXP),
         "5555555555": {"type": "gridboss"},
         "6666666666": _inverter(),  # no local register path
         "parallel_group_a": {
@@ -321,7 +324,71 @@ def test_scopes_cover_eg4_hybrid_local_inverters_and_groups() -> None:
             group_members=(SERIAL, SERIAL_B),
         ),
         ClockScope(key="2222222222", kind="inverter", members=("2222222222",)),
+        ClockScope(key="3333333333", kind="inverter", members=("3333333333",)),
+        ClockScope(key="4444444444", kind="inverter", members=("4444444444",)),
     ]
+
+
+def test_clock_families_are_the_documented_inverter_families() -> None:
+    """#728: exactly the families whose dumps document H12-H14 as HOLD_TIME."""
+    assert (
+        frozenset(
+            {
+                INVERTER_FAMILY_EG4_HYBRID,
+                INVERTER_FAMILY_LXP,
+                INVERTER_FAMILY_EG4_OFFGRID,
+            }
+        )
+        == CLOCK_FAMILIES
+    )
+
+
+async def test_lxp_18kpv_on_a_local_dongle_is_observed(hass: HomeAssistant) -> None:
+    """#728 (pjv): an 18kPV reported as LXP, code 44, gets a scope and ticks.
+
+    Before the fix the family gate admitted EG4_HYBRID only, so this unit had
+    ``scopes: []`` and ``ticks: 0`` in diagnostics. The read stays observe-only:
+    the fake inverter raises on any write.
+    """
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    capability = FakeCapability(time_)
+    device = {
+        "type": "inverter",
+        "model": "18kPV",
+        "features": {"inverter_family": INVERTER_FAMILY_LXP, "device_type_code": 44},
+        "sensors": {"firmware_version": "fAAB-2727"},
+    }
+    observer, _ = await _observer(
+        hass,
+        time_,
+        {SERIAL: device},
+        {SERIAL: capability},
+        connection_type=CONNECTION_TYPE_DONGLE,
+    )
+    assert clock_scopes({SERIAL: device}, lambda serial: True) == [
+        ClockScope(key=SERIAL, kind="inverter", members=(SERIAL,))
+    ]
+    assert await _tick(hass, observer)
+    assert capability.reads == [(12, 3, True, False)]
+    view = observer.member_view(SERIAL)
+    assert view is not None
+    assert view["bucket"] == "in_sync"
+    assert abs(view["offset_s"]) < 1
+
+
+@pytest.mark.parametrize("family", ["UNKNOWN", "EG4_FUTURE", "lxp", ["LXP"]])
+async def test_an_undocumented_family_is_never_read(
+    hass: HomeAssistant, family: Any
+) -> None:
+    """Fail closed: a family without documented H12-H14 gets no scope or read."""
+    time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
+    capability = FakeCapability(time_)
+    devices = {SERIAL: _inverter(family)}
+    assert clock_scopes(devices, lambda serial: True) == []
+    observer, _ = await _observer(hass, time_, devices, {SERIAL: capability})
+    await _tick(hass, observer)
+    assert capability.reads == []
+    assert observer.member_view(SERIAL) is None
 
 
 async def test_http_entry_builds_no_manager(hass: HomeAssistant) -> None:
@@ -698,7 +765,7 @@ def test_partial_group_keeps_the_whole_group_and_its_primary() -> None:
     """Indep #4: an uncovered member is never dropped from the group."""
     devices = {
         SERIAL: _inverter(),
-        SERIAL_B: _inverter(INVERTER_FAMILY_EG4_OFFGRID),
+        SERIAL_B: _inverter("UNKNOWN"),
         "parallel_group_a": {
             "type": "parallel_group",
             "member_serials": [SERIAL, SERIAL_B],
@@ -733,7 +800,7 @@ async def test_partial_group_dry_run_fails_preflight_over_the_whole_group(
     time_ = VirtualTime(datetime(2027, 6, 10, 16, 0, 20, tzinfo=UTC))
     devices = {
         SERIAL: _inverter(),
-        SERIAL_B: _inverter(INVERTER_FAMILY_EG4_OFFGRID),
+        SERIAL_B: _inverter("UNKNOWN"),
         "parallel_group_a": {
             "type": "parallel_group",
             "member_serials": [SERIAL, SERIAL_B],
