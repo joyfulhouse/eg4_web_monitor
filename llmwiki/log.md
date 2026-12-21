@@ -39,6 +39,45 @@ deadlines and renewals are unchanged. The section and its blind spots, including
 the readback lock waits it cannot see, are in
 [diagnostics](10-integration/diagnostics-repairs.md) section 1.1.
 
+### lint | registers.md accounting is now test-gated (#786)
+
+#786 reported the "Audited result" banner at 348 while the page's own `awk` audit printed
+456-457. The 2026-12-18 #766 correction and the #728 H12-H14 rows had already recomputed it:
+at `88e1985` the audit prints 459 claims, 45 proven (33 `firmware-proven`, 12
+`hardware-toggle-proven`, 277 `portal-correlated`, 135 `lineage-inferred`, 2 `inferred`),
+which matches both the banner and the accounting table, so no number changed. What was wrong
+is that nothing tied the hand-copied totals to the ledger. The new
+`tests/test_llmwiki_register_accounting.py` sums the ledger exactly as the `awk` command does
+and fails when the banner or the table drifts. Updated [registers](40-hardware/registers.md).
+
+### ingest | H20 (PV input mode) reads 512 on two LXP-LB-BR units; the select now fails closed (#798)
+
+Issue #798's diagnostics show `HOLD_PV_INPUT_MODE` = 512 (0x0200) read locally from two
+LXP-LB units (device type code 44, firmware `EAAB-2A2B`) whose portal shows "No PV". A local
+write of 0 was ACKed and read back 512, and pylxpweb's diagnostic-only readback accepted
+it. Grade: `asserted-unverified` (issue #798, reporter's diagnostics and log). No source in
+this repo or pylxpweb documents a per-model layout for register 20, so H20 stays without a
+ledger row and the high byte is **not** decoded or masked: 512 versus "No PV" fits several
+layouts, and picking one would be a guess. The PV Input Mode select now fails closed
+(`verified-against-code`, `select.py` → `EG4PVInputModeSelect` and `coordinator.py` →
+`write_pv_input_mode_verified`). With a local transport configured, H20 is written only
+locally, with no cloud fallback, and only over a WiFi dongle. The dongle transport sends each
+FC06 once, with no request-level resend (`verified-against-code`: pylxpweb 0.10.0b23
+`transports/dongle.py`, `max_retries=0` on writes). The Modbus TCP/serial transports pass
+`pymodbus_retries` to pymodbus, which can resend an unacknowledged FC06 within one call
+(`verified-against-code`: `transports/modbus.py` → `_dial_pymodbus`). So Modbus-connected
+inverters are refused until pylxpweb offers a single-attempt write. Each dongle write re-reads
+H20 inside the same endpoint transaction, re-checks the control target after that read,
+refuses over an unrecognized word, and judges success by a same-transaction readback rather
+than the shared parameter cache. So no cached or displayed value authorizes a write. The
+select keeps the last unrecognized local word (from a poll or a write's own read) for display
+and early refusal until a newer local read returns a known mode; cloud reads never clear it.
+That kept value can lag (a refresh that sampled H20 before a write may install after it), so
+it doesn't authorize anything. Cloud-only installs write through the portal, with no seed for
+H20. Write routing is owned by [controls and writes](10-integration/controls-and-writes.md).
+Per the readback rule in `AGENTS.md`, a matching readback proves storage, not what the inverter
+does with the mode.
+
 ### ingest | #728 clock observer reads LXP and EG4_OFFGRID inverters too
 
 The Phase 0 observer gated on `is_hybrid_family()`, so an 18kPV reported as family `LXP`
