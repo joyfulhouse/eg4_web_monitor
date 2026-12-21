@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.2-beta.9] - 2026-12-21
+
+Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b24](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b24). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.8 and restart Home Assistant. **If you change PV Input Mode from Home Assistant, read the PV Input Mode entry below first:** on LOCAL and HYBRID entries it no longer falls back to the cloud, and over Modbus TCP or RS485 it is refused for now.
+
 ### Fixed
 
 - The **Inverter Clock Offset** sensor now works on Luxpower (LXP) and EG4 off-grid inverters, not only EG4 hybrid models (#728, reported by pjv). An 18kPV that reports itself as an LXP-family unit (device type 44) had the sensor enabled but it stayed unavailable, because the clock observer only read EG4 hybrid inverters. The observer now reads every inverter family whose published register map documents the clock in holding registers 12-14: EG4 hybrid, LXP and EG4 off-grid. The clock observer still skips inverters whose family is not recognised. The integration still only reads the clock and never writes it.
@@ -20,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Cloud-only entries are unaffected**: they keep changing the mode through the portal as before. The written value is no longer copied into the local value cache.
 
   How register 20 is encoded on those units isn't known yet, so the value isn't decoded.
+
+- From [pylxpweb 0.10.0b24](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b24): when a local poll fails to read the battery management registers (input registers 80-112), battery current, battery temperature, the BMS charge and discharge limits and a BMS-only fault or warning code now keep their last good values for that poll instead of showing unknown or no fault ([pylxpweb #441](https://github.com/joyfulhouse/pylxpweb/issues/441)). Reloading the integration while a cloud request is in flight no longer logs `'NoneType' object has no attribute '_timeout_ceil_threshold'` as an API request error and backs off; the request now ends with a clear session-closed error ([pylxpweb #442](https://github.com/joyfulhouse/pylxpweb/issues/442), reported by ivanfmartinez).
+
+### Changed
+
+- Requires [pylxpweb 0.10.0b24](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b24).
 
 ## [3.5.2-beta.8] - 2026-12-18
 
