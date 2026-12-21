@@ -8,6 +8,7 @@ from pylxpweb import OperatingMode
 
 from custom_components.eg4_web_monitor.select import (
     async_setup_entry,
+    decode_pv_input_mode,
     EG4OperatingModeSelect,
     EG4PVInputModeSelect,
     EG4SmartPortModeSelect,
@@ -620,6 +621,9 @@ class TestPVInputModeSelectFallback:
     error propagation (GH hybrid link-down parity with switches)."""
 
     def _select(self, coordinator) -> EG4PVInputModeSelect:
+        # A recognized current value: writes are refused over an unknown or
+        # unread register (#798, covered in TestPVInputModeFailClosed).
+        coordinator.data["parameters"]["1234567890"].setdefault("HOLD_PV_INPUT_MODE", 0)
         device_data = coordinator.data["devices"]["1234567890"]
         select = EG4PVInputModeSelect(coordinator, "1234567890", device_data)
         select.hass = MagicMock()
@@ -712,3 +716,118 @@ class TestPVInputModeSelectFallback:
         coordinator.note_parameters_written.assert_called_once_with(
             "1234567890", {"HOLD_PV_INPUT_MODE": 2}
         )
+
+
+class TestPVInputModeFailClosed:
+    """#798: an unrecognized register-20 value surfaces raw, blocks writes,
+    and a local readback mismatch is a failure rather than a success."""
+
+    SERIAL = "1234567890"
+
+    def _select(self, raw) -> tuple[MagicMock, EG4PVInputModeSelect]:
+        params = {} if raw is None else {"HOLD_PV_INPUT_MODE": raw}
+        coordinator = _mock_coordinator(parameters=params)
+        coordinator.has_local_transport = MagicMock(return_value=True)
+        coordinator.write_named_parameter = AsyncMock()
+        coordinator.client = MagicMock()
+        coordinator.client.api.control.write_parameter = AsyncMock()
+        device_data = coordinator.data["devices"][self.SERIAL]
+        select = EG4PVInputModeSelect(coordinator, self.SERIAL, device_data)
+        select.hass = MagicMock()
+        select.entity_id = "select.test_pv_input_mode"
+        select.async_write_ha_state = MagicMock()
+        return coordinator, select
+
+    def _refresh_reads_back(self, coordinator, value) -> None:
+        async def _refresh(serial: str) -> bool:
+            coordinator.data["parameters"][serial]["HOLD_PV_INPUT_MODE"] = value
+            return True
+
+        coordinator.async_refresh_device_parameters = AsyncMock(side_effect=_refresh)
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            (0, 0),
+            (7, 7),
+            ("4", 4),
+            (512, None),  # LXP-LB-BR field value (#798)
+            (8, None),
+            (-1, None),
+            (4.5, None),
+            (True, None),
+            ("PV1", None),
+            (None, None),
+        ],
+    )
+    def test_decode_only_accepts_exact_known_modes(self, raw, expected):
+        assert decode_pv_input_mode(raw) == expected
+
+    def test_unrecognized_value_is_unknown_with_raw_attributes(self):
+        _, select = self._select(512)
+
+        assert select.current_option is None
+        assert select.extra_state_attributes == {
+            "raw_value": 512,
+            "raw_value_recognized": False,
+            "raw_value_hex": "0x0200",
+        }
+
+    def test_recognized_value_decodes_and_reports_raw(self):
+        _, select = self._select(4)
+
+        assert select.current_option == "PV1 & PV2"
+        assert select.extra_state_attributes["raw_value_recognized"] is True
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("raw", [512, None])
+    async def test_unrecognized_or_unread_value_blocks_every_write(self, raw):
+        coordinator, select = self._select(raw)
+
+        with pytest.raises(HomeAssistantError, match="PV input mode not changed"):
+            await select.async_select_option("NO PV")
+
+        coordinator.write_named_parameter.assert_not_awaited()
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
+        assert select.current_option is None
+        assert select._optimistic_state is None
+
+    @pytest.mark.asyncio
+    async def test_local_readback_mismatch_raises_not_success(self, caplog):
+        """The #798 field log: wrote 0, read back 512, logged as success."""
+        coordinator, select = self._select(4)
+        self._refresh_reads_back(coordinator, 512)
+
+        with pytest.raises(HomeAssistantError, match="reads back 512"):
+            await select.async_select_option("NO PV")
+
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            "HOLD_PV_INPUT_MODE", 0, serial=self.SERIAL
+        )
+        assert "Successfully set" not in caplog.text
+        assert select._optimistic_state is None
+        assert select.current_option is None
+
+    @pytest.mark.asyncio
+    async def test_local_readback_match_logs_success(self, caplog):
+        coordinator, select = self._select(4)
+        self._refresh_reads_back(coordinator, 0)
+
+        with caplog.at_level("INFO"):
+            await select.async_select_option("NO PV")
+
+        assert "Successfully set PV input mode to NO PV" in caplog.text
+        assert select.current_option == "NO PV"
+
+    @pytest.mark.asyncio
+    async def test_unverifiable_readback_is_not_reported_as_success(self, caplog):
+        coordinator, select = self._select(4)
+        coordinator.async_refresh_device_parameters = AsyncMock(return_value=False)
+
+        with caplog.at_level("INFO"):
+            await select.async_select_option("NO PV")
+
+        assert "Successfully set" not in caplog.text
+        assert "could not be read back" in caplog.text
+        # Retained optimistically, bounded by the shared retention TTL.
+        assert select.current_option == "NO PV"

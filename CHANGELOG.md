@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **PV Input Mode** no longer writes over a value it cannot read (#798). On some inverters, such as the LXP-LB-BR in #798, register 20 holds a value outside the eight known modes (512 there). The select shows it as unknown and now lists the raw value in its `raw_value`, `raw_value_hex` and `raw_value_recognized` attributes. It refuses to change the mode while the current value is unrecognized or not yet read, because a write replaces the whole register and could overwrite settings the integration does not understand. A local write that the inverter acknowledges but reads back differently now fails with an error instead of being logged as "Successfully set". How register 20 is encoded on those units is not yet known, so the value is not decoded.
+
 ## [3.5.2-beta.8] - 2026-12-18
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b23](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b23), the same library as beta.7. Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.7 and restart Home Assistant.

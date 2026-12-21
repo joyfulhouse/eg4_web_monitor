@@ -24,6 +24,21 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-21
+
+### ingest | H20 (PV input mode) reads 512 on two LXP-LB-BR units; the select now fails closed (#798)
+
+Issue #798's diagnostics show `HOLD_PV_INPUT_MODE` = 512 (0x0200) read locally from two
+LXP-LB units (device type code 44, firmware `EAAB-2A2B`) whose portal shows "No PV". A local
+write of 0 was ACKed and read back 512, and pylxpweb's diagnostic-only readback accepted
+it. Grade: `asserted-unverified` (issue #798, reporter's diagnostics and log). No source in
+this repo or pylxpweb documents a per-model layout for register 20, so H20 stays without a
+ledger row and the high byte is **not** decoded or masked: 512 versus "No PV" fits several
+layouts, and picking one would be a guess. The PV Input Mode select now treats any value
+outside 0-7 (or an unread value) as unknown, exposes the raw word, refuses to write, and
+treats a local readback mismatch as a failure ([controls and writes](10-integration/controls-and-writes.md)
+owns write routing; the guard lives in `select.py` → `EG4PVInputModeSelect`).
+
 ## 2026-12-18
 
 ### ingest | 3.5.2-beta.8 ships #792 (#790 dongle reset recovery) on the unchanged pylxpweb 0.10.0b23 pin
