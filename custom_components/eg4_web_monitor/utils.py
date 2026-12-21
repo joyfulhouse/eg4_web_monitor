@@ -337,6 +337,61 @@ async def async_write_with_cloud_fallback(
     )
 
 
+#: Holding register 20 (``HOLD_PV_INPUT_MODE``): the eight known PV input modes.
+PV_INPUT_MODE_REGISTER = 20
+PV_INPUT_MODE_MAX = 7
+
+
+def decode_pv_input_mode(raw: Any) -> int | None:
+    """Return the PV input mode for a raw register-20 value, or None.
+
+    Fail-closed decode (#798). Only the two wire forms are accepted: a local
+    register ``int`` and the portal's decimal ``str`` (e.g. ``"4"``). Only an
+    exact 0-7 is a known mode. Anything else is unrecognized: an
+    out-of-range word such as the 512 (0x0200) that LXP-LB-BR units read, a
+    bool, a float or Decimal, a non-decimal string. Register 20's per-model
+    layout is ungraded, so a value outside 0-7 may carry bits this
+    integration does not understand; it is never masked or guessed.
+    """
+    if type(raw) is int:
+        value = raw
+    elif type(raw) is str:
+        text = raw.strip()
+        # Bounded: a mode needs one digit; a long digit string must not reach
+        # int() (Python's int max str digits limit raises ValueError).
+        if not (0 < len(text) <= 5 and text.isascii() and text.isdecimal()):
+            return None
+        value = int(text)
+    else:
+        return None
+    return value if 0 <= value <= PV_INPUT_MODE_MAX else None
+
+
+class PVInputModeObservation:
+    """Raw register-20 words seen by one verified local write (#798).
+
+    Filled in by ``EG4DataUpdateCoordinator.write_pv_input_mode_verified``
+    from reads made on the same bus lease as the write, so the caller can
+    tell a safety refusal from a transport failure (the coordinator's write
+    shell re-raises both as ``HomeAssistantError``) and verify the write
+    without consulting the shared parameter cache.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing observed."""
+        #: Raw word read on the lease before the write (None: not read).
+        self.before: int | None = None
+        #: The fresh word was unrecognized, or the target changed: no write.
+        self.refused: bool = False
+        #: The FC06 frame was handed to the transport. From here on the
+        #: inverter may have applied it, even if no acknowledgement arrives.
+        self.dispatched: bool = False
+        #: The transport reported the write acknowledged.
+        self.written: bool = False
+        #: Raw word read back on the lease after the write (None: unread).
+        self.after: int | None = None
+
+
 def control_target(
     coordinator: "DataUpdateCoordinator[dict[str, Any]]", serial: str
 ) -> tuple[str, int | None] | None:

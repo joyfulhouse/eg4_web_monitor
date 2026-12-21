@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The **Inverter Clock Offset** sensor now works on Luxpower (LXP) and EG4 off-grid inverters, not only EG4 hybrid models (#728, reported by pjv). An 18kPV that reports itself as an LXP-family unit (device type 44) had the sensor enabled but it stayed unavailable, because the clock observer only read EG4 hybrid inverters. The observer now reads every inverter family whose published register map documents the clock in holding registers 12-14: EG4 hybrid, LXP and EG4 off-grid. The clock observer still skips inverters whose family is not recognised. The integration still only reads the clock and never writes it.
 
+- **PV Input Mode** no longer writes over a value it cannot read (#798). On some inverters, such as the LXP-LB-BR in #798, register 20 holds a value outside the eight known modes (512 there). The select now shows that as unknown, ahead of any pending selection, and lists the raw value in its `raw_value`, `raw_value_hex`, `raw_value_recognized` and `raw_value_source` attributes. A write replaces the whole register and could overwrite settings the integration doesn't understand, so writing is now restricted:
+  - **Behaviour change for LOCAL and HYBRID entries.** On an inverter with a local connection, the mode can now be changed only over that connection. There is no longer a cloud fallback. Local changes also work only over a **WiFi dongle**: on a **Modbus TCP or RS485** connection the select refuses with an error. The Modbus write path can resend a write that wasn't acknowledged, and this register can't be rewritten without first being re-read. To change the mode on a Modbus-connected inverter for now, use the EG4 portal.
+  - Each dongle write first re-reads the register within the same exclusive turn on the connection, and refuses if that fresh value is unrecognized. The select also refuses early while the last local read was unrecognized or nothing has been read yet. A cloud read doesn't clear an unknown local value.
+  - After the write, the register is read back in the same turn. If it differs from the mode written, the change fails with an error instead of being logged as "Successfully set". If it can't be read back, the change is logged as acknowledged but unconfirmed.
+  - **Cloud-only entries are unaffected**: they keep changing the mode through the portal as before. The written value is no longer copied into the local value cache.
+
+  How register 20 is encoded on those units isn't known yet, so the value isn't decoded.
+
 ## [3.5.2-beta.8] - 2026-12-18
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b23](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b23), the same library as beta.7. Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.7 and restart Home Assistant.
