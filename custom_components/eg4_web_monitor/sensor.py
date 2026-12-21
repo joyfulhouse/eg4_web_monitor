@@ -787,8 +787,8 @@ def _create_clock_offset_sensors(
     """Create the observe-only inverter clock offset sensor (#728).
 
     Created wherever a config-based local register path exists, disabled by
-    default. Whether the clock is observed at all (EG4_HYBRID only in this
-    phase) is decided by the clock observer; an unobserved inverter's sensor
+    default. Whether the clock is observed at all (the families in
+    ``clock_discipline.CLOCK_FAMILIES``) is decided by the clock observer; an unobserved inverter's sensor
     is unavailable rather than hidden by a capability guess.
     """
     if coordinator.has_local_register_path(serial) is not True:

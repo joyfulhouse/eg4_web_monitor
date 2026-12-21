@@ -574,8 +574,11 @@ Evidence grades and sources are in
   acquisition time, so nothing computes an offset from them.
 - **Observer** (`clock_discipline.py`): entries with a local register path
   (LOCAL and HYBRID, and the legacy `modbus` and `dongle` connection types)
-  take their own timed `(12, 3)` read of each `EG4_HYBRID` inverter with a
-  local register path. The read holds one poll-class endpoint bus turn
+  take their own timed `(12, 3)` read of each inverter with a local register
+  path whose family is `EG4_HYBRID`, `LXP` or `EG4_OFFGRID`
+  (`clock_discipline.py` → `CLOCK_FAMILIES`): the inverter families whose
+  portal parameter dumps document registers 12-14 as `HOLD_TIME`. A missing
+  or `UNKNOWN` family is never read. The read holds one poll-class endpoint bus turn
   (`poll_transaction()`: no write priority), never reconnects a dropped
   link, and runs as a tracked background task after a successful update, at
   the pylxpweb manager's cadence. A parallel group is one scope; a member
@@ -584,7 +587,7 @@ Evidence grades and sources are in
   suspended while Home Assistant's time zone cannot be resolved.
 - **Sensor:** `inverter_clock_offset` is diagnostic and disabled by default.
   It is created on every inverter with a local register path, and has a value
-  only for observed (`EG4_HYBRID`) inverters. It shows the inverter clock
+  only for observed inverters (the families above). It shows the inverter clock
   minus HA local time in seconds (positive means the inverter runs ahead).
   Its attributes are `bucket`, `rtt_s`, `read_at`, `phase`,
   `drift_s_per_day`, `projected_trims_per_year` and `projection_threshold_s`.

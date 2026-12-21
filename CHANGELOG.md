@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The **Inverter Clock Offset** sensor now works on Luxpower (LXP) and EG4 off-grid inverters, not only EG4 hybrid models (#728, reported by pjv). An 18kPV that reports itself as an LXP-family unit (device type 44) had the sensor enabled but it stayed unavailable, because the clock observer only read EG4 hybrid inverters. The observer now reads every inverter family whose published register map documents the clock in holding registers 12-14: EG4 hybrid, LXP and EG4 off-grid. The clock observer still skips inverters whose family is not recognised. The integration still only reads the clock and never writes it.
 - Home Assistant 2026.12 no longer logs `DeviceInfo` deprecation warnings for this integration ("calls `DeviceInfo.update()`", "reads `DeviceInfo['name']`", "sets `DeviceInfo['configuration_url']`") (#796, reported by ivanfmartinez). Device information is now built the way Home Assistant 2026.12 expects, which keeps working after Home Assistant 2027.12 removes the old style. Devices, names and parent links are unchanged.
 
 ## [3.5.2-beta.8] - 2026-12-18
