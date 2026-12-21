@@ -15,9 +15,12 @@ Scope (DESIGN v4 §1, §8):
 - Entries with a local register path (LOCAL and HYBRID, plus the legacy
   ``modbus`` and ``dongle`` connection types); an HTTP-only entry builds no
   manager.
-- Only inverters positively identified as ``EG4_HYBRID`` with a local
-  register path are read. GridBOSS, ``EG4_OFFGRID`` and LXP wait for their
-  own evidence.
+- Only inverters with a local register path whose family is positively
+  identified as one of ``CLOCK_FAMILIES`` are read: ``EG4_HYBRID``, ``LXP``
+  and ``EG4_OFFGRID``, the inverter families whose portal parameter dumps
+  document H12-H14 as the ``HOLD_TIME`` clock field. A missing or
+  ``UNKNOWN`` family is never read (fail closed), and GridBOSS is not an
+  inverter scope.
 - One manager per standalone inverter and one per parallel group, so a group's
   covered members are always evaluated in the same tick. A group step is never
   executed in this phase; when a member proposes one, the group preflight over
@@ -78,7 +81,12 @@ from pylxpweb.clock import (
 from pylxpweb.clock.model import Bucket
 from pylxpweb.exceptions import LuxpowerError
 
-from .const import DOMAIN
+from .const import (
+    DOMAIN,
+    INVERTER_FAMILY_EG4_HYBRID,
+    INVERTER_FAMILY_EG4_OFFGRID,
+    INVERTER_FAMILY_LXP,
+)
 from .const.config_keys import (
     CONNECTION_TYPE_DONGLE,
     CONNECTION_TYPE_HYBRID,
@@ -86,7 +94,6 @@ from .const.config_keys import (
     CONNECTION_TYPE_MODBUS,
 )
 from .endpoint_bus import EndpointBusCapability, control_admission
-from .utils import is_hybrid_family
 
 if TYPE_CHECKING:
     from .coordinator import EG4DataUpdateCoordinator
@@ -103,6 +110,21 @@ CLOCK_CONNECTION_TYPES = frozenset(
         CONNECTION_TYPE_HYBRID,
         CONNECTION_TYPE_MODBUS,
         CONNECTION_TYPE_DONGLE,
+    }
+)
+
+#: Inverter families the observer reads (#728). Each has portal parameter
+#: dumps naming holding registers 12-14 (start 12, count 3) as ``HOLD_TIME``,
+#: the inverter's local date and time: pylxpweb v0.10.0b23
+#: (``9a760c5:docs/inverters/``) has them for EG4_HYBRID (device type codes
+#: 2092 and 10284), LXP (12 and 44) and EG4_OFFGRID (54). A family not listed
+#: here, including a missing or ``UNKNOWN`` one, is never read. Reading is
+#: observe-only: nothing in this module writes the clock.
+CLOCK_FAMILIES = frozenset(
+    {
+        INVERTER_FAMILY_EG4_HYBRID,
+        INVERTER_FAMILY_LXP,
+        INVERTER_FAMILY_EG4_OFFGRID,
     }
 )
 
@@ -256,6 +278,15 @@ class ClockScope:
     group_members: tuple[str, ...] = ()
 
 
+def _clock_family(device: Mapping[str, Any]) -> bool:
+    """True when the device's family is positively one of CLOCK_FAMILIES."""
+    features = device.get("features")
+    if not isinstance(features, Mapping):
+        return False
+    family = features.get("inverter_family")
+    return isinstance(family, str) and family in CLOCK_FAMILIES
+
+
 def clock_scopes(
     devices: Mapping[str, Any], eligible: Callable[[str], bool]
 ) -> list[ClockScope]:
@@ -272,7 +303,7 @@ def clock_scopes(
         return (
             isinstance(device, Mapping)
             and device.get("type") == "inverter"
-            and is_hybrid_family(dict(device))
+            and _clock_family(device)
             and eligible(serial)
         )
 
