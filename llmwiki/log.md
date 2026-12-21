@@ -36,13 +36,17 @@ this repo or pylxpweb documents a per-model layout for register 20, so H20 stays
 ledger row and the high byte is **not** decoded or masked: 512 versus "No PV" fits several
 layouts, and picking one would be a guess. The PV Input Mode select now fails closed
 (`verified-against-code`, `select.py` → `EG4PVInputModeSelect` and `coordinator.py` →
-`write_pv_input_mode_verified`). A cached value outside 0-7, or an unread value, shows as
-unknown with the raw word as attributes and blocks writes. A local write re-reads H20 on the
-same endpoint transaction, refuses over an unrecognized word without a cloud retry, and
-judges success by a same-transaction readback rather than the shared parameter cache. The
-cloud fallback writes no seed for H20. Write routing is owned by
-[controls and writes](10-integration/controls-and-writes.md). Per the readback rule in
-`AGENTS.md`, a matching readback proves storage, not what the inverter does with the mode.
+`write_pv_input_mode_verified`). A value outside 0-7 shows as unknown, ahead of any
+optimistic option, with the raw word as attributes. That value, or an unread one, blocks writes. A local write re-reads H20 inside the
+same endpoint transaction, re-checks the control target after that read, refuses over an
+unrecognized word, and judges success by a same-transaction readback rather than the shared
+parameter cache. A word refused or read back that way stays "live unknown" until a newer
+local parameter read supersedes it (pylxpweb parameter freshness; a cloud read or a read
+flagged `write_during_read` does not). A refusal, or a write sent but not acknowledged, is
+never retried through the cloud, and the cloud fallback writes no seed for H20. Write routing
+is owned by [controls and writes](10-integration/controls-and-writes.md). Per the readback
+rule in `AGENTS.md`, a matching readback proves storage, not what the inverter does with the
+mode.
 
 ## 2026-12-18
 

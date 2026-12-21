@@ -1,5 +1,6 @@
 """Tests for EG4 select entities."""
 
+import asyncio
 from decimal import Decimal
 
 import pytest
@@ -631,6 +632,7 @@ def _verified_write(coordinator, *, before=0, after=None, error=None, refused=Fa
             )
         if error is not None:
             raise error
+        observation.dispatched = True
         observation.written = True
         observation.after = value if after is None else after
         return True
@@ -788,6 +790,7 @@ class TestPVInputModeFailClosed:
             (Decimal("4"), None),
             (True, None),
             ("PV1", None),
+            ("9" * 5000, None),  # past int()'s digit limit: must not raise
             ("\uff14", None),  # fullwidth 4: decimal, but not a wire form
             ("", None),
             (None, None),
@@ -803,6 +806,7 @@ class TestPVInputModeFailClosed:
         assert select.extra_state_attributes == {
             "raw_value": 512,
             "raw_value_recognized": False,
+            "raw_value_source": "cache",
             "raw_value_hex": "0x0200",
         }
 
@@ -916,6 +920,7 @@ class TestPVInputModeFailClosed:
 
         async def _no_readback(serial, value, observation):
             observation.before = 4
+            observation.dispatched = True
             observation.written = True
             return True
 
@@ -929,3 +934,144 @@ class TestPVInputModeFailClosed:
         assert "could not be read back" in caplog.text
         # Retained optimistically, bounded by the shared retention TTL.
         assert select.current_option == "NO PV"
+
+    @pytest.mark.asyncio
+    async def test_live_unknown_from_refusal_survives_into_the_next_call(self):
+        """Cache 4, same-lease 512: refused, shown unknown, and a second call
+        (link now down, so cloud-only) is refused without a new read."""
+        coordinator, select = self._select(4)
+        _verified_write(coordinator, before=512, refused=True)
+
+        with pytest.raises(HomeAssistantError, match="512"):
+            await select.async_select_option("NO PV")
+
+        assert select.current_option is None
+        assert select.extra_state_attributes == {
+            "raw_value": 512,
+            "raw_value_recognized": False,
+            "raw_value_source": "write_readback",
+            "raw_value_hex": "0x0200",
+        }
+        coordinator.is_transport_link_down = MagicMock(return_value=True)
+        with pytest.raises(HomeAssistantError, match="unrecognized raw value 512"):
+            await select.async_select_option("NO PV")
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
+        assert coordinator.write_pv_input_mode_verified.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_live_unknown_from_readback_survives_a_failed_refresh(self):
+        coordinator, select = self._select(4)
+        _verified_write(coordinator, before=4, after=512)
+        coordinator.async_refresh_device_parameters = AsyncMock(return_value=False)
+
+        with pytest.raises(HomeAssistantError, match="reads back 512"):
+            await select.async_select_option("NO PV")
+
+        assert select.current_option is None
+        assert select.extra_state_attributes["raw_value"] == 512
+        with pytest.raises(HomeAssistantError, match="PV input mode not changed"):
+            await select.async_select_option("PV1")
+
+    @staticmethod
+    def _freshness(source: str, generation: int, *, write_during_read=False):
+        freshness = MagicMock()
+        freshness.observation = MagicMock(
+            return_value=MagicMock(source=source, generation=generation)
+        )
+        freshness.is_current = MagicMock(return_value=True)
+        freshness.last_read = MagicMock(
+            generation=generation, write_during_read=write_during_read
+        )
+        return freshness
+
+    @pytest.mark.asyncio
+    async def test_live_unknown_is_superseded_only_by_a_newer_local_read(self):
+        coordinator, select = self._select(4)
+        coordinator.parameter_freshness = MagicMock(
+            return_value=self._freshness("local", 3)
+        )
+        _verified_write(coordinator, before=512, refused=True)
+        with pytest.raises(HomeAssistantError):
+            await select.async_select_option("NO PV")
+        assert select.current_option is None
+
+        # Same local generation, a cloud read, or a read that overlapped a
+        # write: still unknown.
+        for fresh in (
+            self._freshness("local", 3),
+            self._freshness("cloud", 9),
+            self._freshness("local", 9, write_during_read=True),
+        ):
+            coordinator.parameter_freshness = MagicMock(return_value=fresh)
+            assert select.current_option is None
+
+        # A newer local read wins.
+        coordinator.parameter_freshness = MagicMock(
+            return_value=self._freshness("local", 4)
+        )
+        assert select.current_option == "PV1 & PV2"
+        assert select.extra_state_attributes["raw_value_source"] == "cache"
+
+    @pytest.mark.asyncio
+    async def test_dispatched_but_unacknowledged_write_is_not_retried_via_cloud(
+        self,
+    ):
+        coordinator, select = self._select(4)
+
+        async def _lost_ack(serial, value, observation):
+            observation.before = 4
+            observation.dispatched = True
+            raise HomeAssistantError("Failed to write register 20: timeout")
+
+        coordinator.write_pv_input_mode_verified = AsyncMock(side_effect=_lost_ack)
+
+        with pytest.raises(HomeAssistantError, match="outcome is unknown"):
+            await select.async_select_option("NO PV")
+
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
+        assert select._optimistic_state is None
+
+    @pytest.mark.asyncio
+    async def test_unknown_published_by_partial_refresh_beats_optimism(self):
+        """Readback unreadable; the follow-up refresh is partial (False) but
+        publishes 512. Unknown must win over the retained optimistic option."""
+        coordinator, select = self._select(4, cloud=False)
+
+        async def _no_readback(serial, value, observation):
+            observation.before = 4
+            observation.dispatched = True
+            observation.written = True
+            return True
+
+        async def _partial(serial: str) -> bool:
+            coordinator.data["parameters"][serial]["HOLD_PV_INPUT_MODE"] = 512
+            return False
+
+        coordinator.write_pv_input_mode_verified = AsyncMock(side_effect=_no_readback)
+        coordinator.async_refresh_device_parameters = AsyncMock(side_effect=_partial)
+
+        await select.async_select_option("NO PV")
+
+        assert select.current_option is None
+        assert select._optimistic_state is None
+        assert select._optimistic_retained is False
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("stage", ["write", "refresh"])
+    async def test_cancellation_clears_optimism_and_propagates(self, stage):
+        coordinator, select = self._select(4, cloud=False)
+        if stage == "write":
+            coordinator.write_pv_input_mode_verified = AsyncMock(
+                side_effect=asyncio.CancelledError
+            )
+        else:
+            _verified_write(coordinator, before=4, after=0)
+            coordinator.async_refresh_device_parameters = AsyncMock(
+                side_effect=asyncio.CancelledError
+            )
+
+        with pytest.raises(asyncio.CancelledError):
+            await select.async_select_option("NO PV")
+
+        assert select._optimistic_state is None
+        assert select.current_option == "PV1 & PV2"

@@ -355,8 +355,13 @@ def decode_pv_input_mode(raw: Any) -> int | None:
     """
     if type(raw) is int:
         value = raw
-    elif type(raw) is str and raw.strip().isascii() and raw.strip().isdecimal():
-        value = int(raw.strip())
+    elif type(raw) is str:
+        text = raw.strip()
+        # Bounded: a mode needs one digit; a long digit string must not reach
+        # int() (Python's int max str digits limit raises ValueError).
+        if not (0 < len(text) <= 5 and text.isascii() and text.isdecimal()):
+            return None
+        value = int(text)
     else:
         return None
     return value if 0 <= value <= PV_INPUT_MODE_MAX else None
@@ -374,9 +379,16 @@ class PVInputModeObservation:
 
     def __init__(self) -> None:
         """Start with nothing observed."""
+        #: Raw word read on the lease before the write (None: not read).
         self.before: int | None = None
+        #: The fresh word was unrecognized, or the target changed: no write.
         self.refused: bool = False
+        #: The FC06 frame was handed to the transport. From here on the
+        #: inverter may have applied it, even if no acknowledgement arrives.
+        self.dispatched: bool = False
+        #: The transport reported the write acknowledged.
         self.written: bool = False
+        #: Raw word read back on the lease after the write (None: unread).
         self.after: int | None = None
 
 

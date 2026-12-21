@@ -2384,23 +2384,29 @@ class EG4DataUpdateCoordinator(
         A write replaces the whole register, so the current raw word is read
         live on the same bus lease immediately before the write. An
         unrecognized word (outside 0-7) refuses the write: bits this
-        integration does not understand must not be overwritten. After the
-        FC06 write the register is read back on that lease. A failed
-        readback leaves ``observation.after`` as None (unconfirmed); it never
-        fails the acknowledged write, because a write failure would let the
-        caller fall back to the cloud and write a second time.
+        integration does not understand must not be overwritten. The control
+        target captured before admission is re-checked after that read, since
+        the lease serializes the endpoint, not discovery. After the FC06
+        write the register is read back on the same lease. A failed readback
+        leaves ``observation.after`` as None (unconfirmed); it never fails
+        the acknowledged write.
 
-        ``observation`` records what was read, so the caller can tell a
-        refusal (``refused``) from a transport failure and verify the write
-        without the shared parameter cache, which a cloud seed or a cloud
-        read may have filled.
+        ``observation`` records what happened, so the caller can tell a
+        refusal (``refused``) or an ambiguous dispatch (``dispatched`` without
+        ``written``) from a failure before anything was sent, and can verify
+        the write without the shared parameter cache. The coordinator's write
+        shell re-raises every failure as ``HomeAssistantError``, so these
+        flags are the only reliable distinction.
 
         Raises:
-            HomeAssistantError: no transport, refusal, read or write failure,
-                or a write that was not acknowledged.
+            HomeAssistantError: no transport, unsupported or changed target,
+                refusal, read or write failure, or an unacknowledged write.
         """
         if type(value) is not int or decode_pv_input_mode(value) is None:
             raise HomeAssistantError(f"Invalid PV input mode value: {value!r}")
+        target = control_target(self, serial)
+        if target is None:
+            raise HomeAssistantError("Inverter control is no longer supported")
 
         async def write(transport: EndpointBusCapability) -> None:
             words = await transport.read_parameters(PV_INPUT_MODE_REGISTER, 1)
@@ -2412,6 +2418,10 @@ class EG4DataUpdateCoordinator(
                     "PV input mode not changed: register 20 reads "
                     f"{raw!r}, not a known mode 0-7"
                 )
+            if control_target(self, serial) != target:
+                observation.refused = True
+                raise HomeAssistantError("Control target changed before local write")
+            observation.dispatched = True
             if not await transport.write_parameters({PV_INPUT_MODE_REGISTER: value}):
                 raise HomeAssistantError("PV input mode write was not acknowledged")
             observation.written = True
@@ -2430,7 +2440,8 @@ class EG4DataUpdateCoordinator(
             reconnect_message="Reconnecting transport for %s before writing register %d",
             reconnect_args=(serial, PV_INPUT_MODE_REGISTER),
             write=write,
-            success_message="Wrote verified register %d = %s",
+            # ACK only: the caller compares the readback.
+            success_message="Register %d write of %s acknowledged",
             success_args=(PV_INPUT_MODE_REGISTER, value),
             failure_message="Failed to write register %d: %s",
             failure_args=(PV_INPUT_MODE_REGISTER,),
