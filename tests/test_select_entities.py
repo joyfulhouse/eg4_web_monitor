@@ -963,8 +963,11 @@ class TestPVInputModeFailClosed:
 
         assert "Successfully set" not in caplog.text
         assert "could not be read back" in caplog.text
+        assert "acknowledged but is not confirmed" in caplog.text
+        assert "the write itself succeeded" not in caplog.text
         # Retained optimistically, bounded by the shared retention TTL.
         assert select.current_option == "NO PV"
+        assert select._optimistic_retained is True
 
     @pytest.mark.asyncio
     async def test_live_unknown_from_refusal_survives_into_the_next_call(self):
@@ -980,7 +983,7 @@ class TestPVInputModeFailClosed:
         assert select.extra_state_attributes == {
             "raw_value": 512,
             "raw_value_recognized": False,
-            "raw_value_source": "write_readback",
+            "raw_value_source": "write_read",
             "raw_value_hex": "0x0200",
         }
         coordinator.is_transport_link_down = MagicMock(return_value=True)
@@ -1063,7 +1066,7 @@ class TestPVInputModeFailClosed:
         assert select._optimistic_state is None
 
     @pytest.mark.asyncio
-    async def test_unknown_published_by_partial_refresh_beats_optimism(self):
+    async def test_unknown_published_by_partial_refresh_beats_optimism(self, caplog):
         """Readback unreadable; the follow-up refresh is partial (False) but
         publishes 512. Unknown must win over the retained optimistic option."""
         coordinator, select = self._select(4, cloud=False)
@@ -1081,7 +1084,12 @@ class TestPVInputModeFailClosed:
         coordinator.write_pv_input_mode_verified = AsyncMock(side_effect=_no_readback)
         coordinator.async_refresh_device_parameters = AsyncMock(side_effect=_partial)
 
-        await select.async_select_option("NO PV")
+        with caplog.at_level("INFO"):
+            await select.async_select_option("NO PV")
+
+        assert "could not be read back; the change is unconfirmed" in caplog.text
+        assert "the write itself succeeded" not in caplog.text
+        assert "Successfully set" not in caplog.text
 
         assert select.current_option is None
         assert select._optimistic_state is None
@@ -1123,6 +1131,7 @@ class TestPVInputModeFailClosed:
         )
         assert select.current_option is None
         assert select.extra_state_attributes["raw_value"] == 512
+        assert select.extra_state_attributes["raw_value_source"] == "poll"
         with pytest.raises(HomeAssistantError, match="512"):
             await select.async_select_option("NO PV")
         coordinator.write_pv_input_mode_verified.assert_not_awaited()

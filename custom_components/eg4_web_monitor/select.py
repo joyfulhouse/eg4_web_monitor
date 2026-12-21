@@ -359,6 +359,9 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         # parameter read generation when it was seen (0: none known).
         self._live_unknown_raw: int | None = None
         self._live_unknown_generation = 0
+        # Where the kept word came from: "poll" (a local parameter read) or
+        # "write_read" (a write's own same-lease read or readback).
+        self._live_unknown_source = "poll"
 
     def _raw_mode_value(self) -> Any:
         """Return the cached raw HOLD_PV_INPUT_MODE value, or None."""
@@ -396,6 +399,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
     def _note_live_unknown(self, raw: int) -> None:
         """Keep an unrecognized same-lease word until a newer local read."""
         self._live_unknown_raw = raw
+        self._live_unknown_source = "write_read"
         self._live_unknown_generation = self._local_read_generation() or 0
 
     def _live_unknown(self) -> int | None:
@@ -411,6 +415,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             if decode_pv_input_mode(raw) is None:
                 if type(raw) is int:
                     self._live_unknown_raw = raw
+                    self._live_unknown_source = "poll"
                     self._live_unknown_generation = generation
             else:
                 self._live_unknown_raw = None
@@ -455,7 +460,9 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         attributes: dict[str, Any] = {
             "raw_value": raw,
             "raw_value_recognized": decode_pv_input_mode(raw) is not None,
-            "raw_value_source": "write_readback" if live is not None else "cache",
+            "raw_value_source": (
+                self._live_unknown_source if live is not None else "cache"
+            ),
         }
         if type(raw) is int:
             attributes["raw_value_hex"] = f"0x{raw & 0xFFFF:04X}"
@@ -501,16 +508,41 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         self.async_write_ha_state()
 
     async def _settle(self, option: str, pre_write_state: str | None) -> None:
-        """Post-write refresh; an unknown value then clears any optimism."""
+        """Post-write refresh, without claiming the write took effect.
 
-        async def refresh() -> bool:
-            return await self.coordinator.async_refresh_device_parameters(self._serial)
-
-        await self._settle_acknowledged_write(
-            f"PV input mode to {option}", pre_write_state, refresh
-        )
+        The shared ``_settle_acknowledged_write`` logs "the write itself
+        succeeded" on a failed refresh, which is not established here. An
+        unknown value after the refresh clears any optimism; a completed
+        refresh publishes device data; otherwise the requested option is
+        retained (bounded TTL) as acknowledged-but-unconfirmed.
+        """
+        action = f"PV input mode to {option}"
+        try:
+            refreshed = (
+                await self.coordinator.async_refresh_device_parameters(self._serial)
+            ) is True
+        except Exception as err:  # noqa: BLE001 - never fail an acked write
+            refreshed = False
+            _LOGGER.warning(
+                "Parameter refresh after %s for device %s failed: %s",
+                action,
+                self._serial,
+                err,
+            )
         if self._unknown_raw()[0]:
             self._abandon_optimism()
+            return
+        if refreshed:
+            self._clear_optimistic()
+        else:
+            _LOGGER.warning(
+                "Parameter refresh after %s for device %s did not complete; "
+                "the write was acknowledged but is not confirmed",
+                action,
+                self._serial,
+            )
+            self._arm_retention(action, pre_write_state)
+        self.async_write_ha_state()
 
     async def async_select_option(self, option: str) -> None:
         """Change the PV input mode via local Modbus or cloud API."""

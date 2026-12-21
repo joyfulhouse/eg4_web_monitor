@@ -14,6 +14,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
+from pylxpweb.transports.config import TransportType
+
 from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
 from custom_components.eg4_web_monitor.utils import PVInputModeObservation
 
@@ -75,7 +77,16 @@ def _coordinator(transport) -> MagicMock:
 
     coordinator._write_with_local_transport = AsyncMock(side_effect=_shell)
     coordinator.data = _supported_device()
+    coordinator._expected_bus_config = MagicMock(
+        return_value=_config(TransportType.WIFI_DONGLE)
+    )
     return coordinator
+
+
+def _config(transport_type) -> MagicMock:
+    config = MagicMock()
+    config.transport_type = transport_type
+    return config
 
 
 def _supported_device() -> dict:
@@ -100,7 +111,9 @@ def _real_shell_coordinator(transport) -> MagicMock:
     coordinator._endpoint_bus_registry.validate_capability = MagicMock(
         return_value=transport
     )
-    coordinator._expected_bus_config = MagicMock(return_value=None)
+    coordinator._expected_bus_config = MagicMock(
+        return_value=_config(TransportType.WIFI_DONGLE)
+    )
     coordinator._write_with_local_transport = types.MethodType(
         EG4DataUpdateCoordinator._write_with_local_transport, coordinator
     )
@@ -276,3 +289,26 @@ async def test_cancellation_at_readback_propagates_from_the_real_shell():
 
     assert observation.written is True
     assert observation.after is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "transport_type",
+    [TransportType.MODBUS_TCP, TransportType.MODBUS_SERIAL, None],
+)
+async def test_only_single_attempt_dongle_writes_are_allowed(transport_type):
+    """#799 r2: pymodbus may resend an unacknowledged FC06 inside one
+    write_parameters call, after H20 changed and without a fresh pre-read.
+    Modbus (and an untracked config) are refused before the bus."""
+    transport = _FakeTransport([4, 0])
+    coordinator = _real_shell_coordinator(transport)
+    coordinator._expected_bus_config = MagicMock(
+        return_value=None if transport_type is None else _config(transport_type)
+    )
+    observation = PVInputModeObservation()
+
+    with pytest.raises(HomeAssistantError, match="WiFi dongle"):
+        await _write(coordinator, 0, observation)
+
+    assert transport.writes == []
+    assert observation.before is None
