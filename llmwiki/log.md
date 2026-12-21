@@ -34,10 +34,15 @@ write of 0 was ACKed and read back 512, and pylxpweb's diagnostic-only readback 
 it. Grade: `asserted-unverified` (issue #798, reporter's diagnostics and log). No source in
 this repo or pylxpweb documents a per-model layout for register 20, so H20 stays without a
 ledger row and the high byte is **not** decoded or masked: 512 versus "No PV" fits several
-layouts, and picking one would be a guess. The PV Input Mode select now treats any value
-outside 0-7 (or an unread value) as unknown, exposes the raw word, refuses to write, and
-treats a local readback mismatch as a failure ([controls and writes](10-integration/controls-and-writes.md)
-owns write routing; the guard lives in `select.py` → `EG4PVInputModeSelect`).
+layouts, and picking one would be a guess. The PV Input Mode select now fails closed
+(`verified-against-code`, `select.py` → `EG4PVInputModeSelect` and `coordinator.py` →
+`write_pv_input_mode_verified`). A cached value outside 0-7, or an unread value, shows as
+unknown with the raw word as attributes and blocks writes. A local write re-reads H20 on the
+same endpoint transaction, refuses over an unrecognized word without a cloud retry, and
+judges success by a same-transaction readback rather than the shared parameter cache. The
+cloud fallback writes no seed for H20. Write routing is owned by
+[controls and writes](10-integration/controls-and-writes.md). Per the readback rule in
+`AGENTS.md`, a matching readback proves storage, not what the inverter does with the mode.
 
 ## 2026-12-18
 

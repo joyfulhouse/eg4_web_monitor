@@ -159,7 +159,10 @@ from .utils import (
     H68_TESTED_FIRMWARE_PREFIX,
     H68_TESTED_FIRMWARE_VERSION_WORDS,
     H68_TESTED_MODEL,
+    PV_INPUT_MODE_REGISTER,
+    PVInputModeObservation,
     ac_charge_start_1_local_allowed,
+    decode_pv_input_mode,
     is_packed_schedule_time,
     async_write_with_cloud_fallback,
     control_target,
@@ -171,6 +174,10 @@ _LOGGER = logging.getLogger(__name__)
 # GridBOSS option writes: wait this long before the verify read, so a bit the
 # firmware reverts (it does so within a second) reads back reverted.
 _MIDBOX_VERIFY_DELAY = 1.5
+
+# PV input mode writes (#798): settle before the same-lease readback, as the
+# library's own post-write verification does between write and read codes.
+_PV_INPUT_MODE_VERIFY_DELAY = 0.5
 
 # Acknowledged local-raw parameter writes are retained (as overlay seeds)
 # until an authoritative read observes them — but never longer than this.
@@ -2364,6 +2371,72 @@ class EG4DataUpdateCoordinator(
             failure_message="Failed to write register %d: %s",
             failure_args=(68,),
             translated_error=lambda err: f"Failed to write register 68: {err}",
+        )
+
+    async def write_pv_input_mode_verified(
+        self,
+        serial: str,
+        value: int,
+        observation: PVInputModeObservation,
+    ) -> bool:
+        """Write H20 only over a freshly read, recognized value (#798).
+
+        A write replaces the whole register, so the current raw word is read
+        live on the same bus lease immediately before the write. An
+        unrecognized word (outside 0-7) refuses the write: bits this
+        integration does not understand must not be overwritten. After the
+        FC06 write the register is read back on that lease. A failed
+        readback leaves ``observation.after`` as None (unconfirmed); it never
+        fails the acknowledged write, because a write failure would let the
+        caller fall back to the cloud and write a second time.
+
+        ``observation`` records what was read, so the caller can tell a
+        refusal (``refused``) from a transport failure and verify the write
+        without the shared parameter cache, which a cloud seed or a cloud
+        read may have filled.
+
+        Raises:
+            HomeAssistantError: no transport, refusal, read or write failure,
+                or a write that was not acknowledged.
+        """
+        if type(value) is not int or decode_pv_input_mode(value) is None:
+            raise HomeAssistantError(f"Invalid PV input mode value: {value!r}")
+
+        async def write(transport: EndpointBusCapability) -> None:
+            words = await transport.read_parameters(PV_INPUT_MODE_REGISTER, 1)
+            raw = words.get(PV_INPUT_MODE_REGISTER) if isinstance(words, dict) else None
+            observation.before = raw if type(raw) is int else None
+            if decode_pv_input_mode(raw) is None:
+                observation.refused = True
+                raise HomeAssistantError(
+                    "PV input mode not changed: register 20 reads "
+                    f"{raw!r}, not a known mode 0-7"
+                )
+            if not await transport.write_parameters({PV_INPUT_MODE_REGISTER: value}):
+                raise HomeAssistantError("PV input mode write was not acknowledged")
+            observation.written = True
+            try:
+                await asyncio.sleep(_PV_INPUT_MODE_VERIFY_DELAY)
+                words = await transport.read_parameters(PV_INPUT_MODE_REGISTER, 1)
+            except Exception as err:  # noqa: BLE001 - readback is diagnostic
+                _LOGGER.debug("PV input mode readback failed for %s: %s", serial, err)
+                return
+            raw = words.get(PV_INPUT_MODE_REGISTER) if isinstance(words, dict) else None
+            observation.after = raw if type(raw) is int else None
+
+        return await self._write_with_local_transport(
+            serial=serial,
+            no_transport_message="No local transport available for register write",
+            reconnect_message="Reconnecting transport for %s before writing register %d",
+            reconnect_args=(serial, PV_INPUT_MODE_REGISTER),
+            write=write,
+            success_message="Wrote verified register %d = %s",
+            success_args=(PV_INPUT_MODE_REGISTER, value),
+            failure_message="Failed to write register %d: %s",
+            failure_args=(PV_INPUT_MODE_REGISTER,),
+            translated_error=lambda err: (
+                f"Failed to write register {PV_INPUT_MODE_REGISTER}: {err}"
+            ),
         )
 
     async def write_named_parameter(

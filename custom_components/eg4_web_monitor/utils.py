@@ -337,6 +337,49 @@ async def async_write_with_cloud_fallback(
     )
 
 
+#: Holding register 20 (``HOLD_PV_INPUT_MODE``): the eight known PV input modes.
+PV_INPUT_MODE_REGISTER = 20
+PV_INPUT_MODE_MAX = 7
+
+
+def decode_pv_input_mode(raw: Any) -> int | None:
+    """Return the PV input mode for a raw register-20 value, or None.
+
+    Fail-closed decode (#798). Only the two wire forms are accepted: a local
+    register ``int`` and the portal's decimal ``str`` (e.g. ``"4"``). Only an
+    exact 0-7 is a known mode. Anything else is unrecognized: an
+    out-of-range word such as the 512 (0x0200) that LXP-LB-BR units read, a
+    bool, a float or Decimal, a non-decimal string. Register 20's per-model
+    layout is ungraded, so a value outside 0-7 may carry bits this
+    integration does not understand; it is never masked or guessed.
+    """
+    if type(raw) is int:
+        value = raw
+    elif type(raw) is str and raw.strip().isascii() and raw.strip().isdecimal():
+        value = int(raw.strip())
+    else:
+        return None
+    return value if 0 <= value <= PV_INPUT_MODE_MAX else None
+
+
+class PVInputModeObservation:
+    """Raw register-20 words seen by one verified local write (#798).
+
+    Filled in by ``EG4DataUpdateCoordinator.write_pv_input_mode_verified``
+    from reads made on the same bus lease as the write, so the caller can
+    tell a safety refusal from a transport failure (the coordinator's write
+    shell re-raises both as ``HomeAssistantError``) and verify the write
+    without consulting the shared parameter cache.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing observed."""
+        self.before: int | None = None
+        self.refused: bool = False
+        self.written: bool = False
+        self.after: int | None = None
+
+
 def control_target(
     coordinator: "DataUpdateCoordinator[dict[str, Any]]", serial: str
 ) -> tuple[str, int | None] | None:

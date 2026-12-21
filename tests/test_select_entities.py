@@ -1,5 +1,7 @@
 """Tests for EG4 select entities."""
 
+from decimal import Decimal
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -616,6 +618,27 @@ class TestPVInputModeSelectAvailability:
         assert select.available is False
 
 
+def _verified_write(coordinator, *, before=0, after=None, error=None, refused=False):
+    """Stand in for ``write_pv_input_mode_verified``: fill the observation."""
+
+    async def _write(serial, value, observation):
+        observation.before = before
+        if refused:
+            observation.refused = True
+            raise HomeAssistantError(
+                f"Failed to write register 20: PV input mode not changed: "
+                f"register 20 reads {before!r}, not a known mode 0-7"
+            )
+        if error is not None:
+            raise error
+        observation.written = True
+        observation.after = value if after is None else after
+        return True
+
+    coordinator.write_pv_input_mode_verified = AsyncMock(side_effect=_write)
+    return coordinator.write_pv_input_mode_verified
+
+
 class TestPVInputModeSelectFallback:
     """PV input mode writes: local path, HYBRID cloud fallback, LOCAL-only
     error propagation (GH hybrid link-down parity with switches)."""
@@ -633,25 +656,25 @@ class TestPVInputModeSelectFallback:
 
     @pytest.mark.asyncio
     async def test_local_write_success(self):
-        """Local path writes the named register parameter."""
+        """Local path uses the verified same-lease register write."""
         coordinator = _mock_coordinator()
         coordinator.has_local_transport = MagicMock(return_value=True)
-        coordinator.write_named_parameter = AsyncMock()
+        write = _verified_write(coordinator)
         select = self._select(coordinator)
 
         await select.async_select_option("PV1 & PV2")
 
-        coordinator.write_named_parameter.assert_awaited_once_with(
-            "HOLD_PV_INPUT_MODE", 4, serial="1234567890"
-        )
+        write.assert_awaited_once()
+        assert write.await_args.args[:2] == ("1234567890", 4)
 
     @pytest.mark.asyncio
     async def test_hybrid_local_failure_falls_back_to_cloud(self):
         """HYBRID: local write fails -> cloud write_parameter used."""
         coordinator = _mock_coordinator()
         coordinator.has_local_transport = MagicMock(return_value=True)
-        coordinator.write_named_parameter = AsyncMock(
-            side_effect=HomeAssistantError("Failed to write parameter: timeout")
+        write = _verified_write(
+            coordinator,
+            error=HomeAssistantError("Failed to write register 20: timeout"),
         )
         result_mock = MagicMock()
         result_mock.success = True
@@ -663,7 +686,7 @@ class TestPVInputModeSelectFallback:
 
         await select.async_select_option("PV1")
 
-        coordinator.write_named_parameter.assert_awaited_once()
+        write.assert_awaited_once()
         coordinator.client.api.control.write_parameter.assert_called_once_with(
             "1234567890", "HOLD_PV_INPUT_MODE", "1"
         )
@@ -679,8 +702,9 @@ class TestPVInputModeSelectFallback:
         coordinator.has_local_transport = MagicMock(return_value=True)
         coordinator.has_http_api = MagicMock(return_value=False)
         coordinator.client = None
-        coordinator.write_named_parameter = AsyncMock(
-            side_effect=HomeAssistantError("Failed to write parameter: timeout")
+        _verified_write(
+            coordinator,
+            error=HomeAssistantError("Failed to write register 20: timeout"),
         )
         select = self._select(coordinator)
 
@@ -688,15 +712,16 @@ class TestPVInputModeSelectFallback:
             await select.async_select_option("PV1")
 
     @pytest.mark.asyncio
-    async def test_link_down_skips_local_write_and_param_refresh_seeds_cache(self):
-        """Known-down link: the local write AND the follow-up local
-        parameter read are both skipped (pylxpweb's param fetch has no link
-        gate and would hang, codex P1 on PR #301); the acknowledged cloud
-        value is seeded into the cache so the entity converges."""
+    async def test_link_down_skips_local_write_and_does_not_seed_cache(self):
+        """Known-down link: the local write is skipped and the cloud writes.
+
+        Unlike other controls, the acknowledged cloud value is NOT seeded
+        into the local-raw cache (#798): during the seed settle window a
+        seed could mask a fresh local read of an unrecognized word."""
         coordinator = _mock_coordinator()
         coordinator.has_local_transport = MagicMock(return_value=True)
         coordinator.is_transport_link_down = MagicMock(return_value=True)
-        coordinator.write_named_parameter = AsyncMock()
+        write = _verified_write(coordinator)
         result_mock = MagicMock()
         result_mock.success = True
         coordinator.client = MagicMock()
@@ -707,30 +732,36 @@ class TestPVInputModeSelectFallback:
 
         await select.async_select_option("PV2")
 
-        coordinator.write_named_parameter.assert_not_awaited()
+        write.assert_not_awaited()
         coordinator.client.api.control.write_parameter.assert_called_once_with(
             "1234567890", "HOLD_PV_INPUT_MODE", "2"
         )
-        inverter = coordinator.get_inverter_object("1234567890")
-        inverter.refresh.assert_not_awaited()
-        coordinator.note_parameters_written.assert_called_once_with(
-            "1234567890", {"HOLD_PV_INPUT_MODE": 2}
-        )
+        coordinator.note_parameters_written.assert_not_called()
 
 
 class TestPVInputModeFailClosed:
-    """#798: an unrecognized register-20 value surfaces raw, blocks writes,
-    and a local readback mismatch is a failure rather than a success."""
+    """#798: an unrecognized register-20 value surfaces raw, blocks writes
+    (including the cloud fallback), and the local write is verified by its
+    own same-lease readback rather than the shared cache."""
 
     SERIAL = "1234567890"
 
-    def _select(self, raw) -> tuple[MagicMock, EG4PVInputModeSelect]:
+    def _select(self, raw, *, cloud=True) -> tuple[MagicMock, EG4PVInputModeSelect]:
         params = {} if raw is None else {"HOLD_PV_INPUT_MODE": raw}
         coordinator = _mock_coordinator(parameters=params)
         coordinator.has_local_transport = MagicMock(return_value=True)
-        coordinator.write_named_parameter = AsyncMock()
-        coordinator.client = MagicMock()
-        coordinator.client.api.control.write_parameter = AsyncMock()
+        _verified_write(coordinator, before=raw)
+        if cloud:
+            result = MagicMock()
+            result.success = True
+            coordinator.client = MagicMock()
+            coordinator.client.api.control.write_parameter = AsyncMock(
+                return_value=result
+            )
+        else:
+            coordinator.has_http_api = MagicMock(return_value=False)
+            coordinator.client = None
+        coordinator.async_refresh_device_parameters = AsyncMock(return_value=True)
         device_data = coordinator.data["devices"][self.SERIAL]
         select = EG4PVInputModeSelect(coordinator, self.SERIAL, device_data)
         select.hass = MagicMock()
@@ -738,25 +769,27 @@ class TestPVInputModeFailClosed:
         select.async_write_ha_state = MagicMock()
         return coordinator, select
 
-    def _refresh_reads_back(self, coordinator, value) -> None:
-        async def _refresh(serial: str) -> bool:
-            coordinator.data["parameters"][serial]["HOLD_PV_INPUT_MODE"] = value
-            return True
-
-        coordinator.async_refresh_device_parameters = AsyncMock(side_effect=_refresh)
-
     @pytest.mark.parametrize(
         ("raw", "expected"),
         [
             (0, 0),
             (7, 7),
             ("4", 4),
+            (" 4 ", 4),
             (512, None),  # LXP-LB-BR field value (#798)
             (8, None),
             (-1, None),
+            ("-1", None),
+            ("512", None),
+            (4.0, None),
             (4.5, None),
+            (float("inf"), None),
+            (Decimal("4.5"), None),
+            (Decimal("4"), None),
             (True, None),
             ("PV1", None),
+            ("\uff14", None),  # fullwidth 4: decimal, but not a wire form
+            ("", None),
             (None, None),
         ],
     )
@@ -781,37 +814,95 @@ class TestPVInputModeFailClosed:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("raw", [512, None])
-    async def test_unrecognized_or_unread_value_blocks_every_write(self, raw):
+    async def test_unrecognized_or_unread_cache_blocks_every_write(self, raw):
         coordinator, select = self._select(raw)
 
         with pytest.raises(HomeAssistantError, match="PV input mode not changed"):
             await select.async_select_option("NO PV")
 
-        coordinator.write_named_parameter.assert_not_awaited()
+        coordinator.write_pv_input_mode_verified.assert_not_awaited()
         coordinator.client.api.control.write_parameter.assert_not_awaited()
         assert select.current_option is None
         assert select._optimistic_state is None
 
     @pytest.mark.asyncio
+    async def test_fresh_local_refusal_suppresses_cloud_fallback(self):
+        """Cache says 4, but the same-lease read sees 512: no write anywhere."""
+        coordinator, select = self._select(4)
+        _verified_write(coordinator, before=512, refused=True)
+
+        with pytest.raises(HomeAssistantError, match="512"):
+            await select.async_select_option("NO PV")
+
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
+        assert select._optimistic_state is None
+
+    @pytest.mark.asyncio
+    async def test_unknown_value_published_during_failed_local_blocks_cloud(self):
+        """A refresh publishes 512 while the local attempt is pending; the
+        attempt then times out. The cloud fallback must re-check and refuse."""
+        coordinator, select = self._select(4)
+
+        async def _timeout(serial, value, observation):
+            coordinator.data["parameters"][serial]["HOLD_PV_INPUT_MODE"] = 512
+            raise HomeAssistantError("Failed to write register 20: timeout")
+
+        coordinator.write_pv_input_mode_verified = AsyncMock(side_effect=_timeout)
+
+        with pytest.raises(HomeAssistantError, match="unrecognized raw value 512"):
+            await select.async_select_option("NO PV")
+
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
+
+    @pytest.mark.asyncio
     async def test_local_readback_mismatch_raises_not_success(self, caplog):
         """The #798 field log: wrote 0, read back 512, logged as success."""
         coordinator, select = self._select(4)
-        self._refresh_reads_back(coordinator, 512)
+        write = _verified_write(coordinator, before=4, after=512)
 
-        with pytest.raises(HomeAssistantError, match="reads back 512"):
-            await select.async_select_option("NO PV")
+        with caplog.at_level("INFO"):
+            with pytest.raises(HomeAssistantError, match="reads back 512"):
+                await select.async_select_option("NO PV")
 
-        coordinator.write_named_parameter.assert_awaited_once_with(
-            "HOLD_PV_INPUT_MODE", 0, serial=self.SERIAL
-        )
+        assert write.await_args.args[:2] == (self.SERIAL, 0)
         assert "Successfully set" not in caplog.text
         assert select._optimistic_state is None
-        assert select.current_option is None
+        # The device's actual value is re-read for display.
+        coordinator.async_refresh_device_parameters.assert_awaited_once_with(
+            self.SERIAL
+        )
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_success_is_judged_by_readback_not_cache(self, caplog):
+        """A refresh that reports a (cloud) "0" while the local readback says
+        512 must not turn into a false success, and vice versa."""
+        coordinator, select = self._select(4)
+        _verified_write(coordinator, before=4, after=512)
+
+        async def _cloud_refresh(serial: str) -> bool:
+            coordinator.data["parameters"][serial]["HOLD_PV_INPUT_MODE"] = "0"
+            return True
+
+        coordinator.async_refresh_device_parameters = AsyncMock(
+            side_effect=_cloud_refresh
+        )
+
+        with caplog.at_level("INFO"):
+            with pytest.raises(HomeAssistantError, match="reads back 512"):
+                await select.async_select_option("NO PV")
+        assert "Successfully set" not in caplog.text
 
     @pytest.mark.asyncio
     async def test_local_readback_match_logs_success(self, caplog):
-        coordinator, select = self._select(4)
-        self._refresh_reads_back(coordinator, 0)
+        coordinator, select = self._select(4, cloud=False)
+        _verified_write(coordinator, before=4, after=0)
+
+        async def _refresh(serial: str) -> bool:
+            coordinator.data["parameters"][serial]["HOLD_PV_INPUT_MODE"] = 0
+            return True
+
+        coordinator.async_refresh_device_parameters = AsyncMock(side_effect=_refresh)
 
         with caplog.at_level("INFO"):
             await select.async_select_option("NO PV")
@@ -820,8 +911,15 @@ class TestPVInputModeFailClosed:
         assert select.current_option == "NO PV"
 
     @pytest.mark.asyncio
-    async def test_unverifiable_readback_is_not_reported_as_success(self, caplog):
-        coordinator, select = self._select(4)
+    async def test_unreadable_readback_is_not_reported_as_success(self, caplog):
+        coordinator, select = self._select(4, cloud=False)
+
+        async def _no_readback(serial, value, observation):
+            observation.before = 4
+            observation.written = True
+            return True
+
+        coordinator.write_pv_input_mode_verified = AsyncMock(side_effect=_no_readback)
         coordinator.async_refresh_device_parameters = AsyncMock(return_value=False)
 
         with caplog.at_level("INFO"):
