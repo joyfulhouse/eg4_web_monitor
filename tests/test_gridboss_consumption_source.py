@@ -444,9 +444,9 @@ async def test_group_source_never_borrows_or_overwrites_foreign_role(
         assert own_device.config_entry_id == entry.entry_id
         expected_marker = f"eg4_web_monitor:{source}_group"
         assert own_device.model_id == expected_marker
-        assert info["model_id"] == expected_marker
+        assert info.model_id == expected_marker
     else:
-        assert "model_id" not in info
+        assert "model_id" not in info.as_dict()
     await coordinator.async_shutdown()
 
 
@@ -485,9 +485,9 @@ async def test_cached_group_role_is_not_republished_after_ownership_changes(hass
     )
     info = coordinator.get_device_info("parallel_group_a")
     if other_device.id == own_device.id:
-        assert "model_id" not in info
+        assert "model_id" not in info.as_dict()
     else:
-        assert info["model_id"] == INVERTER_GROUP_MODEL_ID
+        assert info.model_id == INVERTER_GROUP_MODEL_ID
         assert registry.async_get(other_device.id).model_id is None
         assert registry.async_get(own_device.id).config_entry_id == entry.entry_id
     await coordinator.async_shutdown()

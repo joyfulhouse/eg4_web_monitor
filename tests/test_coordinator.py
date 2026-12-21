@@ -792,8 +792,8 @@ class TestDeviceInfo:
         device_info = coordinator.get_device_info("parallel_group_a")
 
         assert device_info is not None
-        assert device_info["name"] == "Parallel Group A"
-        assert device_info["model"] == "Parallel Group"
+        assert device_info.name == "Parallel Group A"
+        assert device_info.model == "Parallel Group"
 
     async def test_parallel_group_device_name_fallback(self, hass, mock_config_entry):
         """Test parallel group device name falls back to model when name missing."""
@@ -811,8 +811,8 @@ class TestDeviceInfo:
         device_info = coordinator.get_device_info("parallel_group_a")
 
         assert device_info is not None
-        assert device_info["name"] == "Parallel Group"
-        assert device_info["model"] == "Parallel Group"
+        assert device_info.name == "Parallel Group"
+        assert device_info.model == "Parallel Group"
 
     async def test_parallel_group_multiple_groups_distinct_names(
         self, hass, mock_config_entry
@@ -837,11 +837,11 @@ class TestDeviceInfo:
         device_info_a = coordinator.get_device_info("parallel_group_a")
         device_info_b = coordinator.get_device_info("parallel_group_b")
 
-        assert device_info_a["name"] == "Parallel Group A"
-        assert device_info_b["name"] == "Parallel Group B"
+        assert device_info_a.name == "Parallel Group A"
+        assert device_info_b.name == "Parallel Group B"
         # Both should have the same model
-        assert device_info_a["model"] == "Parallel Group"
-        assert device_info_b["model"] == "Parallel Group"
+        assert device_info_a.model == "Parallel Group"
+        assert device_info_b.model == "Parallel Group"
 
     async def test_inverter_device_name_includes_serial(self, hass, mock_config_entry):
         """Test inverter device name includes model and serial."""
@@ -859,9 +859,9 @@ class TestDeviceInfo:
         device_info = coordinator.get_device_info("1234567890")
 
         assert device_info is not None
-        assert device_info["name"] == "FlexBOSS 18K 1234567890"
-        assert device_info["model"] == "FlexBOSS 18K"
-        assert device_info["serial_number"] == "1234567890"
+        assert device_info.name == "FlexBOSS 18K 1234567890"
+        assert device_info.model == "FlexBOSS 18K"
+        assert device_info.serial_number == "1234567890"
 
     async def test_gridboss_device_name_includes_serial(self, hass, mock_config_entry):
         """Test GridBOSS device name includes model and serial."""
@@ -879,9 +879,9 @@ class TestDeviceInfo:
         device_info = coordinator.get_device_info("9876543210")
 
         assert device_info is not None
-        assert device_info["name"] == "GridBOSS MID 9876543210"
-        assert device_info["model"] == "GridBOSS MID"
-        assert device_info["serial_number"] == "9876543210"
+        assert device_info.name == "GridBOSS MID 9876543210"
+        assert device_info.model == "GridBOSS MID"
+        assert device_info.serial_number == "9876543210"
 
     async def test_get_device_info_returns_none_for_missing_device(
         self, hass, mock_config_entry

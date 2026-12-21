@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Home Assistant 2026.12 no longer logs `DeviceInfo` deprecation warnings for this integration ("calls `DeviceInfo.update()`", "reads `DeviceInfo['name']`", "sets `DeviceInfo['configuration_url']`") (#796, reported by ivanfmartinez). Device information is now built the way Home Assistant 2026.12 expects, which keeps working after Home Assistant 2027.12 removes the old style. Devices, names and parent links are unchanged.
+
 ## [3.5.2-beta.8] - 2026-12-18
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b23](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b23), the same library as beta.7. Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.7 and restart Home Assistant.
