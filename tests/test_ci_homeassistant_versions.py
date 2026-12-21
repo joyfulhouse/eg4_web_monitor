@@ -54,9 +54,11 @@ def test_ha_constraints_pin_core_plugin_and_usb_dependencies(target: str) -> Non
         assert ha_version == "2026.11.0"
     assert json.loads((ROOT / "hacs.json").read_text())["homeassistant"] == "2026.11.0"
     assert pins[1] == pins[0].replace("homeassistant==", "pytest-homeassistant==")
-    assert len(pins) == 4
+    assert len(pins) == 5
     assert re.fullmatch(r"aiousbwatcher==\S+", pins[2])
     assert re.fullmatch(r"serialx==\S+", pins[3])
+    # Temporary habluetooth pin; see test_habluetooth_pin_matches_ha_constraints.
+    assert re.fullmatch(r"habluetooth==\S+", pins[4])
 
 
 def test_installed_homeassistant_matches_a_constraints_leg() -> None:
@@ -102,6 +104,37 @@ def test_usb_constraints_match_installed_home_assistant(target: str) -> None:
         pin for pin in pins if pin.startswith(("aiousbwatcher==", "serialx=="))
     }
     assert constraint_usb_pins == set(usb_requirements.values())
+
+
+@pytest.mark.parametrize("target", ["minimum", "latest"])
+def test_habluetooth_pin_matches_ha_constraints(target: str) -> None:
+    """The temporary habluetooth pin is the one the pinned HA release requires.
+
+    Without it CI resolved habluetooth 10.x, which breaks pytest-homeassistant's
+    bluetooth fixtures on every hass-fixture test. Home Assistant ships its own
+    package_constraints.txt, so the pin can be checked against the installed
+    release. Remove the pin and this test once HA supports habluetooth 10.x.
+    """
+    pins = (ROOT / f"tests/constraints-ha-{target}.txt").read_text().splitlines()
+    ha_pin = next(
+        line.removeprefix("homeassistant==")
+        for line in pins
+        if line.startswith("homeassistant==")
+    )
+    installed_ha = version("homeassistant")
+    if ha_pin != installed_ha:
+        pytest.skip(f"{target} pins HA {ha_pin}; installed HA is {installed_ha}")
+    ha_constraints = (
+        Path(homeassistant.__file__).parent / "package_constraints.txt"
+    ).read_text()
+    required = {
+        line.strip()
+        for line in ha_constraints.splitlines()
+        if line.startswith("habluetooth==")
+    }
+    assert len(required) == 1
+    assert {pin for pin in pins if pin.startswith("habluetooth==")} == required
+    assert version("habluetooth") == required.pop().removeprefix("habluetooth==")
 
 
 def test_auxiliary_ha_jobs_use_latest_environment() -> None:
