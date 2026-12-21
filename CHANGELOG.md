@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The diagnostics download and the **Capture evidence** action now include a `transport_timing` section for local endpoints (#794). For each local inverter it shows how long reads and writes waited for their turn on the shared connection, by kind (writes and their readbacks, background polls, other reads), and how often a wait ran out. It also shows the connection's own timing: time spent per operation and per request on the wire. The figures are cumulative since the integration loaded. Collecting them changes nothing about how requests are scheduled.
 
+### Fixed
+
+- The **Inverter Clock Offset** sensor now works on Luxpower (LXP) and EG4 off-grid inverters, not only EG4 hybrid models (#728, reported by pjv). An 18kPV that reports itself as an LXP-family unit (device type 44) had the sensor enabled but it stayed unavailable, because the clock observer only read EG4 hybrid inverters. The observer now reads every inverter family whose published register map documents the clock in holding registers 12-14: EG4 hybrid, LXP and EG4 off-grid. The clock observer still skips inverters whose family is not recognised. The integration still only reads the clock and never writes it.
+
 ## [3.5.2-beta.8] - 2026-12-18
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b23](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b23), the same library as beta.7. Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.7 and restart Home Assistant.

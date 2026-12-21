@@ -39,6 +39,21 @@ deadlines and renewals are unchanged. The section and its blind spots, including
 the readback lock waits it cannot see, are in
 [diagnostics](10-integration/diagnostics-repairs.md) section 1.1.
 
+### ingest | #728 clock observer reads LXP and EG4_OFFGRID inverters too
+
+The Phase 0 observer gated on `is_hybrid_family()`, so an 18kPV reported as family `LXP`
+(device type code 44, firmware `fAAB-2727`, local dongle) got `scopes: []` and never
+ticked (#728, reported by pjv). The scope is now `clock_discipline.py` → `CLOCK_FAMILIES`:
+`EG4_HYBRID`, `LXP` and `EG4_OFFGRID`, derived from the 13 portal parameter dumps under
+`pylxpweb@9a760c5:docs/inverters/`. Every inverter dump names start 12, count 3 as
+`HOLD_TIME` (codes 2092 and 10284 hybrid, 12 and 44 LXP, 54 off-grid); the GridBOSS dumps
+do too, but GridBOSS is not an inverter scope. Codes in those families without a dump
+(off-grid 38 and 2102, LXP 20) are admitted at family level, so the clock reading on those
+units is unverified until it is compared with the unit's display or the portal. A
+missing or `UNKNOWN` family stays excluded. Still observe-only: no write path changed. Updated
+[entities-identity-availability](10-integration/entities-identity-availability.md); the H12-H14
+rows in [registers](40-hardware/registers.md) make no family-scope claim and are unchanged.
+
 ## 2026-12-18
 
 ### ingest | 3.5.2-beta.8 ships #792 (#790 dongle reset recovery) on the unchanged pylxpweb 0.10.0b23 pin
