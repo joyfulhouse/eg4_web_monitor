@@ -14,6 +14,7 @@ local outage, asserting both the published states and what the trace shows.
 from datetime import datetime, timedelta
 import json
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -29,7 +30,7 @@ from homeassistant.exceptions import (
 from homeassistant.util import dt as dt_util
 from pylxpweb.parameter_freshness import ParameterFreshness
 from pylxpweb.provenance import EnergyProvenance
-from pylxpweb.transports import RegisterSpace
+from pylxpweb.transports import DurationStats, RegisterSpace, TransportTiming
 from pytest_homeassistant.common import MockConfigEntry, MockEntityPlatform
 
 from custom_components.eg4_web_monitor import async_setup
@@ -38,6 +39,10 @@ from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinat
 from custom_components.eg4_web_monitor.diagnostics import (
     async_capture_evidence,
     async_get_config_entry_diagnostics,
+)
+from custom_components.eg4_web_monitor.endpoint_bus import (
+    AdmissionClassTiming,
+    EndpointAdmissionTiming,
 )
 from custom_components.eg4_web_monitor.energy_provenance import local_daily_sample_times
 from custom_components.eg4_web_monitor.evidence import (
@@ -365,6 +370,83 @@ async def test_plant_id_equal_to_frame_integers_keeps_layout(hass, plant_id):
     assert raw["blocks"][0]["words"][5:] == [4321, 512]
     assert raw["words_blanked_for_serials"] == 10
     assert SERIAL not in json.dumps(diagnostics)
+
+
+class _TimedCapability(_Capability):
+    """A capability with #794 admission and transport timing counters."""
+
+    def __init__(
+        self, serial: str, identity: int, admission: Any, transport: Any
+    ) -> None:
+        super().__init__(serial, None)
+        self.status = SimpleNamespace(owner_identity=identity)
+        self.admission_timing = admission
+        self.transport_timing = transport
+
+
+async def test_transport_timing_section_in_evidence_and_diagnostics(hass, entry):
+    """#794: admission waits by class and transport timing reach the bundle.
+
+    Two capabilities on one gate share an endpoint label, a third gets its
+    own, and a capability without the counters reports why. Counts equal to
+    the numeric plant id are not rewritten, and no serial or host leaks.
+    """
+    shared = EndpointAdmissionTiming(
+        write=AdmissionClassTiming(
+            admitted=DurationStats().add(3.5).add(0.5),
+            expired=DurationStats().add(10.0),
+        ),
+        poll=AdmissionClassTiming(
+            admitted=DurationStats(count=int(PLANT_ID), total_seconds=43.21)
+        ),
+    )
+    coordinator = _coordinator(hass, entry, frame=False)
+    coordinator._bus_capabilities = {
+        _TimedCapability(
+            SERIAL,
+            11,
+            shared,
+            TransportTiming(frame_round_trip=DurationStats().add(0.25)),
+        ),
+        _TimedCapability(OTHER_SERIAL, 11, shared, None),
+        _TimedCapability("ZZ99YY88XX", 12, EndpointAdmissionTiming(), None),
+        _Capability("QQ77RR66SS", None),
+    }
+    entry.runtime_data = coordinator
+
+    bundle = await async_capture_evidence(hass, entry)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    section = bundle["transport_timing"]
+    assert diagnostics["evidence"]["transport_timing"] == section
+
+    mine, sibling = section["SN_3"], section["SN_2"]
+    assert mine["endpoint"] == sibling["endpoint"]
+    # Unaliased capabilities are keyed by position, like raw_registers.
+    others = [value for key, value in section.items() if key not in {"SN_2", "SN_3"}]
+    assert {"available": False, "reason": "capability_closed"} in others
+    (lone,) = [value for value in others if value.get("available")]
+    assert lone["endpoint"] != mine["endpoint"]
+    assert lone["admission"]["write"]["admitted"]["count"] == 0
+
+    write = mine["admission"]["write"]
+    assert write["admitted"] == {
+        "count": 2,
+        "total_seconds": 4.0,
+        "mean_seconds": 2.0,
+        "max_seconds": 3.5,
+        "last_seconds": 0.5,
+    }
+    assert write["expired"]["count"] == 1
+    assert write["expired"]["max_seconds"] == 10.0
+    assert mine["admission"]["poll"]["admitted"]["count"] == int(PLANT_ID)
+    assert mine["admission"]["ordinary"]["admitted"]["mean_seconds"] is None
+    assert mine["transport"]["frame_round_trip"]["count"] == 1
+    assert mine["transport"]["operation_wait"]["count"] == 0
+    assert sibling["transport"] is None
+
+    dump = json.dumps(bundle)
+    for private in (SERIAL, OTHER_SERIAL, "192.0.2.10"):
+        assert private not in dump
 
 
 class _ClockObserverStub:

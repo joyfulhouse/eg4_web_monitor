@@ -7,7 +7,7 @@ from builtins import BaseExceptionGroup
 from collections.abc import AsyncIterator, Callable, Collection, Coroutine, Iterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager
 from contextvars import ContextVar, Token
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 import logging
 import time
@@ -15,11 +15,13 @@ from typing import Any, Protocol, cast
 from uuid import uuid4
 
 from pylxpweb.transports import (
+    DurationStats,
     RegisterObservation,
     RegisterObserver,
     RegisterObserverControl,
     RegisterSegment,
     RegisterSpace,
+    TransportTiming,
     create_transport_from_config,
 )
 from pylxpweb.transports.capabilities import TransportCapabilities
@@ -232,6 +234,40 @@ def control_admission_active() -> bool:
     return _CONTROL_ADMISSION.get()
 
 
+@dataclass(frozen=True, slots=True)
+class AdmissionClassTiming:
+    """Endpoint admission waits for one gate class (#794); diagnostics only.
+
+    ``admitted`` holds every turn that was granted, including turns granted
+    at once (a zero wait), so its mean is the class's average admission wait.
+    ``expired`` holds the waits that ended in ``EndpointAdmissionError``
+    because the deadline passed. Reentrant nested acquisitions, acquisitions
+    without a deadline (terminal shutdown), waiter-limit rejections and
+    cancelled waits are not recorded.
+    """
+
+    admitted: DurationStats = DurationStats()
+    expired: DurationStats = DurationStats()
+
+
+@dataclass(frozen=True, slots=True)
+class EndpointAdmissionTiming:
+    """Admission waits on one physical endpoint gate, by class (#794).
+
+    ``write`` is the priority class: writes, ``transaction()`` and control
+    readbacks admitted under :func:`control_admission`. ``poll`` is a
+    background read (``_POLL_OPERATIONS`` and ``poll_transaction()``).
+    ``ordinary`` is everything else: identity reads, link probes, connects.
+    The counters are monotonic sums since the owner was created. Nothing
+    reads them back: recording them never changes the admission order,
+    deadlines or renewals.
+    """
+
+    write: AdmissionClassTiming = AdmissionClassTiming()
+    poll: AdmissionClassTiming = AdmissionClassTiming()
+    ordinary: AdmissionClassTiming = AdmissionClassTiming()
+
+
 @dataclass(slots=True, eq=False)
 class _Admission:
     ready: asyncio.Future[None]
@@ -251,6 +287,25 @@ class _TaskReentrantGate:
         self._waiters: list[_Admission] = []
         self._reserved = False
         self._last_priority = False
+        self._admission_timing = EndpointAdmissionTiming()
+
+    @property
+    def admission_timing(self) -> EndpointAdmissionTiming:
+        """Return the immutable admission wait counters (#794)."""
+        return self._admission_timing
+
+    def _record_admission(
+        self, *, priority: bool, poll: bool, waited: float, expired: bool
+    ) -> None:
+        """Add one admission wait to its class; never affects scheduling."""
+        name = "write" if priority else "poll" if poll else "ordinary"
+        current: AdmissionClassTiming = getattr(self._admission_timing, name)
+        updated = (
+            replace(current, expired=current.expired.add(waited))
+            if expired
+            else replace(current, admitted=current.admitted.add(waited))
+        )
+        self._admission_timing = replace(self._admission_timing, **{name: updated})
 
     async def acquire(
         self, *, deadline: bool = True, priority: bool = False, poll: bool = False
@@ -260,6 +315,7 @@ class _TaskReentrantGate:
         if task is not None and task is self._owner and self._depth > 0:
             self._depth += 1
             return
+        requested = time.monotonic()
         if self._owner is not None or self._reserved:
             if deadline and len(self._waiters) >= MAX_ENDPOINT_WAITERS:
                 raise EndpointAdmissionError("Endpoint admission limit reached")
@@ -276,6 +332,13 @@ class _TaskReentrantGate:
                     await waiter.ready
                 admitted = True
             except TimeoutError as err:
+                if deadline:
+                    self._record_admission(
+                        priority=priority,
+                        poll=poll,
+                        waited=time.monotonic() - requested,
+                        expired=True,
+                    )
                 raise EndpointAdmissionError(
                     "Endpoint admission deadline exceeded"
                 ) from err
@@ -288,6 +351,13 @@ class _TaskReentrantGate:
         self._owner = task
         self._depth = 1
         self._last_priority = priority
+        if deadline:
+            self._record_admission(
+                priority=priority,
+                poll=poll,
+                waited=time.monotonic() - requested,
+                expired=False,
+            )
 
     def _grant_next(self) -> None:
         """Reserve the handoff before waking a task so new arrivals cannot barge."""
@@ -834,6 +904,26 @@ class _EndpointBusOwner:
         self._attach_snapshot_observer(token, record)
         record.snapshot_enabled = True
 
+    def admission_timing(self) -> EndpointAdmissionTiming:
+        """Return this endpoint's admission wait counters (#794)."""
+        return self._gate.admission_timing
+
+    def transport_timing(self, token: int) -> TransportTiming | None:
+        """Return one raw transport's pylxpweb timing counters, if it has them.
+
+        Read-only: ``timing_snapshot()`` returns an immutable snapshot
+        (pylxpweb #350) and performs no I/O. A raw transport without it, or
+        one whose snapshot is not a ``TransportTiming``, yields ``None``.
+        """
+        record = self._records.get(token)
+        if record is None:
+            return None
+        snapshot = getattr(record.raw, "timing_snapshot", None)
+        if not callable(snapshot):
+            return None
+        timing = snapshot()
+        return timing if isinstance(timing, TransportTiming) else None
+
     def status(self) -> EndpointBusStatus:
         """Return bounded status without endpoint or identity material."""
         return EndpointBusStatus(
@@ -1074,6 +1164,20 @@ class EndpointBusCapability:
     @property
     def status(self) -> EndpointBusStatus:
         return self._owner.status()
+
+    @property
+    def admission_timing(self) -> EndpointAdmissionTiming:
+        """Admission waits on this capability's endpoint gate (#794).
+
+        The gate is shared by every capability on the same physical endpoint,
+        so sibling capabilities report the same counters.
+        """
+        return self._owner.admission_timing()
+
+    @property
+    def transport_timing(self) -> TransportTiming | None:
+        """This capability's raw transport timing counters (pylxpweb #350)."""
+        return self._owner.transport_timing(self._token)
 
     @property
     def latest_complete_snapshot(self) -> RawSnapshotFrame | None:

@@ -26,6 +26,19 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-21
 
+### ingest | #794 measure first: endpoint admission wait by class in the evidence bundle
+
+#794 item 3 proposes measuring admission wait before changing any write deadline.
+The field data behind it (#738, rabatecola, beta.5) gives write latency (about 8 s
+mean, 23 s p95) but no split between admission wait, wire time and the post-write
+readback, and the beta.5 capture after a 23.87 s write has no timing at all. The
+endpoint gate now records admission waits per class, and the evidence bundle gains a
+`transport_timing` section that also carries pylxpweb's raw transport counters,
+which the integration never exposed before. Diagnostics only: the gate's order,
+deadlines and renewals are unchanged. The section and its blind spots, including
+the readback lock waits it cannot see, are in
+[diagnostics](10-integration/diagnostics-repairs.md) section 1.1.
+
 ### ingest | 3.5.2-beta.9 ships #799, #800, #801 and #802 on pylxpweb 0.10.0b24
 
 The prerelease moves the library pin from 0.10.0b23 to 0.10.0b24 in `manifest.json` and `tests/requirements-test.txt` together. 0.10.0b24 declares the same `requires_dist` and `requires_python` as 0.10.0b23, so no other requirement moved. Its user-visible library fixes are pylxpweb #441 (BMS-derived runtime fields carried from the last accepted runtime when the 80-112 group fails) and #442 (a request racing `LuxpowerClient.close()` raises `LuxpowerSessionClosedError`, a `LuxpowerConnectionError` subclass, so existing connection-error handling covers it). Integration changes since beta.8: #799 (PV Input Mode fails closed, #798), #800 (clock observer families, #728), #801 (DeviceInfo attribute access, #796), #802 (#785/#786 tests and register accounting) and #803 (temporary habluetooth CI pin). Pages that cite "pylxpweb v0.10.0b23 (9a760c5)" record what was checked at that pin and are intentionally not repinned by this release. Nothing was captured on hardware for this release.

@@ -48,6 +48,8 @@ verified-against:
 # Section 1.1 (evidence bundle, capture_evidence, daily guard trace) and the
 # capture_evidence services row verified at merged
 # fb6d0bd5c2fc88256ba1428d1e18b6bcb3a3b4f5 (PR #778) on 2026-12-18.
+# The transport_timing row and paragraph in section 1.1 only: #794 change set
+# on base 88e1985 on 2026-12-21.
 last-verified: 2026-12-12
 see-also:
   - ../50-operations/issue-pipeline.md
@@ -259,6 +261,7 @@ download is unaffected (`diagnostics.py` -> `async_get_config_entry_diagnostics`
 | `raw_registers` | each tracked bus capability's `latest_complete_snapshot` frame: generation, poll cycle, block layout and words, an approximate wall time derived from monotonic age | #728, #617, #658, #670 |
 | `daily_guard` | `daily_guard_trace` (below) and the existing expirations | #666, #702, #694 |
 | `entry_overlap` | `entry_overlap.local_claims` / `station_claims` of other enabled entries, intersected with this entry's devices | #730 |
+| `transport_timing` | per tracked bus capability: the endpoint gate's admission waits by class (`write`, `poll`, `ordinary`), split into `admitted` and `expired`, plus pylxpweb's raw transport counters (`operation_wait`, `operation_hold`, `frame_round_trip`, `frame_failure`), and an opaque positional `endpoint` label shared by capabilities on one gate. Attached by `diagnostics._redacted_evidence`, outside `build_evidence` | #794, #738 |
 
 `verified-against-code` for every row — the named symbols in `evidence.py`.
 
@@ -283,6 +286,32 @@ inside a serial. Endpoint keys (host and port) are omitted. `verified-against-co
 `test_scrub_blanks_a_run_lying_inside_a_serial`. A failing service call raises an
 error naming only the exception type
 (`test_service_failure_names_only_the_exception_type`).
+
+**Transport timing (#794).** `verified-against-code` (#794 change set on base
+`88e1985`). `endpoint_bus._TaskReentrantGate.acquire` records each granted turn's
+wait in its class, a turn granted at once as a zero wait, and each wait that ends in
+`EndpointAdmissionError` at the deadline as `expired`. `write` is the priority class
+(writes, `transaction()`, readbacks under `control_admission()`), `poll` is
+`_POLL_OPERATIONS` and `poll_transaction()`, and `ordinary` is the rest. Reentrant
+nested acquisitions, deadline-free acquisitions (terminal shutdown), waiter-limit
+rejections and cancelled waits are not recorded. Nothing reads the counters back, so
+admission order, deadlines and renewals are unchanged
+(`tests/test_endpoint_bus_owner.py` ->
+`test_admission_wait_is_recorded_per_class_without_reordering`,
+`test_expired_admission_is_recorded_in_its_class`,
+`test_reentrant_turns_and_deadline_free_acquisitions_are_not_counted`). The raw
+transport counters come from pylxpweb's `timing_snapshot()` (#350), read without
+I/O; a transport without it reports `transport: null`
+(`test_capability_exposes_raw_transport_timing_read_only`). Like `raw_registers`,
+the section holds only numbers keyed by serial alias or position, so it bypasses
+aliasing: a count equal to a numeric plant id is kept
+(`tests/test_evidence_capture.py` ->
+`test_transport_timing_section_in_evidence_and_diagnostics`). Blind spots: the
+counters are cumulative since the owner and transport were created, so they show
+averages and worst cases, not which operation was slow at a given moment. Waits
+outside the gate are not included: the per-serial `_parameter_refresh_locks` and
+pylxpweb's `_parameters_cache_lock`, which a control's post-write readback takes
+before its gate turns.
 
 **Blind spots.** Raw words exist only where the bus owner publishes complete
 snapshots (`bus_owner.eligible`); otherwise the record states `snapshots_disabled`
