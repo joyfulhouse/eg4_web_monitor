@@ -313,15 +313,21 @@ class EG4PVInputModeSelect(EG4BaseSelect):
     - an unrecognized or unread value shows as unknown (ahead of any
       optimistic value), exposes the raw word as attributes, and blocks
       every write, local and cloud;
-    - an unrecognized word seen by a write's own same-lease read is kept
-      ("live unknown") and keeps blocking writes until a newer local
-      parameter read supersedes it; a cloud read never does;
-    - a local write re-reads the register on its bus lease right before
-      writing, and is verified by a readback on that lease, never by the
+    - with a local transport configured (LOCAL or HYBRID) the mode is
+      written ONLY locally: there is no cloud fallback, because the cloud
+      path could not re-check the register's current word. Each local write
+      re-reads the register on its bus lease right before writing, so no
+      cached or displayed value ever authorizes a write;
+    - the local write is verified by a readback on that lease, never by the
       shared parameter cache; a mismatch raises instead of logging success;
-    - a refusal, or a dispatched write whose outcome is unknown, is never
-      retried through the cloud, and a cloud fallback does not seed the
-      cache with the written value.
+    - an unrecognized word from a local read (a poll or a write's own
+      read) is kept for display and the pre-check until a newer local read
+      returns a known mode; a cloud read never clears it. This is display
+      and early refusal only: it can lag (a refresh that sampled the
+      register before the write may install after it), which is why it
+      never authorizes anything;
+    - cloud-only installs write through the portal, which encodes the
+      register itself.
     """
 
     def __init__(
@@ -393,13 +399,22 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         self._live_unknown_generation = self._local_read_generation() or 0
 
     def _live_unknown(self) -> int | None:
-        """The kept unrecognized word, unless a newer local read superseded it."""
-        if self._live_unknown_raw is None:
-            return None
+        """The kept unrecognized local word, until a newer local known mode.
+
+        A current local read that is itself unrecognized (a poll as well as
+        a write's own read) becomes the kept word. Only a newer local read
+        with a known mode clears it; cloud reads are ignored.
+        """
         generation = self._local_read_generation()
         if generation is not None and generation > self._live_unknown_generation:
-            self._live_unknown_raw = None
-            return None
+            raw = self._raw_mode_value()
+            if decode_pv_input_mode(raw) is None:
+                if type(raw) is int:
+                    self._live_unknown_raw = raw
+                    self._live_unknown_generation = generation
+            else:
+                self._live_unknown_raw = None
+                self._live_unknown_generation = generation
         return self._live_unknown_raw
 
     def _unknown_raw(self) -> tuple[bool, Any]:
@@ -473,6 +488,13 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             "does not understand."
         )
 
+    def _local_configured(self) -> bool:
+        """Whether this inverter has a local transport, attached or configured."""
+        return bool(
+            self.coordinator.has_local_transport(self._serial)
+            or self.coordinator.has_configured_local_transport(self._serial)
+        )
+
     def _abandon_optimism(self) -> None:
         """Drop the optimistic option and publish the device's value."""
         self._end_retention()
@@ -504,6 +526,14 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         if unknown:
             raise self._refusal(option, current_raw)
 
+        if self._local_configured() and not self.coordinator.has_local_transport(
+            self._serial
+        ):
+            raise HomeAssistantError(
+                "PV input mode can only be changed over this inverter's local "
+                "connection, which is not attached right now"
+            )
+
         _LOGGER.info(
             "Setting PV input mode to %s (%d) for device %s",
             option,
@@ -527,6 +557,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         """Route the write, then verify or settle it (see the class doc)."""
         observation = PVInputModeObservation()
         cloud_written = False
+        local_configured = self._local_configured()
 
         async def _local_write() -> None:
             await self.coordinator.write_pv_input_mode_verified(
@@ -566,10 +597,15 @@ class EG4PVInputModeSelect(EG4BaseSelect):
                 self._serial,
                 f"PV input mode to {option}",
                 local_write=_local_write,
-                cloud_write=_cloud_write,
+                # LOCAL/HYBRID: no cloud fallback (see the class doc).
+                cloud_write=None if local_configured else _cloud_write,
             )
         except Exception as e:
-            if observation.refused and observation.before is not None:
+            if (
+                observation.refused
+                and observation.before is not None
+                and decode_pv_input_mode(observation.before) is None
+            ):
                 self._note_live_unknown(observation.before)
             _LOGGER.error(
                 "Failed to set PV input mode to %s for device %s: %s",

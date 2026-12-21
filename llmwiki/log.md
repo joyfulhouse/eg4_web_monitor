@@ -36,17 +36,18 @@ this repo or pylxpweb documents a per-model layout for register 20, so H20 stays
 ledger row and the high byte is **not** decoded or masked: 512 versus "No PV" fits several
 layouts, and picking one would be a guess. The PV Input Mode select now fails closed
 (`verified-against-code`, `select.py` → `EG4PVInputModeSelect` and `coordinator.py` →
-`write_pv_input_mode_verified`). A value outside 0-7 shows as unknown, ahead of any
-optimistic option, with the raw word as attributes. That value, or an unread one, blocks writes. A local write re-reads H20 inside the
-same endpoint transaction, re-checks the control target after that read, refuses over an
-unrecognized word, and judges success by a same-transaction readback rather than the shared
-parameter cache. A word refused or read back that way stays "live unknown" until a newer
-local parameter read supersedes it (pylxpweb parameter freshness; a cloud read or a read
-flagged `write_during_read` does not). A refusal, or a write sent but not acknowledged, is
-never retried through the cloud, and the cloud fallback writes no seed for H20. Write routing
-is owned by [controls and writes](10-integration/controls-and-writes.md). Per the readback
-rule in `AGENTS.md`, a matching readback proves storage, not what the inverter does with the
-mode.
+`write_pv_input_mode_verified`). With a local transport configured, H20 is written only
+locally, with no cloud fallback. Each write re-reads H20 inside the same endpoint
+transaction, re-checks the control target after that read, refuses over an unrecognized
+word, and judges success by a same-transaction readback rather than the shared parameter
+cache. So no cached or displayed value authorizes a write. The select keeps the last
+unrecognized local word (from a poll or a write's own read) for display and early refusal
+until a newer local read returns a known mode; cloud reads never clear it. That kept value
+can lag: a refresh that sampled H20 before a write may install after it. This is why it is
+not used to authorize anything. Cloud-only installs write through the portal, with no seed for H20. Write
+routing is owned by [controls and writes](10-integration/controls-and-writes.md). Per the
+readback rule in `AGENTS.md`, a matching readback proves storage, not what the inverter does
+with the mode.
 
 ## 2026-12-18
 
