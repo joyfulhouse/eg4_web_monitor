@@ -25,6 +25,13 @@ What the bundle cannot show, by construction:
   time, so it is approximate to the poll's duration.
 - The guard trace records publication phase changes since the entry was last
   loaded; a reload or restart clears it.
+- Transport timing (:func:`transport_timing_section`) is cumulative since the
+  endpoint owner and raw transport were created. It says where time went on
+  average and at worst, never which operation was slow at a given moment.
+  Admission waits are per physical endpoint gate, so capabilities sharing a
+  gate report the same counters under the same ``endpoint`` label. Waits
+  outside the gate (the per-serial parameter refresh lock, pylxpweb's
+  parameter cache lock) are not in it.
 """
 
 from __future__ import annotations
@@ -256,6 +263,84 @@ def _raw_frames(
         words[serial] = [list(block.words) for block in frame.blocks]
         section[serial] = record
     return section, words
+
+
+def _duration(stats: Any) -> dict[str, Any]:
+    """One pylxpweb ``DurationStats`` as plain numbers."""
+    return {
+        "count": stats.count,
+        "total_seconds": stats.total_seconds,
+        "mean_seconds": stats.mean_seconds,
+        "max_seconds": stats.max_seconds,
+        "last_seconds": stats.last_seconds,
+    }
+
+
+_ADMISSION_CLASSES = ("write", "poll", "ordinary")
+_TRANSPORT_TIMING_FIELDS = (
+    "operation_wait",
+    "operation_hold",
+    "frame_round_trip",
+    "frame_failure",
+)
+
+
+def transport_timing_section(
+    coordinator: EG4DataUpdateCoordinator, alias: Callable[[str], str | None]
+) -> dict[str, Any]:
+    """Endpoint admission waits by class and raw transport timing (#794).
+
+    Read from in-memory counters only. ``admission`` is the endpoint gate's
+    wait before a turn was granted, by class (``write``: writes, control
+    transactions and control readbacks; ``poll``: background reads;
+    ``ordinary``: the rest), split into turns ``admitted`` and waits that
+    ``expired`` at the admission deadline. ``transport`` is pylxpweb's own
+    counters for the raw transport (#350): lock wait and hold per operation,
+    and per-frame round trips and failures; ``None`` when the transport has
+    none. ``endpoint`` is a positional label, equal for capabilities that share
+    one physical endpoint gate; the host and port are never included.
+
+    Every value is a plain number, so the caller attaches this outside
+    serial/plant aliasing (a count equal to a numeric plant id must not be
+    rewritten). Keys follow :func:`_raw_frames`: the serial's alias, or the
+    capability's position when it has none.
+    """
+    section: dict[str, Any] = {}
+    endpoints: dict[int, str] = {}
+    for index, capability in enumerate(
+        sorted(
+            getattr(coordinator, "_bus_capabilities", ()),
+            key=lambda item: str(getattr(item, "serial", "")),
+        ),
+        start=1,
+    ):
+        key = alias(str(getattr(capability, "serial", ""))) or f"endpoint_{index}"
+        try:
+            identity = capability.status.owner_identity
+            admission = capability.admission_timing
+            transport = capability.transport_timing
+        except Exception:  # noqa: BLE001 - a closed capability must not abort capture
+            section[key] = {"available": False, "reason": "capability_closed"}
+            continue
+        endpoint = endpoints.setdefault(identity, f"endpoint_{len(endpoints) + 1}")
+        section[key] = {
+            "available": True,
+            "endpoint": endpoint,
+            "admission": {
+                name: {
+                    "admitted": _duration(getattr(admission, name).admitted),
+                    "expired": _duration(getattr(admission, name).expired),
+                }
+                for name in _ADMISSION_CLASSES
+            },
+            "transport": None
+            if transport is None
+            else {
+                name: _duration(getattr(transport, name))
+                for name in _TRANSPORT_TIMING_FIELDS
+            },
+        }
+    return section
 
 
 def _overlap_section(

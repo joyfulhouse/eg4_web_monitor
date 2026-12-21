@@ -2514,3 +2514,146 @@ async def test_clock_read_refuses_disconnected_closed_and_rejected_capabilities(
         )
         is None
     )
+
+
+# ── #794: endpoint admission wait counters (diagnostics only) ────────────
+
+
+@pytest.mark.asyncio
+async def test_admission_wait_is_recorded_per_class_without_reordering() -> None:
+    """#794: the gate measures each turn's admission wait by class.
+
+    A write, a control readback, a poll and an ordinary read all queue behind
+    one held poll read. Each granted turn is counted in its class with the
+    time it waited, the immediate turn with a zero wait. The grant order is
+    the existing alternation, unchanged by the measurement.
+    """
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    poller = registry.create_capability(_config("SYNTH00001"))
+    control = registry.create_capability(_config("SYNTH00002"))
+    probe.release.clear()
+    active = asyncio.create_task(poller.read_runtime())
+    await probe.started.wait()
+
+    async def readback() -> None:
+        with endpoint_bus.control_admission():
+            await control.read_named_parameters(0, 125)
+
+    queued = [
+        asyncio.create_task(poller.read_energy()),
+        asyncio.create_task(control.write_named_parameters({"power": 50})),
+        asyncio.create_task(readback()),
+        asyncio.create_task(control.read_device_type()),
+    ]
+    await asyncio.sleep(0.05)
+    probe.release.set()
+    await asyncio.gather(active, *queued)
+
+    assert [name for name, _ in probe.operations] == [
+        "read_runtime",
+        "write_named_parameters",
+        "read_energy",
+        "read_named_parameters",
+        "read_device_type",
+    ]
+    timing = control.admission_timing
+    # One gate per physical endpoint: both capabilities see the same counters.
+    assert poller.admission_timing == timing
+    assert timing.write.admitted.count == 2
+    assert timing.write.admitted.max_seconds >= 0.05
+    assert timing.poll.admitted.count == 2
+    assert timing.poll.admitted.max_seconds >= 0.05
+    assert timing.ordinary.admitted.count == 1
+    assert timing.ordinary.admitted.max_seconds >= 0.05
+    for stats in (timing.write, timing.poll, timing.ordinary):
+        assert stats.expired.count == 0
+
+
+@pytest.mark.asyncio
+async def test_expired_admission_is_recorded_in_its_class(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#794: a wait that hits the deadline is counted as expired, not admitted."""
+    monkeypatch.setattr(endpoint_bus, "ENDPOINT_ACQUIRE_TIMEOUT_SECONDS", 0.05)
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    poller = registry.create_capability(_config("SYNTH00001"))
+    control = registry.create_capability(_config("SYNTH00002"))
+    probe.release.clear()
+    active = asyncio.create_task(poller.read_runtime())
+    await probe.started.wait()
+
+    with pytest.raises(endpoint_bus.EndpointAdmissionError):
+        await control.write_parameters({1: 1})
+
+    probe.release.set()
+    await active
+    timing = control.admission_timing
+    assert timing.write.admitted.count == 0
+    assert timing.write.expired.count == 1
+    assert timing.write.expired.max_seconds >= 0.04
+    assert timing.poll.admitted.count == 1
+    assert timing.poll.expired.count == 0
+
+
+@pytest.mark.asyncio
+async def test_reentrant_turns_and_deadline_free_acquisitions_are_not_counted() -> None:
+    """#794: a transaction is one write turn however many nested operations it runs."""
+    probe = _WireProbe()
+    capability = _registry({"gateway.example.invalid": probe}).create_capability(
+        _config("SYNTH00001")
+    )
+    async with capability.transaction():
+        await capability.read_parameters(1, 1)
+        await capability.write_parameters({1: 1})
+
+    timing = capability.admission_timing
+    assert timing.write.admitted.count == 1
+    assert timing.poll.admitted.count == 0
+    assert timing.ordinary.admitted.count == 0
+
+    gate = endpoint_bus._TaskReentrantGate()
+    await gate.acquire(deadline=False)
+    gate.release()
+    assert gate.admission_timing == endpoint_bus.EndpointAdmissionTiming()
+
+
+class _TimedFakeRawTransport(_FakeRawTransport):
+    """Raw transport exposing pylxpweb's read-only timing snapshot (#350)."""
+
+    snapshot: Any = None
+
+    def timing_snapshot(self) -> Any:
+        return self.snapshot
+
+
+@pytest.mark.asyncio
+async def test_capability_exposes_raw_transport_timing_read_only() -> None:
+    """#794: the capability reports its raw transport's timing counters."""
+    from pylxpweb.transports import DurationStats, TransportTiming
+
+    probe = _WireProbe()
+    timing = TransportTiming(frame_round_trip=DurationStats().add(0.25))
+
+    def factory(config: TransportConfig) -> _FakeRawTransport:
+        raw: _FakeRawTransport
+        if config.serial == "SYNTH00001":
+            raw = _TimedFakeRawTransport(config, probe)
+            raw.snapshot = timing
+        elif config.serial == "SYNTH00002":
+            raw = _TimedFakeRawTransport(config, probe)
+            raw.snapshot = object()
+        else:
+            raw = _FakeRawTransport(config, probe)
+        return raw
+
+    registry = EndpointBusRegistry(raw_transport_factory=factory)
+    timed = registry.create_capability(_config("SYNTH00001"))
+    foreign = registry.create_capability(_config("SYNTH00002"))
+    plain = registry.create_capability(_config("SYNTH00003"))
+
+    assert timed.transport_timing is timing
+    assert foreign.transport_timing is None
+    assert plain.transport_timing is None
+    assert probe.operations == []

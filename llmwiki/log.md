@@ -24,6 +24,21 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-21
+
+### ingest | #794 measure first: endpoint admission wait by class in the evidence bundle
+
+#794 item 3 proposes measuring admission wait before changing any write deadline.
+The field data behind it (#738, rabatecola, beta.5) gives write latency (about 8 s
+mean, 23 s p95) but no split between admission wait, wire time and the post-write
+readback, and the beta.5 capture after a 23.87 s write has no timing at all. The
+endpoint gate now records admission waits per class, and the evidence bundle gains a
+`transport_timing` section that also carries pylxpweb's raw transport counters,
+which the integration never exposed before. Diagnostics only: the gate's order,
+deadlines and renewals are unchanged. The section and its blind spots, including
+the readback lock waits it cannot see, are in
+[diagnostics](10-integration/diagnostics-repairs.md) section 1.1.
+
 ## 2026-12-18
 
 ### ingest | 3.5.2-beta.8 ships #792 (#790 dongle reset recovery) on the unchanged pylxpweb 0.10.0b23 pin

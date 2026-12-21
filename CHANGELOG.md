@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The diagnostics download and the **Capture evidence** action now include a `transport_timing` section for local endpoints (#794). For each local inverter it shows how long reads and writes waited for their turn on the shared connection, by kind (writes and their readbacks, background polls, other reads), and how often a wait ran out. It also shows the connection's own timing: time spent per operation and per request on the wire. The figures are cumulative since the integration loaded. Collecting them changes nothing about how requests are scheduled.
+
 ## [3.5.2-beta.8] - 2026-12-18
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b23](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b23), the same library as beta.7. Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.7 and restart Home Assistant.

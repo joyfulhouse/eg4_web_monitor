@@ -36,7 +36,12 @@ from .const import (
 )
 from .coordinator import EG4DataUpdateCoordinator
 from .battery_bus import BatteryBusCoordinator
-from .evidence import EVIDENCE_SCHEMA, build_evidence, scrub_register_words
+from .evidence import (
+    EVIDENCE_SCHEMA,
+    build_evidence,
+    scrub_register_words,
+    transport_timing_section,
+)
 from .model_selection import presentation, selections
 
 _LOGGER = logging.getLogger(__name__)
@@ -312,9 +317,11 @@ def _redacted_evidence(
     its words are scrubbed of any known serial carried as ASCII, against the
     unredacted layout (``evidence.scrub_register_words``).
     """
-    bundle, raw_section, words = build_evidence(
-        hass, entry, coordinator, lambda serial: redactor.aliases.get(serial.upper())
-    )
+
+    def alias(serial: str) -> str | None:
+        return redactor.aliases.get(serial.upper())
+
+    bundle, raw_section, words = build_evidence(hass, entry, coordinator, alias)
     cleaned: dict[str, Any] = redactor.clean(bundle)
     for key, block_words in words.items():
         record = raw_section.get(key)
@@ -327,6 +334,11 @@ def _redacted_evidence(
             block["words"] = values
         record["words_blanked_for_serials"] = blanked
     cleaned["raw_registers"] = _jsonable(raw_section)
+    # Plain numbers keyed by alias, attached outside aliasing like the raw
+    # section: a count equal to a numeric plant id must not be rewritten.
+    cleaned["transport_timing"] = _jsonable(
+        transport_timing_section(coordinator, alias)
+    )
     cleaned["inverter_clock"] = _inverter_clock(coordinator, redactor)
     return cleaned
 
