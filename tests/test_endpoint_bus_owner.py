@@ -15,9 +15,11 @@ from homeassistant.exceptions import HomeAssistantError
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.transports import (
     DongleTransport,
+    DurationStats,
     ModbusSerialTransport,
     ModbusTransport,
     TerminalInverterTransport,
+    TransportTiming,
 )
 from pylxpweb.transports.capabilities import TransportCapabilities
 from pylxpweb.transports.config import TransportConfig, TransportType
@@ -2520,14 +2522,21 @@ async def test_clock_read_refuses_disconnected_closed_and_rejected_capabilities(
 
 
 @pytest.mark.asyncio
-async def test_admission_wait_is_recorded_per_class_without_reordering() -> None:
+async def test_admission_wait_is_recorded_per_class_without_reordering(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """#794: the gate measures each turn's admission wait by class.
 
     A write, a control readback, a poll and an ordinary read all queue behind
     one held poll read. Each granted turn is counted in its class with the
     time it waited, the immediate turn with a zero wait. The grant order is
-    the existing alternation, unchanged by the measurement.
+    the existing alternation, unchanged by the measurement. The module clock
+    is faked so the waits are exact rather than wall-clock dependent.
     """
+    clock = [100.0]
+    monkeypatch.setattr(
+        endpoint_bus, "time", SimpleNamespace(monotonic=lambda: clock[0])
+    )
     probe = _WireProbe()
     registry = _registry({"gateway.example.invalid": probe})
     poller = registry.create_capability(_config("SYNTH00001"))
@@ -2546,7 +2555,9 @@ async def test_admission_wait_is_recorded_per_class_without_reordering() -> None
         asyncio.create_task(readback()),
         asyncio.create_task(control.read_device_type()),
     ]
-    await asyncio.sleep(0.05)
+    for _ in range(3):
+        await asyncio.sleep(0)
+    clock[0] = 107.5
     probe.release.set()
     await asyncio.gather(active, *queued)
 
@@ -2560,14 +2571,19 @@ async def test_admission_wait_is_recorded_per_class_without_reordering() -> None
     timing = control.admission_timing
     # One gate per physical endpoint: both capabilities see the same counters.
     assert poller.admission_timing == timing
-    assert timing.write.admitted.count == 2
-    assert timing.write.admitted.max_seconds >= 0.05
-    assert timing.poll.admitted.count == 2
-    assert timing.poll.admitted.max_seconds >= 0.05
-    assert timing.ordinary.admitted.count == 1
-    assert timing.ordinary.admitted.max_seconds >= 0.05
+    # The write and the promoted readback each waited 7.5 s.
+    assert timing.write.admitted == DurationStats(
+        count=2, total_seconds=15.0, max_seconds=7.5, last_seconds=7.5
+    )
+    # The held read was admitted at once (0 s); the queued poll waited 7.5 s.
+    assert timing.poll.admitted == DurationStats(
+        count=2, total_seconds=7.5, max_seconds=7.5, last_seconds=7.5
+    )
+    assert timing.ordinary.admitted == DurationStats(
+        count=1, total_seconds=7.5, max_seconds=7.5, last_seconds=7.5
+    )
     for stats in (timing.write, timing.poll, timing.ordinary):
-        assert stats.expired.count == 0
+        assert stats.expired == DurationStats()
 
 
 @pytest.mark.asyncio
@@ -2631,8 +2647,6 @@ class _TimedFakeRawTransport(_FakeRawTransport):
 @pytest.mark.asyncio
 async def test_capability_exposes_raw_transport_timing_read_only() -> None:
     """#794: the capability reports its raw transport's timing counters."""
-    from pylxpweb.transports import DurationStats, TransportTiming
-
     probe = _WireProbe()
     timing = TransportTiming(frame_round_trip=DurationStats().add(0.25))
 
