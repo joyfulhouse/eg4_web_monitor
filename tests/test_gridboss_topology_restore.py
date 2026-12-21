@@ -121,7 +121,7 @@ def test_gridboss_device_info_persists_role(hass):
     coordinator.data = {
         "devices": {"GB": {"type": "gridboss", "model": "Future MID Model"}}
     }
-    assert coordinator.get_device_info("GB")["model_id"] == "eg4_web_monitor:gridboss"
+    assert coordinator.get_device_info("GB").model_id == "eg4_web_monitor:gridboss"
 
 
 @pytest.mark.parametrize(
