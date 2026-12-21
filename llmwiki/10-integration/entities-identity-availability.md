@@ -58,7 +58,7 @@ verified-against:
 # Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
 # Reported-setting sensor subsection and table row added 2026-12-18 in the #626/#617 change set. Other pins retained.
 # Inverter clock offset subsection, tree line and table row added 2026-12-18 in the #728 Phase 0 change set (base a12d55e, pylxpweb 9a760c5). Other pins retained.
-# Clock offset observer scope (CLOCK_FAMILIES) re-verified 2026-12-21 against the fix/728-clock-observer-families change set (base 88e1985). Other pins retained.
+# Clock offset observer scope (CLOCK_FAMILIES) re-verified 2026-12-21 against PR #800 (https://github.com/joyfulhouse/eg4_web_monitor/pull/800), which adds CLOCK_FAMILIES to clock_discipline.py. Other pins retained.
 # Only the section 2.4 absent-state paragraph is verified in the #765 change set
 # (PR #777) on base e8be518; other pins retained.
 last-verified: 2026-12-18
