@@ -39,6 +39,10 @@ deadlines and renewals are unchanged. The section and its blind spots, including
 the readback lock waits it cannot see, are in
 [diagnostics](10-integration/diagnostics-repairs.md) section 1.1.
 
+### ingest | 3.5.2-beta.9 ships #799, #800, #801 and #802 on pylxpweb 0.10.0b24
+
+The prerelease moves the library pin from 0.10.0b23 to 0.10.0b24 in `manifest.json` and `tests/requirements-test.txt` together. 0.10.0b24 declares the same `requires_dist` and `requires_python` as 0.10.0b23, so no other requirement moved. Its user-visible library fixes are pylxpweb #441 (BMS-derived runtime fields carried from the last accepted runtime when the 80-112 group fails) and #442 (a request racing `LuxpowerClient.close()` raises `LuxpowerSessionClosedError`, a `LuxpowerConnectionError` subclass, so existing connection-error handling covers it). Integration changes since beta.8: #799 (PV Input Mode fails closed, #798), #800 (clock observer families, #728), #801 (DeviceInfo attribute access, #796), #802 (#785/#786 tests and register accounting) and #803 (temporary habluetooth CI pin). Pages that cite "pylxpweb v0.10.0b23 (9a760c5)" record what was checked at that pin and are intentionally not repinned by this release. Nothing was captured on hardware for this release.
+
 ### ingest | #796 device infos are built and read by attribute
 
 HA 2026.12 logs a deprecation warning for each mapping-style `DeviceInfo` access, and the
