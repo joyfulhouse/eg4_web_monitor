@@ -39,6 +39,14 @@ deadlines and renewals are unchanged. The section and its blind spots, including
 the readback lock waits it cannot see, are in
 [diagnostics](10-integration/diagnostics-repairs.md) section 1.1.
 
+### ingest | #796 device infos are built and read by attribute
+
+HA 2026.12 logs a deprecation warning for each mapping-style `DeviceInfo` access, and the
+integration used `update()`, `[]` reads and a `[]` write in `coordinator_mixins.py` (#796,
+reported by ivanfmartinez). `via_device_link` now returns plain constructor keywords and
+`get_device_info` returns a real `DeviceInfo` instead of a dict cast to one. The rule and its
+test are recorded in [entities-identity-availability](10-integration/entities-identity-availability.md).
+
 ### lint | registers.md accounting is now test-gated (#786)
 
 #786 reported the "Audited result" banner at 348 while the page's own `awk` audit printed

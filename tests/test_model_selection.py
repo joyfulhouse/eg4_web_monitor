@@ -130,7 +130,7 @@ async def test_ui_lifecycle(hass, mode):
     assert registry.async_get(device.id).model == "6000XP"
     assert registry.async_get(device.id).name_by_user == "Mine"
     assert registry.async_get(device.id).name == "Original"
-    assert co.get_device_info(SERIAL)["model"] == "6000XP"
+    assert co.get_device_info(SERIAL).model == "6000XP"
     assert not is_supported_control_model(co.data["devices"][SERIAL])
     assert entry.options[MODEL_LABELS] == {
         SERIAL: {

@@ -61,6 +61,9 @@ verified-against:
 # Clock offset observer scope (CLOCK_FAMILIES) re-verified 2026-12-21 against PR #800 (https://github.com/joyfulhouse/eg4_web_monitor/pull/800), which adds CLOCK_FAMILIES to clock_discipline.py. Other pins retained.
 # Only the section 2.4 absent-state paragraph is verified in the #765 change set
 # (PR #777) on base e8be518; other pins retained.
+# Only the device-info construction paragraph after the device identity table is verified in
+# PR #801 (https://github.com/joyfulhouse/eg4_web_monitor/pull/801, #796) against Home Assistant
+# homeassistant/helpers/device_registry.py at tags 2026.11.0, 2026.11.1 and 2026.12.3; other pins retained.
 last-verified: 2026-12-18
 see-also:
   - ../60-history/open-contradictions.md
@@ -519,6 +522,17 @@ integration (a UI entity-ID rename re-add), which drops the entity until the ent
 This table and paragraph were re-verified in the change that introduced `via_device_link`
 ([#631](https://github.com/joyfulhouse/eg4_web_monitor/pull/631), squash-merged as `4683d58`); the rest of the page stays pinned at `e42ed86`.
 ² Added and verified with the smart-port devices change (branch `feat/smart-port-devices`).
+
+**Every row is a real `DeviceInfo` built by constructor keywords and read by attribute**
+(`verified-against-code` in [PR #801](https://github.com/joyfulhouse/eg4_web_monitor/pull/801), 2026-12-21; see the scoped pin in the front matter).
+`via_device_link` returns a plain `dict` of keywords that callers unpack into the
+constructor (`DeviceInfo(..., **link)`), and `get_station_device_info` sets
+`configuration_url` as an attribute. HA 2026.12 deprecates the `DeviceInfo` mapping methods
+(`update()`, `[]` reads and writes, `in`, `get()`, `keys()`, `items()`) and removes them in
+2027.12; HA 2026.11, the `hacs.json` minimum, already has the dataclass with a silent mapping
+layer, so the attribute form works on both. `tests/test_device_info_attribute_access.py` makes
+every mapping method raise and builds each device info above, plus the battery-bank entity's
+fallback (`base_entity.py` → `EG4BatteryBankEntity.device_info`).
 
 Because of the parent chain, the `SENSOR` platform must be forwarded **before** every other
 platform — it creates the parent devices, and on HA ≥ 2026.8 an unregistered parent leaves the

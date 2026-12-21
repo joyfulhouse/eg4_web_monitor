@@ -917,8 +917,8 @@ class EG4BatteryBankEntity(EG4DeviceEntity, _EG4RestoredSensor):
                 name=f"Battery Bank ({self._serial})",
                 manufacturer=MANUFACTURER,
                 model="Battery Bank",
+                **self.coordinator.via_device_link(self._serial),
             )
-            fallback.update(self.coordinator.via_device_link(self._serial))
             return fallback
         return device_info
 

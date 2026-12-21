@@ -4528,8 +4528,13 @@ class DeviceInfoMixin(_MixinBase):
             setattr(self, attr, cache)
         return cache
 
-    def via_device_link(self, parent_identifier: str) -> DeviceInfo:
-        """Return the DeviceInfo keys linking a device to its parent device.
+    def via_device_link(self, parent_identifier: str) -> dict[str, Any]:
+        """Return the DeviceInfo fields linking a device to its parent device.
+
+        A plain ``dict`` of constructor keywords: pass it as
+        ``DeviceInfo(..., **link)``. HA 2026.12 deprecates the mapping methods
+        of ``DeviceInfo`` (``update()``, ``[]`` reads and writes), which are
+        removed in 2027.12 (#796), so never merge it into a built DeviceInfo.
 
         ``{"via_device_id": ...}`` on HA that supports it, else the legacy
         ``{"via_device": (DOMAIN, parent_identifier)}``.  Empty when the parent
@@ -4540,18 +4545,15 @@ class DeviceInfoMixin(_MixinBase):
         parents registered first.
         """
         if _get_device_id_by_identifier is None:
-            return cast(DeviceInfo, {"via_device": (DOMAIN, parent_identifier)})
+            return {"via_device": (DOMAIN, parent_identifier)}
         try:
-            return cast(
-                DeviceInfo,
-                {
-                    "via_device_id": _get_device_id_by_identifier(
-                        self.hass,
-                        (DOMAIN, parent_identifier),
-                        config_entry_id=self.entry.entry_id,
-                    )
-                },
-            )
+            return {
+                "via_device_id": _get_device_id_by_identifier(
+                    self.hass,
+                    (DOMAIN, parent_identifier),
+                    config_entry_id=self.entry.entry_id,
+                )
+            }
         except ValueError:
             warned: set[str] = self.__dict__.setdefault("_unlinked_parents", set())
             if parent_identifier not in warned:
@@ -4561,14 +4563,14 @@ class DeviceInfoMixin(_MixinBase):
                     "is created without a parent link",
                     parent_identifier,
                 )
-            return DeviceInfo()
+            return {}
 
     def get_device_info(self, serial: str) -> DeviceInfo | None:
         """Get device information for a specific serial number."""
         cache = self._get_cache("_device_info_cache")
         if serial in cache:
             cached = cache[serial]
-            if cached.get("model_id") in {
+            if cached.model_id in {
                 GRIDBOSS_GROUP_MODEL_ID,
                 INVERTER_GROUP_MODEL_ID,
             }:
@@ -4602,7 +4604,9 @@ class DeviceInfoMixin(_MixinBase):
         else:
             device_name = f"{model} {serial}"
 
-        device_info = {
+        # Build the constructor keywords, then one DeviceInfo: HA 2026.12
+        # deprecates DeviceInfo's mapping methods (#796).
+        device_info: dict[str, Any] = {
             "identifiers": {(DOMAIN, serial)},
             "name": device_name,
             "manufacturer": MANUFACTURER,
@@ -4641,9 +4645,9 @@ class DeviceInfoMixin(_MixinBase):
             if parallel_group_serial:
                 link = self.via_device_link(parallel_group_serial)
                 device_info.update(link)
-                linked = bool(link.keys())
+                linked = bool(link)
 
-        result = cast(DeviceInfo, device_info)
+        result = DeviceInfo(**device_info)
         if linked:
             cache[serial] = result
         return result
@@ -4702,26 +4706,27 @@ class DeviceInfoMixin(_MixinBase):
         battery_bank_identifier = f"{serial}_battery_bank"
 
         link = self.via_device_link(battery_bank_identifier)
+        name = f"Battery {clean_battery_name}"
         device_info = DeviceInfo(
             identifiers={(DOMAIN, battery_key)},
-            name=f"Battery {clean_battery_name}",
+            name=name,
             manufacturer=MANUFACTURER,
             model=model,
             sw_version=battery_firmware,
+            **link,
         )
-        device_info.update(link)
 
         _LOGGER.debug(
             "Created battery device_info for %s: name='%s', model='%s', "
             "identifier='%s', via_device=%s",
             battery_key,
-            device_info["name"],
+            name,
             model,
             battery_key,
             battery_bank_identifier,
         )
 
-        if link.keys():
+        if link:
             cache[cache_key] = device_info
         return device_info
 
@@ -4757,25 +4762,27 @@ class DeviceInfoMixin(_MixinBase):
         model = device_data.get("model", "Unknown")
 
         link = self.via_device_link(serial)
+        name = f"Battery Bank {serial}"
+        bank_model = f"{model} Battery Bank"
         device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{serial}_battery_bank")},
-            name=f"Battery Bank {serial}",
+            name=name,
             manufacturer=MANUFACTURER,
-            model=f"{model} Battery Bank",
+            model=bank_model,
+            **link,
         )
-        device_info.update(link)
 
         _LOGGER.debug(
             "Created battery_bank device_info for %s: name='%s', model='%s', "
             "battery_count=%d, via_device=%s",
             serial,
-            device_info["name"],
-            device_info["model"],
+            name,
+            bank_model,
             battery_count,
             serial,
         )
 
-        if link.keys():
+        if link:
             cache[serial] = device_info
         return device_info
 
@@ -4797,8 +4804,8 @@ class DeviceInfoMixin(_MixinBase):
             name=f"Smart Port {port} {serial}",
             manufacturer=MANUFACTURER,
             model=f"{model} Smart Port",
+            **self.via_device_link(serial),
         )
-        device_info.update(self.via_device_link(serial))
         return device_info
 
     def get_station_device_info(self) -> DeviceInfo | None:
@@ -4818,7 +4825,7 @@ class DeviceInfoMixin(_MixinBase):
 
         # Add configuration URL if HTTP client is available
         if self.client is not None:
-            device_info["configuration_url"] = (
+            device_info.configuration_url = (
                 f"{self.client.base_url}/WManage/web/config/plant/edit/{self.plant_id}"
             )
 
