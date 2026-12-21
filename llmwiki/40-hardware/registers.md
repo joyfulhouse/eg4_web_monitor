@@ -149,10 +149,10 @@ The grade vocabulary is owned by the [llmwiki evidence-grade legend](../README.m
 
 The `Claim count` column is the machine-checkable contribution. One separately named semantic is one claim; a U32 low/high pair is one; family-specific meanings are separate; a compound packed-word contract is one claim unless its bits are separately exposed as independent semantics. Structural-only, candidate, unknown, and `asserted-unverified` rows contribute zero. Refuted historic labels are outside the counted ledger. The markers around the ledger allow an `awk -F'|'` sum of column 7 to reproduce every subtotal.
 
-From the repository root, this prints the exact grade subtotals and total used above. `tests/test_llmwiki_register_accounting.py` recomputes the ledger the same way and fails when the banner or this table no longer matches it, so a row added to the ledger must update both ([#786](https://github.com/joyfulhouse/eg4_web_monitor/issues/786)):
+From the repository root, this prints the exact grade subtotals and total used above. `tests/test_llmwiki_register_accounting.py` recomputes the ledger the same way (ASCII whitespace only, as `LC_ALL=C` awk) and fails when the banner or this table no longer matches it, so a row added to the ledger must update both ([#786](https://github.com/joyfulhouse/eg4_web_monitor/issues/786)):
 
 ```sh
-awk -F'|' '/counted-ledger:start/{on=1;next}/counted-ledger:end/{on=0} on && /^\|/ && $7 ~ /^[[:space:]]*[0-9]+[[:space:]]*$/ {g=$5;c=$7;gsub(/[`[:space:]]/,"",g);gsub(/[[:space:]]/,"",c);n[g]+=c;t+=c} END{for(g in n)print g,n[g];print "TOTAL",t}' llmwiki/40-hardware/registers.md | sort
+LC_ALL=C awk -F'|' '/counted-ledger:start/{on=1;next}/counted-ledger:end/{on=0} on && /^\|/ && $7 ~ /^[[:space:]]*[0-9]+[[:space:]]*$/ {g=$5;c=$7;gsub(/[`[:space:]]/,"",g);gsub(/[[:space:]]/,"",c);n[g]+=c;t+=c} END{for(g in n)print g,n[g];print "TOTAL",t}' llmwiki/40-hardware/registers.md | sort
 ```
 
 ## Notation

@@ -22,7 +22,10 @@ REGISTERS = Path(__file__).resolve().parents[1] / "llmwiki/40-hardware/registers
 PROVEN = ("firmware-proven", "hardware-toggle-proven")
 START_MARKER = "<!-- counted-ledger:start -->"
 END_MARKER = "<!-- counted-ledger:end -->"
-COUNT = re.compile(r"^\s*[0-9]+\s*$")
+# re.ASCII: awk's [[:space:]] does not match Unicode spaces such as U+00A0,
+# while Python's default \s does, which would let the two counts diverge.
+COUNT = re.compile(r"^\s*[0-9]+\s*$", re.ASCII)
+GRADE_NOISE = re.compile(r"[`\s]", re.ASCII)
 BANNER = re.compile(
     r"\*\*Audited result: (\d+) of (\d+) counted current register claims are "
     r"proven: (.*?) = (\d+); (.*?) = (\d+)\.\*\*"
@@ -50,7 +53,9 @@ def _ledger(text: str) -> Counter[str]:
     """
     totals: Counter[str] = Counter()
     on = False
-    for line in text.splitlines():
+    # awk splits records on "\n" only; str.splitlines() also splits on
+    # characters such as U+2028, so it could count a row awk does not see.
+    for line in text.split("\n"):
         if "counted-ledger:start" in line:
             on = True
             continue
@@ -62,7 +67,7 @@ def _ledger(text: str) -> Counter[str]:
         fields = line.split("|")
         if len(fields) < 7 or not COUNT.match(fields[6]):
             continue
-        grade = re.sub(r"[`\s]", "", fields[4])
+        grade = GRADE_NOISE.sub("", fields[4])
         totals[grade] += int(fields[6])
     return totals
 
@@ -140,7 +145,10 @@ def _table_problems(text: str, ledger: Counter[str]) -> list[str]:
     if "## Auditable accounting" not in text:
         return ["Auditable accounting section not found"]
     section = text.split("## Auditable accounting", 1)[1].split("\n## ", 1)[0]
-    table = [line for line in section.splitlines() if line.startswith("|")]
+    # Markdown allows indented table rows; recognise them so none is skipped.
+    table = [
+        line.strip() for line in section.splitlines() if line.lstrip().startswith("|")
+    ]
     if len(table) < 3:
         return ["accounting table not found"]
     problems: list[str] = []
@@ -208,9 +216,28 @@ def _extra_bare_term(text: str) -> str:
 
 
 def _duplicate_named_term(text: str) -> str:
-    inferred = _ledger(text)["inferred"]
-    old = f"+ {inferred} `inferred` = "
-    return _replace_once(text, old, f"+ 1 `inferred` {old}")
+    match = BANNER.search(text)
+    assert match
+    value, grade = next(
+        (v, g) for v, g in reversed(_terms(match.group(5))) if g is not None
+    )
+    old = f"+ {value} `{grade}`"
+    return _replace_once(text, old, f"+ 1 `{grade}` {old}")
+
+
+def _unicode_space_after_a_count(text: str) -> str:
+    """awk (C or C.UTF-8) stops counting a row whose count has a U+00A0."""
+    return _replace_once(
+        text,
+        "| `lineage-inferred` | current | 1 | [`DATA_MAPPING.md` §2]",
+        "| `lineage-inferred` | current | 1\u00a0| [`DATA_MAPPING.md` §2]",
+    )
+
+
+def _indented_table_row(text: str) -> str:
+    firmware = _ledger(text)["firmware-proven"]
+    row = f"| `firmware-proven` | {firmware} | yes |"
+    return _replace_once(text, row, f"{row}\n | `firmware-proven` | 37 | yes |")
 
 
 def _markers_removed(text: str) -> str:
@@ -233,6 +260,8 @@ def _unparsed_table_row(text: str) -> str:
         _duplicate_named_term,
         _markers_removed,
         _unparsed_table_row,
+        _unicode_space_after_a_count,
+        _indented_table_row,
     ],
     ids=lambda mutate: mutate.__name__.lstrip("_"),
 )
