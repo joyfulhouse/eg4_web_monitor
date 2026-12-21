@@ -24,6 +24,19 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-21
+
+### lint | registers.md accounting is now test-gated (#786)
+
+#786 reported the "Audited result" banner at 348 while the page's own `awk` audit printed
+456-457. The 2026-12-18 #766 correction and the #728 H12-H14 rows had already recomputed it:
+at `88e1985` the audit prints 459 claims, 45 proven (33 `firmware-proven`, 12
+`hardware-toggle-proven`, 277 `portal-correlated`, 135 `lineage-inferred`, 2 `inferred`),
+which matches both the banner and the accounting table, so no number changed. What was wrong
+is that nothing tied the hand-copied totals to the ledger. The new
+`tests/test_llmwiki_register_accounting.py` sums the ledger exactly as the `awk` command does
+and fails when the banner or the table drifts. Updated [registers](40-hardware/registers.md).
+
 ## 2026-12-18
 
 ### ingest | 3.5.2-beta.8 ships #792 (#790 dongle reset recovery) on the unchanged pylxpweb 0.10.0b23 pin
