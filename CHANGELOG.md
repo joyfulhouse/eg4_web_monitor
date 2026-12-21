@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.5.2-beta.9] - 2026-12-21
 
-Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b24](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b24). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.8 and restart Home Assistant. **If you change PV Input Mode from Home Assistant, read the PV Input Mode entry below first:** on LOCAL and HYBRID entries it no longer falls back to the cloud, and over Modbus TCP or RS485 it is refused for now.
+Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b24](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b24). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.8 and restart Home Assistant. **If you change PV Input Mode from Home Assistant, read the PV Input Mode entry below first:** on LOCAL and HYBRID entries it no longer falls back to the cloud, over Modbus TCP or RS485 it is refused for now, and on every entry it refuses while the current value is unrecognized.
 
 ### Fixed
 
@@ -21,15 +21,19 @@ Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b24](https://gith
   - **Behaviour change for LOCAL and HYBRID entries.** On an inverter with a local connection, the mode can now be changed only over that connection. There is no longer a cloud fallback. Local changes also work only over a **WiFi dongle**: on a **Modbus TCP or RS485** connection the select refuses with an error. The Modbus write path can resend a write that wasn't acknowledged, and this register can't be rewritten without first being re-read. To change the mode on a Modbus-connected inverter for now, use the EG4 portal.
   - Each dongle write first re-reads the register within the same exclusive turn on the connection, and refuses if that fresh value is unrecognized. The select also refuses early while the last local read was unrecognized or nothing has been read yet. A cloud read doesn't clear an unknown local value.
   - After the write, the register is read back in the same turn. If it differs from the mode written, the change fails with an error instead of being logged as "Successfully set". If it can't be read back, the change is logged as acknowledged but unconfirmed.
-  - **Cloud-only entries are unaffected**: they keep changing the mode through the portal as before. The written value is no longer copied into the local value cache.
+  - **Cloud-only entries** keep changing the mode through the portal when the current value is a known mode. The unknown-value guard applies to every connection mode, so while register 20 holds an unrecognized value (or hasn't been read yet), the select refuses on cloud-only entries too. The written value is no longer copied into the local value cache.
 
   How register 20 is encoded on those units isn't known yet, so the value isn't decoded.
 
-- From [pylxpweb 0.10.0b24](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b24): when a local poll fails to read the battery management registers (input registers 80-112), battery current, battery temperature, the BMS charge and discharge limits and a BMS-only fault or warning code now keep their last good values for that poll instead of showing unknown or no fault ([pylxpweb #441](https://github.com/joyfulhouse/pylxpweb/issues/441)). Reloading the integration while a cloud request is in flight no longer logs `'NoneType' object has no attribute '_timeout_ceil_threshold'` as an API request error and backs off; the request now ends with a clear session-closed error ([pylxpweb #442](https://github.com/joyfulhouse/pylxpweb/issues/442), reported by ivanfmartinez).
+- From [pylxpweb 0.10.0b24](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b24): when a local poll's combined read misses or short-reads the battery management registers (input registers 80-112) after an earlier good poll, the values from those registers keep their last good readings for that poll instead of showing unknown or no fault. This covers battery current, **BT Temperature**, the BMS charge and discharge limits, cell voltage and temperature data, and a BMS-only fault or warning code. A current inverter fault or warning code still takes precedence over a carried BMS code, so a cleared inverter fault does not come back. The **Battery Temperature** sensor (input register 67) is read separately and is not affected ([pylxpweb #441](https://github.com/joyfulhouse/pylxpweb/issues/441)). Reloading the integration while a cloud request is in flight no longer logs `'NoneType' object has no attribute '_timeout_ceil_threshold'` as an API request error and backs off; the request now ends with a clear session-closed error ([pylxpweb #442](https://github.com/joyfulhouse/pylxpweb/issues/442), reported by ivanfmartinez).
 
 ### Changed
 
 - Requires [pylxpweb 0.10.0b24](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b24).
+
+### Maintenance
+
+- Test-only and CI changes, with no runtime effect: shutdown-timing tests are less flaky and a new test checks the register-accounting totals in the wiki register map (#802, #785, #786). CI temporarily pins `habluetooth` 7.1.2, because habluetooth 10.x breaks the Home Assistant test fixtures (#803). Removing the pin is a tracked follow-up.
 
 ## [3.5.2-beta.8] - 2026-12-18
 
