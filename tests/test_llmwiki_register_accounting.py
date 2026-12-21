@@ -1,11 +1,13 @@
 """The register page's stated accounting matches its own counted ledger (#786).
 
-``llmwiki/40-hardware/registers.md`` states its claim totals three times: the
-"Audited result" banner, the "Auditable accounting" table, and implicitly the
-``Claim count`` column of the counted ledger that its ``awk`` command sums.
-Rows were added to the ledger without the banner following (it read 348 while
-the command printed 456), so this test recomputes the ledger the way the
-page's ``awk`` command does and fails when either stated copy drifts.
+``llmwiki/40-hardware/registers.md`` states its claim totals twice: the
+"Audited result" banner and the "Auditable accounting" table. Both must equal
+the sum of the ``Claim count`` column of the counted ledger, which the page's
+``awk`` command prints. Rows were added to the ledger without the banner
+following (it read 348 while the command printed 456), so this test recomputes
+the ledger the way the ``awk`` command does and fails when either stated copy
+drifts. The mutation tests at the end apply edits that slipped past an earlier
+version of these checks, so each check is shown to fail when it should.
 """
 
 from __future__ import annotations
@@ -14,9 +16,23 @@ from collections import Counter
 from pathlib import Path
 import re
 
+import pytest
+
 REGISTERS = Path(__file__).resolve().parents[1] / "llmwiki/40-hardware/registers.md"
 PROVEN = ("firmware-proven", "hardware-toggle-proven")
+START_MARKER = "<!-- counted-ledger:start -->"
+END_MARKER = "<!-- counted-ledger:end -->"
 COUNT = re.compile(r"^\s*[0-9]+\s*$")
+BANNER = re.compile(
+    r"\*\*Audited result: (\d+) of (\d+) counted current register claims are "
+    r"proven: (.*?) = (\d+); (.*?) = (\d+)\.\*\*"
+)
+TERM = re.compile(r"(\d+)(?: `([a-z-]+)`)?")
+TABLE_ROW = re.compile(r"\| `([a-z-]+)` \| (\d+) \| [^|]+ \|")
+TOTAL_ROW = re.compile(
+    r"\| \*\*Current total\*\* \| \*\*(\d+)\*\* \| \*\*(\d+) proven "
+    r"\(([0-9.]+)%\)\*\* \|"
+)
 
 
 def _text() -> str:
@@ -27,9 +43,10 @@ def _ledger(text: str) -> Counter[str]:
     """Sum column 7 per grade (column 5), exactly as the page's awk command.
 
     ``awk -F'|'`` numbers fields from 1, and a row's leading ``|`` makes field
-    1 empty, so awk ``$5``/``$7`` are ``split("|")[4]``/``[6]`` here. Rows count
-    only between the ``counted-ledger`` markers, start with ``|`` and have a
-    bare integer in column 7, which skips headers and separator rows.
+    1 empty, so awk ``$5``/``$7`` are ``split("|")[4]``/``[6]`` here; a row
+    needs 7 fields, not 8, because awk does not need a closing ``|``. Like
+    awk, a line containing a marker string only toggles counting and is not
+    itself counted, and the start test runs first.
     """
     totals: Counter[str] = Counter()
     on = False
@@ -43,80 +60,190 @@ def _ledger(text: str) -> Counter[str]:
         if not on or not line.startswith("|"):
             continue
         fields = line.split("|")
-        if len(fields) < 8 or not COUNT.match(fields[6]):
+        if len(fields) < 7 or not COUNT.match(fields[6]):
             continue
         grade = re.sub(r"[`\s]", "", fields[4])
         totals[grade] += int(fields[6])
     return totals
 
 
-def _banner(text: str) -> tuple[int, int, dict[str, int], int]:
-    """Parse the Audited result banner: proven, total, per-grade terms, sum."""
-    match = re.search(
-        r"\*\*Audited result: (\d+) of (\d+) counted current register claims are "
-        r"proven: (.*?) = (\d+); (.*?) = (\d+)\.\*\*",
-        text,
-    )
-    assert match, "registers.md: Audited result banner not found or reworded"
-    proven, total = int(match.group(1)), int(match.group(2))
-    proven_terms = re.findall(r"(\d+) `([a-z-]+)`", match.group(3))
-    assert int(match.group(4)) == proven
-    assert {grade for _, grade in proven_terms} == set(PROVEN)
-    terms = {grade: int(value) for value, grade in proven_terms}
-    # The second clause repeats the proven grades as bare numbers, in order.
-    second = match.group(5)
-    named = {g: int(v) for v, g in re.findall(r"(\d+) `([a-z-]+)`", second)}
-    bare = [int(v) for v in re.findall(r"(?:^|\+ )(\d+)(?= \+|$)", second)]
-    for grade in PROVEN:
-        assert bare and bare.pop(0) == terms[grade], second
-    terms.update(named)
-    return proven, total, terms, int(match.group(6))
+def _marker_problems(text: str) -> list[str]:
+    """The ledger is bounded by exactly one ordered pair of standalone markers.
+
+    Checked apart from the awk emulation: the page's own awk example line
+    contains both marker strings, so removing the real markers would not
+    change what awk (or ``_ledger``) counts.
+    """
+    lines = [line.strip() for line in text.splitlines()]
+    starts = [i for i, line in enumerate(lines) if line == START_MARKER]
+    ends = [i for i, line in enumerate(lines) if line == END_MARKER]
+    if len(starts) != 1 or len(ends) != 1:
+        return [f"expected one {START_MARKER} and one {END_MARKER} line"]
+    if starts[0] > ends[0]:
+        return ["the ledger end marker precedes its start marker"]
+    return []
 
 
-def _accounting_table(text: str) -> tuple[dict[str, int], int, int, str]:
+def _terms(clause: str) -> list[tuple[int, str | None]]:
+    """Split ``"33 + 12 + 277 `portal-correlated`"`` into (value, grade) terms."""
+    terms: list[tuple[int, str | None]] = []
+    for raw in clause.split(" + "):
+        match = TERM.fullmatch(raw.strip())
+        assert match, f"registers.md banner: unparsed term {raw!r}"
+        terms.append((int(match.group(1)), match.group(2)))
+    return terms
+
+
+def _banner_problems(text: str, ledger: Counter[str]) -> list[str]:
+    match = BANNER.search(text)
+    if not match:
+        return ["Audited result banner not found or reworded"]
+    problems: list[str] = []
+    total = sum(ledger.values())
+    proven = sum(ledger[grade] for grade in PROVEN)
+    if (int(match.group(1)), int(match.group(2))) != (proven, total):
+        problems.append(f"banner says {match.group(1)} of {match.group(2)}")
+
+    # First clause: each proven grade once, named, summing to the stated value.
+    first = _terms(match.group(3))
+    if [grade for _, grade in first] != list(PROVEN):
+        problems.append(f"proven clause names {[g for _, g in first]}")
+    if {g: v for v, g in first} != {g: ledger[g] for g in PROVEN}:
+        problems.append("proven clause terms differ from the ledger")
+    if sum(v for v, _ in first) != int(match.group(4)) or int(match.group(4)) != (
+        proven
+    ):
+        problems.append("proven clause does not sum to the proven total")
+
+    # Second clause: the proven values again as two bare terms, in order, then
+    # every other nonzero grade exactly once, summing to the stated total.
+    second = _terms(match.group(5))
+    bare = [v for v, g in second if g is None]
+    named = [(g, v) for v, g in second if g is not None]
+    if bare != [ledger[g] for g in PROVEN] or [g for _, g in second[:2]] != [
+        None,
+        None,
+    ]:
+        problems.append(f"total clause must open with exactly {list(PROVEN)}")
+    grades = [g for g, _ in named]
+    if len(grades) != len(set(grades)):
+        problems.append(f"total clause repeats a grade: {grades}")
+    others = {g: c for g, c in ledger.items() if c and g not in PROVEN}
+    if dict(named) != others:
+        problems.append(f"total clause terms {dict(named)} != ledger {others}")
+    if sum(v for v, _ in second) != int(match.group(6)) or int(match.group(6)) != total:
+        problems.append("total clause does not sum to the ledger total")
+    return problems
+
+
+def _table_problems(text: str, ledger: Counter[str]) -> list[str]:
+    if "## Auditable accounting" not in text:
+        return ["Auditable accounting section not found"]
     section = text.split("## Auditable accounting", 1)[1].split("\n## ", 1)[0]
-    rows = {
-        grade: int(count)
-        for grade, count in re.findall(
-            r"^\| `([a-z-]+)` \| (\d+) \|", section, re.MULTILINE
-        )
-    }
-    total = re.search(
-        r"^\| \*\*Current total\*\* \| \*\*(\d+)\*\* \| \*\*(\d+) proven "
-        r"\(([0-9.]+)%\)\*\* \|",
-        section,
-        re.MULTILINE,
-    )
-    assert total, "registers.md: Current total row not found or reworded"
-    return rows, int(total.group(1)), int(total.group(2)), total.group(3)
-
-
-def test_ledger_has_rows() -> None:
-    """Guard the parser: an empty ledger would make every comparison vacuous."""
-    ledger = _ledger(_text())
-    assert sum(ledger.values()) > 0
-    assert set(PROVEN) <= set(ledger)
-
-
-def test_audited_result_banner_matches_ledger() -> None:
-    text = _text()
-    ledger = _ledger(text)
-    total = sum(ledger.values())
-    proven = sum(ledger[grade] for grade in PROVEN)
-    stated_proven, stated_total, terms, stated_sum = _banner(text)
-    assert (stated_proven, stated_total, stated_sum) == (proven, total, total)
-    nonzero = {grade: count for grade, count in ledger.items() if count}
-    assert terms == nonzero
-
-
-def test_accounting_table_matches_ledger() -> None:
-    text = _text()
-    ledger = _ledger(text)
-    rows, stated_total, stated_proven, percent = _accounting_table(text)
-    total = sum(ledger.values())
-    proven = sum(ledger[grade] for grade in PROVEN)
+    table = [line for line in section.splitlines() if line.startswith("|")]
+    if len(table) < 3:
+        return ["accounting table not found"]
+    problems: list[str] = []
+    rows: dict[str, int] = {}
+    totals = []
+    # table[0] is the header row and table[1] its separator.
+    for line in table[2:]:
+        if row := TABLE_ROW.fullmatch(line):
+            if row.group(1) in rows:
+                problems.append(f"table repeats grade {row.group(1)}")
+            rows[row.group(1)] = int(row.group(2))
+        elif total_row := TOTAL_ROW.fullmatch(line):
+            totals.append(total_row)
+        else:
+            problems.append(f"unparsed accounting row: {line}")
+    if len(totals) != 1:
+        return [*problems, "expected exactly one Current total row"]
     for grade, count in rows.items():
-        assert ledger.get(grade, 0) == count, grade
-    assert set(ledger) <= set(rows), "a ledger grade is missing from the table"
-    assert (stated_total, stated_proven) == (total, proven)
-    assert percent == f"{proven / total * 100:.1f}"
+        if ledger.get(grade, 0) != count:
+            problems.append(f"table {grade} {count} != ledger {ledger.get(grade, 0)}")
+    missing = set(ledger) - set(rows)
+    if missing:
+        problems.append(f"ledger grades missing from the table: {sorted(missing)}")
+    total = sum(ledger.values())
+    proven = sum(ledger[grade] for grade in PROVEN)
+    stated_total, stated_proven, percent = totals[0].groups()
+    if (int(stated_total), int(stated_proven)) != (total, proven):
+        problems.append(f"Current total says {stated_total}, {stated_proven} proven")
+    if total and percent != f"{proven / total * 100:.1f}":
+        problems.append(f"Current total percentage {percent}%")
+    return problems
+
+
+def _problems(text: str) -> list[str]:
+    ledger = _ledger(text)
+    if sum(ledger.values()) <= 0 or not set(PROVEN) <= set(ledger):
+        return ["counted ledger is empty or lacks the proven grades"]
+    return [
+        *_marker_problems(text),
+        *_banner_problems(text, ledger),
+        *_table_problems(text, ledger),
+    ]
+
+
+def test_register_accounting_matches_ledger() -> None:
+    assert _problems(_text()) == []
+
+
+def _replace_once(text: str, old: str, new: str) -> str:
+    assert text.count(old) == 1, old
+    return text.replace(old, new)
+
+
+def _row_without_final_pipe(text: str) -> str:
+    return _replace_once(
+        text,
+        END_MARKER,
+        f"| H999 | example | x | `inferred` | current | 1\n{END_MARKER}",
+    )
+
+
+def _extra_bare_term(text: str) -> str:
+    total = sum(_ledger(text).values())
+    return _replace_once(text, f" = {total}.**", f" + 1 = {total}.**")
+
+
+def _duplicate_named_term(text: str) -> str:
+    inferred = _ledger(text)["inferred"]
+    old = f"+ {inferred} `inferred` = "
+    return _replace_once(text, old, f"+ 1 `inferred` {old}")
+
+
+def _markers_removed(text: str) -> str:
+    return _replace_once(_replace_once(text, START_MARKER, ""), END_MARKER, "")
+
+
+def _unparsed_table_row(text: str) -> str:
+    return _replace_once(
+        text,
+        "| `app-write-path-proven` | 0 | no |",
+        "| app-write-path-proven | 7 | no |",
+    )
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        _row_without_final_pipe,
+        _extra_bare_term,
+        _duplicate_named_term,
+        _markers_removed,
+        _unparsed_table_row,
+    ],
+    ids=lambda mutate: mutate.__name__.lstrip("_"),
+)
+def test_each_check_fails_on_a_drifted_page(mutate) -> None:
+    """Each edit that once passed unnoticed now produces a problem."""
+    assert _problems(mutate(_text()))
+
+
+def test_row_without_final_pipe_counts_like_awk() -> None:
+    """awk counts a ledger row with no closing pipe, so the emulation does too."""
+    text = _text()
+    assert _ledger(_row_without_final_pipe(text))["inferred"] == (
+        _ledger(text)["inferred"] + 1
+    )
