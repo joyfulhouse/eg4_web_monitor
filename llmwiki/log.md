@@ -39,7 +39,8 @@ to all inverters, but the decoded 12000XP image does not have them (nor I30 and 
 the units and value names that differ, H20 per model, and the registers the XP images can't write. It
 links to pylxpweb's `FAMILIES.md` for the full lists. The LXP-LB-BR high byte `0x02` is not
 fixed for the model: the same two units read 0 on older firmware, so it came with the update or a
-setting changed since. LXP-EU 12K and LXP-LB 10K units follow the hybrid scales in six registers.
+setting changed since. LXP-EU 12K units follow the hybrid scales in six registers,
+and LXP-LB 10K units in five.
 [gridboss.md](40-hardware/gridboss.md#a-separate-register-set) says that the GridBOSS has its own
 register set. [firmware-re.md](40-hardware/firmware-re.md) no longer says that no 6000XP image was
 decoded. [models-and-scaling.md](20-pylxpweb/models-and-scaling.md) and

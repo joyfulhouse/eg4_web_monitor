@@ -23,6 +23,7 @@ verified-against: d8e2027
 # per-claim inline PR #600 / issue #570 citations remain as provenance).
 # The keeper stays authoritative.
 # Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
+# H20 and H66/H74 rows changed 2026-12-22, checked at 08913e8.
 last-verified: 2026-12-15
 ---
 
@@ -329,6 +330,7 @@ keeper; this section reports, it does not award.
 | H227 | System Charge SOC Limit number | `hardware-toggle-proven`, but **scoped to the one tested 18kPV**; status "current on tested unit; **cross-family write risk unresolved**". Created in the always-on block for every inverter that reaches it, with no family gate; since the #570 sweep its **write** routes cloud-only on off-grid/unresolved families (creation remains ungated) |
 | H117 | Start Charge Power Threshold number | `asserted-unverified`, status **unresolved** — the keeper records "no cloud name or validated behavior". Since the #570 sweep (review round 5) the raw write is refused outright on off-grid/unresolved families (no cloud path exists to route to); resolved non-off-grid families keep it |
 | H233 b0 | Quick Charge switch | `portal-correlated` — "paired start/stop observed, but a complete raw before/after and restoration record is absent". The keeper's separate **off-grid access boundary** is now lineage-scoped (#570): CEAA rejection `firmware-proven`, CCAA implements the address but b0 semantics unproven; the [#745 LOCAL exception](10-integration/controls-and-writes.md#24-the-h233-exposure-this-makes-visible) bypasses H233 |
+| H66, H74 | AC Charge Power and PV Charge Power numbers | `portal-correlated` on EG4 hybrids, and H74 on an LXP-EU 12K too. [Off-grid](40-hardware/registers.md#units-that-differ-between-families) H66 is probably a percentage and the unit of H74 is unknown, but both numbers are created for every inverter and show kW (#817) |
 
 Two of these deserve singling out.
 
@@ -382,10 +384,9 @@ direction of travel, and this inventory is where a register waits until then.
 | No ledger row at all | H20 (PV input mode) | Not in the ledger; what is known per model is graded in the [keeper](40-hardware/registers.md#h20-per-model). Local writes are gated per model by `utils.py` → `pv_input_mode_local_refusal` (#798), and EG4 off-grid inverters are refused on the cloud path too (#815). (Reg 22 sat here until the #570 sweep's review round added its keeper row, graded `portal-correlated`) |
 | Function word without a per-bit map | H21 b0, b7, b10, b11, b15 | Word graded `lineage-inferred`; b9 is a further candidate |
 | Reached by direct library call | **H206** (grid peak-shaving power) | Keeper grades it `portal-correlated`; pylxpweb drives `set_grid_peak_shaving_power` **local-first**. Found only once direct `inverter.<method>()` calls came into scope |
-| Unit open on some models | H66, H74 | `portal-correlated` on EG4 hybrids. [Off-grid](40-hardware/registers.md#units-that-differ-between-families) H66 is probably a percentage and the unit of H74 is unknown, but both numbers are created for every inverter and show kW (#817) |
 
 **Where `portal-correlated` sits.** The snapshot deliberately excludes mappings the keeper
-grades `portal-correlated` — H66 and H74 (hybrids only, see the last row), H67, H160, H116, H82, H83, H202, H103, H110 b1,
+grades `portal-correlated` — H66 and H74 (off-grid they are in the unresolved table above), H67, H160, H116, H82, H83, H202, H103, H110 b1,
 H179 b7, H233 b0/b1, H179 b9/b10, and the schedule-time registers. Including them would
 make essentially the entire control surface a violation, which is not a useful line. The
 reasoning: `portal-correlated` means the vendor's own portal exposes the parameter and our
