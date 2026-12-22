@@ -1,0 +1,72 @@
+{
+ "login": {
+  "success": true,
+  "userId": 99999,
+  "parentUserId": 999,
+  "username": "baseline",
+  "readonly": false,
+  "role": "VIEWER",
+  "realName": "Baseline",
+  "email": "baseline@example.com",
+  "countryText": "United States of America",
+  "currentContinentIndex": 4,
+  "currentRegionIndex": 0,
+  "regions": [
+   {
+    "value": "NORTH_AMERICA",
+    "text": "North America"
+   }
+  ],
+  "currentCountryIndex": 1,
+  "countrys": [
+   {
+    "value": "CANADA",
+    "text": "Canada"
+   },
+   {
+    "value": "UNITED_STATES_OF_AMERICA",
+    "text": "United States of America"
+   }
+  ],
+  "timezone": "WEST8",
+  "timezoneText": "GMT -8",
+  "language": "ENGLISH",
+  "telNumber": "555-123-4567",
+  "address": "",
+  "platform": "EG4",
+  "userVisitRecord": null,
+  "plants": [],
+  "clusterId": 100,
+  "needHideDisChgEnergy": false,
+  "allowRemoteSupport": true,
+  "allowViewerVisitOptimalSet": false,
+  "allowViewerVisitWeatherSet": false,
+  "chartColorValues": "STANDARD",
+  "tempUnit": "F",
+  "tempUnitText": "\u2109",
+  "dateFormat": "YYYY_MM_DD_SLASH",
+  "userChartRecord": null,
+  "firewallNotificationEnable": "false",
+  "userCreateDate": "2025-05-05 19:55:50",
+  "userCreatedDays": 127,
+  "techInfo": null
+ },
+ "plant": {
+  "id": 10001,
+  "plantId": 10001,
+  "name": "Baseline",
+  "nominalPower": 0,
+  "country": "United States of America",
+  "currentTimezoneWithMinute": 0,
+  "timezone": "GMT 0",
+  "daylightSavingTime": false,
+  "createDate": "2025-05-05",
+  "noticeFault": false,
+  "noticeWarn": false,
+  "noticeEmail": "",
+  "noticeEmail2": "",
+  "contactPerson": "",
+  "contactPhone": "",
+  "address": ""
+ }
+}
