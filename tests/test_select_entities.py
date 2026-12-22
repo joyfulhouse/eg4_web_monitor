@@ -1013,7 +1013,7 @@ class TestPVInputModeOffGrid:
         [
             (54, "ccaa-1515"),  # 6000XP
             (38, "ccaa-1515"),
-            (16390, "CHAA-0606"),  # SNA PRO-EU (#760)
+            (16390, "CHAA-0606"),  # SNA PRO-EU (#760), if its code gets mapped
             (54, None),
         ],
     )

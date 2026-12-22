@@ -70,8 +70,8 @@ PV_INPUT_MODE_OPTIONS = [
 PV_INPUT_MODE_TO_VALUE = {label: idx for idx, label in enumerate(PV_INPUT_MODE_OPTIONS)}
 PV_INPUT_VALUE_TO_MODE = {idx: label for idx, label in enumerate(PV_INPUT_MODE_OPTIONS)}
 
-# Off-grid inverters, display only. 4 means two separate inputs in every source
-# (Luxpower's protocol, the 12000XP's menu). The other names are the 12000XP's own
+# Off-grid inverters, display only. 4 means two separate inputs in Luxpower's list
+# for two-input models and in the 12000XP's menu. The other names are the 12000XP's own
 # (firmware CEAA); 1 and 2 have none. See PV_INPUT_MODE_OFFGRID_REFUSAL.
 PV_INPUT_OFFGRID_VALUE_TO_MODE = {4: "PV1 & PV2"}
 PV_INPUT_12000XP_VALUE_TO_MODE = {
