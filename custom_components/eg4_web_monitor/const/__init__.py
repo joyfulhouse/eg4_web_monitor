@@ -350,7 +350,6 @@ from .diagnostics import (
     DIAGNOSTIC_BATTERY_SENSOR_KEYS,
     DIAGNOSTIC_DEVICE_SENSOR_KEYS,
     # Supported models
-    SUPPORTED_INVERTER_MODELS,
     # Task cleanup
     BACKGROUND_TASK_CLEANUP_TIMEOUT,
 )
@@ -692,7 +691,6 @@ __all__ = [
     "DIAGNOSTIC_BATTERY_SENSOR_KEYS",
     "DIAGNOSTIC_DEVICE_SENSOR_KEYS",
     # Supported models
-    "SUPPORTED_INVERTER_MODELS",
     # Task cleanup
     "BACKGROUND_TASK_CLEANUP_TIMEOUT",
 ]
