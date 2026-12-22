@@ -24,6 +24,25 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-22
+
+### ingest | H20 on EG4 off-grid inverters: the hybrid mode names were wrong, so no writes (#815)
+
+The 2026-12-21 entry let off-grid units take 0, 1, 2 and 4 locally, because Luxpower's protocol lists
+them as no PV, PV1, PV2 and two separate inputs. **That was wrong for the XP models.** The list is
+Luxpower's general one and names no XP. Static analysis (pylxpweb #454 `FIRMWARE.md`) of one 12000XP
+image (CEAA-05) shows its own menu, indexed by H20: 0 "DC source input", 1 and 2 "NULL", 3 "Same for
+2 MPPTs", 4 "PV1,PV2,independent". It and one 6000XP image (CCAA-xx15) accept 0-4 over Modbus, refuse
+5 and above, and have a settings check that turns 1 or 2 into 4, so a readback right after writing 1
+or 2 would have matched and then stopped being true. EG4's 12000XP manual lists the same three
+choices. Cloud-only entries had no per-model limit and could send any of the eight.
+
+`verified-against-code`: `select.py` → `EG4PVInputModeSelect._refuse_off_grid` refuses every change on
+the family, local and cloud; `utils.py` → `pv_input_mode_local_refusal` refuses again on the bus.
+Names shown: the menu's for CEAA firmware, otherwise only 4, on which all sources agree. 4 was read
+raw on 12000XPs (#730) and an SNA PRO-EU (#760). Limits: one firmware version per model, no text in
+the 6000XP image, nothing known about the DSP or the PRO-EU's firmware, and no XP was tested.
+
 ## 2026-12-21
 
 ### ingest | H20 writes: Modbus stays refused, LXP needs FAAB-27, portal writes are sent once (#798)

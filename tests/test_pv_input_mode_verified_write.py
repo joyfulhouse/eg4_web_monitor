@@ -325,9 +325,11 @@ async def test_only_single_attempt_dongle_writes_are_allowed(transport_type):
     [
         ("EG4_HYBRID", 2092, None, 7, None),
         ("EG4_HYBRID", 10284, None, 3, None),
-        ("EG4_OFFGRID", 54, None, 4, None),
-        ("EG4_OFFGRID", 54, None, 3, "isn't documented"),  # "in parallel"
-        ("EG4_OFFGRID", 54, None, 7, "isn't documented"),
+        # Off-grid values mean other things (pylxpweb #454): never written.
+        ("EG4_OFFGRID", 54, None, 4, "off-grid"),
+        ("EG4_OFFGRID", 54, None, 0, "off-grid"),
+        ("EG4_OFFGRID", 2102, None, 3, "off-grid"),
+        ("EG4_OFFGRID", 38, None, 1, "off-grid"),
         # Type 44: LXP-LB-BR and -US, and some 18kPVs (#798, #728).
         ("LXP", 44, "fAAB-2727", 7, None),
         ("LXP", 44, "FAAB-2701", 0, None),
@@ -342,7 +344,7 @@ async def test_only_single_attempt_dongle_writes_are_allowed(transport_type):
         ("LXP", None, "FAAB-2727", 0, "Luxpower"),
     ],
 )
-async def test_only_values_documented_for_the_model_are_written(
+async def test_only_models_with_a_known_layout_are_written(
     family, code, firmware, value, refusal
 ):
     """``firmware`` None: it must not be read, and would not help."""
