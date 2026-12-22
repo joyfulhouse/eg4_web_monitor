@@ -16,6 +16,8 @@ sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/705
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/709
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/397
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/468
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/454
   - resource: docs/api/PORTAL_ENDPOINTS.md
   - resource: docs/api/openapi.yaml
   - resource: "pylxpweb@fe501a3:docs/inverters/GridBoss_43XXXXXX85.md"
@@ -84,6 +86,18 @@ The function/ISR addresses above are the analysis labels preserved with the iden
 | Exact MCU/package topology beyond the decoded application behavior | `asserted-unverified` | [`FIRMWARE_ACQUISITION.md`](../../docs/reference/firmware/FIRMWARE_ACQUISITION.md) records only the image family; settlement requires part marking, schematic, and a validated full image/load map. |
 
 Do not use UART4 dormancy to infer an inverter-side UART map. The reviewed finding is specific to GridBOSS/POWER_HUB. The inverter↔dongle external bus is separately documented as 19,200 8N1 half-duplex RS485 in [`CONFIGURATION.md`](../../docs/CONFIGURATION.md), but no reviewed source establishes the inverter ARM MCU’s internal USART pins. Evidence: `lineage-inferred` for the external wiring; `asserted-unverified` for inverter MCU routing.
+
+## A separate register set
+
+**Never reuse an inverter register on a GridBOSS, or the other way round, because the number matches.** The full address list is in pylxpweb's [`FAMILIES.md`](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/registers/FAMILIES.md#gridboss).
+
+| Claim | Evidence | Basis and limits |
+|---|---|---|
+| The GridBOSS has its own setting at 51 holding addresses where the hybrid map has another entry: H20 and most of H224-H280. | `portal-correlated` | Portal dumps of four GridBOSS units, compared with those of nine inverters. The names come from the portal. |
+| GB-H20 holds four smart-port modes. On an inverter H20 is the PV input mode. | `firmware-proven` for the split | [`FIRMWARE.md`](https://github.com/joyfulhouse/pylxpweb/blob/f634bdfde672148efedb9ddfd77592e66db04430/docs/registers/live/FIRMWARE.md#h20-location-encoding-and-meaning): IAAB-16 accepts 0-255, write handler `0x0800FD8C`. The packing keeps [its own grade](#smart-port-mode-register-owner). |
+| None of the 74 input addresses that the library defines for both devices has the same name. | `verified-against-code` | pylxpweb `e27a880`, `registers/gridboss.py` and `registers/inverter_input.py`. |
+| The lower holding addresses line up with the inverter map: 111 of 149 write limits equal those of FAAB-27. | `firmware-proven` | Same source. It does not show that these settings do anything on a GridBOSS. |
+| The portal prints inverter names for a GridBOSS too, mostly with the value 0. | `portal-correlated` | The dumps above. A portal name is no proof that the device has the setting. |
 
 ## Smart-port mode register owner
 

@@ -7,6 +7,11 @@ canonical-for:
   - cloud-only inverter AC Couple End SOC value domain (101 and 255)
 sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/457
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/468
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/454
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/798
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/817
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/818
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/728
   - resource: pylxpweb@9a760c5:src/pylxpweb/clock/codec.py
@@ -123,7 +128,9 @@ verified-against:
 # Accounting rechecked 2026-12-21 at eg4_web_monitor 88e1985: the awk audit prints 459 claims, 45 proven,
 # matching the banner and table; tests/test_llmwiki_register_accounting.py now gates it (#786).
 # The refreshed date applies only to that accounting check; other claims retain their pins.
-last-verified: 2026-12-21
+# Model-family section added 2026-12-22 from pylxpweb #468 (e27a880) and #454 (f634bdf); the scope of
+# the H66, H67, H74 and I171-I173 rows narrowed in the same change. No claim count or grade changed.
+last-verified: 2026-12-22
 ---
 
 # Register ground truth
@@ -257,8 +264,8 @@ Unless a row says signed, the current canonical decoder treats it as unsigned. U
 | I153 | AC-couple power, W | other families | `lineage-inferred` | current | 1 | Broader canonical mapping lacks separate reviewed traces. |
 | I170 | Total output/load power, signed W | decoded 12000XP/off-grid image | `firmware-proven` | current | 1 | `OFFGRID_GENERATOR_REGISTERS.md` known-live dispatcher anchor. |
 | I170 | Total output/load power, signed W | 6000XP, 12kPV, and other unreviewed images | `lineage-inferred` | current | 1 | Explicitly not `firmware-proven` outside the decoded 12000XP trace. |
-| I171 | Inverter-served `Eload_day`, 0.1 kWh | all | `portal-correlated` | current | 1 | Exact per-inverter portal match; not whole-home consumption. |
-| I172-I173 | Inverter-served `Eload_all`, U32, 0.1 kWh | all | `portal-correlated` | current | 1 | Same evidence and scope as I171. |
+| I171 | Inverter-served `Eload_day`, 0.1 kWh | inverters that have it; not the 12000XP | `portal-correlated` | current | 1 | Exact per-inverter portal match; not whole-home consumption. A 12000XP answers 0 without an error: see [missing registers](#registers-that-are-missing-off-grid). |
+| I172-I173 | Inverter-served `Eload_all`, U32, 0.1 kWh | as I171 | `portal-correlated` | current | 1 | Same evidence and scope as I171. |
 | I188/I189 | Unimplemented/reserved dispatcher slots | decoded 12000XP/off-grid image | `firmware-proven` | current | 2 | `OFFGRID_GENERATOR_REGISTERS.md`; not generator-power candidates. |
 | I190/I191 | Inverter RMS current S/T, 0.01 A | LXP three-phase | `lineage-inferred` | current | 2 | Canonical three-phase map. |
 | I193/I194 | Inverter grid L1/L2 voltage, 0.1 V; zero on tested US hybrids | nominal all; observed 18kPV/FlexBOSS zero | `portal-correlated` | current | 2 | `DATA_MAPPING.md` live block comparison; portability unproven. |
@@ -282,15 +289,15 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | H19 | Device-type code | inverter/MID/GridBOSS discovery | `portal-correlated` | current | 1 | Device-type/model table correlation. |
 | H21 | Function-enable bitmap | lineage-wide, feature-gated | `lineage-inferred` | current | 1 | `DATA_MAPPING.md` §3; peak shaving is not located here. |
 | H21 b7 | Stored and readback-visible but **never consumed — inert as the off-grid AC-charge gate**: the ARM→DSP function mapper enumerates bits 1, 4, 6, 9–13, 15, 16, 19, 23, 26, 30, 31 and skips b7; the charge decision combines the H68–H73 schedule evaluator (runtime bit 23) with battery-control mode, never b7 | decoded CEAA/CCAA off-grid images | `firmware-proven` | current | 1 | [`fw-verify-offgrid-writes` verdicts on #570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5273044579) (2026-08-12). A negative claim proven by disassembly (legend: negative claims). Confirms the #563 suppression of the off-grid AC Charge switch. Scope: these two lineages' decoded builds only. |
-| H22 | PV start voltage (MPPT activation floor), raw 0.1 V; cloud name `HOLD_START_PV_VOLT` returns/accepts already-scaled volts | supported inverters (shipped `pv_start_voltage` control) | `portal-correlated` | current | 1 | Canonical pylxpweb definition, [`inverter_holding.py` address 22 at `ab87902`](https://github.com/joyfulhouse/pylxpweb/blob/ab87902/src/pylxpweb/registers/inverter_holding.py#L167-L177) (90–500 V engineering bounds); the cloud named read/write route is the shipped verified route ([PR #359](https://github.com/joyfulhouse/eg4_web_monitor/pull/359), `CHANGELOG.md`: cloud read fixed, "its write keeps the verified named-parameter cloud route"). Two sub-claims stay `asserted-unverified`: the pylxpweb definition's note that "reg 22 also carries LSP function bits" (no per-family capture — a strong extra reason local scalar writes stay gated), and the shipped spec comment that firmware rejects values below 140 V with error code 3 (`number.py` `pv_start_voltage` spec; no preserved exchange). No write tuple (raw before/after/restore) and no off-grid write evidence exist; the #570 audit routes off-grid/unresolved writes through the named-volts cloud route only. Row added by the #570 sweep (review round 2 — the register was shipped but unledgered). The read-only `reported_pv_start_voltage` diagnostic sensor ([#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617)) shows the stored value outside the number's 90–500 V display window, flagged `outside_control_range`. A local raw word is divided by ten **without** masking the asserted LSP bits, as in the number. A set high bit would show as an implausible flagged value, and this is a known blind spot. A cloud value is read only as an integer string (`parameter_settings.read_setting`), so a raw write seed over a cloud-sourced value is unavailable, never shown as cloud volts. The decode is `verified-against-code` (`reported_settings.py`) and adds no evidence about the semantic. |
+| H22 | PV start voltage (MPPT activation floor), raw 0.1 V; cloud name `HOLD_START_PV_VOLT` returns/accepts already-scaled volts | supported inverters (shipped `pv_start_voltage` control) | `portal-correlated` | current | 1 | Canonical pylxpweb definition, [`inverter_holding.py` address 22 at `ab87902`](https://github.com/joyfulhouse/pylxpweb/blob/ab87902/src/pylxpweb/registers/inverter_holding.py#L167-L177) (90–500 V engineering bounds); the cloud named read/write route is the shipped verified route ([PR #359](https://github.com/joyfulhouse/eg4_web_monitor/pull/359), `CHANGELOG.md`: cloud read fixed, "its write keeps the verified named-parameter cloud route"). Two sub-claims stay `asserted-unverified`: the pylxpweb definition's note that "reg 22 also carries LSP function bits" (no per-family capture — a strong extra reason local scalar writes stay gated), and the shipped spec comment that firmware rejects values below 140 V with error code 3 (`number.py` `pv_start_voltage` spec; no preserved exchange). No write tuple (raw before/after/restore) and no off-grid write evidence exist, and the decoded CEAA-05 and CCAA-xx15 images [have no write handler for it](#registers-that-are-missing-off-grid); the #570 audit routes off-grid/unresolved writes through the named-volts cloud route only. Row added by the #570 sweep (review round 2 — the register was shipped but unledgered). The read-only `reported_pv_start_voltage` diagnostic sensor ([#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617)) shows the stored value outside the number's 90–500 V display window, flagged `outside_control_range`. A local raw word is divided by ten **without** masking the asserted LSP bits, as in the number. A set high bit would show as an implausible flagged value, and this is a known blind spot. A cloud value is read only as an integer string (`parameter_settings.read_setting`), so a raw write seed over a cloud-sourced value is unavailable, never shown as cloud volts. The decode is `verified-against-code` (`reported_settings.py`) and adds no evidence about the semantic. |
 | H64 | Legacy charge-power-percent command | all | `lineage-inferred` | current | 1 | Canonical holding definition. H64 is not the PV-charge entity target; H74 is `portal-correlated`. |
 | H65 | Discharge power limit, 0-100% | all | `lineage-inferred` | current | 1 | Canonical holding definition. |
 | H66 | AC charge power: writable raw 0..100 (≥101 → exception 03) and DSP-propagated, but **no charge-power consumer traceable — semantics NOT verifiable from firmware** | decoded CEAA/CCAA off-grid images | `firmware-proven` | current; semantics unresolved | 1 | [`fw-verify-offgrid-writes` verdicts on #570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5273044579) (2026-08-12): writer accepts 0..100 only; staging word terminates in transport/default paths in the stripped DSP image. This proves writability and range, **never** the charge-power semantic — do not upgrade the semantic row below from it. pylxpweb permitted the equivalent of raw 0..150 — conflict filed as [pylxpweb #272](https://github.com/joyfulhouse/pylxpweb/issues/272), fixed by [pylxpweb PR #273](https://github.com/joyfulhouse/pylxpweb/pull/273) (max 10 kW, merged to pylxpweb main after `ab87902`). |
-| H66 | AC charge power, raw ×100 W / UI kW | all | `portal-correlated` | current | 1 | `DATA_MAPPING.md` raw/UI examples; not percent. No write evidence is recorded — the grade rests on read/scaling evidence only (PR #569 evidence-claim alignment). |
-| H67 | AC-charge stop SOC, including 101 where supported | grid-tied only | `portal-correlated` | current | 1 | `DATA_MAPPING.md` plus `memory/soc-charge-limit-101-top-balance.md`; off-grid rejects this control. |
+| H66 | AC charge power, raw ×100 W / UI kW | EG4 hybrids; not off-grid, LXP open | `portal-correlated` | current | 1 | `DATA_MAPPING.md` raw/UI examples; not percent on hybrids. On off-grid models percent fits better: see [model families](#units-that-differ-between-families). No write evidence is recorded — the grade rests on read/scaling evidence only (PR #569 evidence-claim alignment). |
+| H67 | AC-charge stop SOC, including 101 where supported | grid-tied only | `portal-correlated` | current | 1 | `DATA_MAPPING.md` plus `memory/soc-charge-limit-101-top-balance.md`. The decoded CEAA and CCAA off-grid images stop charging on H161 and have no write handler for H67. |
 | H68-H73 | AC-charge window 1-3 start/end packed times | control-capable | `portal-correlated` | current | 6 | `DATA_MAPPING.md` schedule table/live named probes. |
 | H68 | AC-charge window 1 start, the setting the unit's own display edits as AC charge start time 1: low byte hour (24 h), high byte minute | one 12000XP, 15 kW revision: `EG4_OFFGRID`, H19 type 54, shown in HA as `EG4-15KXP`, firmware string `ceaa-0709` (reporter-stated scope metadata; claim limited to the tested unit) | `hardware-toggle-proven` | current on tested unit | 1 | Reporter capture on [#766](https://github.com/joyfulhouse/eg4_web_monitor/issues/766), integration disabled, FC03 over USB RS485. Editing the time on the unit's display moved raw H68 `0x000F` (15:00) → `0x1E0E` (14:30), and restoring 15:00 returned `0x000F`. Only H68 was read during the display edits, so this is not a complete raw delta. Two repeated hour-only edits moved the low byte between 15 and 14. This proves the display-setting → register binding and the packing on this unit, agreeing with pylxpweb's schedule definition (`SCHEDULE_CONFIGS[ScheduleType.AC_CHARGE]` base 68, `pack_time`). It contradicts pylxpweb's per-register H68 row (`ac_charge_start_hour_1`, 0..23); see [Schedule write evidence boundary](#schedule-write-evidence-boundary). It does not prove what the firmware does with the time. The raw words are quoted in the issue body. The full log was offered but not attached. The local write and its separate grade are under [Schedule write evidence boundary](#schedule-write-evidence-boundary). |
-| H74 | Forced/PV-charge-priority power, raw ×100 W / UI kW | supported | `portal-correlated` | current | 1 | `DATA_MAPPING.md` identifies H74; durable record lacks the complete toggle-proof tuple. |
+| H74 | Forced/PV-charge-priority power, raw ×100 W / UI kW | EG4 hybrids; off-grid units read 0, so their unit is unknown | `portal-correlated` | current | 1 | `DATA_MAPPING.md` identifies H74; durable record lacks the complete toggle-proof tuple. |
 | H75 | Forced-charge stop SOC | grid-tied controls | `lineage-inferred` | current | 1 | Canonical holding definition. |
 | H76-H81 | Forced-charge window 1-3 packed times | grid-tied | `portal-correlated` | current | 6 | `DATA_MAPPING.md` schedule table. |
 | H82 | Forced-discharge power, raw ×100 W / UI kW | grid-tied | `portal-correlated` | current | 1 | `DATA_MAPPING.md` and the canonical map record raw/UI examples; the durable record lacks a named-action raw before/after pair and restoration. |
@@ -537,7 +544,7 @@ These historic claims are excluded from the current-claim denominator. `refuted`
 | H21 contains grid peak-shaving enable. | `portal-correlated` | refuted | Current correlated enable is H179 b7. | `DATA_MAPPING.md` H179 section. |
 | H231 is peak-shaving power or a high word. | `portal-correlated` | refuted | H206/H232 are period-1/period-2 power; H231 meaning is unknown. | `memory/live-write-window-findings.md` and canonical holding map. |
 | H103 is a percentage. | `portal-correlated` | refuted | Raw units are 100 W and portal/UI displays kW. | `DATA_MAPPING.md` H103 raw/UI examples. |
-| H66 is a percentage. | `portal-correlated` | refuted | Raw units are 100 W and portal/UI displays kW. | `DATA_MAPPING.md` power-control section. |
+| H66 is a percentage on EG4 hybrids. | `portal-correlated` | refuted for hybrids only; [open off-grid](#units-that-differ-between-families) | Raw units are 100 W and portal/UI displays kW. | `DATA_MAPPING.md` power-control section. |
 | I67 raw 127 is 127 °C or means register I127. | `portal-correlated` | refuted | It is the no-temperature sentinel value inside I67. | I67 keeper note above. |
 | B+14/B+15 use the old swapped cell-index map. | `portal-correlated` | refuted | B+14 is temperature cell numbers; B+15 is voltage cell numbers. | `DATA_MAPPING.md` live local/cloud capture. |
 | H64 is the PV-charge power entity target. | `portal-correlated` | refuted | H64 remains a legacy percent command; current PV-charge power target is H74. | `DATA_MAPPING.md` H64/H74 correction. |
@@ -553,12 +560,71 @@ These historic claims are excluded from the current-claim denominator. `refuted`
 
 ## pylxpweb's consolidated register map
 
-pylxpweb has a wider, machine-readable map: [`register-map.yaml`](https://github.com/joyfulhouse/pylxpweb/blob/42aafa1e1eab2944a90ace17ec7c634e67bcd8a4/docs/registers/register-map.yaml), summarised in [`REGISTERS.md`](https://github.com/joyfulhouse/pylxpweb/blob/42aafa1e1eab2944a90ace17ec7c634e67bcd8a4/docs/registers/REGISTERS.md) ([pylxpweb #457](https://github.com/joyfulhouse/pylxpweb/pull/457)). It covers 2,780 register and family pairs, including many this page has no row for, and lists where its sources disagree.
+pylxpweb has a wider, machine-readable map: [`register-map.yaml`](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/registers/register-map.yaml), summarised in [`REGISTERS.md`](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/registers/REGISTERS.md) ([pylxpweb #457](https://github.com/joyfulhouse/pylxpweb/pull/457)). It covers 2,780 register and family pairs, including many this page has no row for, and lists where its sources disagree. Since [pylxpweb #468](https://github.com/joyfulhouse/pylxpweb/pull/468) it also compares the families address by address: [`FAMILIES.md`](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/registers/FAMILIES.md), with one row per address in `family-comparison.yaml`.
 
 - **This page still decides.** The map is a place to look first and a list of leads. It has not been reconciled with this page row by row, so a difference between them is an open question, not a correction.
-- **Its grades are not this wiki's grades.** It uses live-confirmed, cloud-correlated, vendor-documented and inferred, defined in `REGISTERS.md`. Regrade a claim from its own evidence before adding a row here.
-- **It never says that a write is safe.** Its live evidence comes from one 18KPV, one FlexBOSS21 and one GridBOSS, plus H68 on one 12000XP. There is none for LXP, and no capture from a confirmed LXP-US unit.
-- **H20 (PV input mode) is unresolved there**, with three published, incompatible meanings. It has no row here either.
+- **Its grades are not this wiki's grades.** It uses live-confirmed, owner-reported, cloud-correlated, vendor-documented and inferred, defined in `REGISTERS.md`. Regrade a claim from its own evidence before adding a row here.
+- **It never says that a write is safe.** Its live-confirmed entries come from one 18KPV, one FlexBOSS21 and one GridBOSS. For off-grid and LXP models it has only what owners published.
+- **H20 (PV input mode) is unresolved there** and has no counted row here. What is known per model is [below](#h20-per-model).
+
+## What the model families share
+
+The families here are EG4 hybrids (12KPV, 18KPV, FlexBOSS), EG4 off-grid (12000XP, 6000XP) and LXP. The GridBOSS is separate. The tables below are outside the counted ledger. They list only what an agent must know before reusing a register on another model; the full comparison is [`FAMILIES.md`](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/registers/FAMILIES.md).
+
+**Rule: a register number may carry over between inverter families. Its unit, range and value names may not.**
+
+| Claim | Evidence | Basis and limits |
+|---|---|---|
+| No setting was found at a different address on another inverter family. | `inferred` | From the comparison of 460 shared addresses. Only 125 have evidence from an off-grid unit; 171 rest on protocol tables and 94 were not checked. Refuted by one setting that moves. |
+| The write handlers line up across the inverter images. 22 of 60 comparable 12000XP registers and 34 of 80 on the 6000XP have the same limits as FAAB-27; shifting the map by one register lowers that to 14-18 % and 21-26 %. | `firmware-proven` | [`FIRMWARE.md`](https://github.com/joyfulhouse/pylxpweb/blob/f634bdfde672148efedb9ddfd77592e66db04430/docs/registers/live/FIRMWARE.md#other-families), images CEAA-05, CCAA-xx15 and FAAB-27. It also shows that most limits differ. |
+| Off-grid is not one device. The 12000XP, 6000XP and Luxpower's SNA PRO-EU differ in H67, H176 and H233. | `portal-correlated` | [#760](https://github.com/joyfulhouse/eg4_web_monitor/issues/760), [#659](https://github.com/joyfulhouse/eg4_web_monitor/issues/659) and the [H233 boundary](#h233-off-grid-access-boundary). |
+
+One firmware version per model was analysed. There is no LXP image, and no DSP code was read.
+
+### Units that differ between families
+
+| Register | EG4 hybrids | Off-grid | Off-grid evidence |
+|---|---|---|---|
+| H66, AC charge power | 0.1 kW | Percent fits: the portals of two 12000XPs and an SNA PRO-EU show 100, and the XP images refuse 101 and above. No measured charge power confirms it. Tracked in [#817](https://github.com/joyfulhouse/eg4_web_monitor/issues/817). | `portal-correlated` for the value 100; `inferred` for percent |
+| H177, generator input limit | 0.1 kW | 1 W on an SNA PRO-EU: raw 7370, portal 7370 | `portal-correlated` ([#760](https://github.com/joyfulhouse/eg4_web_monitor/issues/760)) |
+| H176, AC input limit | 0.1 kW | 0.1 kW on an SNA PRO-EU. Two 12000XPs do not fit one unit. | `portal-correlated` for the PRO-EU; 12000XP unknown |
+| H115, H134, frequency derating | 0.001 Hz | 0.01 Hz on an SNA PRO-EU: 5020 and 4980 on a 50 Hz grid | `inferred` from the grid frequency |
+
+LXP is not uniform either. LXP-LB units of type 44 and type 12 read up to 121 in H74 and H103, too high for a percent ([#603](https://github.com/joyfulhouse/eg4_web_monitor/issues/603), [#668](https://github.com/joyfulhouse/eg4_web_monitor/issues/668)). An LXP 3.6K reads 100 in H66, H74, H82 and H103, which fits percent ([#767](https://github.com/joyfulhouse/eg4_web_monitor/issues/767)). `inferred`: raw values without the portal's text.
+
+### Values that mean something else
+
+| Register | EG4 hybrids | Off-grid | Off-grid evidence |
+|---|---|---|---|
+| H20 | PV input mode, 0-7 | See [H20 per model](#h20-per-model) | |
+| H21 b7 | AC charge enable, by the portal's name | Stored but not used in the CEAA and CCAA images | `firmware-proven` ([#570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5273044579)) |
+| H67, H161 | H67 stops AC charging; H161 is inert | H161 stops it | `firmware-proven`, same source |
+| H234 | Quick-charge minutes; H233 b0 starts the charge | On a 6000XP, a nonzero H234 alone starts it | [H234 on CCAA](#h234-on-ccaa-firmware) |
+| H11, reboot | b7 in the 18KPV table | b5 in the 6000XP table, which is a BMS charge switch on the 18KPV | `asserted-unverified` (protocol tables). **Never offer a reboot bit.** |
+
+Input registers I21, I22, I123-I125, I131 and I132 are reused for other quantities off-grid; the ledger has their rows.
+
+### H20 per model
+
+| Model and firmware | Accepted | Names | Evidence |
+|---|---|---|---|
+| Hybrid, FAAB-27 | 0-7 | No PV, PV1, PV2, PV3, PV1&2, PV1&3, PV2&3, all three | `firmware-proven`: write handler `0x08045D8C`, voltage check `0x0804FC84` |
+| 12000XP, CEAA-05 | 0-4; 1 and 2 later become 4 | 0 "DC source input", 3 "Same for 2 MPPTs", 4 "PV1,PV2,independent"; 1 and 2 are "NULL" | `firmware-proven`: write handler `0x080346DA`, menu `0x08008488` |
+| 6000XP, CCAA-xx15 | 0-4; 1 and 2 later become 4 | No text in the image. The 12000XP names are only a guess here. | `firmware-proven` for the limit (`0x08039368`); `inferred` for the names |
+| Two LXP-LB-BR units, EAAB-2A2B | The portal set all eight modes; the low byte followed | The portal lists the eight hybrid names | `portal-correlated` ([#798](https://github.com/joyfulhouse/eg4_web_monitor/issues/798)) |
+
+- All addresses are from [`FIRMWARE.md`](https://github.com/joyfulhouse/pylxpweb/blob/f634bdfde672148efedb9ddfd77592e66db04430/docs/registers/live/FIRMWARE.md#h20-location-encoding-and-meaning).
+- **The high byte reads 0** on the hybrid and XP images. On the two LXP-LB-BR units it reads `0x02`. The same two units read a plain 0 on the older EAAB-2728 ([#603](https://github.com/joyfulhouse/eg4_web_monitor/issues/603)), so it came with the update or a setting changed since. What it means is unknown. Do not mask it or build a write on it.
+- **Unknown:** what each mode does to the PV inputs on an XP. No XP was tested live.
+- What the integration allows: [controls](../10-integration/controls-and-writes.md).
+
+### Registers that are missing off-grid
+
+| Claim | Evidence | Basis |
+|---|---|---|
+| The CEAA-05 and CCAA-xx15 images have no write handler for H16, H22, H67, H115-H118 and H134-H136. H16 and H22 can still be read. | `firmware-proven` | [`FIRMWARE.md`](https://github.com/joyfulhouse/pylxpweb/blob/f634bdfde672148efedb9ddfd77592e66db04430/docs/registers/live/FIRMWARE.md#main-blocks) |
+| The 12000XP image has no I171-I173. The unit answers 0, not an error, so Load Energy shows 0.0 kWh on a local connection while the portal shows a real total. | `firmware-proven` for the missing cases; `portal-correlated` for the totals | [`OFFGRID_GENERATOR_REGISTERS.md`](../../docs/reference/firmware/OFFGRID_GENERATOR_REGISTERS.md) dispatcher cases; [#818](https://github.com/joyfulhouse/eg4_web_monitor/issues/818) |
+| I14 on a 12000XP is not a grid voltage: two units read 2355.3 and 614.5 at the library's scale. Its meaning is unknown. | `asserted-unverified` | [#730](https://github.com/joyfulhouse/eg4_web_monitor/issues/730) diagnostics |
 
 ## Source hierarchy
 

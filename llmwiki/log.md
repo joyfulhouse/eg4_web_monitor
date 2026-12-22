@@ -26,6 +26,28 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | The model families share register addresses, not limits, units or names (pylxpweb #468, #454)
+
+The pages said "all" or "supported" for several registers whose evidence came from EG4 hybrids only,
+and the refuted-claims table said H66 is not a percentage without naming a family. **On off-grid
+models percent fits H66 better**: portals show 100 there and the XP images refuse 101 and above. It
+is still open ([#817](https://github.com/joyfulhouse/eg4_web_monitor/issues/817)). I171-I173 were scoped
+to all inverters, but the decoded 12000XP image does not have them and the unit answers 0
+([#818](https://github.com/joyfulhouse/eg4_web_monitor/issues/818)).
+
+[registers.md](40-hardware/registers.md#what-the-model-families-share) now has the shared addresses,
+the units and value names that differ, H20 per model, and the registers the XP images can't write. It
+links to pylxpweb's `FAMILIES.md` for the full lists. The LXP-LB-BR high byte `0x02` is no longer
+tied to the model or its wiring: the same two units read 0 on older firmware.
+[gridboss.md](40-hardware/gridboss.md#a-separate-register-set) says that the GridBOSS has its own
+register set. [firmware-re.md](40-hardware/firmware-re.md) no longer says that no 6000XP image was
+decoded. [models-and-scaling.md](20-pylxpweb/models-and-scaling.md) and
+[controls-and-writes.md](10-integration/controls-and-writes.md) warn that the library and the AC
+charge power control use one unit for every family.
+
+No claim was added to the counted ledger and no grade was raised. Limits: one firmware version per
+model, no LXP image, no DSP code, and no XP tested live.
+
 ### ingest | H20 on EG4 off-grid inverters: hybrid mode names don't fit the 12000XP, so no writes (#815)
 
 The 2026-12-21 entry let off-grid units take 0, 1, 2 and 4 locally, because Luxpower's protocol
