@@ -44,8 +44,9 @@ value separates them from US units: the portal labels a BR unit "LXP-LB-US 10K" 
 one in pylxpweb #121, whose owner calls the unit an LXP-LB-BR, so it is not evidence about US
 units. Its H20 of 0 is the portal's decoded value, not a raw word. In #798 the portal shows "No PV"
 while the raw word is 512, so that 0 says nothing about the layout on its firmware.
-The vendor's table lists modes 0-7 for "12K hybrids" and 0-4 for other models, where 3 means two
-strings in parallel, so only 0, 1, 2 and 4 are written outside EG4 hybrids, the LXP-EU 12K and those FAAB-27 units.
+The vendor lists modes 0-7 for "12K hybrids" and 0-4 for two-string models, where 3 means two
+strings in parallel, and a third, different list for three-phase TriP models. Nothing ties a list to
+an LXP type code, so outside EG4 hybrids and FAAB-27 units only 0, 1, 2 and 4 are written.
 
 A matching same-lease readback is the only success; a lost acknowledgement or readback raises as
 an unknown outcome. There is still no cloud fallback on HYBRID entries. The portal can return raw

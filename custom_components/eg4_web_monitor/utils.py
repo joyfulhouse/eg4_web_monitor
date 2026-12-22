@@ -13,7 +13,6 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
 from pylxpweb.constants import (
-    DEVICE_TYPE_CODE_LXP_EU,
     DEVICE_TYPE_CODE_LXP_LB,
     DEVICE_TYPE_CODE_SNA,
     DEVICE_TYPE_CODE_SNA_6000XP,
@@ -377,7 +376,8 @@ def decode_pv_input_mode(raw: Any) -> int | None:
     return value if 0 <= value <= PV_INPUT_MODE_MAX else None
 
 
-#: Modes that mean the same in both vendor tables: none, PV1, PV2, PV1 & PV2.
+#: Modes that mean the same on two-string and "12K hybrid" models: none, PV1,
+#: PV2, PV1 & PV2.
 _PV_INPUT_COMMON_MODES = frozenset({0, 1, 2, 4})
 
 
@@ -388,13 +388,15 @@ def pv_input_mode_local_refusal(
 
     ``target`` is :func:`control_target`'s (family, device type code).
     ``firmware`` is the code just read from the inverter; it only matters for
-    LXP units on type code 44 or without one, and "" means unknown.
+    LXP units, and "" means unknown.
 
-    LXP-LB-BR units report type code 44 and read 512, whose meaning is unknown
-    (#798). Some 18kPVs report 44 as well. Those run FAAB firmware, and code
-    analysis of a FAAB application 0x27 image (the first two digits) shows
-    register 20 there is exactly 0-7, all eight modes, and refuses anything
-    else (pylxpweb #454). Every other unit on type code 44 is refused:
+    On LXP, all eight modes need FAAB application 0x27 firmware (the first two
+    digits): code analysis of such an image shows register 20 is exactly 0-7
+    there and refuses anything else (pylxpweb #454). Some 18kPVs run it while
+    reporting LXP type code 44.
+
+    LXP-LB-BR units also report 44 and read 512, whose meaning is unknown
+    (#798). So every other unit on type code 44 is refused:
 
     - Nothing recorded tells LXP-LB-US from LXP-LB-BR units. The portal calls
       a BR unit "LXP-LB-US 10K" too, and no capture is known to come from a US
@@ -405,25 +407,27 @@ def pv_input_mode_local_refusal(
     - To allow BR units we need raw register 20 before and after mode changes
       made in the EG4 portal.
 
-    The vendor's table gives modes 0-7 for three-string ("12K") hybrids. For
-    other models it stops at 4, and 3 there means two strings in parallel,
-    not PV3, so only the modes both lists share are written.
+    Elsewhere only the modes that mean the same in the vendor's lists for
+    two-string models and "12K hybrids" are written: the first list stops at
+    4, and its 3 means two strings in parallel, not PV3. A third list, for
+    three-phase TriP models, differs throughout. No supported type code is
+    known to belong to a TriP.
     """
     family, code = target
+    if family == INVERTER_FAMILY_EG4_HYBRID or (
+        family == INVERTER_FAMILY_LXP
+        and code is not None
+        and re.fullmatch(r"(?i)FAAB-27[0-9A-F]{2}", firmware)
+    ):
+        return None
     if family == INVERTER_FAMILY_LXP and code in (None, DEVICE_TYPE_CODE_LXP_LB):
-        if code is not None and re.fullmatch(r"(?i)FAAB-27[0-9A-F]{2}", firmware):
-            return None
         return (
             "it can't be changed locally on LXP-LB inverters with this firmware "
             f"({firmware or 'unknown'}). Some of them (LXP-LB-BR) store this "
             "setting in a way that isn't understood yet, and Home Assistant "
             "can't tell them apart from the others"
         )
-    if (
-        value in _PV_INPUT_COMMON_MODES
-        or family == INVERTER_FAMILY_EG4_HYBRID
-        or code == DEVICE_TYPE_CODE_LXP_EU
-    ):
+    if value in _PV_INPUT_COMMON_MODES:
         return None
     return "this mode isn't documented for this inverter model"
 

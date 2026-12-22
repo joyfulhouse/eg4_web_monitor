@@ -33,7 +33,6 @@ else:
 
 from pylxpweb import LuxpowerClient
 from pylxpweb.constants import (
-    DEVICE_TYPE_CODE_LXP_LB,
     DEVICE_TYPE_CODE_SNA,
     DEVICE_TYPE_CODE_SNA_6000XP,
 )
@@ -42,6 +41,7 @@ from pylxpweb.devices.inverters import InverterModelInfo
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.transports.config import TransportConfig, TransportType
 from .const import (
+    INVERTER_FAMILY_LXP,
     BLOCK_SIZE_PRESET_REGISTERS,
     CONF_BASE_URL,
     CONF_CHARGE_CONTROL_MODE,
@@ -2441,7 +2441,7 @@ class EG4DataUpdateCoordinator(
         async def write(transport: EndpointBusCapability) -> None:
             firmware = (
                 await transport.read_firmware_version()
-                if target[1] == DEVICE_TYPE_CODE_LXP_LB
+                if target[0] == INVERTER_FAMILY_LXP
                 else ""
             )
             if refusal := pv_input_mode_local_refusal(target, firmware, value):

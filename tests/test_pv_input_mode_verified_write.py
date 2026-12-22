@@ -320,9 +320,11 @@ async def test_only_single_attempt_dongle_writes_are_allowed(transport_type):
     [
         ("EG4_HYBRID", 2092, None, 7, None),
         ("EG4_HYBRID", 10284, None, 3, None),
-        ("LXP", 12, None, 5, None),  # LXP-EU 12K
-        ("LXP", 20, None, 4, None),  # GEN-LB-EU
-        ("LXP", 20, None, 3, "isn't documented"),  # "in parallel", not PV3
+        ("LXP", 12, "FAAB-2727", 5, None),  # LXP-EU 12K
+        ("LXP", 12, "FAAB-2525", 4, None),
+        ("LXP", 12, "FAAB-2525", 5, "isn't documented"),
+        ("LXP", 20, "", 4, None),  # GEN-LB-EU
+        ("LXP", 20, "", 3, "isn't documented"),  # "in parallel", not PV3
         ("EG4_OFFGRID", 54, None, 4, None),
         ("EG4_OFFGRID", 54, None, 7, "isn't documented"),
         # Type 44: LXP-LB-BR and -US, and some 18kPVs (#798, #728).
@@ -333,7 +335,7 @@ async def test_only_single_attempt_dongle_writes_are_allowed(transport_type):
         ("LXP", 44, "EAAB-2A2B", 0, "LXP-LB-BR"),
         ("LXP", 44, "EAAB-2727", 0, "LXP-LB-BR"),
         ("LXP", 44, "", 0, "LXP-LB-BR"),  # firmware could not be read
-        ("LXP", None, None, 0, "LXP-LB-BR"),
+        ("LXP", None, "FAAB-2727", 0, "LXP-LB-BR"),
     ],
 )
 async def test_only_values_documented_for_the_model_are_written(
