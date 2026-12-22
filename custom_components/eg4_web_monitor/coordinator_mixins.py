@@ -3406,10 +3406,9 @@ class DeviceProcessingMixin(_MixinBase):
                 cloud_count,
             )
 
-        # Compute battery bank charge/discharge rate percentages.
-        # At this point sensors dict has battery_bank_current (from battery
-        # bank data) and max_charge_current / max_discharge_current (from
-        # _map_device_properties).
+        # Compute the battery bank charge/discharge rate from
+        # battery_bank_current and battery_bank_full_capacity, which the
+        # battery bank data above has put in the sensors dict.
         compute_bank_charge_rate(processed["sensors"])
 
         # Cloud reports the inverter lost (dongle link down): the portal keeps
