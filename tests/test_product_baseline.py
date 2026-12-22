@@ -29,6 +29,7 @@ from tests.product_baseline_harness import (
     describe_controls,
     describe_devices,
     describe_entities,
+    dongle_serial,
     fake_wire,
     load_device,
     start,
@@ -52,6 +53,8 @@ DEVICES = (
 )
 SNAPSHOTS = FIXTURES / "snapshots"
 UPDATE = bool(os.environ.get("EG4_UPDATE_BASELINE"))
+LOCAL_MODES = [mode for mode in MODES if mode != "cloud"]
+SMART_LOAD, AC_COUPLE = 1, 2
 SECTIONS = ("config", "devices", "entities", "controls")
 
 Snapshot = dict[str, dict[str, Any]]
@@ -140,6 +143,9 @@ async def _observe(
         finally:
             await hass.config_entries.async_unload(entry.entry_id)
             await hass.async_block_till_done(wait_background_tasks=True)
+    if site.misaddressed:
+        wrong = ", ".join(sorted(set(site.misaddressed)))
+        pytest.fail(f"Connected with the wrong unit ID or dongle serial: {wrong}")
     normalized: Snapshot = json.loads(json.dumps(observed))
     return normalized
 
@@ -242,17 +248,46 @@ async def test_18kpv_that_reports_type_44(hass, freezer, mode: str) -> None:
     _check("18KPV-type-44", mode, observed)
 
 
-@pytest.mark.parametrize("mode", [mode for mode in MODES if mode != "cloud"])
-async def test_gridboss_with_ports_in_use(hass, freezer, mode: str) -> None:
+def _gridboss_with_ports(*modes: int) -> dict[str, Any]:
     """Synthetic: the recorded GridBOSS has no port in use, so no port options."""
     device = load_device("GridBOSS")
-    smart_load, ac_couple = 1, 2
-    modes = (smart_load, ac_couple, smart_load, ac_couple)
     device["holding"][20] = sum(m << 2 * port for port, m in enumerate(modes))
     # Smart Load and Shedding on for each port, so their options are available.
     device["holding"][229] = 0xFFFF
-    observed = await _observe(hass, freezer, FakeSite([device]), mode)
-    _check("GridBOSS-ports", mode, observed)
+    return device
+
+
+@pytest.mark.parametrize("mode", LOCAL_MODES)
+@pytest.mark.parametrize(
+    ("name", "modes"),
+    [
+        ("GridBOSS-ports", (SMART_LOAD, AC_COUPLE, SMART_LOAD, AC_COUPLE)),
+        ("GridBOSS-ports-swapped", (AC_COUPLE, SMART_LOAD, AC_COUPLE, SMART_LOAD)),
+    ],
+)
+async def test_gridboss_with_ports_in_use(
+    hass, freezer, name: str, modes: tuple[int, ...], mode: str
+) -> None:
+    """Between them, the two show every port in both modes."""
+    site = FakeSite([_gridboss_with_ports(*modes)])
+    _check(name, mode, await _observe(hass, freezer, site, mode))
+
+
+@pytest.mark.parametrize("mode", LOCAL_MODES)
+@pytest.mark.parametrize("device_id", ["18KPV", "12000XP", "LXP-EU-12K", "GridBOSS"])
+async def test_controls_while_local_writes_fail(
+    hass, freezer, device_id: str, mode: str
+) -> None:
+    """Which controls then use the portal, and which report the failure."""
+    if device_id == "GridBOSS":
+        device = _gridboss_with_ports(SMART_LOAD, AC_COUPLE, SMART_LOAD, AC_COUPLE)
+    else:
+        device = load_device(device_id)
+    site = FakeSite([device], local_writes_fail=True)
+    observed = await _observe(hass, freezer, site, mode)
+    only_controls: Snapshot = {section: {} for section in SECTIONS}
+    only_controls["controls"] = observed["controls"]
+    _check(f"failing-local-writes-{device_id}", mode, only_controls)
 
 
 # -- the stored files --------------------------------------------------------
@@ -283,22 +318,38 @@ def test_parallel_system_writes_only_to_the_controlled_device() -> None:
         serial = load_device(name)["serial"]
         for key, outcomes in _controls("system", serial).items():
             for outcome in outcomes:
-                if outcome != "no write" and not outcome.startswith("refused"):
+                if not outcome.startswith(("no write", "refused")):
                     targets = {part.split(" ")[0] for part in outcome.split("; ")}
                     assert targets == {serial}, f"{name} {key}: {outcome}"
 
 
+def _spelled(words: Mapping[int, int], first: int) -> str:
+    """Return the ten characters that five registers hold."""
+    text = b"".join(
+        words.get(address, 0).to_bytes(2, "little")
+        for address in range(first, first + 5)
+    )
+    return text.strip(b"\0").decode("latin-1")
+
+
 def test_fixtures_hold_only_made_up_identifiers() -> None:
-    """Captures come from users' devices; their serial numbers do not belong here."""
-    allowed = {load_device(name)["serial"] for name in DEVICES}
+    """Captures come from users' devices; their identifiers do not belong here."""
+    serials = {load_device(name)["serial"] for name in DEVICES}
+    dongles = {dongle_serial(number) for number in (1, 2, 3)}
+    # Ten characters with a digit, like a serial number, but not one.
+    other = {"FLEXBOSS18", "FLEXBOSS21", "TRADIATOR1", "TRADIATOR2", "0X400900C0"}
     for path in sorted(FIXTURES.rglob("*.json")):
         text = path.read_text()
-        found = set(re.findall(r"\b[0-9A-Z]{10}\b", text)) - allowed
-        assert not {word for word in found if re.search(r"\d{4}", word)}, path
+        words = re.findall(r"(?<![0-9A-Za-z])[0-9A-Za-z]{10}(?![0-9A-Za-z])", text)
+        found = {word.upper() for word in words if re.search(r"\d", word)}
+        assert found <= serials | dongles | other, path
+        hosts = re.findall(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])", text)
+        assert all(host.startswith("192.0.2.") for host in hosts), path
         assert "@" not in text.replace("baseline@example.com", ""), path
+        for key in ("plantName", "username", "realName"):
+            names = re.findall(rf'"{key}": "([^"]*)"', text)
+            assert {name.lower() for name in names} <= {"", "baseline"}, path
     for name in DEVICES:
-        words = load_device(name)["input"]
-        spelled = b"".join(
-            words.get(address, 0).to_bytes(2, "little") for address in range(115, 120)
-        )
-        assert spelled.strip(b"\0").decode() in allowed | {""}, name
+        device = load_device(name)
+        assert device["serial"] == _spelled(device["holding"], 2), name
+        assert _spelled(device["input"], 115) in (device["serial"], ""), name

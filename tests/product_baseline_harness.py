@@ -21,7 +21,7 @@ import importlib
 import json
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -30,6 +30,7 @@ from pylxpweb.client import LuxpowerClient
 from pylxpweb.exceptions import LuxpowerAPIError
 from pylxpweb.transports.config import TransportConfig, TransportType
 from pylxpweb.transports.dongle import DongleTransport
+from pylxpweb.transports.exceptions import TransportWriteError
 from pylxpweb.transports.factory import create_transport_from_config
 from pylxpweb.transports.modbus import ModbusTransport
 from pytest_homeassistant.common import MockConfigEntry
@@ -73,6 +74,11 @@ def load_device(device_id: str) -> dict[str, Any]:
     return data
 
 
+def dongle_serial(number: int) -> str:
+    """Return the made-up dongle serial of the site's nth device."""
+    return f"BASELINE{number:02d}"
+
+
 @dataclass
 class FakeSite:
     """The devices of one config entry, as the wire and the portal see them."""
@@ -82,6 +88,9 @@ class FakeSite:
     writes: list[str] = field(default_factory=list)
     reads: list[tuple[str, str, int, int]] = field(default_factory=list)
     requests: list[str] = field(default_factory=list)
+    local_writes_fail: bool = False
+    # Connections made with another unit ID or dongle serial than the device has.
+    misaddressed: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self._initial = deepcopy(self.devices)
@@ -95,6 +104,12 @@ class FakeSite:
 
     def by_host(self, host: str) -> dict[str, Any]:
         return self.devices[int(host.rsplit(".", 1)[1]) - 1]
+
+    def check_address(self, host: str, address: int | str) -> None:
+        """Note a connection that a real gateway would pass to another device."""
+        number = int(host.rsplit(".", 1)[1])
+        if address not in (number, dongle_serial(number)):
+            self.misaddressed.append(f"{host}: {address}")
 
     def by_serial(self, serial: str) -> dict[str, Any]:
         return next(d for d in self.devices if d["serial"] == serial)
@@ -111,7 +126,10 @@ class FakeSite:
         device = self.by_host(host)
         self.writes.append(
             f"{device['serial']} H{address}={','.join(map(str, values))}"
+            + (" (failed)" if self.local_writes_fail else "")
         )
+        if self.local_writes_fail:
+            raise TransportWriteError("No answer")
         device["holding"].update(enumerate(values, start=address))
 
     # -- portal -------------------------------------------------------------
@@ -189,7 +207,7 @@ class FakeSite:
         """Answer one portal request, recording it when it is a command."""
         path = endpoint.removeprefix("/WManage/")
         serial = str(data.get("inverterSn") or data.get("serialNum") or "")
-        self.requests.append(path)
+        self.requests.append(f"{serial or 'station'} {path.rsplit('/', 1)[1]}")
         account = json.loads((FIXTURES / "account.json").read_text())
         if path == "api/login":
             return account["login"]
@@ -282,10 +300,12 @@ def fake_wire(site: FakeSite) -> Iterator[None]:
     """Route both network transports and the portal client to ``site``."""
 
     async def modbus_connect(self: ModbusTransport) -> None:
+        site.check_address(self.host, self.unit_id)
         self._unit = _FakeUnit(site, self.host)
         self._mark_connected()
 
     async def dongle_dial(self: DongleTransport, channel: Any) -> None:
+        site.check_address(self.host, self.dongle_serial)
         channel.connected = True
 
     async def dongle_input(
@@ -333,17 +353,18 @@ def fake_wire(site: FakeSite) -> Iterator[None]:
         yield
 
 
-async def discover(device: dict[str, Any], host: str, kind: str) -> dict[str, Any]:
-    """Store the device the way the local config flow does."""
-    dongle = kind == "wifi_dongle"
+async def discover(device: dict[str, Any], number: int, kind: str) -> dict[str, Any]:
+    """Store the site's nth device the way the local config flow does."""
+    host = f"192.0.2.{number}"
+    dongle = dongle_serial(number) if kind == "wifi_dongle" else None
     port = 8000 if dongle else 502
-    dongle_serial = "BASELINE01" if dongle else None
     config = TransportConfig(
         host=host,
         port=port,
         serial=device["serial"],
         transport_type=TransportType(kind),
-        dongle_serial=dongle_serial,
+        dongle_serial=dongle,
+        **({} if dongle else {"unit_id": number}),
     )
     transport: Any = create_transport_from_config(config)
     await transport.connect()
@@ -356,8 +377,8 @@ async def discover(device: dict[str, Any], host: str, kind: str) -> dict[str, An
         kind,
         host=host,
         port=port,
-        dongle_serial=dongle_serial,
-        unit_id=None if dongle else 1,
+        dongle_serial=dongle,
+        unit_id=None if dongle else number,
         grid_type=detect_grid_type(found),
     )
 
@@ -379,7 +400,7 @@ async def build_entry(site: FakeSite, mode: str) -> MockConfigEntry:
         }
     if mode in _LOCAL:
         data["local_transports"] = [
-            await discover(device, f"192.0.2.{index}", _LOCAL[mode])
+            await discover(device, index, _LOCAL[mode])
             for index, device in enumerate(site.devices, start=1)
         ]
     return MockConfigEntry(domain=DOMAIN, data=data, title="Baseline", version=3)
@@ -474,6 +495,7 @@ _ATTRIBUTES = {
     "min": "min",
     "max": "max",
     "step": "step",
+    "icon": "icon",
 }
 # Values that depend on when the test runs, or on how often it polls.
 VOLATILE_STATE = (
@@ -503,6 +525,9 @@ def describe_entities(running: Running) -> dict[str, dict[str, Any]]:
             "device": device and sorted(i[1] for i in device.identifiers)[0],
             "enabled_by_default": running.default_enabled.get(key, True),
             "disabled_by": item.disabled_by and str(item.disabled_by),
+            "precision": item.options.get("sensor", {}).get(
+                "suggested_display_precision"
+            ),
         }
         if state is not None:
             described["available"] = state.state != STATE_UNAVAILABLE
@@ -556,7 +581,9 @@ def _probes(platform: str, entity: Any) -> Iterable[tuple[str, str, dict[str, An
         low, high = entity.min_value, entity.max_value
         step = entity.step or 1
         middle = low + round((high - low) / 2 / step) * step
-        for value in dict.fromkeys((low, round(middle, 6), high)):
+        # One step above the lowest shows whether decimals reach the write.
+        values = (low, round(low + step, 6), round(middle, 6), high)
+        for value in dict.fromkeys(values):
             yield f"{value:g}", "set_value", {"value": value}
     elif platform == "select":
         for option in entity.options:
@@ -591,7 +618,20 @@ def _raise_if_broken(err: BaseException) -> None:
 
 def _refusal(err: BaseException) -> str:
     key = getattr(err, "translation_key", None)
-    return f"refused: {type(err).__name__} {key or str(err).splitlines()[0][:160]}"
+    return f"refused: {type(err).__name__} {key or str(err).splitlines()[0]}"
+
+
+def _asked_for(site: FakeSite, refreshes: int) -> str:
+    """Describe what a refresh button asked the portal and the registers for."""
+    parts = ["coordinator refresh"] if refreshes else []
+    parts += sorted(set(site.requests))
+    parts += sorted(
+        {
+            f"{serial} reads {space} {address}-{address + count - 1}"
+            for serial, space, address, count in site.reads
+        }
+    )
+    return ", ".join(parts) or "nothing"
 
 
 async def describe_controls(running: Running) -> dict[str, dict[str, str]]:
@@ -603,6 +643,8 @@ async def describe_controls(running: Running) -> dict[str, dict[str, str]]:
     """
     hass, coordinator = running.hass, running.coordinator
     clean = deepcopy(coordinator.data)
+    refreshed = AsyncMock(wraps=coordinator._async_update_data)
+    coordinator._async_update_data = refreshed
     result: dict[str, dict[str, str]] = {}
     for item in sorted(
         er.async_entries_for_config_entry(er.async_get(hass), running.entry.entry_id),
@@ -620,6 +662,12 @@ async def describe_controls(running: Running) -> dict[str, dict[str, str]]:
         for label, service, data in _probes(platform, entity):
             running.site.restore()
             coordinator.data = deepcopy(clean)
+            if platform == "button":
+                # A press shortly after another one would only be postponed.
+                coordinator._debounced_refresh.async_cancel()
+                running.site.reads.clear()
+                running.site.requests.clear()
+                refreshed.reset_mock()
             try:
                 if offline:
                     method = _METHODS["set_time" if platform == "time" else service]
@@ -632,6 +680,10 @@ async def describe_controls(running: Running) -> dict[str, dict[str, str]]:
                         blocking=True,
                     )
                 outcome = "; ".join(running.site.writes) or "no write"
+                if platform == "button":
+                    await hass.async_block_till_done(wait_background_tasks=True)
+                    asked = _asked_for(running.site, refreshed.await_count)
+                    outcome += f"; asked for: {asked}"
             except Exception as err:  # noqa: BLE001 - every refusal is a result
                 _raise_if_broken(err)
                 sent = "; ".join(running.site.writes)
@@ -640,4 +692,5 @@ async def describe_controls(running: Running) -> dict[str, dict[str, str]]:
         result[f"{platform}|{item.unique_id}"] = described
     running.site.restore()
     coordinator.data = clean
+    del coordinator._async_update_data
     return result
