@@ -382,9 +382,10 @@ direction of travel, and this inventory is where a register waits until then.
 | No ledger row at all | H20 (PV input mode) | Not in the ledger; what is known per model is graded in the [keeper](40-hardware/registers.md#h20-per-model). Local writes are gated per model by `utils.py` → `pv_input_mode_local_refusal` (#798), and EG4 off-grid inverters are refused on the cloud path too (#815). (Reg 22 sat here until the #570 sweep's review round added its keeper row, graded `portal-correlated`) |
 | Function word without a per-bit map | H21 b0, b7, b10, b11, b15 | Word graded `lineage-inferred`; b9 is a further candidate |
 | Reached by direct library call | **H206** (grid peak-shaving power) | Keeper grades it `portal-correlated`; pylxpweb drives `set_grid_peak_shaving_power` **local-first**. Found only once direct `inverter.<method>()` calls came into scope |
+| Unit open on some models | H66, H74 | `portal-correlated` on EG4 hybrids. [Off-grid](40-hardware/registers.md#units-that-differ-between-families) H66 is probably a percentage and the unit of H74 is unknown, but both numbers are created for every inverter and show kW (#817) |
 
 **Where `portal-correlated` sits.** The snapshot deliberately excludes mappings the keeper
-grades `portal-correlated` — H66, H74, H67, H160, H116, H82, H83, H202, H103, H110 b1,
+grades `portal-correlated` — H66 and H74 (hybrids only, see the last row), H67, H160, H116, H82, H83, H202, H103, H110 b1,
 H179 b7, H233 b0/b1, H179 b9/b10, and the schedule-time registers. Including them would
 make essentially the entire control surface a violation, which is not a useful line. The
 reasoning: `portal-correlated` means the vendor's own portal exposes the parameter and our

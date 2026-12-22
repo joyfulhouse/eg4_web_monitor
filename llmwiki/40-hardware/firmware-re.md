@@ -17,6 +17,8 @@ sources:
   - resource: issue eg4-vr06
   - resource: issue eg4-vypa
 verified-against: bec0190
+# ARM rows for CEAA-05, CCAA-xx15 and IAAB-16 added 2026-12-22 from pylxpweb #454 at f634bdf.
+# Other claims keep the pin above.
 last-verified: 2026-08-13
 ---
 

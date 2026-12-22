@@ -747,7 +747,9 @@ Platform route signatures: `number.py` → `_number_route_signature`,
 model is known not to be off-grid (`verified-against-code` at `08913e8`). On the 12000XP and 6000XP
 the register is probably a percentage, so the number shown there may be wrong. Off-grid writes go
 through the portal only, and pylxpweb `set_ac_charge_power` sends the number as typed. If the setting
-is a percentage, "5 kW" sets 5 %, and a raw 50 (50 %) is shown as 5 kW. The unit's evidence is in the
+is a percentage, "5 kW" probably sets 5 % (not tested; it depends on how the portal stores it). With a
+local read, a raw 50 is shown as 5 kW. Cloud-only, a portal value above 10 is outside the control's
+range, so it shows no value. The unit's evidence is in the
 [register keeper](../40-hardware/registers.md#units-that-differ-between-families). Don't change the
 control before [#817](https://github.com/joyfulhouse/eg4_web_monitor/issues/817) has an answer from an owner.
 
