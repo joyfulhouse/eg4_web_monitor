@@ -889,8 +889,6 @@ class TestWritePaths:
         [
             ("ac_charge", 1, False, 68),
             ("ac_charge", 3, True, 73),
-            ("ac_first", 1, False, 152),
-            ("ac_first", 2, True, 155),
             ("forced_charge", 1, False, 76),
             ("forced_charge", 3, False, 80),
             ("forced_discharge", 1, True, 85),
@@ -901,7 +899,11 @@ class TestWritePaths:
     async def test_local_write_packs_hour_low_minute_high(
         self, schedule, window, is_end, register
     ):
-        """LOCAL: one packed write to the window's register."""
+        """LOCAL: one packed write to the window's register.
+
+        AC First is not here: only EG4_OFFGRID has it, and that family writes
+        through the cloud (see ``test_offgrid_or_unresolved_write_routes_cloud``).
+        """
         coordinator = _mock_coordinator(has_local=True, family="EG4_HYBRID")
         entity = _entity(coordinator, schedule=schedule, window=window, is_end=is_end)
         _prep(entity)
@@ -1207,16 +1209,25 @@ class TestWritePaths:
         """Overnight windows (end < start, e.g. 20:00→08:00) are firmware-legal;
         the entities must not cross-validate the pair."""
         spec = _spec(schedule)
+        offgrid_only = schedule == "ac_first"
         coordinator = _mock_coordinator(
             has_local=True,
             parameters={str(spec.base_register): _pack(20, 0)},
-            family="EG4_HYBRID",
+            family="EG4_OFFGRID" if offgrid_only else "EG4_HYBRID",
         )
         end_entity = _entity(coordinator, schedule=schedule, window=1, is_end=True)
         _prep(end_entity)
 
         await end_entity.async_set_value(time(8, 0))
 
+        if offgrid_only:
+            coordinator.write_register.assert_not_awaited()
+            write = coordinator.client.api.control.write_parameter
+            assert [call.args[1:] for call in write.await_args_list] == [
+                ("HOLD_AC_FIRST_END_HOUR", "8"),
+                ("HOLD_AC_FIRST_END_MINUTE", "0"),
+            ]
+            return
         coordinator.write_register.assert_awaited_once_with(
             spec.base_register + 1, 8, serial="1234567890"
         )
@@ -1490,7 +1501,7 @@ class TestWriteFailureConvergence:
         coordinator = _mock_coordinator(
             has_local=True,
             parameters={str(spec.base_register): _pack(8, 0)},
-            family="EG4_HYBRID",
+            family="EG4_OFFGRID" if schedule == "ac_first" else "EG4_HYBRID",
         )
         # The real coordinator method catches its own exceptions and reports
         # failure by returning False (#362, coordinator_mixins.py), so this
@@ -1507,7 +1518,11 @@ class TestWriteFailureConvergence:
         # Write succeeds; refresh failure is logged, not raised.
         await entity.async_set_value(time(7, 15))
 
-        coordinator.write_register.assert_awaited_once()
+        if schedule == "ac_first":  # off-grid only, so through the cloud
+            coordinator.write_register.assert_not_awaited()
+            assert coordinator.client.api.control.write_parameter.await_count == 2
+        else:
+            coordinator.write_register.assert_awaited_once()
         assert entity._optimistic_value == time(7, 15)
         assert entity.native_value == time(7, 15)
         assert entity.available is True
@@ -1676,12 +1691,13 @@ class TestOffgridScheduleWriteRouting:
         ["EG4_OFFGRID", "UNKNOWN", None],
         ids=["offgrid", "unknown-family", "no-features"],
     )
-    async def test_offgrid_or_unresolved_write_routes_cloud(self, family):
+    @pytest.mark.parametrize("schedule", ["ac_charge", "ac_first"])
+    async def test_offgrid_or_unresolved_write_routes_cloud(self, schedule, family):
         """Off-grid/unresolved + local transport + cloud: the classic cloud
         hour/minute field writes run and the local packed register write
         never fires."""
         coordinator = _mock_coordinator(has_local=True, family=family)
-        entity = _entity(coordinator, schedule="ac_charge", window=1, is_end=False)
+        entity = _entity(coordinator, schedule=schedule, window=1, is_end=False)
         _prep(entity)
 
         if family != "EG4_OFFGRID":

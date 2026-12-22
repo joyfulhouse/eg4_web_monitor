@@ -17,8 +17,8 @@ register probes in pylxpweb ``docs/inverters/``. Seven families are exposed:
 The schedule types, their registers, cloud parameter prefixes, window counts
 and suffix schemes all come from the declarative ``SCHEDULE_TIME_TYPES`` table
 in const/modbus.py (mirroring pylxpweb's ``SCHEDULE_CONFIGS``). Their families
-come from ``SCHEDULE_FAMILIES`` in control_families.py. All schedule time entities are registry-disabled by
-default (opt-in advanced feature).
+come from ``SCHEDULE_FAMILIES`` in control_families.py. All schedule time
+entities are registry-disabled by default (opt-in advanced feature).
 
 Write paths:
 - LOCAL / HYBRID with an attached transport, on a POSITIVELY RESOLVED
