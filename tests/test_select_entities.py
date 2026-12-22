@@ -6,8 +6,11 @@ from decimal import Decimal
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 from homeassistant.exceptions import HomeAssistantError
 from pylxpweb import OperatingMode
+from pylxpweb.exceptions import LuxpowerAPIError
 
 from custom_components.eg4_web_monitor.select import (
     async_setup_entry,
@@ -19,7 +22,11 @@ from custom_components.eg4_web_monitor.select import (
     SMART_PORT_MODE_OPTIONS,
 )
 from custom_components.eg4_web_monitor.const import DOMAIN
-from tests.conftest import wire_coordinator_write_helpers
+from tests.conftest import (
+    LoopbackCloudClient,
+    recorded_cloud_attempts,
+    wire_coordinator_write_helpers,
+)
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -756,6 +763,9 @@ class TestPVInputModeSelectFallback:
         coordinator.client.api.control.write_parameter = AsyncMock(
             return_value=result_mock
         )
+        coordinator.client.api.control.read_parameters = AsyncMock(
+            return_value=MagicMock(parameters={"HOLD_PV_INPUT_MODE": "4"})
+        )
         select = self._select(coordinator)
         assert select.current_option == "PV1 & PV2"
 
@@ -763,9 +773,177 @@ class TestPVInputModeSelectFallback:
 
         write.assert_not_awaited()
         coordinator.client.api.control.write_parameter.assert_called_once_with(
-            "1234567890", "HOLD_PV_INPUT_MODE", "2"
+            "1234567890", "HOLD_PV_INPUT_MODE", "2", single_attempt=True
         )
         coordinator.note_parameters_written.assert_not_called()
+
+
+LOGIN_REPLY = {
+    "success": True,
+    "userId": 1,
+    "parentUserId": 1,
+    "username": "user",
+    "readonly": False,
+    "role": "VIEWER",
+    "realName": "User",
+    "email": "user@example.invalid",
+    "countryText": "",
+    "currentContinentIndex": 0,
+    "currentRegionIndex": 0,
+    "regions": [],
+    "currentCountryIndex": 0,
+    "countrys": [],
+    "timezone": "WEST8",
+    "timezoneText": "GMT -8",
+    "language": "ENGLISH",
+    "telNumber": "",
+    "address": "",
+    "platform": "EG4",
+    "plants": [],
+    "clusterId": 1,
+    "needHideDisChgEnergy": False,
+    "allowRemoteSupport": False,
+    "allowViewerVisitOptimalSet": False,
+    "allowViewerVisitWeatherSet": False,
+    "chartColorValues": "",
+    "tempUnit": "CELSIUS",
+    "tempUnitText": "",
+    "dateFormat": "",
+    "userChartRecord": "",
+    "firewallNotificationEnable": "",
+    "userCreateDate": "",
+    "userCreatedDays": 0,
+}
+
+
+class _Portal:
+    """A loopback portal that counts reads, writes and logins."""
+
+    READ = "/WManage/web/maintain/remoteRead/read"
+    WRITE = "/WManage/web/maintain/remoteSet/write"
+    LOGIN = "/WManage/api/login"
+
+    def __init__(self) -> None:
+        self.seen: list[str] = []
+        self.session_valid = True
+        self.mode = "0"
+        self.write_reply = {"success": True}
+        self.redirect_reads_to: str | None = None
+
+    async def handle(self, request: web.Request) -> web.StreamResponse:
+        self.seen.append(request.path)
+        if request.path == self.LOGIN:
+            self.session_valid = True
+            return web.json_response(LOGIN_REPLY)
+        if request.path not in (self.READ, self.WRITE):
+            return web.json_response({"success": True, "rows": [], "total": 0})
+        if not self.session_valid:
+            return web.Response(text="<html>login</html>", content_type="text/html")
+        if request.path == self.WRITE:
+            return web.json_response(self.write_reply)
+        if self.redirect_reads_to is not None:
+            return web.Response(
+                status=307, headers={"Location": self.redirect_reads_to}
+            )
+        return web.json_response(
+            {
+                "success": True,
+                "inverterSn": "1234567890",
+                "deviceType": 6,
+                "startRegister": 20,
+                "pointNumber": 1,
+                "valueFrame": "",
+                "HOLD_PV_INPUT_MODE": self.mode,
+            }
+        )
+
+    def control_requests(self) -> list[str]:
+        """Reads and writes in order, without the login's own requests."""
+        return [path for path in self.seen if path in (self.READ, self.WRITE)]
+
+
+@pytest.fixture
+async def portal(socket_enabled):
+    fake = _Portal()
+    app = web.Application()
+    app.router.add_route("*", "/{path:.*}", fake.handle)
+    server = TestServer(app)
+    await server.start_server()
+    client = LoopbackCloudClient(str(server.make_url("")))
+    await client.login()
+    fake.seen.clear()
+    coordinator = _mock_coordinator(parameters={"HOLD_PV_INPUT_MODE": "0"})
+    coordinator.has_local_transport = MagicMock(return_value=False)
+    coordinator.has_configured_local_transport = MagicMock(return_value=False)
+    coordinator.client = client
+    yield fake, TestPVInputModeSelectFallback()._select(coordinator)
+    await client.close()
+    await server.close()
+
+
+class TestPVInputModePortalWrite:
+    """Cloud-only writes, counted at a real HTTP server."""
+
+    @pytest.mark.asyncio
+    async def test_expired_session_is_renewed_before_the_only_write(self, portal):
+        """The client still believes in its session; the portal does not."""
+        fake, select = portal
+        fake.session_valid = False
+
+        await select.async_select_option("PV2")
+
+        assert fake.seen.count(fake.LOGIN) == 1
+        assert fake.control_requests() == [fake.READ, fake.READ, fake.WRITE]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("message", ["DATAFRAME_TIMEOUT", "DEVICE_BUSY"])
+    async def test_transient_error_is_unknown_and_not_repeated(self, portal, message):
+        fake, select = portal
+        fake.write_reply = {"success": False, "msg": message}
+
+        with pytest.raises(HomeAssistantError, match="may or may not have changed"):
+            await select.async_select_option("PV2")
+
+        assert fake.control_requests() == [fake.READ, fake.WRITE]
+        assert select._optimistic_state is None
+
+    @pytest.mark.asyncio
+    async def test_unknown_current_mode_blocks_the_write(self, portal):
+        """The cached mode is known, but the portal now reports another value."""
+        fake, select = portal
+        fake.mode = "512"
+
+        with pytest.raises(HomeAssistantError, match="512"):
+            await select.async_select_option("PV2")
+
+        assert fake.control_requests() == [fake.READ]
+
+    @pytest.mark.asyncio
+    async def test_failed_read_sends_no_write(self, portal):
+        fake, select = portal
+        select.coordinator.client.api.control.read_parameters = AsyncMock(
+            side_effect=LuxpowerAPIError("offline")
+        )
+
+        with pytest.raises(HomeAssistantError, match="not changed.*offline"):
+            await select.async_select_option("PV2")
+
+        assert fake.control_requests() == []
+
+    @pytest.mark.asyncio
+    @pytest.mark.allow_real_cloud_request_path
+    async def test_redirected_read_stays_on_the_test_server(self, portal, dns_lookups):
+        """The select turns the refusal into its own error, so only the record
+        kept for the teardown check shows that the client was sent elsewhere."""
+        fake, select = portal
+        fake.redirect_reads_to = "http://example.invalid/blocked"
+
+        with pytest.raises(HomeAssistantError, match="not changed"):
+            await select.async_select_option("PV2")
+
+        assert dns_lookups == []
+        assert recorded_cloud_attempts() == ["connect http://example.invalid"]
+        assert fake.control_requests() == [fake.READ]
 
 
 class TestPVInputModeFailClosed:
@@ -946,7 +1124,40 @@ class TestPVInputModeFailClosed:
         assert select.current_option == "NO PV"
 
     @pytest.mark.asyncio
-    async def test_unreadable_readback_is_not_reported_as_success(self, caplog):
+    @pytest.mark.parametrize("failure", ["incomplete", "error"])
+    async def test_failed_refresh_does_not_question_a_verified_write(
+        self, caplog, failure
+    ):
+        """The readback already confirmed the mode; only the refresh failed."""
+        coordinator, select = self._select(4, cloud=False)
+        _verified_write(coordinator, before=4, after=0)
+        coordinator.async_refresh_device_parameters = AsyncMock(
+            **(
+                {"return_value": False}
+                if failure == "incomplete"
+                else {"side_effect": HomeAssistantError("link down")}
+            )
+        )
+
+        with caplog.at_level("INFO"):
+            await select.async_select_option("NO PV")
+
+        assert "Successfully set PV input mode to NO PV" in caplog.text
+        assert "not confirmed" not in caplog.text
+        assert "the new mode was read back" in caplog.text
+        assert select.current_option == "NO PV"
+
+    @pytest.mark.asyncio
+    async def test_refusal_points_to_the_portal(self):
+        coordinator, select = self._select(512, cloud=False)
+        with pytest.raises(HomeAssistantError, match="EG4 portal"):
+            await select.async_select_option("NO PV")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("refresh_error", [None, HomeAssistantError("down")])
+    async def test_unreadable_readback_is_an_unknown_outcome(
+        self, caplog, refresh_error
+    ):
         coordinator, select = self._select(4, cloud=False)
 
         async def _no_readback(serial, value, observation):
@@ -956,18 +1167,19 @@ class TestPVInputModeFailClosed:
             return True
 
         coordinator.write_pv_input_mode_verified = AsyncMock(side_effect=_no_readback)
-        coordinator.async_refresh_device_parameters = AsyncMock(return_value=False)
+        coordinator.async_refresh_device_parameters = AsyncMock(
+            return_value=False, side_effect=refresh_error
+        )
 
         with caplog.at_level("INFO"):
-            await select.async_select_option("NO PV")
+            with pytest.raises(HomeAssistantError, match="may or may not have changed"):
+                await select.async_select_option("NO PV")
 
         assert "Successfully set" not in caplog.text
-        assert "could not be read back" in caplog.text
-        assert "acknowledged but is not confirmed" in caplog.text
-        assert "the write itself succeeded" not in caplog.text
-        # Retained optimistically, bounded by the shared retention TTL.
-        assert select.current_option == "NO PV"
-        assert select._optimistic_retained is True
+        assert coordinator.write_pv_input_mode_verified.await_count == 1
+        # The device's last known value is shown, not the requested one.
+        assert select.current_option == "PV1 & PV2"
+        assert select._optimistic_state is None
 
     @pytest.mark.asyncio
     async def test_live_unknown_from_refusal_survives_into_the_next_call(self):
@@ -1068,7 +1280,7 @@ class TestPVInputModeFailClosed:
     @pytest.mark.asyncio
     async def test_unknown_published_by_partial_refresh_beats_optimism(self, caplog):
         """Readback unreadable; the follow-up refresh is partial (False) but
-        publishes 512. Unknown must win over the retained optimistic option."""
+        publishes 512. It is shown as unknown, not as the requested option."""
         coordinator, select = self._select(4, cloud=False)
 
         async def _no_readback(serial, value, observation):
@@ -1085,10 +1297,9 @@ class TestPVInputModeFailClosed:
         coordinator.async_refresh_device_parameters = AsyncMock(side_effect=_partial)
 
         with caplog.at_level("INFO"):
-            await select.async_select_option("NO PV")
+            with pytest.raises(HomeAssistantError, match="may or may not have changed"):
+                await select.async_select_option("NO PV")
 
-        assert "could not be read back; the change is unconfirmed" in caplog.text
-        assert "the write itself succeeded" not in caplog.text
         assert "Successfully set" not in caplog.text
 
         assert select.current_option is None

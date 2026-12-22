@@ -8,15 +8,18 @@ acknowledged write (which would trigger a second write via the cloud).
 
 import asyncio
 import contextlib
+import struct
 import types
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
-from pylxpweb.transports.config import TransportType
+from pylxpweb.transports.config import TransportConfig, TransportType
+from pylxpweb.transports.dongle import DongleTransport, compute_crc16
 
 from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
+from custom_components.eg4_web_monitor.endpoint_bus import EndpointBusRegistry
 from custom_components.eg4_web_monitor.utils import PVInputModeObservation
 
 SERIAL = "1234567890"
@@ -184,7 +187,7 @@ async def test_unacknowledged_write_raises():
     transport = _FakeTransport([4], ack=False)
     observation = PVInputModeObservation()
 
-    with pytest.raises(HomeAssistantError, match="not acknowledged"):
+    with pytest.raises(HomeAssistantError, match="may or may not have changed"):
         await _write(_coordinator(transport), 0, observation)
 
     assert observation.written is False
@@ -226,7 +229,9 @@ async def test_real_shell_refusal_is_translated_but_flagged():
     transport = _FakeTransport([512])
     observation = PVInputModeObservation()
 
-    with pytest.raises(HomeAssistantError, match="Failed to write register 20"):
+    with pytest.raises(
+        HomeAssistantError, match="Failed to write register 20.*512.*EG4 portal"
+    ):
         await _write(_real_shell_coordinator(transport), 0, observation)
 
     assert transport.writes == []
@@ -271,7 +276,7 @@ async def test_lost_ack_after_dispatch_is_marked_dispatched_not_written():
     transport = _FakeTransport([4], write_error=TimeoutError("no ACK"))
     observation = PVInputModeObservation()
 
-    with pytest.raises(HomeAssistantError, match="no ACK"):
+    with pytest.raises(HomeAssistantError, match="may or may not have changed.*no ACK"):
         await _write(_real_shell_coordinator(transport), 0, observation)
 
     assert transport.writes == [{20: 0}]
@@ -307,8 +312,232 @@ async def test_only_single_attempt_dongle_writes_are_allowed(transport_type):
     )
     observation = PVInputModeObservation()
 
-    with pytest.raises(HomeAssistantError, match="WiFi dongle"):
+    with pytest.raises(HomeAssistantError, match="WiFi dongle.*EG4 portal"):
         await _write(coordinator, 0, observation)
 
     assert transport.writes == []
     assert observation.before is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("family", "code", "firmware", "value", "refusal"),
+    [
+        ("EG4_HYBRID", 2092, None, 7, None),
+        ("EG4_HYBRID", 10284, None, 3, None),
+        ("EG4_OFFGRID", 54, None, 4, None),
+        ("EG4_OFFGRID", 54, None, 3, "isn't documented"),  # "in parallel"
+        ("EG4_OFFGRID", 54, None, 7, "isn't documented"),
+        # Type 44: LXP-LB-BR and -US, and some 18kPVs (#798, #728).
+        ("LXP", 44, "fAAB-2727", 7, None),
+        ("LXP", 44, "FAAB-2701", 0, None),
+        ("LXP", 44, "FAAB-2A2B", 0, "Luxpower"),
+        ("LXP", 44, "fAAB-2525", 0, "Luxpower"),
+        ("LXP", 44, "EAAB-2A2B", 0, "Luxpower"),
+        ("LXP", 44, "EAAB-2727", 0, "Luxpower"),
+        ("LXP", 44, "", 0, "Luxpower"),  # firmware could not be read
+        ("LXP", 12, "FAAB-2727", 5, None),  # LXP-EU 12K
+        ("LXP", 12, "FAAB-2525", 4, "Luxpower"),
+        ("LXP", 20, "", 0, "Luxpower"),  # GEN-LB-EU
+        ("LXP", None, "FAAB-2727", 0, "Luxpower"),
+    ],
+)
+async def test_only_values_documented_for_the_model_are_written(
+    family, code, firmware, value, refusal
+):
+    """``firmware`` None: it must not be read, and would not help."""
+    transport = _FakeTransport([0, value])
+    transport.read_firmware_version = AsyncMock(return_value=firmware)
+    coordinator = _real_shell_coordinator(transport)
+    features = {"inverter_family": family}
+    if code is not None:
+        features["device_type_code"] = code
+    coordinator.data["devices"][SERIAL]["features"] = features
+    observation = PVInputModeObservation()
+
+    if refusal is None:
+        assert await _write(coordinator, value, observation) is True
+        assert observation.after == value
+    else:
+        with pytest.raises(HomeAssistantError, match=f"{refusal}.*EG4 portal"):
+            await _write(coordinator, value, observation)
+        assert transport.writes == []
+        assert observation.refused is True
+        assert observation.before is None
+    assert transport.read_firmware_version.await_count == (firmware is not None)
+
+
+@pytest.mark.asyncio
+async def test_known_firmware_does_not_excuse_an_unknown_word():
+    transport = _FakeTransport([512])
+    transport.read_firmware_version = AsyncMock(return_value="fAAB-2727")
+    coordinator = _real_shell_coordinator(transport)
+    coordinator.data["devices"][SERIAL]["features"] = {
+        "inverter_family": "LXP",
+        "device_type_code": 44,
+    }
+
+    with pytest.raises(HomeAssistantError, match="512"):
+        await _write(coordinator, 0, PVInputModeObservation())
+
+    assert transport.writes == []
+
+
+# ---- with the real bus owner and dongle transport (#812 review round 1) ----
+
+
+def _dongle_frame(function: int, word: int, register: int = 20) -> bytes:
+    body = bytes([1, function]) + SERIAL.encode() + struct.pack("<H", register)
+    body += (b"\x02" if function == 3 else b"") + struct.pack("<H", word)
+    data = body + struct.pack("<H", compute_crc16(body))
+    return (
+        b"\xa1\x1a\x01\x00"
+        + struct.pack("<H", 14 + len(data))
+        + b"\x01\xc2"
+        + b"0123456789"
+        + struct.pack("<H", len(data))
+        + data
+    )
+
+
+class _StrayDongle:
+    """Answers every request in order, after the ``strays`` queued for it.
+
+    ``strays`` maps a request's index, counted over all connections, to frames
+    sent first. ``mute`` holds the indexes that get no answer, ``late`` those
+    whose answer only follows the next request on that connection.
+    """
+
+    def __init__(self, value: int, *, strays=None, mute=(), late=()) -> None:
+        self.value = value
+        self.strays = strays or {}
+        self.mute = set(mute)
+        self.late = set(late)
+        self.connections = 0
+        self.requests: list[int] = []
+        self.on_write = None
+
+    async def open(self, *_args, **_kwargs):
+        self.connections += 1
+        reader = asyncio.StreamReader()
+        owed: list[bytes] = []
+
+        def _request(packet: bytes) -> None:
+            index, function = len(self.requests), packet[21]
+            self.requests.append(function)
+            for frame in owed:
+                reader.feed_data(frame)
+            owed.clear()
+            for frame in self.strays.get(index, ()):
+                reader.feed_data(frame)
+            if function == 6:
+                self.value = struct.unpack("<H", packet[34:36])[0]
+            answer = _dongle_frame(function, self.value)
+            if function == 6 and self.on_write is not None:
+                self.on_write()
+            if index in self.late:
+                owed.append(answer)
+            elif index not in self.mute:
+                reader.feed_data(answer)
+
+        writer = MagicMock()
+        writer.write = _request
+        writer.drain = AsyncMock()
+        writer.wait_closed = AsyncMock()
+        writer.is_closing = MagicMock(return_value=False)
+        return reader, writer
+
+
+STRAY = _dongle_frame(3, 9, register=30)
+
+
+def _dongle_coordinator(dongle: _StrayDongle, monkeypatch) -> MagicMock:
+    """The real write shell, bus owner and dongle transport around ``dongle``."""
+    monkeypatch.setattr(DongleTransport, "_open_connection", dongle.open)
+    monkeypatch.setattr(DongleTransport, "_discard_initial_data", AsyncMock())
+    monkeypatch.setattr(
+        "pylxpweb.transports.dongle._STRAY_REPLY_GRACE", 0.1, raising=False
+    )
+    registry = EndpointBusRegistry(
+        raw_transport_factory=lambda config: DongleTransport(
+            config.host, config.dongle_serial, config.serial, use_ssl=False, timeout=0.3
+        )
+    )
+    capability = registry.create_capability(
+        TransportConfig(
+            host="dongle.invalid",
+            port=8000,
+            serial=SERIAL,
+            transport_type=TransportType.WIFI_DONGLE,
+            dongle_serial="0123456789",
+        )
+    )
+    return _real_shell_coordinator(capability)
+
+
+@pytest.mark.asyncio
+async def test_strays_do_not_fail_or_repeat_a_write(monkeypatch):
+    dongle = _StrayDongle(0, strays={n: [STRAY] for n in range(3)})
+    observation = PVInputModeObservation()
+
+    assert await _write(_dongle_coordinator(dongle, monkeypatch), 4, observation)
+
+    assert (observation.before, observation.after) == (0, 4)
+    assert dongle.requests == [3, 6, 3]
+    assert dongle.connections == 1
+
+
+@pytest.mark.asyncio
+async def test_late_reply_does_not_authorize_a_write(monkeypatch):
+    """The first read's 0 arrives only after the register has changed to 512."""
+    dongle = _StrayDongle(0, strays={0: [STRAY]}, late=[0])
+    coordinator = _dongle_coordinator(dongle, monkeypatch)
+    renewed = dongle.open
+
+    async def _change_then_open(*args, **kwargs):
+        if dongle.connections:
+            dongle.value = 512
+        return await renewed(*args, **kwargs)
+
+    monkeypatch.setattr(DongleTransport, "_open_connection", _change_then_open)
+    with pytest.raises(HomeAssistantError, match="512"):
+        await _write(coordinator, 4, PVInputModeObservation())
+
+    assert 6 not in dongle.requests
+
+
+@pytest.mark.asyncio
+async def test_late_reply_does_not_confirm_the_next_write(monkeypatch):
+    """The first call's readback (4) stays due; the second write is undone."""
+    dongle = _StrayDongle(0, strays={2: [STRAY], 3: [STRAY]}, late=[2, 3])
+    coordinator = _dongle_coordinator(dongle, monkeypatch)
+    first, second = PVInputModeObservation(), PVInputModeObservation()
+    await _write(coordinator, 4, first)
+    assert first.after is None
+
+    dongle.on_write = lambda: setattr(dongle, "value", 0)
+    await _write(coordinator, 4, second)
+
+    assert second.after == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "strays",
+    [
+        pytest.param([], id="silence"),
+        pytest.param([STRAY], id="stray"),
+        pytest.param([_dongle_frame(6, 4, register=21)], id="ack-for-another-register"),
+        pytest.param([_dongle_frame(6, 3)], id="ack-for-another-value"),
+    ],
+)
+async def test_unconfirmed_write_sends_one_write_frame(monkeypatch, strays):
+    """Counted on the wire, through the real bus owner and dongle transport."""
+    dongle = _StrayDongle(0, strays={1: strays}, mute=[1])
+    observation = PVInputModeObservation()
+
+    with pytest.raises(HomeAssistantError, match="may or may not have changed"):
+        await _write(_dongle_coordinator(dongle, monkeypatch), 4, observation)
+
+    assert dongle.requests.count(6) == 1
+    assert observation.dispatched and not observation.written

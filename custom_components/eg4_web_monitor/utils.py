@@ -12,7 +12,10 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
-from pylxpweb.constants import DEVICE_TYPE_CODE_SNA, DEVICE_TYPE_CODE_SNA_6000XP
+from pylxpweb.constants import (
+    DEVICE_TYPE_CODE_SNA,
+    DEVICE_TYPE_CODE_SNA_6000XP,
+)
 from pylxpweb.exceptions import LuxpowerError
 
 from . import repair_registry as ir
@@ -340,6 +343,11 @@ async def async_write_with_cloud_fallback(
 #: Holding register 20 (``HOLD_PV_INPUT_MODE``): the eight known PV input modes.
 PV_INPUT_MODE_REGISTER = 20
 PV_INPUT_MODE_MAX = 7
+PV_INPUT_MODE_PORTAL_HINT = "You can change it in the EG4 portal."
+PV_INPUT_MODE_UNKNOWN_OUTCOME = (
+    "PV input mode may or may not have changed: the write was sent but not "
+    "confirmed, and it will not be repeated. Check the mode in the EG4 portal"
+)
 
 
 def decode_pv_input_mode(raw: Any) -> int | None:
@@ -365,6 +373,58 @@ def decode_pv_input_mode(raw: Any) -> int | None:
     else:
         return None
     return value if 0 <= value <= PV_INPUT_MODE_MAX else None
+
+
+#: Modes the vendor documents for two-string models. Its value 3 means "in
+#: parallel" there, not PV3, so it is left out.
+_PV_INPUT_TWO_STRING_MODES = frozenset({0, 1, 2, 4})
+
+
+def pv_input_mode_local_refusal(
+    target: tuple[str, int | None], firmware: str, value: int
+) -> str | None:
+    """Why ``value`` may not be written locally to ``target``, or None.
+
+    ``target`` is :func:`control_target`'s (family, device type code).
+    ``firmware`` is the code just read from the inverter; it only matters for
+    LXP units, and "" means unknown.
+
+    - EG4 hybrids: the vendor documents all eight modes.
+    - LXP: only with a known device type code and FAAB application 0x27
+      firmware (the first two digits). Code
+      analysis of such an image shows register 20 is exactly 0-7 there and
+      refuses anything else (pylxpweb #454). Some 18kPVs run it while
+      reporting LXP type code 44. Other LXP units are refused: LXP-LB-BR units
+      read 512, whose meaning is unknown (#798), and three published lists
+      give the values different meanings, with nothing tying a list to a type
+      code (pylxpweb docs/registers/REGISTERS.md, H20). US units can't be told
+      from BR ones: the portal calls a BR unit "LXP-LB-US 10K" too, and no
+      capture is known to come from a US unit.
+    - EG4 off-grid: the modes documented for two-string models.
+
+    To allow another LXP model we need, from a confirmed unit, its firmware
+    code, model word (registers 0-1), and raw register 20 before and after
+    mode changes made in the EG4 portal.
+    """
+    family, code = target
+    if family == INVERTER_FAMILY_EG4_HYBRID:
+        return None
+    if family == INVERTER_FAMILY_LXP:
+        if code is None:
+            return (
+                "it can't be changed locally on this Luxpower inverter, because "
+                "its device type code isn't known"
+            )
+        if re.fullmatch(r"(?i)FAAB-27[0-9A-F]{2}", firmware):
+            return None
+        return (
+            "it can't be changed locally on Luxpower inverters with this "
+            f"firmware ({firmware or 'unknown'}), because what the setting's "
+            "values mean on them isn't known well enough"
+        )
+    if value in _PV_INPUT_TWO_STRING_MODES:
+        return None
+    return "this mode isn't documented for this inverter model"
 
 
 class PVInputModeObservation:

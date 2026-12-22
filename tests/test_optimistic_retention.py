@@ -221,6 +221,9 @@ class TestSelectRetainsAcknowledgedWrite:
         coordinator = _coordinator(
             parameters={PARAM_HOLD_PV_INPUT_MODE: 1}, refresh_device_ok=False
         )
+        coordinator.require_client().api.control.read_parameters = AsyncMock(
+            return_value=MagicMock(parameters={PARAM_HOLD_PV_INPUT_MODE: "1"})
+        )
         entity = EG4PVInputModeSelect(coordinator, SERIAL, _device_data())
         _prep(entity, "select")
         pre_write = entity.current_option

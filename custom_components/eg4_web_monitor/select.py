@@ -26,6 +26,9 @@ from .smart_port_options import create_port_option_entities
 from .utils import (
     PVInputModeObservation,
     async_write_with_cloud_fallback,
+    PV_INPUT_MODE_PORTAL_HINT,
+    PV_INPUT_MODE_REGISTER,
+    PV_INPUT_MODE_UNKNOWN_OUTCOME,
     decode_pv_input_mode,
     create_device_info,
     generate_unique_id,
@@ -304,7 +307,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
 
     Controls holding register 20 (HOLD_PV_INPUT_MODE), values 0-7.
     Model-dependent — not all inverters have 3 MPPT channels.
-    Supports both local Modbus and cloud API write paths.
+    Written over a WiFi dongle, or through the portal on cloud-only installs.
 
     Fail-closed (#798). A write replaces the whole register, and on some
     units (LXP-LB-BR) the register holds values outside 0-7 whose layout is
@@ -314,12 +317,16 @@ class EG4PVInputModeSelect(EG4BaseSelect):
       optimistic value), exposes the raw word as attributes, and blocks
       every write, local and cloud;
     - with a local transport configured (LOCAL or HYBRID) the mode is
-      written ONLY locally: there is no cloud fallback, because the cloud
-      path could not re-check the register's current word. Each local write
-      re-reads the register on its bus lease right before writing, so no
-      cached or displayed value ever authorizes a write;
+      written ONLY locally, over a WiFi dongle, which sends each write once
+      (Modbus connections are refused), and only to models whose register
+      layout is known (``pv_input_mode_local_refusal``). Each local write re-reads the register on its bus lease right before writing, so
+      no cached or displayed value ever authorizes a write;
+    - there is no cloud fallback: a portal read of the raw word is not shown
+      to be current when the inverter's local link has just failed, and only
+      a current raw word may authorize a write;
     - the local write is verified by a readback on that lease, never by the
-      shared parameter cache; a mismatch raises instead of logging success;
+      shared parameter cache; anything but a match raises, and is never
+      retried;
     - an unrecognized word from a local read (a poll or a write's own
       read) is kept for display and the pre-check until a newer local read
       returns a known mode; a cloud read never clears it. This is display
@@ -327,7 +334,9 @@ class EG4PVInputModeSelect(EG4BaseSelect):
       register before the write may install after it), which is why it
       never authorizes anything;
     - cloud-only installs write through the portal, which encodes the
-      register itself.
+      register itself. The portal is asked for the current mode first, which
+      also renews an expired session, and then gets exactly one write request.
+      If that fails, the outcome is unknown and it is not repeated.
     """
 
     def __init__(
@@ -492,7 +501,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         return HomeAssistantError(
             f"PV input mode not changed: {reason}. Writing would replace the "
             "whole register and could overwrite settings this integration "
-            "does not understand."
+            f"does not understand. {PV_INPUT_MODE_PORTAL_HINT}"
         )
 
     def _local_configured(self) -> bool:
@@ -507,11 +516,17 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         self._end_retention()
         self.async_write_ha_state()
 
-    async def _settle(self, option: str, pre_write_state: str | None) -> None:
-        """Post-write refresh, without claiming the write took effect.
+    async def _settle(
+        self, option: str, pre_write_state: str | None, *, verified: bool = False
+    ) -> None:
+        """Post-write refresh, claiming no more than ``verified`` established.
 
-        The shared ``_settle_acknowledged_write`` logs "the write itself
-        succeeded" on a failed refresh, which is not established here. An
+        ``verified`` means the write's own readback matched. A failed refresh
+        then leaves only other values stale, and the log must not question the
+        write. Otherwise the portal accepted the write but nothing confirmed it;
+        the shared
+        ``_settle_acknowledged_write`` would log "the write itself succeeded",
+        which is not established here. An
         unknown value after the refresh clears any optimism; a completed
         refresh publishes device data; otherwise the requested option is
         retained (bounded TTL) as acknowledged-but-unconfirmed.
@@ -536,16 +551,18 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             self._clear_optimistic()
         else:
             _LOGGER.warning(
-                "Parameter refresh after %s for device %s did not complete; "
-                "the write was acknowledged but is not confirmed",
+                "Parameter refresh after %s for device %s did not complete; %s",
                 action,
                 self._serial,
+                "the new mode was read back, but other values may be out of date"
+                if verified
+                else "the write was acknowledged but is not confirmed",
             )
             self._arm_retention(action, pre_write_state)
         self.async_write_ha_state()
 
     async def async_select_option(self, option: str) -> None:
-        """Change the PV input mode via local Modbus or cloud API."""
+        """Change the PV input mode over a WiFi dongle or through the portal."""
         if option not in PV_INPUT_MODE_TO_VALUE:
             raise HomeAssistantError(f"Invalid PV input mode: {option}")
 
@@ -563,7 +580,8 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         ):
             raise HomeAssistantError(
                 "PV input mode can only be changed over this inverter's local "
-                "connection, which is not attached right now"
+                "connection, which is not attached right now. "
+                f"{PV_INPUT_MODE_PORTAL_HINT}"
             )
 
         _LOGGER.info(
@@ -603,21 +621,40 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             if observation.dispatched:
                 # The frame went out; without an acknowledgement the
                 # inverter may still have applied it. Never write twice.
-                raise HomeAssistantError(
-                    "PV input mode local write outcome is unknown (sent, not "
-                    "acknowledged); not retrying via the cloud API"
-                )
+                raise HomeAssistantError(PV_INPUT_MODE_UNKNOWN_OUTCOME)
             # A refresh during a failed local attempt may have published an
             # unrecognized value since the pre-check.
             unknown, latest_raw = self._unknown_raw()
             if unknown:
                 raise self._refusal(option, latest_raw)
             client = self.coordinator.require_client()
-            result = await client.api.control.write_parameter(
-                self._serial, "HOLD_PV_INPUT_MODE", str(int_value)
-            )
+            # A single-attempt write does not log in again when the portal
+            # rejects the session, so this read comes first: it does.
+            try:
+                current = await client.api.control.read_parameters(
+                    self._serial, PV_INPUT_MODE_REGISTER, 1, use_cache=False
+                )
+            except Exception as err:
+                raise HomeAssistantError(
+                    "PV input mode not changed: its current value could not be "
+                    f"read from the portal ({err})"
+                ) from err
+            current_raw = current.parameters.get(PARAM_HOLD_PV_INPUT_MODE)
+            if decode_pv_input_mode(current_raw) is None:
+                raise self._refusal(option, current_raw)
+            try:
+                result = await client.api.control.write_parameter(
+                    self._serial,
+                    PARAM_HOLD_PV_INPUT_MODE,
+                    str(int_value),
+                    single_attempt=True,
+                )
+            except Exception as err:
+                raise HomeAssistantError(
+                    f"{PV_INPUT_MODE_UNKNOWN_OUTCOME} ({err})"
+                ) from err
             if not result.success:
-                raise HomeAssistantError(f"Failed to set PV input mode to {option}")
+                raise HomeAssistantError(PV_INPUT_MODE_UNKNOWN_OUTCOME)
             cloud_written = True
 
         try:
@@ -659,38 +696,27 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             await self._settle(option, pre_write_state)
             return
 
+        # Only a matching readback is success on an enumerated select: no
+        # quiet firmware clamp (#798), and no trust in the acknowledgement.
         readback = observation.after
-        if readback is None:
-            _LOGGER.warning(
-                "PV input mode write to %s for device %s was acknowledged but "
-                "could not be read back; the change is unconfirmed",
-                option,
-                self._serial,
-            )
-            await self._settle(option, pre_write_state)
-            return
-
-        if decode_pv_input_mode(readback) != int_value:
-            # A readback mismatch on an enumerated select is a failure, not a
-            # firmware clamp to accept quietly (#798).
-            if decode_pv_input_mode(readback) is None:
+        if readback is None or decode_pv_input_mode(readback) != int_value:
+            if readback is not None and decode_pv_input_mode(readback) is None:
                 self._note_live_unknown(readback)
             self._abandon_optimism()
-            _LOGGER.warning(
-                "PV input mode write to %s (%d) for device %s was acknowledged "
-                "but register 20 reads back %r; not applied",
-                option,
-                int_value,
-                self._serial,
-                readback,
-            )
-            # Best effort: publish the device's actual value.
-            await self.coordinator.async_refresh_device_parameters(self._serial)
-            self.async_write_ha_state()
-            raise HomeAssistantError(
-                f"PV input mode not applied: wrote {int_value} ({option}) but "
+            message = (
+                PV_INPUT_MODE_UNKNOWN_OUTCOME
+                if readback is None
+                else f"PV input mode not applied: wrote {int_value} ({option}) but "
                 f"register 20 reads back {readback!r}"
             )
+            _LOGGER.warning("Device %s: %s", self._serial, message)
+            # Best effort: publish the device's actual value.
+            try:
+                await self.coordinator.async_refresh_device_parameters(self._serial)
+            except Exception as err:  # noqa: BLE001 - must not hide the outcome
+                _LOGGER.debug("Refresh for %s failed: %s", self._serial, err)
+            self.async_write_ha_state()
+            raise HomeAssistantError(message)
 
         _LOGGER.info(
             "Successfully set PV input mode to %s for device %s (read back %d)",
@@ -698,7 +724,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             self._serial,
             readback,
         )
-        await self._settle(option, pre_write_state)
+        await self._settle(option, pre_write_state, verified=True)
 
 
 class EG4SmartPortModeSelect(EG4BaseSelect):

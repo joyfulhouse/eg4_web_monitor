@@ -28,13 +28,18 @@ would only look like protection.
 import inspect
 from typing import Any
 
+import aiohttp
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 from pylxpweb.client import LuxpowerClient
 
 from .conftest import (
     PRODUCTION_GET_SESSION_SIGNATURE,
     PRODUCTION_REQUEST_SIGNATURE,
     CloudRequestInTest,
+    LoopbackCloudClient,
+    recorded_cloud_attempts,
 )
 
 
@@ -123,3 +128,85 @@ def test_refusals_are_still_coroutine_functions():
     """
     assert inspect.iscoroutinefunction(LuxpowerClient._request)
     assert inspect.iscoroutinefunction(LuxpowerClient._get_session)
+
+
+@pytest.fixture
+async def two_servers(socket_enabled):
+    """A loopback client's own server, and another one on the same address."""
+    seen: list[str] = []
+    servers = []
+    for name in ("own", "other"):
+
+        async def handle(request: web.Request, name: str = name) -> web.Response:
+            seen.append(name)
+            return web.Response(text=name)
+
+        app = web.Application()
+        app.router.add_route("*", "/{path:.*}", handle)
+        server = TestServer(app)
+        await server.start_server()
+        servers.append(server)
+    own, other = servers
+    client = LoopbackCloudClient(str(own.make_url("")))
+    yield client, own, other, seen
+    await client.close()
+    await own.close()
+    await other.close()
+
+
+@pytest.mark.allow_real_cloud_request_path
+async def test_loopback_client_reaches_only_its_own_server(two_servers, dns_lookups):
+    """Calls made directly on the session, as plants.py and export.py do.
+
+    The other server shares the address, so the port has to match too. A proxy
+    would be the host that is really contacted. The own server is called first
+    and last, so a pooled connection and an earlier refusal change nothing.
+    """
+    client, own, other, seen = two_servers
+    session = await client._get_session()
+    own_url = own.make_url("/")
+    other_url = other.make_url("/")
+
+    async with session.get(own_url) as response:
+        assert await response.text() == "own"
+    for url, proxy in (
+        ("http://example.invalid/", None),
+        (f"http://localhost:{own.port}/", None),
+        (other_url, None),
+        (own_url, other_url),
+    ):
+        with pytest.raises(CloudRequestInTest, match="real EG4 cloud request path"):
+            async with session.get(url, proxy=proxy):
+                pass
+    async with session.get(own_url) as response:
+        assert await response.text() == "own"
+
+    assert seen == ["own", "own"]
+    assert dns_lookups == []
+    assert recorded_cloud_attempts() == [
+        "connect http://example.invalid",
+        f"connect http://localhost:{own.port}",
+        f"connect http://127.0.0.1:{other.port}",
+        f"connect http://127.0.0.1:{own.port} through a proxy",
+    ]
+
+
+@pytest.mark.allow_real_cloud_request_path
+async def test_loopback_client_refuses_a_replaced_session():
+    """A session without the limit is recorded and refused, not used."""
+    client = LoopbackCloudClient("http://127.0.0.1:1")
+    async with aiohttp.ClientSession() as session:
+        client._session = session
+        with pytest.raises(CloudRequestInTest):
+            await client._get_session()
+        client._session = None
+
+    assert recorded_cloud_attempts() == ["_get_session"]
+
+
+@pytest.mark.allow_real_cloud_request_path
+def test_loopback_client_refuses_another_base_url():
+    with pytest.raises(CloudRequestInTest):
+        LoopbackCloudClient("https://example.invalid")
+
+    assert recorded_cloud_attempts() == ["client for https://example.invalid"]

@@ -379,7 +379,7 @@ direction of travel, and this inventory is where a register waits until then.
 | Working-mode bits | H110 b3 (Share Battery), b4 (Charge Last) | `lineage-inferred` |
 | Battery current + SOC cutoffs | H101, H102, H105, H125 | `lineage-inferred`, always-on block — the most battery-safety-adjacent scalars shipped |
 | Voltage cutoffs | H100, H169 | `lineage-inferred` |
-| No ledger row at all | H20 (PV input mode) | Not graded anywhere. (Reg 22 sat here until the #570 sweep's review round added its keeper row, graded `portal-correlated`) |
+| No ledger row at all | H20 (PV input mode) | Not graded anywhere; local writes are gated per model by `utils.py` → `pv_input_mode_local_refusal` (#798). (Reg 22 sat here until the #570 sweep's review round added its keeper row, graded `portal-correlated`) |
 | Function word without a per-bit map | H21 b0, b7, b10, b11, b15 | Word graded `lineage-inferred`; b9 is a further candidate |
 | Reached by direct library call | **H206** (grid peak-shaving power) | Keeper grades it `portal-correlated`; pylxpweb drives `set_grid_peak_shaving_power` **local-first**. Found only once direct `inverter.<method>()` calls came into scope |
 
