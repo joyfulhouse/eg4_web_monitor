@@ -1032,8 +1032,8 @@
    "cloud": {"on": "1000000010 functionControl enable=true functionParam=FUNC_PV_SELL_TO_GRID_EN", "off": "1000000010 functionControl enable=false functionParam=FUNC_PV_SELL_TO_GRID_EN"},
    "modbus dongle hybrid hybrid-dongle": {"on": "1000000010 H179=18504", "off": "1000000010 H179=18496"}},
   "switch|1000000010_quick_charge": {
-   "cloud": {"on": "1000000010 start minute=1440", "off": "1000000010 stop "},
-   "modbus dongle hybrid hybrid-dongle": {"on": "1000000010 H233=1,1440", "off": "1000000010 H233=0"}},
+   "cloud": {"on": "1000000010 start minute=60", "off": "1000000010 stop "},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000010 H233=1,60", "off": "1000000010 H233=0"}},
   "switch|1000000010_share_battery": {
    "cloud": {"on": "1000000010 functionControl enable=true functionParam=FUNC_BAT_SHARED", "off": "1000000010 functionControl enable=false functionParam=FUNC_BAT_SHARED"},
    "modbus dongle hybrid hybrid-dongle": {"on": "1000000010 H110=1032", "off": "1000000010 H110=1024"}},

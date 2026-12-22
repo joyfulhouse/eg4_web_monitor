@@ -383,7 +383,9 @@ async def discover(device: dict[str, Any], number: int, kind: str) -> dict[str, 
     )
 
 
-async def build_entry(site: FakeSite, mode: str) -> MockConfigEntry:
+async def build_entry(
+    site: FakeSite, mode: str, options: dict[str, Any] | None = None
+) -> MockConfigEntry:
     """Return the config entry a user of ``mode`` has for ``site``."""
     data: dict[str, Any] = {
         "connection_type": _CONNECTION.get(mode, "local"),
@@ -403,7 +405,9 @@ async def build_entry(site: FakeSite, mode: str) -> MockConfigEntry:
             await discover(device, index, _LOCAL[mode])
             for index, device in enumerate(site.devices, start=1)
         ]
-    return MockConfigEntry(domain=DOMAIN, data=data, title="Baseline", version=3)
+    return MockConfigEntry(
+        domain=DOMAIN, data=data, options=options or {}, title="Baseline", version=3
+    )
 
 
 @dataclass
@@ -662,6 +666,8 @@ async def describe_controls(running: Running) -> dict[str, dict[str, str]]:
         for label, service, data in _probes(platform, entity):
             running.site.restore()
             coordinator.data = deepcopy(clean)
+            # The duration number stores its value here for the next start.
+            coordinator._quick_charge_minutes.clear()
             if platform == "button":
                 # A press shortly after another one would only be postponed.
                 coordinator._debounced_refresh.async_cancel()

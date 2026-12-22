@@ -945,7 +945,7 @@
    "cloud": {"on": "1000000006 functionControl enable=true functionParam=FUNC_GREEN_EN", "off": "1000000006 functionControl enable=false functionParam=FUNC_GREEN_EN"},
    "modbus dongle hybrid hybrid-dongle": {"on": "1000000006 H110=16385", "off": "1000000006 H110=1"}},
   "switch|1000000006_quick_charge": {
-   "cloud hybrid hybrid-dongle": {"on": "1000000006 start minute=1440", "off": "1000000006 stop "},
+   "cloud hybrid hybrid-dongle": {"on": "1000000006 start minute=60", "off": "1000000006 stop "},
    "modbus dongle": {"unavailable on": "refused: HomeAssistantError Cannot control quick charge on 1000000006: there is no proven safe local quick-charge route for this inverter family (#296) and no cloud connection is configured; add cloud credentials to this integration entry to use it (issue #558)", "unavailable off": "refused: HomeAssistantError Cannot control quick charge on 1000000006: there is no proven safe local quick-charge route for this inverter family (#296) and no cloud connection is configured; add cloud credentials to this integration entry to use it (issue #558)"}},
   "switch|1000000006_share_battery": {
    "cloud": {"on": "1000000006 functionControl enable=true functionParam=FUNC_BAT_SHARED", "off": "1000000006 functionControl enable=false functionParam=FUNC_BAT_SHARED"},
