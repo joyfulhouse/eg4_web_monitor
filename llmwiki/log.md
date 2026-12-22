@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | The families of the schedules are in one table
+
+`ScheduleTimeSpec.gate` is gone. `control_families.py` now says which families get a schedule and which
+may write it locally; [data-semantics.md](10-integration/data-semantics.md) has it in the gate inventory,
+and [controls-and-writes.md](10-integration/controls-and-writes.md) and
+[architecture.md](10-integration/architecture.md) name it. No family gained or lost a schedule or a write.
+
 ### ingest | The model families share register addresses, not limits, units or names (pylxpweb #468, #454)
 
 The pages said "all" or "supported" for several registers whose evidence came from EG4 hybrids only,
