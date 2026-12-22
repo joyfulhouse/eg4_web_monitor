@@ -43,6 +43,43 @@ Run all of these before opening a pull request. See
 [CONTRIBUTING](https://github.com/joyfulhouse/.github/blob/main/CONTRIBUTING.md)
 for the contribution workflow.
 
+## Product Line Baseline
+
+`tests/test_product_baseline.py` runs the integration against one device of each
+product line, on cloud, Modbus, dongle and hybrid connections, and compares the
+result with `tests/fixtures/product_baseline/snapshots/`. A snapshot holds every
+entity (unique ID, name, unit, options, limits, default-enabled, state) and what
+each control writes or refuses. Only the wire and the portal are faked.
+
+A refactor must leave these files unchanged. A failure names the device, the
+connection, the entity and the old and new value. After an intended change:
+
+```bash
+EG4_UPDATE_BASELINE=1 pytest tests/test_product_baseline.py
+git diff tests/fixtures/product_baseline/snapshots
+```
+
+Explain the changed lines in the pull request. Never add a capture with a real
+serial number, host or account.
+
+`devices/*.json` says for each block of data whether it was recorded or is
+synthetic. A snapshot of synthetic data shows what the integration does with it,
+not how that inverter behaves. These devices rest mostly on synthetic data:
+
+| Device | Recorded |
+|---|---|
+| 6000XP, GEN-LB-EU | Type code and firmware version only |
+| Unknown type code | Nothing; the device is made up |
+| 12KPV | Portal parameters |
+| 12000XP with type code 2102, LXP 3.6K | Holding registers |
+| FlexBOSS18 | Portal parameters, runtime and energy; no local registers |
+
+The input registers of the 18KPV, 12000XP and SNA PRO-EU are synthetic too (six
+of the SNA PRO-EU's are recorded), so their local sensor values prove nothing
+about those inverters. Battery data is synthetic too, except for the FlexBOSS18.
+
+The snapshots do not cover inverters connected over serial Modbus.
+
 ## Quality Scale
 
 This integration targets the Home Assistant **Platinum** quality tier. Tier
