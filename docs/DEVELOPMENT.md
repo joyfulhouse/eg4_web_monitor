@@ -76,7 +76,9 @@ not how that inverter behaves. These devices rest mostly on synthetic data:
 
 The input registers of the 18KPV, 12000XP and SNA PRO-EU are synthetic too (six
 of the SNA PRO-EU's are recorded), so their local sensor values prove nothing
-about those inverters. Battery data is synthetic for every device that has it.
+about those inverters. Battery data is synthetic too, except for the FlexBOSS18.
+
+The snapshots do not cover inverters connected over serial Modbus.
 
 ## Quality Scale
 
