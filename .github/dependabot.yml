@@ -10,8 +10,8 @@ updates:
       github-actions:
         patterns: ["*"]
     ignore:
-      # From 5.3 on this action runs an unpinned `latest` image, so pinning its SHA would no longer
-      # pin the scanner.
+      # From 5.3 on this action runs a prebuilt `latest` image, so our pinned SHA would no longer
+      # fix what gets built and run. 5.1 builds from the Dockerfile at that SHA.
       - dependency-name: "tj-actions/bandit"
 # No pip entry: tests/constraints-ha-*.txt pins must move together with the HA
 # release, and pylxpweb, ruff and mypy are kept in sync with other files by hand.
