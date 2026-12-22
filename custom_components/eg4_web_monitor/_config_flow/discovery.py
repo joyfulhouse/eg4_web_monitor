@@ -12,6 +12,16 @@ from dataclasses import dataclass
 from typing import Any
 
 from pylxpweb.battery_protocols import detect_protocol
+from pylxpweb.constants import (
+    DEVICE_TYPE_CODE_FLEXBOSS,
+    DEVICE_TYPE_CODE_GRIDBOSS,
+    DEVICE_TYPE_CODE_LXP_EU,
+    DEVICE_TYPE_CODE_LXP_LB,
+    DEVICE_TYPE_CODE_PV_SERIES,
+    DEVICE_TYPE_CODE_SNA,
+    DEVICE_TYPE_CODE_SNA_6000XP,
+    DEVICE_TYPE_CODE_SNA_PRO_EU,
+)
 from pylxpweb.transports import TransportError
 from pylxpweb.transports.config import TransportConfig, TransportType
 
@@ -34,20 +44,10 @@ from ..const import (
     INVERTER_FAMILY_LXP,
     INVERTER_FAMILY_UNKNOWN,
 )
-from ..const.device_types import DEVICE_TYPE_CODE_SNA_PRO_EU
 from ..endpoint_bus import EndpointBusCapability, EndpointBusRegistry
 from .helpers import family_from_device_type_code
 
 _LOGGER = logging.getLogger(__name__)
-
-# Device type codes from holding register 19
-DEVICE_TYPE_CODE_GRIDBOSS = 50
-DEVICE_TYPE_CODE_EG4_OFFGRID = 54  # 12000XP, 6000XP
-DEVICE_TYPE_CODE_EG4_OFFGRID_6000XP = 38  # 6000XP variant (issues #222, #739)
-DEVICE_TYPE_CODE_EG4_HYBRID = 2092  # 18kPV, 12kPV
-DEVICE_TYPE_CODE_FLEXBOSS = 10284  # FlexBOSS21, FlexBOSS18
-DEVICE_TYPE_CODE_LXP_EU = 12  # LXP-EU 12K
-DEVICE_TYPE_CODE_LXP_BR = 44  # LXP-LB-BR 10K
 
 _BATTERY_DETECTION_REGISTER_COUNT = 42
 _BATTERY_CELL_COUNT = 16
@@ -162,12 +162,12 @@ def _get_model_from_device_type(device_type_code: int) -> tuple[str, str]:
 
     # Generic model names only; HOLD_MODEL usually refines them below.
     model_names = {
-        DEVICE_TYPE_CODE_EG4_OFFGRID: "12000XP",
-        DEVICE_TYPE_CODE_EG4_OFFGRID_6000XP: "6000XP",
-        DEVICE_TYPE_CODE_EG4_HYBRID: "18kPV",
+        DEVICE_TYPE_CODE_SNA: "12000XP",
+        DEVICE_TYPE_CODE_SNA_6000XP: "6000XP",
+        DEVICE_TYPE_CODE_PV_SERIES: "18kPV",
         DEVICE_TYPE_CODE_FLEXBOSS: "FlexBOSS21",
         DEVICE_TYPE_CODE_LXP_EU: "LXP-EU 12K",
-        DEVICE_TYPE_CODE_LXP_BR: "LXP-LB-BR 10K",
+        DEVICE_TYPE_CODE_LXP_LB: "LXP-LB-BR 10K",
     }
     model = model_names.get(device_type_code) or INVERTER_FAMILY_DEFAULT_MODELS.get(
         family, "Unknown"
@@ -561,7 +561,7 @@ def detect_grid_type(device: DiscoveredDevice) -> str:
             return GRID_TYPE_THREE_PHASE
         # LXP-LB (device_type_code 44) - Americas platform, default split-phase
         # Brazilian users will override to single_phase in the form
-        if device.device_type_code == DEVICE_TYPE_CODE_LXP_BR:
+        if device.device_type_code == DEVICE_TYPE_CODE_LXP_LB:
             return GRID_TYPE_SPLIT_PHASE
 
     # Fallback: split-phase (most common in the US market)
