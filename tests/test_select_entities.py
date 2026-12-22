@@ -1087,9 +1087,12 @@ class TestPVInputModeFailClosed:
 
     SERIAL = "1234567890"
 
-    def _select(self, raw, *, cloud=True) -> tuple[MagicMock, EG4PVInputModeSelect]:
+    def _select(
+        self, raw, *, cloud=True, device=None
+    ) -> tuple[MagicMock, EG4PVInputModeSelect]:
         params = {} if raw is None else {"HOLD_PV_INPUT_MODE": raw}
         coordinator = _mock_coordinator(parameters=params)
+        coordinator.data["devices"][self.SERIAL].update(device or {})
         coordinator.has_local_transport = MagicMock(return_value=True)
         _verified_write(coordinator, before=raw)
         if cloud:
@@ -1159,12 +1162,11 @@ class TestPVInputModeFailClosed:
         self, raw, *, code=44, firmware="EAAB-2A2B", family="LXP", cloud=True
     ):
         """The select on a unit like those in #798."""
-        coordinator, select = self._select(raw, cloud=cloud)
-        coordinator.data["devices"][self.SERIAL].update(
-            features={"inverter_family": family, "device_type_code": code},
-            firmware_version=firmware,
-        )
-        return coordinator, select
+        device = {
+            "features": {"inverter_family": family, "device_type_code": code},
+            "firmware_version": firmware,
+        }
+        return self._select(raw, cloud=cloud, device=device)
 
     # The labels the reporter's portal lists for these values (#798).
     @pytest.mark.parametrize(
