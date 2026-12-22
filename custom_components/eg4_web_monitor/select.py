@@ -627,11 +627,11 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             unknown, latest_raw = self._unknown_raw()
             if unknown:
                 raise self._refusal(option, latest_raw)
-            control = self.coordinator.require_client().api.control
+            client = self.coordinator.require_client()
             # A single-attempt write does not log in again when the portal
             # rejects the session, so this read comes first: it does.
             try:
-                current = await control.read_parameters(
+                current = await client.api.control.read_parameters(
                     self._serial, PV_INPUT_MODE_REGISTER, 1, use_cache=False
                 )
             except Exception as err:
@@ -643,7 +643,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             if decode_pv_input_mode(current_raw) is None:
                 raise self._refusal(option, current_raw)
             try:
-                result = await control.write_parameter(
+                result = await client.api.control.write_parameter(
                     self._serial,
                     PARAM_HOLD_PV_INPUT_MODE,
                     str(int_value),
