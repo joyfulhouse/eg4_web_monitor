@@ -5,8 +5,8 @@ Only the wire is replaced: register reads and writes on the two network
 transports, and ``LuxpowerClient._request`` for the portal. So a snapshot shows
 what a user with that device gets, and what each control puts on the wire.
 
-Device data lives in ``fixtures/product_baseline/devices``. Every block there has
-a ``source`` that says whether it was recorded or is synthetic.
+Device data lives in ``fixtures/product_baseline/devices``. ``sources`` in each
+file says for every block whether it was recorded or is synthetic.
 """
 
 from __future__ import annotations

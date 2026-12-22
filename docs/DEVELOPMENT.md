@@ -59,10 +59,24 @@ EG4_UPDATE_BASELINE=1 pytest tests/test_product_baseline.py
 git diff tests/fixtures/product_baseline/snapshots
 ```
 
-Explain the changed lines in the pull request. `devices/*.json` says for each
-block of data whether it was recorded or is synthetic. A snapshot of synthetic
-data shows what the integration does with it, not how that inverter behaves.
-Never add a capture with a real serial number, host or account.
+Explain the changed lines in the pull request. Never add a capture with a real
+serial number, host or account.
+
+`devices/*.json` says for each block of data whether it was recorded or is
+synthetic. A snapshot of synthetic data shows what the integration does with it,
+not how that inverter behaves. These devices rest mostly on synthetic data:
+
+| Device | Recorded |
+|---|---|
+| 6000XP, GEN-LB-EU | Type code and firmware version only |
+| Unknown type code | Nothing; the device is made up |
+| 12KPV | Portal parameters |
+| 12000XP with type code 2102, LXP 3.6K | Holding registers |
+| FlexBOSS18 | Portal parameters, runtime and energy; no local registers |
+
+The input registers of the 18KPV, 12000XP and SNA PRO-EU are synthetic too (six
+of the SNA PRO-EU's are recorded), so their local sensor values prove nothing
+about those inverters. Battery data is synthetic for every device that has it.
 
 ## Quality Scale
 
