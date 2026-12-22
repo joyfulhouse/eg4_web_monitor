@@ -26,6 +26,11 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | Constants that nothing used are gone from the module table
+
+[architecture.md](10-integration/architecture.md) listed `ENTITY_PREFIX` as something `const/brand.py`
+provides. No code read it: Home Assistant builds the entity IDs. It was removed, with other unused names.
+
 ### ingest | The model families share register addresses, not limits, units or names (pylxpweb #468, #454)
 
 The pages said "all" or "supported" for several registers whose evidence came from EG4 hybrids only,

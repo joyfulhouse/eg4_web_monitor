@@ -74,9 +74,3 @@ SUPPORTED_INVERTER_MODELS = frozenset(
         "lxp",
     }
 )
-
-# =============================================================================
-# Task Management Constants
-# =============================================================================
-
-BACKGROUND_TASK_CLEANUP_TIMEOUT = 5  # Seconds to wait for background task cancellation
