@@ -306,7 +306,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
 
     Controls holding register 20 (HOLD_PV_INPUT_MODE), values 0-7.
     Model-dependent — not all inverters have 3 MPPT channels.
-    Supports both local Modbus and cloud API write paths.
+    Written over a WiFi dongle, or through the portal on cloud-only installs.
 
     Fail-closed (#798). A write replaces the whole register, and on some
     units (LXP-LB-BR) the register holds values outside 0-7 whose layout is
@@ -559,7 +559,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         self.async_write_ha_state()
 
     async def async_select_option(self, option: str) -> None:
-        """Change the PV input mode via local Modbus or cloud API."""
+        """Change the PV input mode over a WiFi dongle or through the portal."""
         if option not in PV_INPUT_MODE_TO_VALUE:
             raise HomeAssistantError(f"Invalid PV input mode: {option}")
 
