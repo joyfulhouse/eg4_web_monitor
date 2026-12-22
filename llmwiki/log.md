@@ -24,6 +24,27 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-22
+
+### ingest | 3.5.2-beta.10 ships #812 on pylxpweb 0.10.0b25
+
+#812 had already moved the library pin from 0.10.0b24 to 0.10.0b25 in `manifest.json` and
+`tests/requirements-test.txt`, after the published package was verified, so the release change is the
+integration version, the changelog and this entry. 0.10.0b25 declares the same `requires_dist` and
+`requires_python` as 0.10.0b24. Runtime changes since beta.9 are all in #812; #806, #808, #810, #811 and
+#813 are CI, comments and wiki. Pages that cite an earlier library pin record what was checked at that
+pin and are not repinned. Nothing was captured on hardware for this release.
+
+### ingest | H20 on one LXP-LB-BR site: the low byte is the mode, 0x02 above it is unexplained (#798)
+
+The reporter set all eight modes in the portal and read raw 0x0200-0x0207 back through the integration,
+the low digit matching the mode each time (reported in #798; the attached diagnostics show 512 on one
+unit and 519 on the other). Both units report type code 44 and firmware EAAB-2A2B, and run in parallel.
+This answers what the 2026-12-21 entry left open for the low byte on these two units. It doesn't
+explain the 0x02, which stayed constant, so nothing shows that writing it back unchanged is right, or
+that other wiring or models have it. The reporter's two cloud-only units show the portal's decoded value,
+which can't tell. Decoding and the local-write refusal are unchanged.
+
 ## 2026-12-21
 
 ### ingest | H20 writes: Modbus stays refused, LXP needs FAAB-27, portal writes are sent once (#798)

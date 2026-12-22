@@ -7,10 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.2-beta.10] - 2026-12-22
+
+Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b25](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b25). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.9 and restart Home Assistant. **If you change PV Input Mode from Home Assistant, read the entries under Changed first:** over a local connection it now works on fewer inverters, and only through a WiFi dongle.
+
 ### Changed
 
 - **PV Input Mode over Modbus TCP or RS485 (every model).** Stable v3.5.1 could change the mode over these connections. Since 3.5.2-beta.9 it can't, on any inverter, and **the next stable release will not allow it either**. A Modbus connection may send a write late or more than once, and this register must not be rewritten without being re-read first. Use a WiFi dongle connection or the EG4 portal instead (#799).
-- **PV Input Mode on Luxpower (LXP) inverters can no longer be changed over a local connection, unless the inverter reports its device type and has FAAB-27 firmware** (#798). Stable v3.5.1 and the betas up to 3.5.2-beta.9 allowed it. The LXP-LB-BR stores this setting in a way we don't understand yet, Luxpower's own documents give its values different meanings for different models, and we have no way to tell which applies to yours. This affects the LXP-LB-US and LXP-EU too. Change the mode in the EG4 or Luxpower portal instead. Inverters with FAAB-27 firmware, such as an 18kPV that reports itself as a Luxpower model, still work over a WiFi dongle. Cloud-only entries are not affected.
+- **PV Input Mode on Luxpower (LXP) inverters can no longer be changed over a local connection, unless the inverter reports its device type and has FAAB-27 firmware** (#798). Stable v3.5.1 and the betas up to 3.5.2-beta.9 allowed it. On the LXP-LB-BR in #798, the register that holds the mode also holds another value that we don't understand yet, Luxpower's own documents give its values different meanings for different models, and we have no way to tell which applies to yours. This affects the LXP-LB-US and LXP-EU too. Change the mode in the EG4 or Luxpower portal instead. Inverters with FAAB-27 firmware, such as an 18kPV that reports itself as a Luxpower model, still work over a WiFi dongle. Cloud-only entries are not affected.
 - **PV Input Mode on EG4 off-grid inverters**: a local change now accepts only NO PV, PV1, PV2 and PV1 & PV2. The value behind "PV3" means two strings in parallel on two-string models, and the others aren't documented for them. EG4 hybrids still accept all eight modes.
 - Requires [pylxpweb 0.10.0b25](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b25). In diagnostics downloaded from a cloud entry, `max_charge_current` and `max_discharge_current` now read 10 times higher than before. The old values were wrong. No entity shows them.
 
@@ -20,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PV Input Mode on cloud-only entries**: a change is now sent to the portal once. Before, it could be repeated automatically after a temporary portal error, although the first one may have been applied. The current mode is read from the portal first, which also renews an expired login. If the portal doesn't confirm the change, you see a message saying the mode may or may not have changed.
 - **PV Input Mode**: only reading the new mode back from the inverter now counts as success. If a local write isn't acknowledged, or can't be read back, the change fails with a message saying the mode may or may not have changed, and it is never repeated automatically. Before, a change that couldn't be read back was accepted as unconfirmed.
 - **PV Input Mode**: when the new mode was read back but the refresh that follows fails, the log no longer calls the change unconfirmed. Messages that refuse a change now say that you can make it in the EG4 portal. Changes over Modbus TCP and RS485 are still refused.
+
+### Maintenance
+
+- No runtime effect: Dependabot now proposes dependency updates, the GitHub Actions used by CI were updated (#806, #808, #810), and comments and wiki pages were corrected (#811, #813).
 
 ## [3.5.2-beta.9] - 2026-12-21
 
