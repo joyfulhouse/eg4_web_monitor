@@ -7,15 +7,13 @@ from typing import Any
 import pytest
 
 from custom_components.eg4_web_monitor.const import SCHEDULE_TIME_TYPES
-from custom_components.eg4_web_monitor.const.device_types import (
-    CONTROL_CAPABLE_FAMILIES,
-)
 from custom_components.eg4_web_monitor.control_families import (
     SCHEDULE_FAMILIES,
     ControlFamilies,
     control_shown,
     local_write_allowed,
 )
+from custom_components.eg4_web_monitor.utils import CONTROL_CAPABLE_FAMILIES
 
 TYPE_CODES = {"EG4_HYBRID": 2092, "LXP": 44, "EG4_OFFGRID": 54}
 EVERYWHERE = ControlFamilies(
