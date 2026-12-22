@@ -44,7 +44,9 @@ This answers what the 2026-12-21 entry left open for the low byte at this site; 
 say whether both units went through all eight modes. It doesn't explain the 0x02, which stayed
 constant, so nothing shows that writing it back unchanged is right, or that other wiring or models
 have it. The reporter's two cloud-only units show the portal's decoded value,
-which can't tell. Decoding and the local-write refusal are unchanged.
+which can't tell. Their screenshot of the portal's list for this model reads 0 NO PV, 1 PV1, 2 PV2,
+3 PV3, 4 PV1&2, 5 PV1&3, 6 PV2&3, 7 PV1&2&3: the "12K hybrid" list of the three in the 2026-12-21
+entry. That ties a list to this model in the portal; it doesn't show what the firmware does with it. Decoding and the local-write refusal are unchanged.
 
 ## 2026-12-21
 
