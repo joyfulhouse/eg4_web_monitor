@@ -382,22 +382,28 @@ _PV_INPUT_COMMON_MODES = frozenset({0, 1, 2, 4})
 
 
 def pv_input_mode_local_refusal(
-    target: tuple[str, int | None], value: int
+    target: tuple[str, int | None], firmware: str, value: int
 ) -> str | None:
     """Why ``value`` may not be written locally to ``target``, or None.
 
     ``target`` is :func:`control_target`'s (family, device type code).
+    ``firmware`` is the code just read from the inverter; it only matters for
+    LXP units on type code 44 or without one, and "" means unknown.
 
-    LXP type code 44 is refused outright. LXP-LB-BR units report it and read
-    512, whose meaning is unknown (#798), and nothing recorded tells them from
-    LXP-LB-US units: the portal calls a BR unit "LXP-LB-US 10K" too, and we
-    have no capture known to come from a US unit (the "LXP-US 8-10K" one in
-    pylxpweb's docs matches the BR unit of pylxpweb #121). To allow US units
-    we need the firmware code, model word (registers 0-1) and raw register 20
-    of a confirmed one, and a value among them that no BR unit shares. To
-    allow BR units we need raw register 20 before and after mode changes made
-    in the EG4 portal. An LXP unit without a type code could be either, so it
-    is refused too.
+    LXP-LB-BR units report type code 44 and read 512, whose meaning is unknown
+    (#798). Some 18kPVs report 44 as well. Those run FAAB firmware, and code
+    analysis of a FAAB application 0x27 image (the first two digits) shows
+    register 20 there is exactly 0-7, all eight modes, and refuses anything
+    else (pylxpweb #454). Every other unit on type code 44 is refused:
+
+    - Nothing recorded tells LXP-LB-US from LXP-LB-BR units. The portal calls
+      a BR unit "LXP-LB-US 10K" too, and no capture is known to come from a US
+      unit (the "LXP-US 8-10K" one in pylxpweb's docs matches the BR unit of
+      pylxpweb #121). To allow US units we need the firmware code, model word
+      (registers 0-1) and raw register 20 of a confirmed one, and a value
+      among them that no BR unit shares.
+    - To allow BR units we need raw register 20 before and after mode changes
+      made in the EG4 portal.
 
     The vendor's table gives modes 0-7 for three-string ("12K") hybrids. For
     other models it stops at 4, and 3 there means two strings in parallel,
@@ -405,10 +411,13 @@ def pv_input_mode_local_refusal(
     """
     family, code = target
     if family == INVERTER_FAMILY_LXP and code in (None, DEVICE_TYPE_CODE_LXP_LB):
+        if code is not None and re.fullmatch(r"(?i)FAAB-27[0-9A-F]{2}", firmware):
+            return None
         return (
-            "it can't be changed locally on LXP-LB inverters. Some of them "
-            "(LXP-LB-BR) store this setting in a way that isn't understood yet, "
-            "and Home Assistant can't tell them apart from the others"
+            "it can't be changed locally on LXP-LB inverters with this firmware "
+            f"({firmware or 'unknown'}). Some of them (LXP-LB-BR) store this "
+            "setting in a way that isn't understood yet, and Home Assistant "
+            "can't tell them apart from the others"
         )
     if (
         value in _PV_INPUT_COMMON_MODES

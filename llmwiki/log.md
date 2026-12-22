@@ -26,7 +26,7 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-21
 
-### ingest | H20 writes: Modbus stays refused, LXP type code 44 refused, readback decides (#798)
+### ingest | H20 writes: Modbus stays refused, LXP type code 44 needs FAAB-27, readback decides (#798)
 
 Follow-up to today's entry on H20 reading 512. pylxpweb #453 tried a single-attempt Modbus
 write so that Modbus-connected inverters could be allowed. Review showed a buffered frame can
@@ -35,14 +35,17 @@ unmerged draft and Modbus TCP/RS485 stay refused. That replaces "until pylxpweb 
 single-attempt write" as the condition: it must also not send late.
 
 Local writes now also depend on the model (`verified-against-code`: `utils.py` →
-`pv_input_mode_local_refusal`). LXP type code 44 is refused. BR units report it, and no recorded
+`pv_input_mode_local_refusal`). LXP type code 44 is refused unless the firmware read in the same
+transaction is `FAAB-27xx`: static analysis of one FAAB application 0x27 image shows H20 there is
+exactly 0-7 (`firmware-proven` for that image only, pylxpweb #454 `FIRMWARE.md`). That keeps 18kPVs
+that report type 44 (#728, `fAAB-2727`). BR units report it, and no recorded
 value separates them from US units: the portal labels a BR unit "LXP-LB-US 10K" (#768, #798).
 **Correction to how pylxpweb's `LXPUS810K_43XXXXXX94` capture reads:** its masked serial is the
 one in pylxpweb #121, whose owner calls the unit an LXP-LB-BR, so it is not evidence about US
-units. It records H20 = 0 on firmware `EAAB-2626`, while #798 reports 512 on `EAAB-2A2B`. The
-layout may therefore depend on the firmware version (`inferred`; nothing else was compared).
+units. Its H20 of 0 is the portal's decoded value, not a raw word. In #798 the portal shows "No PV"
+while the raw word is 512, so that 0 says nothing about the layout on its firmware.
 The vendor's table lists modes 0-7 for "12K hybrids" and 0-4 for other models, where 3 means two
-strings in parallel, so only 0, 1, 2 and 4 are written outside EG4 hybrids and the LXP-EU 12K.
+strings in parallel, so only 0, 1, 2 and 4 are written outside EG4 hybrids, the LXP-EU 12K and those FAAB-27 units.
 
 A matching same-lease readback is the only success; a lost acknowledgement or readback raises as
 an unknown outcome. There is still no cloud fallback on HYBRID entries. The portal can return raw

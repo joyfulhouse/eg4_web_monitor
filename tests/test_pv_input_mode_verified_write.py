@@ -316,23 +316,32 @@ async def test_only_single_attempt_dongle_writes_are_allowed(transport_type):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("family", "code", "value", "refusal"),
+    ("family", "code", "firmware", "value", "refusal"),
     [
-        ("EG4_HYBRID", 2092, 7, None),
-        ("EG4_HYBRID", 10284, 3, None),
-        ("LXP", 12, 5, None),  # LXP-EU 12K
-        ("LXP", 20, 4, None),  # GEN-LB-EU
-        ("LXP", 20, 3, "isn't documented"),  # "in parallel" there, not PV3
-        ("EG4_OFFGRID", 54, 4, None),
-        ("EG4_OFFGRID", 54, 7, "isn't documented"),
-        ("LXP", 44, 0, "LXP-LB-BR"),  # shared by the BR and US models (#798)
-        ("LXP", None, 0, "LXP-LB-BR"),
+        ("EG4_HYBRID", 2092, None, 7, None),
+        ("EG4_HYBRID", 10284, None, 3, None),
+        ("LXP", 12, None, 5, None),  # LXP-EU 12K
+        ("LXP", 20, None, 4, None),  # GEN-LB-EU
+        ("LXP", 20, None, 3, "isn't documented"),  # "in parallel", not PV3
+        ("EG4_OFFGRID", 54, None, 4, None),
+        ("EG4_OFFGRID", 54, None, 7, "isn't documented"),
+        # Type 44: LXP-LB-BR and -US, and some 18kPVs (#798, #728).
+        ("LXP", 44, "fAAB-2727", 7, None),
+        ("LXP", 44, "FAAB-2701", 0, None),
+        ("LXP", 44, "FAAB-2A2B", 0, "LXP-LB-BR"),
+        ("LXP", 44, "fAAB-2525", 0, "LXP-LB-BR"),
+        ("LXP", 44, "EAAB-2A2B", 0, "LXP-LB-BR"),
+        ("LXP", 44, "EAAB-2727", 0, "LXP-LB-BR"),
+        ("LXP", 44, "", 0, "LXP-LB-BR"),  # firmware could not be read
+        ("LXP", None, None, 0, "LXP-LB-BR"),
     ],
 )
 async def test_only_values_documented_for_the_model_are_written(
-    family, code, value, refusal
+    family, code, firmware, value, refusal
 ):
+    """``firmware`` None: it must not be read, and would not help."""
     transport = _FakeTransport([0, value])
+    transport.read_firmware_version = AsyncMock(return_value=firmware)
     coordinator = _real_shell_coordinator(transport)
     features = {"inverter_family": family}
     if code is not None:
@@ -343,8 +352,26 @@ async def test_only_values_documented_for_the_model_are_written(
     if refusal is None:
         assert await _write(coordinator, value, observation) is True
         assert observation.after == value
-        return
-    with pytest.raises(HomeAssistantError, match=f"{refusal}.*EG4 portal"):
-        await _write(coordinator, value, observation)
+    else:
+        with pytest.raises(HomeAssistantError, match=f"{refusal}.*EG4 portal"):
+            await _write(coordinator, value, observation)
+        assert transport.writes == []
+        assert observation.refused is True
+        assert observation.before is None
+    assert transport.read_firmware_version.await_count == (firmware is not None)
+
+
+@pytest.mark.asyncio
+async def test_known_firmware_does_not_excuse_an_unknown_word():
+    transport = _FakeTransport([512])
+    transport.read_firmware_version = AsyncMock(return_value="fAAB-2727")
+    coordinator = _real_shell_coordinator(transport)
+    coordinator.data["devices"][SERIAL]["features"] = {
+        "inverter_family": "LXP",
+        "device_type_code": 44,
+    }
+
+    with pytest.raises(HomeAssistantError, match="512"):
+        await _write(coordinator, 0, PVInputModeObservation())
+
     assert transport.writes == []
-    assert observation.before is None  # refused before touching the bus

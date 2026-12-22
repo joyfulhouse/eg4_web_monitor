@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **PV Input Mode** (#798): **Luxpower LXP-LB inverters (device type 44) can no longer be changed over a local connection.** This affects LXP-LB-US owners too, and any other inverter that reports device type 44, including some 18kPVs. The LXP-LB-BR stores this setting in a way we don't understand yet, and nothing we have recorded tells a US unit from a BR one, so a local write could store a wrong value. Stable v3.5.1 and the betas up to 3.5.2-beta.9 allowed it. Change the mode in the EG4 portal instead. Cloud-only entries are not affected.
-- **PV Input Mode**: a local change now accepts only the modes documented for the inverter. EG4 hybrids and the LXP-EU 12K accept all eight. Other inverters accept NO PV, PV1, PV2 and PV1 & PV2. The value behind "PV3" means two strings in parallel on those models.
+- **PV Input Mode over Modbus TCP or RS485 (every model).** Stable v3.5.1 could change the mode over these connections. Since 3.5.2-beta.9 it can't, on any inverter, and **the next stable release will not allow it either**. A Modbus connection may send a write late or more than once, and this register must not be rewritten without being re-read first. Use a WiFi dongle connection or the EG4 portal instead (#799).
+- **PV Input Mode on Luxpower LXP-LB inverters (device type 44) can no longer be changed over a local connection** (#798). Stable v3.5.1 and the betas up to 3.5.2-beta.9 allowed it. The LXP-LB-BR stores this setting in a way we don't understand yet, and nothing we have recorded tells an LXP-LB-US from a BR unit, so US owners are affected too. Change the mode in the EG4 portal instead. The exception is an inverter with FAAB-27 firmware, such as an 18kPV that reports device type 44: it still works over a WiFi dongle. Cloud-only entries are not affected.
+- **PV Input Mode**: a local change now accepts only the modes documented for the inverter. EG4 hybrids, the LXP-EU 12K and device type 44 with FAAB-27 firmware accept all eight. Other inverters accept NO PV, PV1, PV2 and PV1 & PV2. The value behind "PV3" means two strings in parallel on those models.
 
 ### Fixed
 

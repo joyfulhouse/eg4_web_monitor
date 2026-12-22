@@ -32,7 +32,11 @@ else:
     )
 
 from pylxpweb import LuxpowerClient
-from pylxpweb.constants import DEVICE_TYPE_CODE_SNA, DEVICE_TYPE_CODE_SNA_6000XP
+from pylxpweb.constants import (
+    DEVICE_TYPE_CODE_LXP_LB,
+    DEVICE_TYPE_CODE_SNA,
+    DEVICE_TYPE_CODE_SNA_6000XP,
+)
 from pylxpweb.devices import Station
 from pylxpweb.devices.inverters import InverterModelInfo
 from pylxpweb.devices.inverters.base import BaseInverter
@@ -2433,12 +2437,18 @@ class EG4DataUpdateCoordinator(
         target = control_target(self, serial)
         if target is None:
             raise HomeAssistantError("Inverter control is no longer supported")
-        if refusal := pv_input_mode_local_refusal(target, value):
-            raise HomeAssistantError(
-                f"PV input mode not changed: {refusal}. {PV_INPUT_MODE_PORTAL_HINT}"
-            )
 
         async def write(transport: EndpointBusCapability) -> None:
+            firmware = (
+                await transport.read_firmware_version()
+                if target[1] == DEVICE_TYPE_CODE_LXP_LB
+                else ""
+            )
+            if refusal := pv_input_mode_local_refusal(target, firmware, value):
+                observation.refused = True
+                raise HomeAssistantError(
+                    f"PV input mode not changed: {refusal}. {PV_INPUT_MODE_PORTAL_HINT}"
+                )
             words = await transport.read_parameters(PV_INPUT_MODE_REGISTER, 1)
             raw = words.get(PV_INPUT_MODE_REGISTER) if isinstance(words, dict) else None
             observation.before = raw if type(raw) is int else None
