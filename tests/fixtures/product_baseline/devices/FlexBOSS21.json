@@ -5,7 +5,7 @@
   "type_code": 10284,
   "sources": {
     "holding": {"kind": "recorded", "from": "eg4_web_monitor#602"},
-    "input": {"kind": "recorded", "from": "eg4_web_monitor#602"},
+    "input": {"kind": "recorded", "from": "eg4_web_monitor#602; register 113 (261, parallel role) left out"},
     "portal": {"kind": "recorded", "from": "eg4_web_monitor#133; firmware text changed"},
     "api": {"kind": "recorded", "from": "eg4_web_monitor#169; firmware text changed"},
     "batteries": {"kind": "synthetic", "from": "two battery rows of the FlexBOSS18 in eg4_web_monitor#169"}
