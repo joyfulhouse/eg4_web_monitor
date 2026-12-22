@@ -1429,6 +1429,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_CHG_POWER_PERCENT_CMD": 75}, True
 
