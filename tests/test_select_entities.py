@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pylxpweb import OperatingMode
 from pylxpweb.exceptions import LuxpowerAPIError
 
@@ -21,12 +21,27 @@ from custom_components.eg4_web_monitor.select import (
     OPERATING_MODE_OPTIONS,
     SMART_PORT_MODE_OPTIONS,
 )
+from custom_components.eg4_web_monitor.cloud_requests import (
+    install_cloud_request_limiter,
+)
 from custom_components.eg4_web_monitor.const import DOMAIN
 from tests.conftest import (
     LoopbackCloudClient,
     recorded_cloud_attempts,
     wire_coordinator_write_helpers,
 )
+
+
+PV_MODES = [
+    "NO PV",
+    "PV1",
+    "PV2",
+    "PV3",
+    "PV1 & PV2",
+    "PV1 & PV3",
+    "PV2 & PV3",
+    "PV1 & PV2 & PV3",
+]
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -870,6 +885,8 @@ async def portal(socket_enabled):
     server = TestServer(app)
     await server.start_server()
     client = LoopbackCloudClient(str(server.make_url("")))
+    # As in production: every request goes through the shared limiter.
+    install_cloud_request_limiter(client, limit=1)
     await client.login()
     fake.seen.clear()
     coordinator = _mock_coordinator(parameters={"HOLD_PV_INPUT_MODE": "0"})
@@ -944,6 +961,123 @@ class TestPVInputModePortalWrite:
         assert dns_lookups == []
         assert recorded_cloud_attempts() == ["connect http://example.invalid"]
         assert fake.control_requests() == [fake.READ]
+
+
+class TestPVInputModeOffGrid:
+    """Off-grid firmware gives register 20 other meanings (pylxpweb #454).
+
+    The 12000XP image (CEAA) names 0 "DC source input", 3 "Same for 2 MPPTs"
+    and 4 "PV1,PV2,independent", and later turns a stored 1 or 2 into 4.
+    """
+
+    SERIAL = "1234567890"
+
+    def _select(self, raw, *, code=54, firmware="ceaa-0709", local=True):
+        coordinator = _mock_coordinator(parameters={"HOLD_PV_INPUT_MODE": raw})
+        coordinator.data["devices"][self.SERIAL].update(
+            model="12000XP",
+            features={"inverter_family": "EG4_OFFGRID", "device_type_code": code},
+            firmware_version=firmware,
+        )
+        coordinator.has_local_transport = MagicMock(return_value=local)
+        coordinator.has_configured_local_transport = MagicMock(return_value=local)
+        _verified_write(coordinator, before=raw)
+        coordinator.client = MagicMock()
+        control = coordinator.client.api.control
+        control.read_parameters = AsyncMock(
+            return_value=MagicMock(parameters={"HOLD_PV_INPUT_MODE": str(raw)})
+        )
+        control.write_parameter = AsyncMock(return_value=MagicMock(success=True))
+        select = TestPVInputModeSelectFallback()._select(coordinator)
+        return coordinator, select
+
+    @pytest.mark.parametrize(
+        ("raw", "option"),
+        [
+            (0, "DC source input"),
+            (1, None),
+            (2, None),
+            (3, "Same for 2 MPPTs"),
+            (4, "PV1 & PV2"),
+            ("4", "PV1 & PV2"),
+            (5, None),
+            (512, None),
+        ],
+    )
+    def test_12000xp_shows_the_firmware_meaning(self, raw, option):
+        _, select = self._select(raw)
+
+        assert select.current_option == option
+        assert option is None or option in select.options
+        attributes = select.extra_state_attributes
+        assert attributes["raw_value"] == raw
+        assert attributes["raw_value_recognized"] is (option is not None)
+
+    @pytest.mark.parametrize(
+        ("code", "firmware"),
+        [
+            (54, "ccaa-1515"),  # 6000XP
+            (38, "ccaa-1515"),
+            (16390, "CHAA-0606"),  # SNA PRO-EU (#760), if its code gets mapped
+            (54, None),
+        ],
+    )
+    @pytest.mark.parametrize("raw", [0, 1, 2, 3, 4, 7])
+    def test_other_off_grid_models_show_only_the_undisputed_mode(
+        self, code, firmware, raw
+    ):
+        _, select = self._select(raw, code=code, firmware=firmware)
+
+        assert select.options == ["PV1 & PV2"]
+        assert select.current_option == ("PV1 & PV2" if raw == 4 else None)
+        assert select.extra_state_attributes["raw_value"] == raw
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("local", [True, False], ids=["local", "cloud-only"])
+    @pytest.mark.parametrize("code", [54, 38, 2102, 16390])
+    @pytest.mark.parametrize("option", ["DC source input", *PV_MODES])
+    async def test_every_change_fails_and_sends_nothing(self, option, code, local):
+        """Through Home Assistant's own entry point, as an automation does."""
+        coordinator, select = self._select(4, code=code, local=local)
+
+        with pytest.raises(HomeAssistantError) as err:
+            await select.async_handle_select_option(option)
+
+        if option in select.options:
+            assert "off-grid" in str(err.value)
+            assert "EG4 portal" in str(err.value)
+        else:
+            assert isinstance(err.value, ServiceValidationError)
+        coordinator.write_pv_input_mode_verified.assert_not_awaited()
+        coordinator.client.api.control.read_parameters.assert_not_awaited()
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
+        assert select.current_option == "PV1 & PV2"
+        assert select._optimistic_state is None
+
+    @pytest.mark.asyncio
+    async def test_family_found_during_the_portal_read_stops_the_write(self):
+        coordinator, select = self._select(4, local=False)
+        features = coordinator.data["devices"][self.SERIAL]["features"]
+        features.update(inverter_family="EG4_HYBRID", device_type_code=2092)
+        select = TestPVInputModeSelectFallback()._select(coordinator)
+
+        async def _read(*args, **kwargs):
+            features.update(inverter_family="EG4_OFFGRID", device_type_code=54)
+            return MagicMock(parameters={"HOLD_PV_INPUT_MODE": "4"})
+
+        coordinator.client.api.control.read_parameters = AsyncMock(side_effect=_read)
+
+        with pytest.raises(HomeAssistantError, match="off-grid.*EG4 portal"):
+            await select.async_select_option("PV1")
+
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
+
+    def test_hybrid_labels_are_unchanged(self):
+        coordinator = _mock_coordinator(parameters={"HOLD_PV_INPUT_MODE": 0})
+        select = TestPVInputModeSelectFallback()._select(coordinator)
+
+        assert select.options == PV_MODES
+        assert select.current_option == "NO PV"
 
 
 class TestPVInputModeFailClosed:
@@ -1021,9 +1155,11 @@ class TestPVInputModeFailClosed:
         assert select.current_option == "PV1 & PV2"
         assert select.extra_state_attributes["raw_value_recognized"] is True
 
-    def _lxp_lb_br(self, raw, *, code=44, firmware="EAAB-2A2B", family="LXP"):
+    def _lxp_lb_br(
+        self, raw, *, code=44, firmware="EAAB-2A2B", family="LXP", cloud=True
+    ):
         """The select on a unit like those in #798."""
-        coordinator, select = self._select(raw)
+        coordinator, select = self._select(raw, cloud=cloud)
         coordinator.data["devices"][self.SERIAL].update(
             features={"inverter_family": family, "device_type_code": code},
             firmware_version=firmware,
@@ -1082,17 +1218,48 @@ class TestPVInputModeFailClosed:
         assert select.current_option is None
 
     @pytest.mark.asyncio
-    async def test_a_shown_lxp_lb_br_mode_does_not_allow_a_write(self):
-        """Neither route: the 0x02 could be lost by writing the mode alone."""
-        coordinator, select = self._lxp_lb_br(0x0204)
+    @pytest.mark.parametrize("cloud", [True, False], ids=["hybrid", "local"])
+    @pytest.mark.parametrize("option", PV_MODES)
+    @pytest.mark.parametrize("mode", range(8))
+    async def test_a_shown_lxp_lb_br_mode_does_not_allow_a_write(
+        self, mode, option, cloud
+    ):
+        """Writing the mode alone could lose the 0x02, so nothing is sent.
 
-        with pytest.raises(HomeAssistantError, match="0x0204.*EG4 portal"):
-            await select.async_select_option("PV1")
+        This includes the option already shown. Called through Home Assistant's
+        own entry point, as an automation does.
+        """
+        coordinator, select = self._lxp_lb_br(0x0200 + mode, cloud=cloud)
+        assert select.current_option == PV_MODES[mode]
+
+        with pytest.raises(HomeAssistantError, match=f"0x020{mode}.*EG4 portal"):
+            await select.async_handle_select_option(option)
 
         coordinator.write_pv_input_mode_verified.assert_not_awaited()
-        coordinator.client.api.control.write_parameter.assert_not_awaited()
-        assert select.current_option == "PV1 & PV2"
+        if cloud:
+            assert coordinator.client.mock_calls == []
+        assert select.current_option == PV_MODES[mode]
         assert select._optimistic_state is None
+
+    @pytest.mark.asyncio
+    async def test_cloud_only_lxp_lb_br_is_unchanged(self):
+        """The portal reports the plain mode, which can still be changed."""
+        coordinator, select = self._lxp_lb_br("4")
+        coordinator.has_local_transport = MagicMock(return_value=False)
+        coordinator.has_configured_local_transport = MagicMock(return_value=False)
+        control = coordinator.client.api.control
+        control.read_parameters = AsyncMock(
+            return_value=MagicMock(parameters={"HOLD_PV_INPUT_MODE": "4"})
+        )
+        assert select.current_option == "PV1 & PV2"
+        assert select.extra_state_attributes["raw_value_recognized"] is True
+
+        await select.async_select_option("PV2")
+
+        control.write_parameter.assert_awaited_once_with(
+            self.SERIAL, "HOLD_PV_INPUT_MODE", "2", single_attempt=True
+        )
+        coordinator.write_pv_input_mode_verified.assert_not_awaited()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("raw", [512, None])

@@ -384,10 +384,11 @@ def displayed_pv_input_mode(
 
     Never use this to allow a write. ``target`` is :func:`control_target`'s.
 
-    In #798, at a site with two LXP units of type code 44 on firmware
-    EAAB-2A2B, raw register 20 read 0x0200-0x0207 for the portal's modes 0-7,
-    so the low byte is the mode there. What the constant 0x02 above it means is
-    unknown. Other type codes, firmware and high bytes stay unknown.
+    The conditions are where this was seen, not a known cause. In #798 an
+    LXP-LB-BR (type code 44, firmware EAAB-2A2B) read 0x0200-0x0207 for the
+    portal's modes 0-7, so the low byte is the mode there. A second unit at the
+    site also reads 0x0200. Both read plain 0 on EAAB-2728 (#603). What the 0x02
+    means is unknown. Other type codes, firmware and high bytes stay unknown.
     """
     if (
         type(raw) is not int
@@ -400,15 +401,23 @@ def displayed_pv_input_mode(
     return decode_pv_input_mode(raw & 0xFF)
 
 
-#: Modes the vendor documents for two-string models. Its value 3 means "in
-#: parallel" there, not PV3, so it is left out.
-_PV_INPUT_TWO_STRING_MODES = frozenset({0, 1, 2, 4})
+#: Why no off-grid inverter's mode is changed from Home Assistant, on any route.
+#: Off-grid firmware gives the values other meanings than the eight modes above:
+#: in one 12000XP image (CEAA-05) and one 6000XP image (CCAA-xx15), a settings
+#: check later turns a stored 1 or 2 into 4, and 5 or more is refused; the
+#: 12000XP's own menu calls 0 "DC source input" and 3 "Same for 2 MPPTs"
+#: (static analysis, pylxpweb #454). Nothing was tried on a real XP, and no
+#: SNA PRO-EU firmware was checked. Bringing 0, 3 and 4 back: #815.
+PV_INPUT_MODE_OFFGRID_REFUSAL = (
+    "Home Assistant can't change it on EG4 off-grid inverters, because the "
+    "setting's values have different or unconfirmed meanings on these models"
+)
 
 
 def pv_input_mode_local_refusal(
-    target: tuple[str, int | None], firmware: str, value: int
+    target: tuple[str, int | None], firmware: str
 ) -> str | None:
-    """Why ``value`` may not be written locally to ``target``, or None.
+    """Why the mode may not be written locally to ``target``, or None.
 
     ``target`` is :func:`control_target`'s (family, device type code).
     ``firmware`` is the code just read from the inverter; it only matters for
@@ -426,7 +435,7 @@ def pv_input_mode_local_refusal(
       code (pylxpweb docs/registers/REGISTERS.md, H20). US units can't be told
       from BR ones: the portal calls a BR unit "LXP-LB-US 10K" too, and no
       capture is known to come from a US unit.
-    - EG4 off-grid: the modes documented for two-string models.
+    - EG4 off-grid: never (``PV_INPUT_MODE_OFFGRID_REFUSAL``).
 
     To allow another LXP model we need, from a confirmed unit, its firmware
     code, model word (registers 0-1), and raw register 20 before and after
@@ -448,9 +457,7 @@ def pv_input_mode_local_refusal(
             f"firmware ({firmware or 'unknown'}), because what the setting's "
             "values mean on them isn't known well enough"
         )
-    if value in _PV_INPUT_TWO_STRING_MODES:
-        return None
-    return "this mode isn't documented for this inverter model"
+    return PV_INPUT_MODE_OFFGRID_REFUSAL
 
 
 class PVInputModeObservation:

@@ -24,6 +24,80 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-22
+
+### ingest | LXP-LB-BR on EAAB-2A2B: the select shows H20's low byte as the mode (#798)
+
+`utils.py` → `displayed_pv_input_mode` gives the select a mode for raw 0x0200-0x0207 on type code 44
+with firmware EAAB-2A2B, and for nothing else. It is for display only: every write check still uses
+`decode_pv_input_mode` on the whole word, so local writes stay refused, and cloud-only entries see
+the portal's plain value. The conditions are where this was seen, not a cause: one unit went through
+all eight modes and a second one at the site reads 0x0200.
+
+Follow-up to the 2026-12-22 entry on this site's low byte, which said nothing about other firmware.
+The older diagnostics in #603 show the same two units on EAAB-2728 with a plain 0 in H20 and the
+same parallel and phase settings. So the firmware update is the likely source of the 0x02, not the
+wiring. That is not proven: battery sharing (on to off) and H180 (100 to 0) also changed on both
+units.
+
+### lint | Two 3.5.2-beta.10 statements were too broad
+
+The 2026-12-22 entry on the beta.10 release says the dongle write path has not been tried on
+hardware. The reporter of #798 did use an earlier version of it on a real LXP-LB-BR with beta.8
+(wrote 0, read back 512). What is untested is beta.10's verified write. The changelog also said
+betas up to beta.9 allowed off-grid changes without the limits beta.9 already had: only over a WiFi
+dongle or on a cloud-only entry. The changelog is corrected.
+
+### ingest | H20 on EG4 off-grid inverters: hybrid mode names don't fit the 12000XP, so no writes (#815)
+
+The 2026-12-21 entry let off-grid units take 0, 1, 2 and 4 locally, because Luxpower's protocol
+lists them as no PV, PV1, PV2 and two separate inputs. **That was wrong for the 12000XP, and
+probably for the 6000XP.** The list is Luxpower's general one and names no XP. Static analysis
+(pylxpweb #454 `FIRMWARE.md`) of one 12000XP image (CEAA-05) shows its own menu, indexed by H20: 0
+"DC source input", 1 and 2 "NULL", 3 "Same for 2 MPPTs", 4 "PV1,PV2,independent". It and one 6000XP
+image (CCAA-xx15) accept 0-4 over Modbus, refuse 5 and above, and have a settings check that turns 1
+or 2 into 4, so a readback right after writing 1 or 2 would have matched and then stopped being
+true. Cloud-only entries had no per-model limit and could send any of the eight.
+
+`verified-against-code`: `select.py` → `EG4PVInputModeSelect._refuse_off_grid` refuses every change
+on the family, local and cloud; `utils.py` → `pv_input_mode_local_refusal` refuses again on the bus.
+Names shown: the menu's for CEAA firmware, otherwise only 4, on which that menu and Luxpower's list
+for two-input models agree. 4 was read raw on 12000XPs (#730) and an SNA PRO-EU (#760). Limits: one
+12000XP and one 6000XP firmware version, no text in the 6000XP image (so its names are inferred),
+nothing known about the DSP, no other SNA firmware read (the PRO-EU's included), and no XP was
+tested.
+
+### ingest | 3.5.2-beta.10 ships #812, #816 and #819 on pylxpweb 0.10.0b25
+
+#812 had already moved the library pin from 0.10.0b24 to 0.10.0b25 in `manifest.json` and
+`tests/requirements-test.txt`, after the published package was verified, so the release change is
+the integration version, the changelog and this entry. 0.10.0b25 declares the same `requires_dist`
+and `requires_python` as 0.10.0b24. Runtime changes since beta.9 are all in #812, #816 and #819;
+#806, #808, #810, #811 and #813 are CI, comments and wiki. Pages that cite an earlier library pin
+record what was checked at that pin and are not repinned. Hardware evidence: one 18KPV, H20 written
+through the cloud portal only (pylxpweb #454 `LIVE-WRITES.md`). The dongle write path has not been
+tried on hardware.
+
+#819 repaired what #812's pin move broke: 0.10.0b25 always passes `single_attempt` to
+`client._request`, and the coordinator's `CloudRequestLimiter.request`, which replaces that method,
+listed its options and lacked this one. Every portal `write_parameter` raised `TypeError` and sent
+nothing. #812's tests missed it because their client had no limiter, or `write_parameter` was
+mocked. They now use the limiter, and a test sends every option of the installed `_request` through
+it. No published version had the bug.
+
+### ingest | H20 on one LXP-LB-BR site: the low byte is the mode, 0x02 above it is unexplained (#798)
+
+The reporter set all eight modes in the portal and read raw 0x0200-0x0207 back through the integration,
+the low digit matching the mode each time (reported in #798; the attached diagnostics show 512 on one
+unit and 519 on the other). Both units report type code 44 and firmware EAAB-2A2B, and run in parallel.
+This answers what the 2026-12-21 entry left open for the low byte at this site; the report doesn't
+say whether both units went through all eight modes. It doesn't explain the 0x02, which stayed
+constant, so nothing shows that writing it back unchanged is right, or that other wiring or models
+have it. The reporter's two cloud-only units show the portal's decoded value,
+which can't tell. Their screenshot of the portal's list for this model reads 0 NO PV, 1 PV1, 2 PV2,
+3 PV3, 4 PV1&2, 5 PV1&3, 6 PV2&3, 7 PV1&2&3: the "12K hybrid" list of the three in the 2026-12-21
+entry. That ties a list to this model in the portal; it doesn't show what the firmware does with it. Decoding and the local-write refusal are unchanged.
+
 ## 2026-12-21
 
 ### ingest | H20 writes: Modbus stays refused, LXP needs FAAB-27, portal writes are sent once (#798)
