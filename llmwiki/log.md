@@ -26,6 +26,14 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | The write router stops at pylxpweb's wrong-device error (#827)
+
+[controls-and-writes.md](10-integration/controls-and-writes.md) said that every `HomeAssistantError`
+from a local write leads to the cloud write. One no longer does: pylxpweb's refusal of a setting that
+belongs to the other kind of device (GridBOSS or inverter), because that setting is wrong on every
+route. The page also says what this does not cover: writes that go straight to the cloud, such as the
+GridBOSS smart port mode in hybrid mode.
+
 ### ingest | The model families share register addresses, not limits, units or names (pylxpweb #468, #454)
 
 The pages said "all" or "supported" for several registers whose evidence came from EG4 hybrids only,
