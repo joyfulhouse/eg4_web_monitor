@@ -115,6 +115,8 @@ class _RawLocalTransport(Protocol):
 
     async def write_parameters(self, parameters: dict[int, int]) -> bool: ...
 
+    async def write_registers_once(self, address: int, values: list[int]) -> bool: ...
+
     async def read_named_parameters(self, start: int, count: int) -> dict[str, Any]: ...
 
     async def write_named_parameters(self, parameters: dict[str, Any]) -> bool: ...
@@ -198,7 +200,9 @@ _POLL_OPERATIONS = frozenset(
     }
 )
 
-_WRITE_OPERATIONS = frozenset({"write_parameters", "write_named_parameters"})
+_WRITE_OPERATIONS = frozenset(
+    {"write_parameters", "write_registers_once", "write_named_parameters"}
+)
 
 _CONTROL_ADMISSION: ContextVar[bool] = ContextVar(
     "eg4_control_admission", default=False
@@ -1222,6 +1226,14 @@ class EndpointBusCapability:
     async def write_parameters(self, parameters: dict[int, int]) -> bool:
         return bool(
             await self._owner.invoke(self._token, "write_parameters", parameters)
+        )
+
+    async def write_registers_once(self, address: int, values: list[int]) -> bool:
+        """Write consecutive holding registers with one frame, never resent."""
+        return bool(
+            await self._owner.invoke(
+                self._token, "write_registers_once", address, values
+            )
         )
 
     async def read_named_parameters(self, start: int, count: int) -> dict[str, Any]:

@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
+from pylxpweb.transports import SingleAttemptWriteUnsupportedError
 from pylxpweb.transports.config import TransportType
 
 from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
@@ -33,7 +34,7 @@ class _FakeTransport:
         self.readback_error = readback_error
         self.write_error = write_error
         self.on_read = on_read
-        self.writes: list[dict[int, int]] = []
+        self.writes: list[tuple[int, list[int]]] = []
         self.is_connected = True
         self.in_transaction = False
 
@@ -53,9 +54,10 @@ class _FakeTransport:
             raise self.readback_error
         return {20: self._reads.pop(0)}
 
-    async def write_parameters(self, values):
+    async def write_registers_once(self, address, values):
+        """The only write allowed: ``write_parameters`` may resend a frame."""
         assert self.in_transaction
-        self.writes.append(dict(values))
+        self.writes.append((address, list(values)))
         if self.write_error is not None:
             raise self.write_error
         return self.ack
@@ -136,7 +138,7 @@ async def test_recognized_word_is_written_and_read_back_on_the_lease():
 
     assert await _write(_coordinator(transport), 0, observation) is True
 
-    assert transport.writes == [{20: 0}]
+    assert transport.writes == [(20, [0])]
     assert (observation.before, observation.written, observation.after) == (4, True, 0)
     assert observation.refused is False
 
@@ -213,7 +215,7 @@ async def test_real_shell_writes_and_reads_back_inside_one_lease():
 
     assert await _write(_real_shell_coordinator(transport), 0, observation) is True
 
-    assert transport.writes == [{20: 0}]
+    assert transport.writes == [(20, [0])]
     assert (observation.dispatched, observation.written, observation.after) == (
         True,
         True,
@@ -274,7 +276,7 @@ async def test_lost_ack_after_dispatch_is_marked_dispatched_not_written():
     with pytest.raises(HomeAssistantError, match="no ACK"):
         await _write(_real_shell_coordinator(transport), 0, observation)
 
-    assert transport.writes == [{20: 0}]
+    assert transport.writes == [(20, [0])]
     assert observation.dispatched is True
     assert observation.written is False
 
@@ -294,21 +296,49 @@ async def test_cancellation_at_readback_propagates_from_the_real_shell():
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "transport_type",
-    [TransportType.MODBUS_TCP, TransportType.MODBUS_SERIAL, None],
+    [
+        TransportType.WIFI_DONGLE,
+        TransportType.MODBUS_TCP,
+        TransportType.MODBUS_SERIAL,
+    ],
 )
-async def test_only_single_attempt_dongle_writes_are_allowed(transport_type):
-    """#799 r2: pymodbus may resend an unacknowledged FC06 inside one
-    write_parameters call, after H20 changed and without a fresh pre-read.
-    Modbus (and an untracked config) are refused before the bus."""
+async def test_every_local_connection_writes_once_and_reads_back(transport_type):
     transport = _FakeTransport([4, 0])
     coordinator = _real_shell_coordinator(transport)
-    coordinator._expected_bus_config = MagicMock(
-        return_value=None if transport_type is None else _config(transport_type)
-    )
+    coordinator._expected_bus_config = MagicMock(return_value=_config(transport_type))
     observation = PVInputModeObservation()
 
-    with pytest.raises(HomeAssistantError, match="WiFi dongle"):
+    assert await _write(coordinator, 0, observation) is True
+
+    assert transport.writes == [(20, [0])]
+    assert (observation.before, observation.after) == (4, 0)
+
+
+@pytest.mark.asyncio
+async def test_untracked_connection_is_refused_before_the_bus():
+    transport = _FakeTransport([4, 0])
+    coordinator = _real_shell_coordinator(transport)
+    coordinator._expected_bus_config = MagicMock(return_value=None)
+    observation = PVInputModeObservation()
+
+    with pytest.raises(HomeAssistantError, match="EG4 portal"):
         await _write(coordinator, 0, observation)
 
     assert transport.writes == []
     assert observation.before is None
+
+
+@pytest.mark.asyncio
+async def test_connection_without_single_writes_is_refused_as_not_sent():
+    """A shared Modbus connection may be unable to promise a single frame."""
+    transport = _FakeTransport(
+        [4], write_error=SingleAttemptWriteUnsupportedError("unsupported unit")
+    )
+    observation = PVInputModeObservation()
+
+    with pytest.raises(HomeAssistantError, match="EG4 portal"):
+        await _write(_real_shell_coordinator(transport), 0, observation)
+
+    assert observation.refused is True
+    assert observation.dispatched is False
+    assert observation.written is False

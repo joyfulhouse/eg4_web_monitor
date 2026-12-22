@@ -946,6 +946,36 @@ class TestPVInputModeFailClosed:
         assert select.current_option == "NO PV"
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("failure", ["incomplete", "error"])
+    async def test_failed_refresh_does_not_question_a_verified_write(
+        self, caplog, failure
+    ):
+        """The readback already confirmed the mode; only the refresh failed."""
+        coordinator, select = self._select(4, cloud=False)
+        _verified_write(coordinator, before=4, after=0)
+        coordinator.async_refresh_device_parameters = AsyncMock(
+            **(
+                {"return_value": False}
+                if failure == "incomplete"
+                else {"side_effect": HomeAssistantError("link down")}
+            )
+        )
+
+        with caplog.at_level("INFO"):
+            await select.async_select_option("NO PV")
+
+        assert "Successfully set PV input mode to NO PV" in caplog.text
+        assert "not confirmed" not in caplog.text
+        assert "the new mode was read back" in caplog.text
+        assert select.current_option == "NO PV"
+
+    @pytest.mark.asyncio
+    async def test_refusal_points_to_the_portal(self):
+        coordinator, select = self._select(512, cloud=False)
+        with pytest.raises(HomeAssistantError, match="EG4 portal"):
+            await select.async_select_option("NO PV")
+
+    @pytest.mark.asyncio
     async def test_unreadable_readback_is_not_reported_as_success(self, caplog):
         coordinator, select = self._select(4, cloud=False)
 

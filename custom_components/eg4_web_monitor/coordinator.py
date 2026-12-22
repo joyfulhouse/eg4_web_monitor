@@ -36,6 +36,7 @@ from pylxpweb.constants import DEVICE_TYPE_CODE_SNA, DEVICE_TYPE_CODE_SNA_6000XP
 from pylxpweb.devices import Station
 from pylxpweb.devices.inverters import InverterModelInfo
 from pylxpweb.devices.inverters.base import BaseInverter
+from pylxpweb.transports import SingleAttemptWriteUnsupportedError
 from pylxpweb.transports.config import TransportConfig, TransportType
 from .const import (
     BLOCK_SIZE_PRESET_REGISTERS,
@@ -2398,30 +2399,24 @@ class EG4DataUpdateCoordinator(
         shell re-raises every failure as ``HomeAssistantError``, so these
         flags are the only reliable distinction.
 
-        Only WiFi dongle connections are allowed: their write path sends each
-        FC06 exactly once (no request-level resend), so the pre-read is the
-        last observation before the only frame. Modbus TCP/serial connections
-        are refused because the library lets pymodbus resend an
-        unacknowledged write within one call.
+        The write uses the library's ``write_registers_once()``: exactly one
+        frame, so the pre-read is the last observation before it.
+        ``write_parameters()`` is not an option, because on Modbus TCP and
+        serial it may resend an unacknowledged frame within one call. A shared
+        Home Assistant Modbus connection that can't promise a single frame is
+        refused before anything is sent.
 
         Raises:
-            HomeAssistantError: non-dongle or untracked connection, no
-                transport, unsupported or changed target, refusal, read or
-                write failure, or an unacknowledged write.
+            HomeAssistantError: untracked connection, no transport,
+                unsupported or changed target, refusal, read or write failure,
+                or an unacknowledged write.
         """
         if type(value) is not int or decode_pv_input_mode(value) is None:
             raise HomeAssistantError(f"Invalid PV input mode value: {value!r}")
-        # Single-attempt FC06 only. The WiFi dongle transport sends a write
-        # with no request-level resend; the Modbus TCP/serial transports let
-        # pymodbus resend an unacknowledged frame inside one call, which
-        # could rewrite H20 after it changed, without a fresh pre-read.
-        # Until pylxpweb offers a single-attempt write there, refuse (#799).
-        config = self._expected_bus_config(serial)
-        if config is None or config.transport_type != TransportType.WIFI_DONGLE:
+        if self._expected_bus_config(serial) is None:
             raise HomeAssistantError(
-                "PV input mode can only be changed locally over a WiFi dongle "
-                "connection in this version; Modbus connections may resend a "
-                "write, which this register does not allow"
+                "PV input mode can't be changed: this inverter has no single "
+                "active local connection. You can change it in the EG4 portal."
             )
         target = control_target(self, serial)
         if target is None:
@@ -2441,7 +2436,18 @@ class EG4DataUpdateCoordinator(
                 observation.refused = True
                 raise HomeAssistantError("Control target changed before local write")
             observation.dispatched = True
-            if not await transport.write_parameters({PV_INPUT_MODE_REGISTER: value}):
+            try:
+                acknowledged = await transport.write_registers_once(
+                    PV_INPUT_MODE_REGISTER, [value]
+                )
+            except SingleAttemptWriteUnsupportedError as err:
+                observation.dispatched = False
+                observation.refused = True
+                raise HomeAssistantError(
+                    "this Modbus connection may resend a write, which this "
+                    "register does not allow. You can change it in the EG4 portal."
+                ) from err
+            if not acknowledged:
                 raise HomeAssistantError("PV input mode write was not acknowledged")
             observation.written = True
             try:

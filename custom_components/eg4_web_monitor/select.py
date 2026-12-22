@@ -314,10 +314,12 @@ class EG4PVInputModeSelect(EG4BaseSelect):
       optimistic value), exposes the raw word as attributes, and blocks
       every write, local and cloud;
     - with a local transport configured (LOCAL or HYBRID) the mode is
-      written ONLY locally: there is no cloud fallback, because the cloud
-      path could not re-check the register's current word. Each local write
-      re-reads the register on its bus lease right before writing, so no
-      cached or displayed value ever authorizes a write;
+      written ONLY locally, with one frame that is never resent. Each local
+      write re-reads the register on its bus lease right before writing, so
+      no cached or displayed value ever authorizes a write;
+    - there is no cloud fallback: a portal read of the raw word is not shown
+      to be current when the inverter's local link has just failed, and only
+      a current raw word may authorize a write;
     - the local write is verified by a readback on that lease, never by the
       shared parameter cache; a mismatch raises instead of logging success;
     - an unrecognized word from a local read (a poll or a write's own
@@ -492,7 +494,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         return HomeAssistantError(
             f"PV input mode not changed: {reason}. Writing would replace the "
             "whole register and could overwrite settings this integration "
-            "does not understand."
+            "does not understand. You can change the mode in the EG4 portal."
         )
 
     def _local_configured(self) -> bool:
@@ -507,11 +509,16 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         self._end_retention()
         self.async_write_ha_state()
 
-    async def _settle(self, option: str, pre_write_state: str | None) -> None:
-        """Post-write refresh, without claiming the write took effect.
+    async def _settle(
+        self, option: str, pre_write_state: str | None, *, verified: bool = False
+    ) -> None:
+        """Post-write refresh, claiming no more than ``verified`` established.
 
-        The shared ``_settle_acknowledged_write`` logs "the write itself
-        succeeded" on a failed refresh, which is not established here. An
+        ``verified`` means the write's own readback matched. A failed refresh
+        then leaves only other values stale, and the log must not question the
+        write. Otherwise the write is acknowledged but unconfirmed; the shared
+        ``_settle_acknowledged_write`` would log "the write itself succeeded",
+        which is not established here. An
         unknown value after the refresh clears any optimism; a completed
         refresh publishes device data; otherwise the requested option is
         retained (bounded TTL) as acknowledged-but-unconfirmed.
@@ -536,10 +543,12 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             self._clear_optimistic()
         else:
             _LOGGER.warning(
-                "Parameter refresh after %s for device %s did not complete; "
-                "the write was acknowledged but is not confirmed",
+                "Parameter refresh after %s for device %s did not complete; %s",
                 action,
                 self._serial,
+                "the new mode was read back, but other values may be out of date"
+                if verified
+                else "the write was acknowledged but is not confirmed",
             )
             self._arm_retention(action, pre_write_state)
         self.async_write_ha_state()
@@ -563,7 +572,8 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         ):
             raise HomeAssistantError(
                 "PV input mode can only be changed over this inverter's local "
-                "connection, which is not attached right now"
+                "connection, which is not attached right now. You can change it "
+                "in the EG4 portal."
             )
 
         _LOGGER.info(
@@ -698,7 +708,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             self._serial,
             readback,
         )
-        await self._settle(option, pre_write_state)
+        await self._settle(option, pre_write_state, verified=True)
 
 
 class EG4SmartPortModeSelect(EG4BaseSelect):
