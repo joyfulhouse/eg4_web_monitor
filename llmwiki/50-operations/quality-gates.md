@@ -200,7 +200,7 @@ These four look like gates and are not. A green run does **not** mean they passe
 | `bronze-entity-naming` | **Check has_entity_name** | Loops the five platform files and `echo`s `⚠️  $file may not use has_entity_name = True`; the branch has no `exit 1`, so the job succeeds either way |
 | `silver-entity-availability` | **Check entity availability** | Sets `found=1` on the first file containing `def available` and `break`s; if none match it `echo`s `⚠️  Entity availability property not found` and still exits 0. One match across all platforms satisfies it |
 | `platinum-comprehensive-tests` | **(test invocations)** | `pytest tests/test_api_client.py … \|\| echo "⚠️  API client tests failed (non-blocking)"` and the same pattern for `tests/test_coordinator_platinum.py` — the `\|\|` swallows a non-zero exit |
-| `gold-test-coverage` | **(codecov upload)** | `codecov/codecov-action@v4` with `fail_ci_if_error: false` — upload failure never fails the job |
+| `gold-test-coverage` | **(codecov upload)** | `codecov/codecov-action` with `fail_ci_if_error: false` — upload failure never fails the job |
 
 ## Agent pre-PR gate (integration)
 
