@@ -6,6 +6,7 @@ canonical-for:
   - inverter-and-gridboss-register-ground-truth
   - cloud-only inverter AC Couple End SOC value domain (101 and 255)
 sources:
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/457
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/728
   - resource: pylxpweb@9a760c5:src/pylxpweb/clock/codec.py
@@ -549,6 +550,15 @@ These historic claims are excluded from the current-claim denominator. `refuted`
 | Period-1 power / SOC / voltage | H206 / H207 / H208 | `portal-correlated` | current | H206 is 0.1 kW. |
 | Period-2 SOC / voltage / power | H218 / H219 / H232 | `portal-correlated` | current | H231 is not a high word. |
 | Two schedule windows | H209-H212 | `portal-correlated` | current | Packed time; family-gated to `EG4_HYBRID`. |
+
+## pylxpweb's consolidated register map
+
+pylxpweb has a wider, machine-readable map: [`register-map.yaml`](https://github.com/joyfulhouse/pylxpweb/blob/42aafa1e1eab2944a90ace17ec7c634e67bcd8a4/docs/registers/register-map.yaml), summarised in [`REGISTERS.md`](https://github.com/joyfulhouse/pylxpweb/blob/42aafa1e1eab2944a90ace17ec7c634e67bcd8a4/docs/registers/REGISTERS.md) ([pylxpweb #457](https://github.com/joyfulhouse/pylxpweb/pull/457)). It covers 2,780 register and family pairs, including many this page has no row for, and lists where its sources disagree.
+
+- **This page still decides.** The map is a place to look first and a list of leads. It has not been reconciled with this page row by row, so a difference between them is an open question, not a correction.
+- **Its grades are not this wiki's grades.** It uses live-confirmed, cloud-correlated, vendor-documented and inferred, defined in `REGISTERS.md`. Regrade a claim from its own evidence before adding a row here.
+- **It never says that a write is safe.** Its live evidence comes from one 18KPV, one FlexBOSS21 and one GridBOSS, plus H68 on one 12000XP. There is none for LXP, and no capture from a confirmed LXP-US unit.
+- **H20 (PV input mode) is unresolved there**, with three published, incompatible meanings. It has no row here either.
 
 ## Source hierarchy
 
