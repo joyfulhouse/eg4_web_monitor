@@ -1,0 +1,1004 @@
+{
+ "config": {
+  "1000000006": {
+   "modbus hybrid": {"transport_type": "modbus_tcp", "model": "EG4-12KXP", "inverter_family": "EG4_OFFGRID", "device_type_code": 2102, "firmware_version": "ceaa-0709", "is_gridboss": false, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "grid_type": "split_phase", "host": "192.0.2.1", "port": 502, "unit_id": 1},
+   "dongle hybrid-dongle": {"transport_type": "wifi_dongle", "model": "EG4-12KXP", "inverter_family": "EG4_OFFGRID", "device_type_code": 2102, "firmware_version": "ceaa-0709", "is_gridboss": false, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "grid_type": "split_phase", "host": "192.0.2.1", "port": 8000, "dongle_serial": "BASELINE01"}}
+ },
+ "devices": {
+  "1000000006": {
+   "cloud hybrid hybrid-dongle": {"name": "SNA-US 12K 1000000006", "model": "SNA-US 12K", "manufacturer": "EG4 Electronics", "sw_version": "ceaa-000709", "via": null},
+   "modbus dongle": {"name": "EG4-12KXP 1000000006", "model": "EG4-12KXP", "manufacturer": "EG4 Electronics", "sw_version": "ceaa-0709", "via": null}},
+  "1000000006-01": {
+   "cloud": {"name": "Battery 1000000006-01", "model": "WP-16/280-1AWLL", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000006_battery_bank"},
+   "hybrid hybrid-dongle": {"name": "Battery 1000000006-01", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000006_battery_bank"}},
+  "1000000006-02": {
+   "cloud": {"name": "Battery 1000000006-02", "model": "WP-16/280-1AWLL", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000006_battery_bank"},
+   "hybrid hybrid-dongle": {"name": "Battery 1000000006-02", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000006_battery_bank"}},
+  "1000000006_battery_bank": {
+   "cloud hybrid hybrid-dongle": {"name": "Battery Bank 1000000006", "model": "SNA-US 12K Battery Bank", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000006"},
+   "modbus dongle": {"name": "Battery Bank (1000000006)", "model": "Battery Bank", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000006"}},
+  "station_10001": {
+   "cloud hybrid hybrid-dongle": {"name": "Station Baseline", "model": "Station", "manufacturer": "EG4 Electronics", "sw_version": null, "via": null}}
+ },
+ "entities": {
+  "binary_sensor|1000000006_ac_charge_schedule_active": {
+   "cloud": {"entity_id": "binary_sensor.sna_us_12k_1000000006_ac_charge_schedule_active", "name": "AC Charge Schedule Active", "translation_key": "ac_charge_schedule_active", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "on"},
+   "modbus dongle": {"entity_id": "binary_sensor.eg4_12kxp_1000000006_ac_charge_schedule_active", "name": "AC Charge Schedule Active", "translation_key": "ac_charge_schedule_active", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"},
+   "hybrid hybrid-dongle": {"entity_id": "binary_sensor.sna_us_12k_1000000006_ac_charge_schedule_active", "name": "AC Charge Schedule Active", "translation_key": "ac_charge_schedule_active", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"}},
+  "binary_sensor|1000000006_ac_first_schedule_active": {
+   "cloud": {"entity_id": "binary_sensor.sna_us_12k_1000000006_ac_first_schedule_active", "name": "AC First Schedule Active", "translation_key": "ac_first_schedule_active", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "on"},
+   "modbus dongle": {"entity_id": "binary_sensor.eg4_12kxp_1000000006_ac_first_schedule_active", "name": "AC First Schedule Active", "translation_key": "ac_first_schedule_active", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"},
+   "hybrid hybrid-dongle": {"entity_id": "binary_sensor.sna_us_12k_1000000006_ac_first_schedule_active", "name": "AC First Schedule Active", "translation_key": "ac_first_schedule_active", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"}},
+  "binary_sensor|1000000006_off_grid": {
+   "cloud": {"entity_id": "binary_sensor.sna_us_12k_1000000006_off_grid", "name": "Off-Grid", "translation_key": "off_grid", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"},
+   "modbus dongle": {"entity_id": "binary_sensor.eg4_12kxp_1000000006_off_grid", "name": "Off-Grid", "translation_key": "off_grid", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "on"},
+   "hybrid hybrid-dongle": {"entity_id": "binary_sensor.sna_us_12k_1000000006_off_grid", "name": "Off-Grid", "translation_key": "off_grid", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "on"}},
+  "button|1000000006_1000000006-01_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.battery_1000000006_01_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "button|1000000006_1000000006-02_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.battery_1000000006_02_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "button|1000000006_clear_ac_charge_schedule": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.sna_us_12k_1000000006_clear_ac_charge_schedule", "name": "Clear AC Charge Schedule", "translation_key": "clear_ac_charge_schedule", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "button|1000000006_clear_ac_first_schedule": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.sna_us_12k_1000000006_clear_ac_first_schedule", "name": "Clear AC First Schedule", "translation_key": "clear_ac_first_schedule", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "button|1000000006_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.sna_us_12k_1000000006_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "unknown"},
+   "modbus dongle": {"entity_id": "button.eg4_12kxp_1000000006_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "button|station_10001_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.station_baseline_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "number|1000000006_ac_charge_end_battery_soc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_ac_charge_end_battery_soc", "name": "AC Charge End Battery SOC", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 20, "max": 100, "step": 1, "state": "100"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_ac_charge_end_battery_soc", "name": "AC Charge End Battery SOC", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 20, "max": 100, "step": 1, "state": "100"}},
+  "number|1000000006_ac_charge_end_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_ac_charge_end_voltage", "name": "AC Charge End Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 48, "max": 59, "step": 1, "state": "48.0"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_ac_charge_end_voltage", "name": "AC Charge End Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 48, "max": 59, "step": 1, "state": "48.0"}},
+  "number|1000000006_ac_charge_power": {
+   "cloud": {"entity_id": "number.sna_us_12k_1000000006_ac_charge_power", "name": "AC Charge Power", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 10.0, "step": 0.1, "state": "unknown"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_ac_charge_power", "name": "AC Charge Power", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 10.0, "step": 0.1, "state": "10.0"},
+   "hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_ac_charge_power", "name": "AC Charge Power", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 10.0, "step": 0.1, "state": "10.0"}},
+  "number|1000000006_ac_charge_start_battery_soc": {
+   "cloud": {"entity_id": "number.sna_us_12k_1000000006_ac_charge_start_battery_soc", "name": "AC Charge Start Battery SOC", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 1, "max": 90, "step": 1, "state": "90"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_ac_charge_start_battery_soc", "name": "AC Charge Start Battery SOC", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 1, "max": 90, "step": 1, "state": "20"},
+   "hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_ac_charge_start_battery_soc", "name": "AC Charge Start Battery SOC", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 1, "max": 90, "step": 1, "state": "20"}},
+  "number|1000000006_ac_charge_start_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_ac_charge_start_voltage", "name": "AC Charge Start Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 39, "max": 57, "step": 1, "state": "46.4"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_ac_charge_start_voltage", "name": "AC Charge Start Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 39, "max": 57, "step": 1, "state": "46.4"}},
+  "number|1000000006_ac_couple_end_soc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_ac_couple_end_soc", "name": "AC Couple End SOC", "translation_key": "ac_couple_end_soc", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 101, "step": 1, "state": "95"}},
+  "number|1000000006_ac_couple_start_soc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_ac_couple_start_soc", "name": "AC Couple Start SOC", "translation_key": "ac_couple_start_soc", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "90"}},
+  "number|1000000006_battery_charge_current": {
+   "cloud": {"entity_id": "number.sna_us_12k_1000000006_battery_charge_current", "name": "Battery Charge Current", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "min": 0, "max": 250, "step": 1, "state": "200"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_battery_charge_current", "name": "Battery Charge Current", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "min": 0, "max": 250, "step": 1, "state": "140"},
+   "hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_battery_charge_current", "name": "Battery Charge Current", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "min": 0, "max": 250, "step": 1, "state": "140"}},
+  "number|1000000006_battery_discharge_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_battery_discharge_current", "name": "Battery Discharge Current", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "min": 0, "max": 250, "step": 1, "state": "200"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_battery_discharge_current", "name": "Battery Discharge Current", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "min": 0, "max": 250, "step": 1, "state": "200"}},
+  "number|1000000006_off_grid_cutoff_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_off_grid_cut_off_voltage", "name": "Off-Grid Cut-Off Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 58.0, "step": 0.1, "state": "42.0"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_off_grid_cut_off_voltage", "name": "Off-Grid Cut-Off Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 58.0, "step": 0.1, "state": "42.0"}},
+  "number|1000000006_off_grid_soc_cutoff": {
+   "cloud": {"entity_id": "number.sna_us_12k_1000000006_off_grid_soc_cut_off", "name": "Off-Grid SOC Cut-Off", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "0"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_off_grid_soc_cut_off", "name": "Off-Grid SOC Cut-Off", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "1"},
+   "hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_off_grid_soc_cut_off", "name": "Off-Grid SOC Cut-Off", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "1"}},
+  "number|1000000006_on_grid_cutoff_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_on_grid_cut_off_voltage", "name": "On-Grid Cut-Off Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 58.0, "step": 0.1, "state": "42.0"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_on_grid_cut_off_voltage", "name": "On-Grid Cut-Off Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 58.0, "step": 0.1, "state": "42.0"}},
+  "number|1000000006_on_grid_soc_cutoff": {
+   "cloud": {"entity_id": "number.sna_us_12k_1000000006_on_grid_soc_cut_off", "name": "On-Grid SOC Cut-Off", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "10"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_on_grid_soc_cut_off", "name": "On-Grid SOC Cut-Off", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "20"},
+   "hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_on_grid_soc_cut_off", "name": "On-Grid SOC Cut-Off", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "20"}},
+  "number|1000000006_pv_charge_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_pv_charge_power", "name": "PV Charge Power", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0, "max": 15, "step": 1, "state": "0"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_pv_charge_power", "name": "PV Charge Power", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0, "max": 15, "step": 1, "state": "0"}},
+  "number|1000000006_pv_start_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_pv_start_voltage", "name": "PV Start Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 140, "max": 500, "step": 1, "state": "unknown"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_pv_start_voltage", "name": "PV Start Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 140, "max": 500, "step": 1, "state": "unknown"}},
+  "number|1000000006_quick_charge_duration": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_quick_charge_duration", "name": "Quick Charge Duration", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "min", "min": 1, "max": 1440, "step": 1, "state": "60"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_quick_charge_duration", "name": "Quick Charge Duration", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "min", "min": 1, "max": 1440, "step": 1, "state": "60"}},
+  "number|1000000006_smart_load_end_soc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_smart_load_end_soc", "name": "Smart Load End SOC", "translation_key": "smart_load_end_soc", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "60"}},
+  "number|1000000006_smart_load_end_volt": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_smart_load_end_voltage", "name": "Smart Load End Voltage", "translation_key": "smart_load_end_volt", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 0.0, "max": 100.0, "step": 0.1, "state": "48.0"}},
+  "number|1000000006_smart_load_start_pv_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_smart_load_start_pv_power", "name": "Smart Load Start PV Power", "translation_key": "smart_load_start_pv_power", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 100.0, "step": 0.1, "state": "1.0"}},
+  "number|1000000006_smart_load_start_soc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_smart_load_start_soc", "name": "Smart Load Start SOC", "translation_key": "smart_load_start_soc", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "90"}},
+  "number|1000000006_smart_load_start_volt": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_smart_load_start_voltage", "name": "Smart Load Start Voltage", "translation_key": "smart_load_start_volt", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 0.0, "max": 100.0, "step": 0.1, "state": "54.0"}},
+  "number|1000000006_stop_discharge_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_stop_discharge_voltage", "name": "Stop Discharge Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 56.0, "step": 0.1, "state": "unknown"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_stop_discharge_voltage", "name": "Stop Discharge Voltage", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 56.0, "step": 0.1, "state": "unknown"}},
+  "number|1000000006_system_charge_soc_limit": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_system_charge_soc_limit", "name": "System Charge SOC Limit", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 101, "step": 1, "state": "101"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_system_charge_soc_limit", "name": "System Charge SOC Limit", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 101, "step": 1, "state": "101"}},
+  "number|1000000006_system_charge_volt_limit": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.sna_us_12k_1000000006_system_charge_voltage_limit", "name": "System Charge Voltage Limit", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 64.0, "step": 0.1, "state": "59.5"},
+   "modbus dongle": {"entity_id": "number.eg4_12kxp_1000000006_system_charge_voltage_limit", "name": "System Charge Voltage Limit", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 64.0, "step": 0.1, "state": "59.5"}},
+  "select|1000000006_battery_charge_control": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "select.sna_us_12k_1000000006_battery_charge_control", "name": "Battery Charge Control", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "options": ["SOC", "Voltage"], "state": "SOC"},
+   "modbus dongle": {"entity_id": "select.eg4_12kxp_1000000006_battery_charge_control", "name": "Battery Charge Control", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "options": ["SOC", "Voltage"], "state": "SOC"}},
+  "select|1000000006_battery_discharge_control": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "select.sna_us_12k_1000000006_battery_discharge_control", "name": "Battery Discharge Control", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "options": ["SOC", "Voltage"], "state": "SOC"},
+   "modbus dongle": {"entity_id": "select.eg4_12kxp_1000000006_battery_discharge_control", "name": "Battery Discharge Control", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "options": ["SOC", "Voltage"], "state": "SOC"}},
+  "select|1000000006_operating_mode": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "select.sna_us_12k_1000000006_operating_mode", "name": "Operating Mode", "device": "1000000006", "enabled_by_default": false, "available": true, "options": ["Normal", "Standby"], "state": "Normal"},
+   "modbus dongle": {"entity_id": "select.eg4_12kxp_1000000006_operating_mode", "name": "Operating Mode", "device": "1000000006", "enabled_by_default": false, "available": true, "options": ["Normal", "Standby"], "state": "Normal"}},
+  "select|1000000006_pv_input_mode": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "select.sna_us_12k_1000000006_pv_input_mode", "name": "PV Input Mode", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "options": ["DC source input", "Same for 2 MPPTs", "PV1 & PV2"], "state": "PV1 & PV2"},
+   "modbus dongle": {"entity_id": "select.eg4_12kxp_1000000006_pv_input_mode", "name": "PV Input Mode", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "options": ["DC source input", "Same for 2 MPPTs", "PV1 & PV2"], "state": "PV1 & PV2"}},
+  "sensor|1000000006_1000000006-01_battery_bms_model": {
+   "cloud": {"entity_id": "sensor.battery_1000000006_01_bms_model", "name": "BMS Model", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "WP-16/280-1AWLL"}},
+  "sensor|1000000006_1000000006-01_battery_capacity_percentage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_capacity_percentage", "name": "Capacity Percentage", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "76"}},
+  "sensor|1000000006_1000000006-01_battery_cell_temp_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_cell_temperature_delta", "name": "Cell Temperature Delta", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000006_1000000006-01_battery_cell_voltage_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_cell_voltage_delta", "name": "Cell Voltage Delta", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.005"}},
+  "sensor|1000000006_1000000006-01_battery_charge_rate": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_charge_rate", "name": "Charge Rate", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "%/h", "state_class": "measurement", "state": "18.89"}},
+  "sensor|1000000006_1000000006-01_battery_charge_voltage_ref": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_charge_voltage_reference", "name": "Charge Voltage Reference", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "56.0"}},
+  "sensor|1000000006_1000000006-01_battery_firmware_version": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "2.04"}},
+  "sensor|1000000006_1000000006-01_battery_full_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_full_capacity", "name": "Full Capacity", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "280"}},
+  "sensor|1000000006_1000000006-01_battery_index": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_index", "name": "Index", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000006_1000000006-01_battery_last_polled": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|1000000006_1000000006-01_battery_last_seen": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_last_seen", "name": "Last Seen", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "2026-01-15T23:30:00+00:00"}},
+  "sensor|1000000006_1000000006-01_battery_max_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_max_cell_temperature", "name": "Max Cell Temperature", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"}},
+  "sensor|1000000006_1000000006-01_battery_max_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_max_temp_cell_number", "name": "Max Temp Cell Number", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "4"}},
+  "sensor|1000000006_1000000006-01_battery_max_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_max_cell_voltage", "name": "Max Cell Voltage", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.384"}},
+  "sensor|1000000006_1000000006-01_battery_max_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_max_voltage_cell_number", "name": "Max Voltage Cell Number", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "1"}},
+  "sensor|1000000006_1000000006-01_battery_max_charge_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_max_charge_current", "name": "Max Charge Current", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "140.0"}},
+  "sensor|1000000006_1000000006-01_battery_min_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_min_cell_temperature", "name": "Min Cell Temperature", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"}},
+  "sensor|1000000006_1000000006-01_battery_min_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_min_temp_cell_number", "name": "Min Temp Cell Number", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "4"}},
+  "sensor|1000000006_1000000006-01_battery_min_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_min_cell_voltage", "name": "Min Cell Voltage", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.379"}},
+  "sensor|1000000006_1000000006-01_battery_min_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_min_voltage_cell_number", "name": "Min Voltage Cell Number", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "1"}},
+  "sensor|1000000006_1000000006-01_battery_real_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_current", "name": "Current", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "52.9"}},
+  "sensor|1000000006_1000000006-01_battery_real_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_real_power", "name": "Real Power", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2861.89"}},
+  "sensor|1000000006_1000000006-01_battery_real_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_voltage", "name": "Voltage", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "54.1"}},
+  "sensor|1000000006_1000000006-01_battery_remaining_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_remaining_capacity", "name": "Remaining Capacity", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "212"}},
+  "sensor|1000000006_1000000006-01_battery_rsoc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_relative_soc", "name": "Relative SOC", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "76"}},
+  "sensor|1000000006_1000000006-01_battery_serial_number": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_serial_number", "name": "Serial Number", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "Battery_ID_01"}},
+  "sensor|1000000006_1000000006-01_battery_type": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_battery_type_code", "name": "Battery Type Code", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "BATT_default"}},
+  "sensor|1000000006_1000000006-01_battery_type_text": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_battery_type", "name": "Battery Type", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state": "Lithium"}},
+  "sensor|1000000006_1000000006-01_cycle_count": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_cycle_count", "name": "Cycle Count", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "state_class": "total_increasing", "state": "160"}},
+  "sensor|1000000006_1000000006-01_state_of_health": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_01_state_of_health", "name": "State of Health", "category": "diagnostic", "device": "1000000006-01", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "100"}},
+  "sensor|1000000006_1000000006-02_battery_bms_model": {
+   "cloud": {"entity_id": "sensor.battery_1000000006_02_bms_model", "name": "BMS Model", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "WP-16/280-1AWLL"}},
+  "sensor|1000000006_1000000006-02_battery_capacity_percentage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_capacity_percentage", "name": "Capacity Percentage", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "75"}},
+  "sensor|1000000006_1000000006-02_battery_cell_temp_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_cell_temperature_delta", "name": "Cell Temperature Delta", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000006_1000000006-02_battery_cell_voltage_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_cell_voltage_delta", "name": "Cell Voltage Delta", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.003"}},
+  "sensor|1000000006_1000000006-02_battery_charge_rate": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_charge_rate", "name": "Charge Rate", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "%/h", "state_class": "measurement", "state": "18.46"}},
+  "sensor|1000000006_1000000006-02_battery_charge_voltage_ref": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_charge_voltage_reference", "name": "Charge Voltage Reference", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "56.0"}},
+  "sensor|1000000006_1000000006-02_battery_firmware_version": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "2.04"}},
+  "sensor|1000000006_1000000006-02_battery_full_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_full_capacity", "name": "Full Capacity", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "280"}},
+  "sensor|1000000006_1000000006-02_battery_index": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_index", "name": "Index", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "1"}},
+  "sensor|1000000006_1000000006-02_battery_last_polled": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|1000000006_1000000006-02_battery_last_seen": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_last_seen", "name": "Last Seen", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "2026-01-15T23:30:00+00:00"}},
+  "sensor|1000000006_1000000006-02_battery_max_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_max_cell_temperature", "name": "Max Cell Temperature", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"}},
+  "sensor|1000000006_1000000006-02_battery_max_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_max_temp_cell_number", "name": "Max Temp Cell Number", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000006_1000000006-02_battery_max_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_max_cell_voltage", "name": "Max Cell Voltage", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.383"}},
+  "sensor|1000000006_1000000006-02_battery_max_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_max_voltage_cell_number", "name": "Max Voltage Cell Number", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "4"}},
+  "sensor|1000000006_1000000006-02_battery_max_charge_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_max_charge_current", "name": "Max Charge Current", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "140.0"}},
+  "sensor|1000000006_1000000006-02_battery_min_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_min_cell_temperature", "name": "Min Cell Temperature", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"}},
+  "sensor|1000000006_1000000006-02_battery_min_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_min_temp_cell_number", "name": "Min Temp Cell Number", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000006_1000000006-02_battery_min_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_min_cell_voltage", "name": "Min Cell Voltage", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.38"}},
+  "sensor|1000000006_1000000006-02_battery_min_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_min_voltage_cell_number", "name": "Min Voltage Cell Number", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "3"}},
+  "sensor|1000000006_1000000006-02_battery_real_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_current", "name": "Current", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "51.7"}},
+  "sensor|1000000006_1000000006-02_battery_real_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_real_power", "name": "Real Power", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2796.97"}},
+  "sensor|1000000006_1000000006-02_battery_real_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_voltage", "name": "Voltage", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "54.1"}},
+  "sensor|1000000006_1000000006-02_battery_remaining_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_remaining_capacity", "name": "Remaining Capacity", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "210"}},
+  "sensor|1000000006_1000000006-02_battery_rsoc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_relative_soc", "name": "Relative SOC", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "75"}},
+  "sensor|1000000006_1000000006-02_battery_serial_number": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_serial_number", "name": "Serial Number", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "Battery_ID_02"}},
+  "sensor|1000000006_1000000006-02_battery_type": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_battery_type_code", "name": "Battery Type Code", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "BATT_default"}},
+  "sensor|1000000006_1000000006-02_battery_type_text": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_battery_type", "name": "Battery Type", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state": "Lithium"}},
+  "sensor|1000000006_1000000006-02_cycle_count": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_cycle_count", "name": "Cycle Count", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "state_class": "total_increasing", "state": "166"}},
+  "sensor|1000000006_1000000006-02_state_of_health": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000006_02_state_of_health", "name": "State of Health", "category": "diagnostic", "device": "1000000006-02", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "100"}},
+  "sensor|1000000006_ac_charge_energy": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_ac_charge_energy", "name": "AC Charge Energy", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_ac_charge_energy", "name": "AC Charge Energy", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000006_ac_charge_energy_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_ac_charge_energy_lifetime", "name": "AC Charge Energy Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "186.1"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_ac_charge_energy_lifetime", "name": "AC Charge Energy Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "186.1"}},
+  "sensor|1000000006_ac_couple_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_ac_couple_power", "name": "AC Couple Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_ac_input_type": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_ac_input_type", "name": "AC Input Type", "translation_key": "ac_input_type", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["grid", "generator"], "state": "grid"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_ac_input_type", "name": "AC Input Type", "translation_key": "ac_input_type", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["grid", "generator"], "state": "grid"}},
+  "sensor|1000000006_ac_power": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_ac_power", "name": "AC Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1565"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_ac_power", "name": "AC Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_ac_power", "name": "AC Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_ac_voltage": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_ac_voltage", "name": "AC Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "243.2"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_ac_voltage", "name": "AC Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "242.7"}},
+  "sensor|1000000006_battery_bank_battery_bank_bms_battery_type": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_battery_type", "name": "Battery Bank Battery Type", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "state": "6"}},
+  "sensor|1000000006_battery_bank_battery_bank_bms_charge_current_limit": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_bms_charge_current_limit", "name": "Battery Bank BMS Charge Current Limit", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "600.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_bms_charge_voltage_ref": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_bms_charge_voltage_reference", "name": "Battery Bank BMS Charge Voltage Reference", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "56.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_bms_discharge_current_limit": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_bms_discharge_current_limit", "name": "Battery Bank BMS Discharge Current Limit", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "1200.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_bms_discharge_cutoff": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_bms_discharge_cutoff_voltage", "name": "Battery Bank BMS Discharge Cutoff Voltage", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "45.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_capacity_percent": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_capacity_percent", "name": "Battery Bank Capacity Percent", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "54"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_capacity_percent", "name": "Battery Bank Capacity Percent", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "61.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_cell_voltage_delta_max": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_max_cell_voltage_delta", "name": "Battery Bank Max Cell Voltage Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.005"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_max_cell_voltage_delta", "name": "Battery Bank Max Cell Voltage Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.004"}},
+  "sensor|1000000006_battery_bank_battery_bank_charge_allowed": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_bms_charge_allowed", "name": "BMS Charge Allowed", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["Allowed", "Blocked"], "state": "Allowed"}},
+  "sensor|1000000006_battery_bank_battery_bank_charge_rate": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_charge_rate", "name": "Battery Bank Charge Rate", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "%/h", "state_class": "measurement", "state": "15.64"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_charge_rate", "name": "Battery Bank Charge Rate", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "%/h", "state_class": "measurement", "state": "-1.96"}},
+  "sensor|1000000006_battery_bank_battery_bank_count": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_count", "name": "Battery Count", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "state_class": "measurement", "state": "1"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_count", "name": "Battery Count", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "state_class": "measurement", "state": "12"}},
+  "sensor|1000000006_battery_bank_battery_bank_current": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_current", "name": "Battery Bank Current", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "43.8"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_current", "name": "Battery Bank Current", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "-23.5"}},
+  "sensor|1000000006_battery_bank_battery_bank_current_capacity": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_current_capacity", "name": "Battery Bank Current Capacity", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "151.2"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_current_capacity", "name": "Battery Bank Current Capacity", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "732"}},
+  "sensor|1000000006_battery_bank_battery_bank_cycle_count": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_cycle_count", "name": "Battery Bank Cycle Count", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "state_class": "total_increasing", "state": "89"}},
+  "sensor|1000000006_battery_bank_battery_bank_cycle_count_delta": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_cycle_count_delta", "name": "Battery Bank Cycle Count Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "state_class": "measurement", "state": "6"},
+   "hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_cycle_count_delta", "name": "Battery Bank Cycle Count Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": false, "state_class": "measurement", "state": "unavailable"}},
+  "sensor|1000000006_battery_bank_battery_bank_discharge_allowed": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_bms_discharge_allowed", "name": "BMS Discharge Allowed", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["Allowed", "Blocked"], "state": "Allowed"}},
+  "sensor|1000000006_battery_bank_battery_bank_force_charge": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_bms_force_charge_request", "name": "BMS Force Charge Request", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["Requested", "Idle"], "state": "Idle"}},
+  "sensor|1000000006_battery_bank_battery_bank_full_capacity": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_full_capacity", "name": "Battery Bank Full Capacity", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "280"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_full_capacity", "name": "Battery Bank Full Capacity", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "1200.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_last_polled": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|1000000006_battery_bank_battery_bank_max_capacity": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_max_capacity", "name": "Battery Bank Max Capacity", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "280"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_max_capacity", "name": "Battery Bank Max Capacity", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "1200.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_max_cell_temp": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_max_cell_temperature", "name": "Battery Bank Max Cell Temperature", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_max_cell_temperature", "name": "Battery Bank Max Cell Temperature", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "25.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_min_cell_temp": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_min_cell_temperature", "name": "Battery Bank Min Cell Temperature", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_min_cell_temperature", "name": "Battery Bank Min Cell Temperature", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "20.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_min_cell_voltage": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_min_cell_voltage", "name": "Battery Bank Min Cell Voltage", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.379"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_min_cell_voltage", "name": "Battery Bank Min Cell Voltage", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.273"}},
+  "sensor|1000000006_battery_bank_battery_bank_min_soh": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_min_soh", "name": "Battery Bank Min SOH", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "100"}},
+  "sensor|1000000006_battery_bank_battery_bank_power": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_power", "name": "Battery Bank Power", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2414"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_power", "name": "Battery Bank Power", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "-1181.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_remain_capacity": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_remaining_capacity", "name": "Battery Bank Remaining Capacity", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "151"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_remaining_capacity", "name": "Battery Bank Remaining Capacity", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "732"}},
+  "sensor|1000000006_battery_bank_battery_bank_soc": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_soc", "name": "Battery Bank SOC", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "54"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_soc", "name": "Battery Bank SOC", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "61"}},
+  "sensor|1000000006_battery_bank_battery_bank_soc_delta": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_soc_delta", "name": "Battery Bank SOC Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "1"},
+   "hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_soc_delta", "name": "Battery Bank SOC Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": false, "unit": "%", "state_class": "measurement", "state": "unavailable"}},
+  "sensor|1000000006_battery_bank_battery_bank_soh_delta": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_soh_delta", "name": "Battery Bank SOH Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "0"},
+   "hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_soh_delta", "name": "Battery Bank SOH Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": false, "unit": "%", "state_class": "measurement", "state": "unavailable"}},
+  "sensor|1000000006_battery_bank_battery_bank_status": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_status", "name": "Battery Bank Status", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "state": "Charging"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_status", "name": "Battery Bank Status", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "state": "Discharging"}},
+  "sensor|1000000006_battery_bank_battery_bank_temp_delta": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_temperature_delta", "name": "Battery Bank Temperature Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "0.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_temperature_delta", "name": "Battery Bank Temperature Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "5.0"}},
+  "sensor|1000000006_battery_bank_battery_bank_voltage": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_voltage", "name": "Battery Bank Voltage", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "53.5"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_voltage", "name": "Battery Bank Voltage", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "52.3"}},
+  "sensor|1000000006_battery_bank_battery_bank_voltage_delta": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_voltage_delta", "name": "Battery Bank Voltage Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.0"},
+   "hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_voltage_delta", "name": "Battery Bank Voltage Delta", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": false, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "unavailable"}},
+  "sensor|1000000006_battery_bank_battery_bank_voltage_inv_sample": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000006_battery_bank_voltage_inverter_sample", "name": "Battery Bank Voltage (Inverter Sample)", "category": "diagnostic", "device": "1000000006_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "51.9"}},
+  "sensor|1000000006_battery_current": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_battery_current", "name": "Battery Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "-23.5"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_battery_current", "name": "Battery Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "-23.5"}},
+  "sensor|1000000006_battery_discharge_power": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_battery_discharge_power", "name": "Battery Discharge Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_battery_discharge_power", "name": "Battery Discharge Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1181.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_battery_discharge_power", "name": "Battery Discharge Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1181"}},
+  "sensor|1000000006_battery_power": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_battery_power", "name": "Battery Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2414"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_battery_power", "name": "Battery Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "-1181"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_battery_power", "name": "Battery Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "-1181"}},
+  "sensor|1000000006_battery_status": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_battery_status", "name": "Battery Status", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "Charging"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_battery_status", "name": "Battery Status", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "Discharging"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_battery_status", "name": "Battery Status", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "Discharging"}},
+  "sensor|1000000006_battery_temperature": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_battery_temperature", "name": "Battery Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "2"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_battery_temperature", "name": "Battery Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "2.0"}},
+  "sensor|1000000006_battery_voltage": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_battery_voltage", "name": "Battery Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "53.5"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_battery_voltage", "name": "Battery Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "52.3"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_battery_voltage", "name": "Battery Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "52.3"}},
+  "sensor|1000000006_bt_temperature": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_bt_temperature", "name": "BT Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "36.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_bt_temperature", "name": "BT Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "36.0"}},
+  "sensor|1000000006_bus1_voltage": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_bus_1_voltage", "name": "Bus 1 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "374.0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_bus_1_voltage", "name": "Bus 1 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "375.2"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_bus_1_voltage", "name": "Bus 1 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "375.2"}},
+  "sensor|1000000006_bus2_voltage": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_bus_2_voltage", "name": "Bus 2 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "326.2"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_bus_2_voltage", "name": "Bus 2 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "310.7"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_bus_2_voltage", "name": "Bus 2 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "310.7"}},
+  "sensor|1000000006_charging": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_charging", "name": "Charging", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "1.2"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_charging", "name": "Charging", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_charging", "name": "Charging", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000006_charging_lifetime": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_charging_lifetime", "name": "Charging (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "3028.7"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_charging_lifetime", "name": "Charging (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "15356.8"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_charging_lifetime", "name": "Charging (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "15356.8"}},
+  "sensor|1000000006_connection_transport": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "Cloud"},
+   "modbus": {"entity_id": "sensor.eg4_12kxp_1000000006_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "Modbus"},
+   "dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "Dongle"},
+   "hybrid": {"entity_id": "sensor.sna_us_12k_1000000006_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "Hybrid (Modbus_tcp)"},
+   "hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "Hybrid (Wifi_dongle)"}},
+  "sensor|1000000006_consumption": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_consumption", "name": "Consumption", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "24.7"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_consumption", "name": "Consumption", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "14.3"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_consumption", "name": "Consumption", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "14.3"}},
+  "sensor|1000000006_consumption_lifetime": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_consumption_lifetime", "name": "Consumption (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "32225.8"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_consumption_lifetime", "name": "Consumption (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "24482.6"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_consumption_lifetime", "name": "Consumption (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "24482.6"}},
+  "sensor|1000000006_consumption_power": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_consumption_power", "name": "Consumption Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_consumption_power", "name": "Consumption Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2214"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_consumption_power", "name": "Consumption Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2214"}},
+  "sensor|1000000006_device_type_code": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_device_type_code", "name": "Device Type Code", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "2102"}},
+  "sensor|1000000006_discharging": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_discharging", "name": "Discharging", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_discharging", "name": "Discharging", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "14.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_discharging", "name": "Discharging", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "14.0"}},
+  "sensor|1000000006_discharging_lifetime": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_discharging_lifetime", "name": "Discharging (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "2114.4"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_discharging_lifetime", "name": "Discharging (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13340.9"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_discharging_lifetime", "name": "Discharging (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13340.9"}},
+  "sensor|1000000006_eps_apparent_power": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_apparent_power", "name": "EPS Apparent Power", "translation_key": "eps_apparent_power", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "VA", "device_class": "apparent_power", "state_class": "measurement", "state": "2184"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_apparent_power", "name": "EPS Apparent Power", "translation_key": "eps_apparent_power", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "VA", "device_class": "apparent_power", "state_class": "measurement", "state": "2184"}},
+  "sensor|1000000006_eps_apparent_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_apparent_power_l1", "name": "EPS Apparent Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "VA", "device_class": "apparent_power", "state_class": "measurement", "state": "1133"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_apparent_power_l1", "name": "EPS Apparent Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "VA", "device_class": "apparent_power", "state_class": "measurement", "state": "1133"}},
+  "sensor|1000000006_eps_apparent_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_apparent_power_l2", "name": "EPS Apparent Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "VA", "device_class": "apparent_power", "state_class": "measurement", "state": "1103"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_apparent_power_l2", "name": "EPS Apparent Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "VA", "device_class": "apparent_power", "state_class": "measurement", "state": "1103"}},
+  "sensor|1000000006_eps_energy": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_energy", "name": "EPS Energy", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13.9"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_energy", "name": "EPS Energy", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13.9"}},
+  "sensor|1000000006_eps_energy_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_energy_lifetime", "name": "EPS Energy Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "23114.5"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_energy_lifetime", "name": "EPS Energy Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "23114.5"}},
+  "sensor|1000000006_eps_energy_today_l1": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_energy_today_l1", "name": "EPS Energy Today L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13.9"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_energy_today_l1", "name": "EPS Energy Today L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13.9"}},
+  "sensor|1000000006_eps_energy_today_l2": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_energy_today_l2", "name": "EPS Energy Today L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13.9"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_energy_today_l2", "name": "EPS Energy Today L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13.9"}},
+  "sensor|1000000006_eps_energy_total_l1": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_energy_total_l1", "name": "EPS Energy Total L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "23114.5"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_energy_total_l1", "name": "EPS Energy Total L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "23114.5"}},
+  "sensor|1000000006_eps_energy_total_l2": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_energy_total_l2", "name": "EPS Energy Total L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "23114.5"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_energy_total_l2", "name": "EPS Energy Total L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "23114.5"}},
+  "sensor|1000000006_eps_frequency": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_eps_frequency", "name": "EPS Frequency", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "59.98"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_frequency", "name": "EPS Frequency", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "60.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_frequency", "name": "EPS Frequency", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "60.0"}},
+  "sensor|1000000006_eps_load_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_load_power", "name": "EPS Load Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_eps_power": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_eps_power", "name": "EPS Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_power", "name": "EPS Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2110.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_power", "name": "EPS Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2110"}},
+  "sensor|1000000006_eps_power_l1": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_eps_power_l1", "name": "EPS Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_power_l1", "name": "EPS Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1110"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_power_l1", "name": "EPS Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1110"}},
+  "sensor|1000000006_eps_power_l2": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_eps_power_l2", "name": "EPS Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_power_l2", "name": "EPS Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1018"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_power_l2", "name": "EPS Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1018"}},
+  "sensor|1000000006_eps_voltage": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_eps_voltage", "name": "EPS Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "243.2"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_voltage", "name": "EPS Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "242.7"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_voltage", "name": "EPS Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "242.7"}},
+  "sensor|1000000006_eps_voltage_l1": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_voltage_l1", "name": "EPS Voltage L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "119.8"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_voltage_l1", "name": "EPS Voltage L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "119.8"}},
+  "sensor|1000000006_eps_voltage_l2": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_eps_voltage_l2", "name": "EPS Voltage L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "119.8"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_eps_voltage_l2", "name": "EPS Voltage L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "119.8"}},
+  "sensor|1000000006_fault_code": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_fault_code", "name": "Fault Code", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_fault_code", "name": "Fault Code", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000006_firmware_version": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "ceaa-000709"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "ceaa-0709"}},
+  "sensor|1000000006_generator_frequency": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_generator_frequency", "name": "Generator Frequency", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "0.0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_generator_frequency", "name": "Generator Frequency", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000006_generator_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_generator_voltage", "name": "Generator Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_generator_voltage", "name": "Generator Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000006_generator_voltage_l1": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_generator_voltage_l1", "name": "Generator Voltage L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_generator_voltage_l1", "name": "Generator Voltage L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000006_generator_voltage_l2": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_generator_voltage_l2", "name": "Generator Voltage L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_generator_voltage_l2", "name": "Generator Voltage L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000006_grid_export": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_export", "name": "Grid Export", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_export", "name": "Grid Export", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000006_grid_export_lifetime": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_grid_export_lifetime", "name": "Grid Export (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "3128.0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_export_lifetime", "name": "Grid Export (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_export_lifetime", "name": "Grid Export (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000006_grid_export_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_export_power", "name": "Grid Export Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_export_power", "name": "Grid Export Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000006_grid_export_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_export_power_l1", "name": "Grid Export Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_export_power_l1", "name": "Grid Export Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_grid_export_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_export_power_l2", "name": "Grid Export Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_export_power_l2", "name": "Grid Export Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_grid_frequency": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_grid_frequency", "name": "Grid Frequency", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "59.98"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_frequency", "name": "Grid Frequency", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "60.02"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_frequency", "name": "Grid Frequency", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "60.02"}},
+  "sensor|1000000006_grid_import": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_grid_import", "name": "Grid Import", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "20.1"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_import", "name": "Grid Import", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_import", "name": "Grid Import", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000006_grid_import_lifetime": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_grid_import_lifetime", "name": "Grid Import (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "22996.7"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_import_lifetime", "name": "Grid Import (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "231.5"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_import_lifetime", "name": "Grid Import (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "231.5"}},
+  "sensor|1000000006_grid_import_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_import_power", "name": "Grid Import Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_import_power", "name": "Grid Import Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_grid_import_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_import_power_l1", "name": "Grid Import Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_import_power_l1", "name": "Grid Import Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_grid_import_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_import_power_l2", "name": "Grid Import Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_import_power_l2", "name": "Grid Import Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_grid_load_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_load_power", "name": "Grid Load Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_grid_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_power", "name": "Grid Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0.0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_power", "name": "Grid Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000006_grid_type": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_type", "name": "Grid Type", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "split_phase"}},
+  "sensor|1000000006_grid_voltage": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_grid_voltage", "name": "Grid Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "243.3"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_voltage", "name": "Grid Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "244.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_grid_voltage", "name": "Grid Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "244.0"}},
+  "sensor|1000000006_grid_voltage_l1": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_voltage_l1", "name": "Grid Voltage L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "unknown"}},
+  "sensor|1000000006_grid_voltage_l2": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_grid_voltage_l2", "name": "Grid Voltage L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "unknown"}},
+  "sensor|1000000006_has_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_has_runtime_data", "name": "Has Runtime Data", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "True"}},
+  "sensor|1000000006_internal_temperature": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_internal_temperature", "name": "Internal Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "20"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_internal_temperature", "name": "Internal Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "38.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_internal_temperature", "name": "Internal Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "38"}},
+  "sensor|1000000006_inverter_clock_offset": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_inverter_clock_offset", "name": "Inverter Clock Offset", "translation_key": "inverter_clock_offset", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": false, "unit": "s", "device_class": "duration", "state": "unavailable"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_inverter_clock_offset", "name": "Inverter Clock Offset", "translation_key": "inverter_clock_offset", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": false, "unit": "s", "device_class": "duration", "state": "unavailable"}},
+  "sensor|1000000006_inverter_energy": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_inverter_energy", "name": "Inverter Energy", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_inverter_energy", "name": "Inverter Energy", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000006_inverter_energy_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_inverter_energy_lifetime", "name": "Inverter Energy Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_inverter_energy_lifetime", "name": "Inverter Energy Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000006_inverter_family": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_inverter_family", "name": "Inverter Family", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "EG4_OFFGRID"}},
+  "sensor|1000000006_inverter_lost_status": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_connection_lost", "name": "Connection Lost", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "False"}},
+  "sensor|1000000006_inverter_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_inverter_power_l1", "name": "Inverter Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_inverter_power_l1", "name": "Inverter Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_inverter_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_inverter_power_l2", "name": "Inverter Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_inverter_power_l2", "name": "Inverter Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_inverter_power_rating": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_power_rating", "name": "Power Rating", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "12kW"}},
+  "sensor|1000000006_inverter_running_time": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_inverter_running_time", "name": "Inverter Running Time", "translation_key": "inverter_running_time", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "state": "82748919"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_inverter_running_time", "name": "Inverter Running Time", "translation_key": "inverter_running_time", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "state": "82748919"}},
+  "sensor|1000000006_last_event": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_last_event", "name": "Last Event", "translation_key": "last_event", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "sensor|1000000006_last_polled": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|1000000006_load_energy": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_load_energy", "name": "Load Energy", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "24.7"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_load_energy", "name": "Load Energy", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13.9"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_load_energy", "name": "Load Energy", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13.9"}},
+  "sensor|1000000006_load_energy_lifetime": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_load_energy_lifetime", "name": "Load Energy (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "32225.8"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_load_energy_lifetime", "name": "Load Energy (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "23232.3"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_load_energy_lifetime", "name": "Load Energy (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "23232.3"}},
+  "sensor|1000000006_load_power": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_load_power", "name": "Load Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2129.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_load_power", "name": "Load Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2129.0"}},
+  "sensor|1000000006_operating_state": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_operating_state", "name": "Operating State", "translation_key": "operating_state", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["standby", "fault", "programming", "pv_to_grid", "pv_charging", "pv_charging_to_grid", "battery_to_grid", "pv_battery_to_grid", "ac_charging", "pv_ac_charging", "off_grid_battery", "ac_coupled_charging", "pv_off_grid", "pv_charging_off_grid", "pv_battery_off_grid"], "state": "pv_charging_to_grid"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_operating_state", "name": "Operating State", "translation_key": "operating_state", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["standby", "fault", "programming", "pv_to_grid", "pv_charging", "pv_charging_to_grid", "battery_to_grid", "pv_battery_to_grid", "ac_charging", "pv_ac_charging", "off_grid_battery", "ac_coupled_charging", "pv_off_grid", "pv_charging_off_grid", "pv_battery_off_grid"], "state": "pv_battery_off_grid"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_operating_state", "name": "Operating State", "translation_key": "operating_state", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["standby", "fault", "programming", "pv_to_grid", "pv_charging", "pv_charging_to_grid", "battery_to_grid", "pv_battery_to_grid", "ac_charging", "pv_ac_charging", "off_grid_battery", "ac_coupled_charging", "pv_off_grid", "pv_charging_off_grid", "pv_battery_off_grid"], "state": "pv_battery_off_grid"}},
+  "sensor|1000000006_output_power": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_output_power", "name": "Output Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2129.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_output_power", "name": "Output Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2129.0"}},
+  "sensor|1000000006_parallel_phase": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_parallel_phase", "name": "Parallel Phase", "translation_key": "parallel_phase", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["r", "s", "t"], "state": "unknown"}},
+  "sensor|1000000006_parallel_role": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_parallel_role", "name": "Parallel Role", "translation_key": "parallel_role", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["standalone", "master", "slave", "three_phase_master"], "state": "standalone"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_parallel_role", "name": "Parallel Role", "translation_key": "parallel_role", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["standalone", "master", "slave", "three_phase_master"], "state": "standalone"}},
+  "sensor|1000000006_parallel_unit_number": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_parallel_unit_number", "name": "Parallel Unit Number", "translation_key": "parallel_unit_number", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "sensor|1000000006_power_factor": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_power_factor", "name": "Power Factor", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "power_factor", "state_class": "measurement", "state": "1.0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_power_factor", "name": "Power Factor", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "power_factor", "state_class": "measurement", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_power_factor", "name": "Power Factor", "device": "1000000006", "enabled_by_default": false, "available": true, "device_class": "power_factor", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000006_pv1_current": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv1_current", "name": "PV1 Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "4.05"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv1_current", "name": "PV1 Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "1.99"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv1_current", "name": "PV1 Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "1.99"}},
+  "sensor|1000000006_pv1_power": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv1_power", "name": "PV1 Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1361"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv1_power", "name": "PV1 Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "525.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv1_power", "name": "PV1 Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "525"}},
+  "sensor|1000000006_pv1_voltage": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv1_voltage", "name": "PV1 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "336.4"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv1_voltage", "name": "PV1 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "263.2"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv1_voltage", "name": "PV1 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "263.2"}},
+  "sensor|1000000006_pv1_yield": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv1_yield", "name": "PV1 Yield", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.1"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv1_yield", "name": "PV1 Yield", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.1"}},
+  "sensor|1000000006_pv1_yield_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv1_yield_lifetime", "name": "PV1 Yield Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "12994.7"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv1_yield_lifetime", "name": "PV1 Yield Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "12994.7"}},
+  "sensor|1000000006_pv2_current": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv2_current", "name": "PV2 Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "4.11"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv2_current", "name": "PV2 Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "0.55"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv2_current", "name": "PV2 Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "0.55"}},
+  "sensor|1000000006_pv2_power": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv2_power", "name": "PV2 Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1365"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv2_power", "name": "PV2 Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "206.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv2_power", "name": "PV2 Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "206"}},
+  "sensor|1000000006_pv2_voltage": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv2_voltage", "name": "PV2 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "331.9"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv2_voltage", "name": "PV2 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "373.5"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv2_voltage", "name": "PV2 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "373.5"}},
+  "sensor|1000000006_pv2_yield": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv2_yield", "name": "PV2 Yield", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.1"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv2_yield", "name": "PV2 Yield", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.1"}},
+  "sensor|1000000006_pv2_yield_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv2_yield_lifetime", "name": "PV2 Yield Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "6700.3"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv2_yield_lifetime", "name": "PV2 Yield Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "6700.3"}},
+  "sensor|1000000006_pv3_current": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv3_current", "name": "PV3 Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "3.91"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv3_current", "name": "PV3 Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "1.17"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv3_current", "name": "PV3 Current", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "1.17"}},
+  "sensor|1000000006_pv3_power": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv3_power", "name": "PV3 Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1334"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv3_power", "name": "PV3 Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "302.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv3_power", "name": "PV3 Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "302"}},
+  "sensor|1000000006_pv3_voltage": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv3_voltage", "name": "PV3 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "341.4"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv3_voltage", "name": "PV3 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "257.7"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv3_voltage", "name": "PV3 Voltage", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "257.7"}},
+  "sensor|1000000006_pv3_yield": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv3_yield", "name": "PV3 Yield", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.1"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv3_yield", "name": "PV3 Yield", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.1"}},
+  "sensor|1000000006_pv3_yield_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv3_yield_lifetime", "name": "PV3 Yield Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "6572.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv3_yield_lifetime", "name": "PV3 Yield Lifetime", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "6572.0"}},
+  "sensor|1000000006_pv_total_power": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv_total_power", "name": "PV Total Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "4060"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv_total_power", "name": "PV Total Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1033.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv_total_power", "name": "PV Total Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1033"}},
+  "sensor|1000000006_quick_charge_remaining": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_quick_charge_remaining", "name": "Quick Charge Remaining", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_quick_charge_remaining", "name": "Quick Charge Remaining", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_radiator1_temperature": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_radiator_1_temperature", "name": "Radiator 1 Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "31"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_radiator_1_temperature", "name": "Radiator 1 Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "43.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_radiator_1_temperature", "name": "Radiator 1 Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "43"}},
+  "sensor|1000000006_radiator2_temperature": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_radiator_2_temperature", "name": "Radiator 2 Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "34"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_radiator_2_temperature", "name": "Radiator 2 Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "44.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_radiator_2_temperature", "name": "Radiator 2 Temperature", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "44"}},
+  "sensor|1000000006_rectifier_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_rectifier_power", "name": "Rectifier Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_rectifier_power", "name": "Rectifier Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_rectifier_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_rectifier_power_l1", "name": "Rectifier Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_rectifier_power_l1", "name": "Rectifier Power L1", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_rectifier_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_rectifier_power_l2", "name": "Rectifier Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_rectifier_power_l2", "name": "Rectifier Power L2", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_register_99_charge_voltage_reference": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_charge_voltage_reference_register_99", "name": "Charge Voltage Reference (Register 99)", "translation_key": "register_99_charge_voltage_reference", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": false, "unit": "V", "device_class": "voltage", "state": "unavailable"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_charge_voltage_reference_register_99", "name": "Charge Voltage Reference (Register 99)", "translation_key": "register_99_charge_voltage_reference", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state": "57.4"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_charge_voltage_reference_register_99", "name": "Charge Voltage Reference (Register 99)", "translation_key": "register_99_charge_voltage_reference", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state": "57.4"}},
+  "sensor|1000000006_reported_pv_start_voltage": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_pv_start_voltage_reported", "name": "PV Start Voltage (Reported)", "translation_key": "reported_pv_start_voltage", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": false, "unit": "V", "device_class": "voltage", "state": "unavailable"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_pv_start_voltage_reported", "name": "PV Start Voltage (Reported)", "translation_key": "reported_pv_start_voltage", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state": "6.5"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_pv_start_voltage_reported", "name": "PV Start Voltage (Reported)", "translation_key": "reported_pv_start_voltage", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state": "6.5"}},
+  "sensor|1000000006_smart_load_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_smart_load_power", "name": "Smart Load Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000006_state_of_charge": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_state_of_charge", "name": "State of Charge", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "54"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_state_of_charge", "name": "State of Charge", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "61"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_state_of_charge", "name": "State of Charge", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "61"}},
+  "sensor|1000000006_status_code": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_status_code", "name": "Status Code", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "12"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_status_code", "name": "Status Code", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "192"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_status_code", "name": "Status Code", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "192"}},
+  "sensor|1000000006_status_text": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_cloud_status", "name": "Cloud Status", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "normal"}},
+  "sensor|1000000006_total_load_power": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_total_load_power", "name": "Total Load Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_total_load_power", "name": "Total Load Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2214"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_total_load_power", "name": "Total Load Power", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2214"}},
+  "sensor|1000000006_transport_host": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_transport_address", "name": "Transport Address", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "192.0.2.1"}},
+  "sensor|1000000006_warning_code": {
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_warning_code", "name": "Warning Code", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_warning_code", "name": "Warning Code", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000006_yield": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_yield", "name": "Yield", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "6.0"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_yield", "name": "Yield", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.3"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_yield", "name": "Yield", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.3"}},
+  "sensor|1000000006_yield_lifetime": {
+   "cloud": {"entity_id": "sensor.sna_us_12k_1000000006_yield_lifetime", "name": "Yield (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "13649.4"},
+   "modbus dongle": {"entity_id": "sensor.eg4_12kxp_1000000006_yield_lifetime", "name": "Yield (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "26267.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.sna_us_12k_1000000006_yield_lifetime", "name": "Yield (Lifetime)", "device": "1000000006", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "26267.0"}},
+  "sensor|station_10001_api_peak_request_rate": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_api_peak_request_rate", "name": "API Peak Request Rate", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "unit": "req/min", "state_class": "measurement", "state": "<volatile>"}},
+  "sensor|station_10001_api_request_rate": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_api_request_rate", "name": "API Request Rate", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "unit": "req/hr", "state_class": "measurement", "state": "<volatile>"}},
+  "sensor|station_10001_api_requests_today": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_api_requests_today", "name": "API Requests Today", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "unit": "requests", "state_class": "total", "state": "<volatile>"}},
+  "sensor|station_10001_station_address": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_address", "name": "Address", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "sensor|station_10001_station_country": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_country", "name": "Country", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "United States of America"}},
+  "sensor|station_10001_station_create_date": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_created", "name": "Created", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "2025-05-05T00:00:00"}},
+  "sensor|station_10001_station_last_polled": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|station_10001_station_name": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_station_name", "name": "Station Name", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "Baseline"}},
+  "sensor|station_10001_station_timezone": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_timezone", "name": "Timezone", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "GMT 0"}},
+  "switch|1000000006_ac_couple": {
+   "cloud": {"entity_id": "switch.sna_us_12k_1000000006_ac_couple", "name": "AC Couple", "translation_key": "ac_couple", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "on"},
+   "modbus dongle": {"entity_id": "switch.eg4_12kxp_1000000006_ac_couple", "name": "AC Couple", "translation_key": "ac_couple", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"},
+   "hybrid hybrid-dongle": {"entity_id": "switch.sna_us_12k_1000000006_ac_couple", "name": "AC Couple", "translation_key": "ac_couple", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000006_battery_backup": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "switch.sna_us_12k_1000000006_eps_battery_backup", "name": "EPS Battery Backup", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "on"},
+   "modbus dongle": {"entity_id": "switch.eg4_12kxp_1000000006_eps_battery_backup", "name": "EPS Battery Backup", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "on"}},
+  "switch|1000000006_charge_last": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "switch.sna_us_12k_1000000006_charge_last", "name": "Charge Last", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"},
+   "modbus dongle": {"entity_id": "switch.eg4_12kxp_1000000006_charge_last", "name": "Charge Last", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000006_forced_chg_en": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "switch.sna_us_12k_1000000006_pv_charge_priority_mode", "name": "PV Charge Priority Mode", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"},
+   "modbus dongle": {"entity_id": "switch.eg4_12kxp_1000000006_pv_charge_priority_mode", "name": "PV Charge Priority Mode", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000006_grid_always_on": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "switch.sna_us_12k_1000000006_grid_always_on", "name": "Grid Always On", "translation_key": "grid_always_on", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "on"},
+   "modbus dongle": {"entity_id": "switch.eg4_12kxp_1000000006_grid_always_on", "name": "Grid Always On", "translation_key": "grid_always_on", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "on"}},
+  "switch|1000000006_off_grid_mode": {
+   "cloud": {"entity_id": "switch.sna_us_12k_1000000006_off_grid_mode", "name": "Off Grid Mode", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "on"},
+   "modbus dongle": {"entity_id": "switch.eg4_12kxp_1000000006_off_grid_mode", "name": "Off Grid Mode", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"},
+   "hybrid hybrid-dongle": {"entity_id": "switch.sna_us_12k_1000000006_off_grid_mode", "name": "Off Grid Mode", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000006_quick_charge": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "switch.sna_us_12k_1000000006_quick_charge", "name": "Quick Charge", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"},
+   "modbus dongle": {"entity_id": "switch.eg4_12kxp_1000000006_quick_charge", "name": "Quick Charge", "device": "1000000006", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "switch|1000000006_share_battery": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "switch.sna_us_12k_1000000006_share_battery", "name": "Share Battery", "translation_key": "share_battery", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"},
+   "modbus dongle": {"entity_id": "switch.eg4_12kxp_1000000006_share_battery", "name": "Share Battery", "translation_key": "share_battery", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000006_smart_load": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "switch.sna_us_12k_1000000006_smart_load", "name": "Smart Load", "translation_key": "smart_load", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|station_10001_dst": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "switch.station_baseline_daylight_saving_time", "name": "Daylight Saving Time", "category": "config", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "off"}},
+  "time|1000000006_ac_charge_end_time_1": {
+   "cloud": {"entity_id": "time.sna_us_12k_1000000006_ac_charge_end_time_1", "name": "AC Charge End Time 1", "translation_key": "ac_charge_end_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "23:59:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_charge_end_time_1", "name": "AC Charge End Time 1", "translation_key": "ac_charge_end_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_charge_end_time_1", "name": "AC Charge End Time 1", "translation_key": "ac_charge_end_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_charge_end_time_2": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_charge_end_time_2", "name": "AC Charge End Time 2", "translation_key": "ac_charge_end_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_charge_end_time_2", "name": "AC Charge End Time 2", "translation_key": "ac_charge_end_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_charge_end_time_3": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_charge_end_time_3", "name": "AC Charge End Time 3", "translation_key": "ac_charge_end_time_3", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_charge_end_time_3", "name": "AC Charge End Time 3", "translation_key": "ac_charge_end_time_3", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_charge_start_time_1": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_charge_start_time_1", "name": "AC Charge Start Time 1", "translation_key": "ac_charge_start_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_charge_start_time_1", "name": "AC Charge Start Time 1", "translation_key": "ac_charge_start_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_charge_start_time_2": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_charge_start_time_2", "name": "AC Charge Start Time 2", "translation_key": "ac_charge_start_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_charge_start_time_2", "name": "AC Charge Start Time 2", "translation_key": "ac_charge_start_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_charge_start_time_3": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_charge_start_time_3", "name": "AC Charge Start Time 3", "translation_key": "ac_charge_start_time_3", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_charge_start_time_3", "name": "AC Charge Start Time 3", "translation_key": "ac_charge_start_time_3", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_first_end_time_1": {
+   "cloud": {"entity_id": "time.sna_us_12k_1000000006_ac_first_end_time_1", "name": "AC First End Time 1", "translation_key": "ac_first_end_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "23:59:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_first_end_time_1", "name": "AC First End Time 1", "translation_key": "ac_first_end_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_first_end_time_1", "name": "AC First End Time 1", "translation_key": "ac_first_end_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_first_end_time_2": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_first_end_time_2", "name": "AC First End Time 2", "translation_key": "ac_first_end_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_first_end_time_2", "name": "AC First End Time 2", "translation_key": "ac_first_end_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_first_end_time_3": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_first_end_time_3", "name": "AC First End Time 3", "translation_key": "ac_first_end_time_3", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_first_end_time_3", "name": "AC First End Time 3", "translation_key": "ac_first_end_time_3", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_first_start_time_1": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_first_start_time_1", "name": "AC First Start Time 1", "translation_key": "ac_first_start_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_first_start_time_1", "name": "AC First Start Time 1", "translation_key": "ac_first_start_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_first_start_time_2": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_first_start_time_2", "name": "AC First Start Time 2", "translation_key": "ac_first_start_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_first_start_time_2", "name": "AC First Start Time 2", "translation_key": "ac_first_start_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_ac_first_start_time_3": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_ac_first_start_time_3", "name": "AC First Start Time 3", "translation_key": "ac_first_start_time_3", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_ac_first_start_time_3", "name": "AC First Start Time 3", "translation_key": "ac_first_start_time_3", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000006_gen_charge_end_time_1": {
+   "cloud": {"entity_id": "time.sna_us_12k_1000000006_generator_charge_end_time_1", "name": "Generator Charge End Time 1", "translation_key": "gen_charge_end_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "23:59:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_generator_charge_end_time_1", "name": "Generator Charge End Time 1", "translation_key": "gen_charge_end_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_generator_charge_end_time_1", "name": "Generator Charge End Time 1", "translation_key": "gen_charge_end_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000006_gen_charge_end_time_2": {
+   "cloud": {"entity_id": "time.sna_us_12k_1000000006_generator_charge_end_time_2", "name": "Generator Charge End Time 2", "translation_key": "gen_charge_end_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_generator_charge_end_time_2", "name": "Generator Charge End Time 2", "translation_key": "gen_charge_end_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_generator_charge_end_time_2", "name": "Generator Charge End Time 2", "translation_key": "gen_charge_end_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000006_gen_charge_start_time_1": {
+   "cloud": {"entity_id": "time.sna_us_12k_1000000006_generator_charge_start_time_1", "name": "Generator Charge Start Time 1", "translation_key": "gen_charge_start_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_generator_charge_start_time_1", "name": "Generator Charge Start Time 1", "translation_key": "gen_charge_start_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_generator_charge_start_time_1", "name": "Generator Charge Start Time 1", "translation_key": "gen_charge_start_time_1", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000006_gen_charge_start_time_2": {
+   "cloud": {"entity_id": "time.sna_us_12k_1000000006_generator_charge_start_time_2", "name": "Generator Charge Start Time 2", "translation_key": "gen_charge_start_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.eg4_12kxp_1000000006_generator_charge_start_time_2", "name": "Generator Charge Start Time 2", "translation_key": "gen_charge_start_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.sna_us_12k_1000000006_generator_charge_start_time_2", "name": "Generator Charge Start Time 2", "translation_key": "gen_charge_start_time_2", "category": "config", "device": "1000000006", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "update|1000000006_firmware_update": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "update.sna_us_12k_1000000006_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"},
+   "modbus dongle": {"entity_id": "update.eg4_12kxp_1000000006_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000006", "enabled_by_default": false, "available": true, "state": "off"}}
+ },
+ "controls": {
+  "button|1000000006_1000000006-01_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"press": "no write"}},
+  "button|1000000006_1000000006-02_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"press": "no write"}},
+  "button|1000000006_clear_ac_charge_schedule": {
+   "cloud hybrid hybrid-dongle": {"press": "1000000006 write holdParam=HOLD_AC_CHARGE_START_HOUR valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_START_MINUTE valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_END_HOUR valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_END_MINUTE valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_START_HOUR_1 valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_START_MINUTE_1 valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_END_HOUR_1 valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_END_MINUTE_1 valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_START_HOUR_2 valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_START_MINUTE_2 valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_END_HOUR_2 valueText=0; 1000000006 write holdParam=HOLD_AC_CHARGE_END_MINUTE_2 valueText=0"}},
+  "button|1000000006_clear_ac_first_schedule": {
+   "cloud hybrid hybrid-dongle": {"press": "1000000006 write holdParam=HOLD_AC_FIRST_START_HOUR valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_START_MINUTE valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_END_HOUR valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_END_MINUTE valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_START_HOUR_1 valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_START_MINUTE_1 valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_END_HOUR_1 valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_END_MINUTE_1 valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_START_HOUR_2 valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_START_MINUTE_2 valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_END_HOUR_2 valueText=0; 1000000006 write holdParam=HOLD_AC_FIRST_END_MINUTE_2 valueText=0"}},
+  "button|1000000006_refresh_data": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"press": "no write"}},
+  "button|station_10001_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"press": "no write"}},
+  "number|1000000006_ac_charge_end_battery_soc": {
+   "cloud hybrid hybrid-dongle": {"20": "1000000006 write holdParam=HOLD_AC_CHARGE_END_BATTERY_SOC valueText=20", "60": "1000000006 write holdParam=HOLD_AC_CHARGE_END_BATTERY_SOC valueText=60", "100": "1000000006 write holdParam=HOLD_AC_CHARGE_END_BATTERY_SOC valueText=100"},
+   "modbus dongle": {"20": "refused: HomeAssistantError Cannot set AC charge end battery SOC: local Modbus writes to register 161 are not hardware-verified on this inverter family (or the family could not be positive", "60": "refused: HomeAssistantError Cannot set AC charge end battery SOC: local Modbus writes to register 161 are not hardware-verified on this inverter family (or the family could not be positive", "100": "refused: HomeAssistantError Cannot set AC charge end battery SOC: local Modbus writes to register 161 are not hardware-verified on this inverter family (or the family could not be positive"}},
+  "number|1000000006_ac_charge_end_voltage": {
+   "cloud hybrid hybrid-dongle": {"48": "1000000006 write holdParam=HOLD_AC_CHARGE_END_BATTERY_VOLTAGE valueText=48", "54": "1000000006 write holdParam=HOLD_AC_CHARGE_END_BATTERY_VOLTAGE valueText=54", "59": "1000000006 write holdParam=HOLD_AC_CHARGE_END_BATTERY_VOLTAGE valueText=59"},
+   "modbus dongle": {"48": "refused: HomeAssistantError Cannot set AC charge end voltage: local Modbus writes to register 159 are not hardware-verified on this inverter family (or the family could not be positively i", "54": "refused: HomeAssistantError Cannot set AC charge end voltage: local Modbus writes to register 159 are not hardware-verified on this inverter family (or the family could not be positively i", "59": "refused: HomeAssistantError Cannot set AC charge end voltage: local Modbus writes to register 159 are not hardware-verified on this inverter family (or the family could not be positively i"}},
+  "number|1000000006_ac_charge_power": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=HOLD_AC_CHARGE_POWER_CMD valueText=0.0", "5": "1000000006 write holdParam=HOLD_AC_CHARGE_POWER_CMD valueText=5.0", "10": "1000000006 write holdParam=HOLD_AC_CHARGE_POWER_CMD valueText=10.0"},
+   "modbus dongle": {"0": "refused: HomeAssistantError Cannot set AC charge power: local Modbus writes to register 66 are not hardware-verified on this inverter family (or the family could not be positively identifi", "5": "refused: HomeAssistantError Cannot set AC charge power: local Modbus writes to register 66 are not hardware-verified on this inverter family (or the family could not be positively identifi", "10": "refused: HomeAssistantError Cannot set AC charge power: local Modbus writes to register 66 are not hardware-verified on this inverter family (or the family could not be positively identifi"}},
+  "number|1000000006_ac_charge_start_battery_soc": {
+   "cloud hybrid hybrid-dongle": {"1": "1000000006 write holdParam=HOLD_AC_CHARGE_START_BATTERY_SOC valueText=1", "45": "1000000006 write holdParam=HOLD_AC_CHARGE_START_BATTERY_SOC valueText=45", "90": "1000000006 write holdParam=HOLD_AC_CHARGE_START_BATTERY_SOC valueText=90"},
+   "modbus dongle": {"1": "refused: HomeAssistantError Cannot set AC charge start battery SOC: local Modbus writes to register 160 are not hardware-verified on this inverter family (or the family could not be positi", "45": "refused: HomeAssistantError Cannot set AC charge start battery SOC: local Modbus writes to register 160 are not hardware-verified on this inverter family (or the family could not be positi", "90": "refused: HomeAssistantError Cannot set AC charge start battery SOC: local Modbus writes to register 160 are not hardware-verified on this inverter family (or the family could not be positi"}},
+  "number|1000000006_ac_charge_start_voltage": {
+   "cloud hybrid hybrid-dongle": {"39": "1000000006 write holdParam=HOLD_AC_CHARGE_START_BATTERY_VOLTAGE valueText=39", "48": "1000000006 write holdParam=HOLD_AC_CHARGE_START_BATTERY_VOLTAGE valueText=48", "57": "1000000006 write holdParam=HOLD_AC_CHARGE_START_BATTERY_VOLTAGE valueText=57"},
+   "modbus dongle": {"39": "refused: HomeAssistantError Cannot set AC charge start voltage: local Modbus writes to register 158 are not hardware-verified on this inverter family (or the family could not be positively", "48": "refused: HomeAssistantError Cannot set AC charge start voltage: local Modbus writes to register 158 are not hardware-verified on this inverter family (or the family could not be positively", "57": "refused: HomeAssistantError Cannot set AC charge start voltage: local Modbus writes to register 158 are not hardware-verified on this inverter family (or the family could not be positively"}},
+  "number|1000000006_ac_couple_end_soc": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=_12K_HOLD_AC_COUPLE_END_SOC valueText=0", "50": "1000000006 write holdParam=_12K_HOLD_AC_COUPLE_END_SOC valueText=50", "101": "1000000006 write holdParam=_12K_HOLD_AC_COUPLE_END_SOC valueText=101"}},
+  "number|1000000006_ac_couple_start_soc": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=_12K_HOLD_AC_COUPLE_START_SOC valueText=0", "50": "1000000006 write holdParam=_12K_HOLD_AC_COUPLE_START_SOC valueText=50", "100": "1000000006 write holdParam=_12K_HOLD_AC_COUPLE_START_SOC valueText=100"}},
+  "number|1000000006_battery_charge_current": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=HOLD_LEAD_ACID_CHARGE_RATE valueText=0", "125": "1000000006 write holdParam=HOLD_LEAD_ACID_CHARGE_RATE valueText=125", "250": "1000000006 write holdParam=HOLD_LEAD_ACID_CHARGE_RATE valueText=250"},
+   "modbus dongle": {"0": "refused: HomeAssistantError Cannot set battery charge current: local Modbus writes to register 101 are not hardware-verified on this inverter family (or the family could not be positively ", "125": "refused: HomeAssistantError Cannot set battery charge current: local Modbus writes to register 101 are not hardware-verified on this inverter family (or the family could not be positively ", "250": "refused: HomeAssistantError Cannot set battery charge current: local Modbus writes to register 101 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "number|1000000006_battery_discharge_current": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=HOLD_LEAD_ACID_DISCHARGE_RATE valueText=0", "125": "1000000006 write holdParam=HOLD_LEAD_ACID_DISCHARGE_RATE valueText=125", "250": "1000000006 write holdParam=HOLD_LEAD_ACID_DISCHARGE_RATE valueText=250"},
+   "modbus dongle": {"0": "refused: HomeAssistantError Cannot set battery discharge current: local Modbus writes to register 102 are not hardware-verified on this inverter family (or the family could not be positive", "125": "refused: HomeAssistantError Cannot set battery discharge current: local Modbus writes to register 102 are not hardware-verified on this inverter family (or the family could not be positive", "250": "refused: HomeAssistantError Cannot set battery discharge current: local Modbus writes to register 102 are not hardware-verified on this inverter family (or the family could not be positive"}},
+  "number|1000000006_off_grid_cutoff_voltage": {
+   "cloud hybrid hybrid-dongle": {"40": "1000000006 write holdParam=HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT valueText=40", "49": "1000000006 write holdParam=HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT valueText=49", "58": "1000000006 write holdParam=HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT valueText=58"},
+   "modbus dongle": {"40": "refused: HomeAssistantError Cannot set Off-grid cutoff voltage: local Modbus writes to register 100 are not hardware-verified on this inverter family (or the family could not be positively", "49": "refused: HomeAssistantError Cannot set Off-grid cutoff voltage: local Modbus writes to register 100 are not hardware-verified on this inverter family (or the family could not be positively", "58": "refused: HomeAssistantError Cannot set Off-grid cutoff voltage: local Modbus writes to register 100 are not hardware-verified on this inverter family (or the family could not be positively"}},
+  "number|1000000006_off_grid_soc_cutoff": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=HOLD_SOC_LOW_LIMIT_EPS_DISCHG valueText=0", "50": "1000000006 write holdParam=HOLD_SOC_LOW_LIMIT_EPS_DISCHG valueText=50", "100": "1000000006 write holdParam=HOLD_SOC_LOW_LIMIT_EPS_DISCHG valueText=100"},
+   "modbus dongle": {"0": "refused: HomeAssistantError Cannot set off-grid SOC cutoff: local Modbus writes to register 125 are not hardware-verified on this inverter family (or the family could not be positively ide", "50": "refused: HomeAssistantError Cannot set off-grid SOC cutoff: local Modbus writes to register 125 are not hardware-verified on this inverter family (or the family could not be positively ide", "100": "refused: HomeAssistantError Cannot set off-grid SOC cutoff: local Modbus writes to register 125 are not hardware-verified on this inverter family (or the family could not be positively ide"}},
+  "number|1000000006_on_grid_cutoff_voltage": {
+   "cloud hybrid hybrid-dongle": {"40": "1000000006 write holdParam=HOLD_ON_GRID_EOD_VOLTAGE valueText=40", "49": "1000000006 write holdParam=HOLD_ON_GRID_EOD_VOLTAGE valueText=49", "58": "1000000006 write holdParam=HOLD_ON_GRID_EOD_VOLTAGE valueText=58"},
+   "modbus dongle": {"40": "refused: HomeAssistantError Cannot set On-grid cutoff voltage: local Modbus writes to register 169 are not hardware-verified on this inverter family (or the family could not be positively ", "49": "refused: HomeAssistantError Cannot set On-grid cutoff voltage: local Modbus writes to register 169 are not hardware-verified on this inverter family (or the family could not be positively ", "58": "refused: HomeAssistantError Cannot set On-grid cutoff voltage: local Modbus writes to register 169 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "number|1000000006_on_grid_soc_cutoff": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=HOLD_DISCHG_CUT_OFF_SOC_EOD valueText=0", "50": "1000000006 write holdParam=HOLD_DISCHG_CUT_OFF_SOC_EOD valueText=50", "100": "1000000006 write holdParam=HOLD_DISCHG_CUT_OFF_SOC_EOD valueText=100"},
+   "modbus dongle": {"0": "refused: HomeAssistantError Cannot set on-grid SOC cutoff: local Modbus writes to register 105 are not hardware-verified on this inverter family (or the family could not be positively iden", "50": "refused: HomeAssistantError Cannot set on-grid SOC cutoff: local Modbus writes to register 105 are not hardware-verified on this inverter family (or the family could not be positively iden", "100": "refused: HomeAssistantError Cannot set on-grid SOC cutoff: local Modbus writes to register 105 are not hardware-verified on this inverter family (or the family could not be positively iden"}},
+  "number|1000000006_pv_charge_power": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=HOLD_FORCED_CHG_POWER_CMD valueText=0", "8": "1000000006 write holdParam=HOLD_FORCED_CHG_POWER_CMD valueText=8", "15": "1000000006 write holdParam=HOLD_FORCED_CHG_POWER_CMD valueText=15"},
+   "modbus dongle": {"0": "refused: HomeAssistantError Cannot set PV charge power: local Modbus writes to register 74 are not hardware-verified on this inverter family (or the family could not be positively identifi", "8": "refused: HomeAssistantError Cannot set PV charge power: local Modbus writes to register 74 are not hardware-verified on this inverter family (or the family could not be positively identifi", "15": "refused: HomeAssistantError Cannot set PV charge power: local Modbus writes to register 74 are not hardware-verified on this inverter family (or the family could not be positively identifi"}},
+  "number|1000000006_pv_start_voltage": {
+   "cloud hybrid hybrid-dongle": {"140": "1000000006 write holdParam=HOLD_START_PV_VOLT valueText=140", "320": "1000000006 write holdParam=HOLD_START_PV_VOLT valueText=320", "500": "1000000006 write holdParam=HOLD_START_PV_VOLT valueText=500"},
+   "modbus dongle": {"140": "refused: HomeAssistantError Cannot set PV start voltage: local Modbus writes to register 22 are not hardware-verified on this inverter family (or the family could not be positively identif", "320": "refused: HomeAssistantError Cannot set PV start voltage: local Modbus writes to register 22 are not hardware-verified on this inverter family (or the family could not be positively identif", "500": "refused: HomeAssistantError Cannot set PV start voltage: local Modbus writes to register 22 are not hardware-verified on this inverter family (or the family could not be positively identif"}},
+  "number|1000000006_quick_charge_duration": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"1": "no write", "721": "no write", "1440": "no write"}},
+  "number|1000000006_smart_load_end_soc": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_END_SOC valueText=0", "50": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_END_SOC valueText=50", "100": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_END_SOC valueText=100"}},
+  "number|1000000006_smart_load_end_volt": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_END_VOLT valueText=0", "50": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_END_VOLT valueText=50", "100": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_END_VOLT valueText=100"}},
+  "number|1000000006_smart_load_start_pv_power": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=_12K_HOLD_START_PV_POWER valueText=0", "50": "1000000006 write holdParam=_12K_HOLD_START_PV_POWER valueText=50", "100": "1000000006 write holdParam=_12K_HOLD_START_PV_POWER valueText=100"}},
+  "number|1000000006_smart_load_start_soc": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_START_SOC valueText=0", "50": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_START_SOC valueText=50", "100": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_START_SOC valueText=100"}},
+  "number|1000000006_smart_load_start_volt": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_START_VOLT valueText=0", "50": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_START_VOLT valueText=50", "100": "1000000006 write holdParam=_12K_HOLD_SMART_LOAD_START_VOLT valueText=100"}},
+  "number|1000000006_stop_discharge_voltage": {
+   "cloud hybrid hybrid-dongle": {"40": "1000000006 write holdParam=_12K_HOLD_STOP_DISCHG_VOLT valueText=40.0", "48": "1000000006 write holdParam=_12K_HOLD_STOP_DISCHG_VOLT valueText=48.0", "56": "1000000006 write holdParam=_12K_HOLD_STOP_DISCHG_VOLT valueText=56.0"},
+   "modbus dongle": {"40": "refused: HomeAssistantError Cannot set stop discharge voltage: local Modbus writes to register 202 are not hardware-verified on this inverter family (or the family could not be positively ", "48": "refused: HomeAssistantError Cannot set stop discharge voltage: local Modbus writes to register 202 are not hardware-verified on this inverter family (or the family could not be positively ", "56": "refused: HomeAssistantError Cannot set stop discharge voltage: local Modbus writes to register 202 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "number|1000000006_system_charge_soc_limit": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000006 write holdParam=HOLD_SYSTEM_CHARGE_SOC_LIMIT valueText=0", "50": "1000000006 write holdParam=HOLD_SYSTEM_CHARGE_SOC_LIMIT valueText=50", "101": "1000000006 write holdParam=HOLD_SYSTEM_CHARGE_SOC_LIMIT valueText=101"},
+   "modbus dongle": {"0": "refused: HomeAssistantError Cannot set system charge SOC limit: local Modbus writes to register 227 are not hardware-verified on this inverter family (or the family could not be positively", "50": "refused: HomeAssistantError Cannot set system charge SOC limit: local Modbus writes to register 227 are not hardware-verified on this inverter family (or the family could not be positively", "101": "refused: HomeAssistantError Cannot set system charge SOC limit: local Modbus writes to register 227 are not hardware-verified on this inverter family (or the family could not be positively"}},
+  "number|1000000006_system_charge_volt_limit": {
+   "cloud hybrid hybrid-dongle": {"40": "1000000006 write holdParam=HOLD_SYSTEM_CHARGE_VOLT_LIMIT valueText=40", "52": "1000000006 write holdParam=HOLD_SYSTEM_CHARGE_VOLT_LIMIT valueText=52", "64": "1000000006 write holdParam=HOLD_SYSTEM_CHARGE_VOLT_LIMIT valueText=64"},
+   "modbus dongle": {"40": "refused: HomeAssistantError Cannot set system charge voltage limit: local Modbus writes to register 228 are not hardware-verified on this inverter family (or the family could not be positi", "52": "refused: HomeAssistantError Cannot set system charge voltage limit: local Modbus writes to register 228 are not hardware-verified on this inverter family (or the family could not be positi", "64": "refused: HomeAssistantError Cannot set system charge voltage limit: local Modbus writes to register 228 are not hardware-verified on this inverter family (or the family could not be positi"}},
+  "select|1000000006_battery_charge_control": {
+   "cloud": {"SOC": "1000000006 functionControl enable=false functionParam=FUNC_BAT_CHARGE_CONTROL", "Voltage": "1000000006 functionControl enable=true functionParam=FUNC_BAT_CHARGE_CONTROL"},
+   "modbus dongle hybrid hybrid-dongle": {"SOC": "1000000006 H179=40960", "Voltage": "1000000006 H179=41472"}},
+  "select|1000000006_battery_discharge_control": {
+   "cloud": {"SOC": "1000000006 functionControl enable=false functionParam=FUNC_BAT_DISCHARGE_CONTROL", "Voltage": "1000000006 functionControl enable=true functionParam=FUNC_BAT_DISCHARGE_CONTROL"},
+   "modbus dongle hybrid hybrid-dongle": {"SOC": "1000000006 H179=40960", "Voltage": "1000000006 H179=41984"}},
+  "select|1000000006_operating_mode": {
+   "cloud": {"Normal": "1000000006 functionControl enable=true functionParam=FUNC_SET_TO_STANDBY", "Standby": "1000000006 functionControl enable=false functionParam=FUNC_SET_TO_STANDBY"},
+   "modbus dongle hybrid hybrid-dongle": {"Normal": "1000000006 H21=769", "Standby": "1000000006 H21=257"}},
+  "select|1000000006_pv_input_mode": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"DC source input": "refused: HomeAssistantError PV input mode not changed: Home Assistant can't change it on EG4 off-grid inverters, because the setting's values have different or unconfirmed meanings on thes", "Same for 2 MPPTs": "refused: HomeAssistantError PV input mode not changed: Home Assistant can't change it on EG4 off-grid inverters, because the setting's values have different or unconfirmed meanings on thes", "PV1 & PV2": "refused: HomeAssistantError PV input mode not changed: Home Assistant can't change it on EG4 off-grid inverters, because the setting's values have different or unconfirmed meanings on thes"}},
+  "switch|1000000006_ac_couple": {
+   "cloud": {"on": "1000000006 functionControl enable=true functionParam=FUNC_AC_COUPLING_FUNCTION", "off": "1000000006 functionControl enable=false functionParam=FUNC_AC_COUPLING_FUNCTION"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000006 H179=43008", "off": "1000000006 H179=40960"}},
+  "switch|1000000006_battery_backup": {
+   "cloud": {"on": "1000000006 functionControl enable=true functionParam=FUNC_EPS_EN", "off": "1000000006 functionControl enable=false functionParam=FUNC_EPS_EN"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000006 H21=769", "off": "1000000006 H21=768"}},
+  "switch|1000000006_charge_last": {
+   "cloud": {"on": "1000000006 functionControl enable=true functionParam=FUNC_CHARGE_LAST", "off": "1000000006 functionControl enable=false functionParam=FUNC_CHARGE_LAST"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000006 H110=17", "off": "1000000006 H110=1"}},
+  "switch|1000000006_forced_chg_en": {
+   "cloud": {"on": "1000000006 functionControl enable=true functionParam=FUNC_FORCED_CHG_EN", "off": "1000000006 functionControl enable=false functionParam=FUNC_FORCED_CHG_EN"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000006 H21=2817", "off": "1000000006 H21=769"}},
+  "switch|1000000006_grid_always_on": {
+   "cloud": {"on": "1000000006 functionControl enable=true functionParam=FUNC_ON_GRID_ALWAYS_ON", "off": "1000000006 functionControl enable=false functionParam=FUNC_ON_GRID_ALWAYS_ON"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000006 H179=40960", "off": "1000000006 H179=8192"}},
+  "switch|1000000006_off_grid_mode": {
+   "cloud": {"on": "1000000006 functionControl enable=true functionParam=FUNC_GREEN_EN", "off": "1000000006 functionControl enable=false functionParam=FUNC_GREEN_EN"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000006 H110=16385", "off": "1000000006 H110=1"}},
+  "switch|1000000006_quick_charge": {
+   "cloud hybrid hybrid-dongle": {"on": "1000000006 start minute=1440", "off": "1000000006 stop "},
+   "modbus dongle": {"unavailable on": "refused: HomeAssistantError Cannot control quick charge on 1000000006: there is no proven safe local quick-charge route for this inverter family (#296) and no cloud connection is configure", "unavailable off": "refused: HomeAssistantError Cannot control quick charge on 1000000006: there is no proven safe local quick-charge route for this inverter family (#296) and no cloud connection is configure"}},
+  "switch|1000000006_share_battery": {
+   "cloud": {"on": "1000000006 functionControl enable=true functionParam=FUNC_BAT_SHARED", "off": "1000000006 functionControl enable=false functionParam=FUNC_BAT_SHARED"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000006 H110=9", "off": "1000000006 H110=1"}},
+  "switch|1000000006_smart_load": {
+   "cloud hybrid hybrid-dongle": {"on": "1000000006 functionControl enable=true functionParam=FUNC_SMART_LOAD_ENABLE", "off": "1000000006 functionControl enable=false functionParam=FUNC_SMART_LOAD_ENABLE"}},
+  "switch|station_10001_dst": {
+   "cloud hybrid hybrid-dongle": {"on": "station edit continent=NORTH_AMERICA country=UNITED_STATES_OF_AMERICA createDate=2025-05-05 daylightSavingTime=True name=Baseline plantId=10001 region=NORTH_AMERICA timezone=ZERO", "off": "station edit continent=NORTH_AMERICA country=UNITED_STATES_OF_AMERICA createDate=2025-05-05 daylightSavingTime=False name=Baseline plantId=10001 region=NORTH_AMERICA timezone=ZERO"}},
+  "time|1000000006_ac_charge_end_time_1": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_CHARGE_END_HOUR valueText=6; 1000000006 write holdParam=HOLD_AC_CHARGE_END_MINUTE valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_charge schedule time: local Modbus writes to register 69 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_charge_end_time_2": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_CHARGE_END_HOUR_1 valueText=6; 1000000006 write holdParam=HOLD_AC_CHARGE_END_MINUTE_1 valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_charge schedule time: local Modbus writes to register 71 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_charge_end_time_3": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_CHARGE_END_HOUR_2 valueText=6; 1000000006 write holdParam=HOLD_AC_CHARGE_END_MINUTE_2 valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_charge schedule time: local Modbus writes to register 73 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_charge_start_time_1": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_CHARGE_START_HOUR valueText=6; 1000000006 write holdParam=HOLD_AC_CHARGE_START_MINUTE valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_charge schedule time: local Modbus writes to register 68 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_charge_start_time_2": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_CHARGE_START_HOUR_1 valueText=6; 1000000006 write holdParam=HOLD_AC_CHARGE_START_MINUTE_1 valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_charge schedule time: local Modbus writes to register 70 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_charge_start_time_3": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_CHARGE_START_HOUR_2 valueText=6; 1000000006 write holdParam=HOLD_AC_CHARGE_START_MINUTE_2 valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_charge schedule time: local Modbus writes to register 72 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_first_end_time_1": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_FIRST_END_HOUR valueText=6; 1000000006 write holdParam=HOLD_AC_FIRST_END_MINUTE valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_first schedule time: local Modbus writes to register 153 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_first_end_time_2": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_FIRST_END_HOUR_1 valueText=6; 1000000006 write holdParam=HOLD_AC_FIRST_END_MINUTE_1 valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_first schedule time: local Modbus writes to register 155 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_first_end_time_3": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_FIRST_END_HOUR_2 valueText=6; 1000000006 write holdParam=HOLD_AC_FIRST_END_MINUTE_2 valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_first schedule time: local Modbus writes to register 157 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_first_start_time_1": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_FIRST_START_HOUR valueText=6; 1000000006 write holdParam=HOLD_AC_FIRST_START_MINUTE valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_first schedule time: local Modbus writes to register 152 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_first_start_time_2": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_FIRST_START_HOUR_1 valueText=6; 1000000006 write holdParam=HOLD_AC_FIRST_START_MINUTE_1 valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_first schedule time: local Modbus writes to register 154 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_ac_first_start_time_3": {
+   "cloud hybrid hybrid-dongle": {"06:30": "1000000006 write holdParam=HOLD_AC_FIRST_START_HOUR_2 valueText=6; 1000000006 write holdParam=HOLD_AC_FIRST_START_MINUTE_2 valueText=30"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set ac_first schedule time: local Modbus writes to register 156 are not hardware-verified on this inverter family (or the family could not be positively "}},
+  "time|1000000006_gen_charge_end_time_1": {
+   "cloud": {"06:30": "1000000006 writeTime hour=6 minute=30 timeParam=HOLD_GEN_END_TIME_1"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set gen_charge schedule time: local Modbus writes to register 257 are not hardware-verified on this inverter family (or the family could not be positivel"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000006 writeTime hour=6 minute=30 timeParam=HOLD_GEN_END_TIME_1"}},
+  "time|1000000006_gen_charge_end_time_2": {
+   "cloud": {"06:30": "1000000006 writeTime hour=6 minute=30 timeParam=HOLD_GEN_END_TIME_2"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set gen_charge schedule time: local Modbus writes to register 259 are not hardware-verified on this inverter family (or the family could not be positivel"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000006 writeTime hour=6 minute=30 timeParam=HOLD_GEN_END_TIME_2"}},
+  "time|1000000006_gen_charge_start_time_1": {
+   "cloud": {"06:30": "1000000006 writeTime hour=6 minute=30 timeParam=HOLD_GEN_START_TIME_1"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set gen_charge schedule time: local Modbus writes to register 256 are not hardware-verified on this inverter family (or the family could not be positivel"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000006 writeTime hour=6 minute=30 timeParam=HOLD_GEN_START_TIME_1"}},
+  "time|1000000006_gen_charge_start_time_2": {
+   "cloud": {"06:30": "1000000006 writeTime hour=6 minute=30 timeParam=HOLD_GEN_START_TIME_2"},
+   "modbus dongle": {"06:30": "refused: HomeAssistantError Cannot set gen_charge schedule time: local Modbus writes to register 258 are not hardware-verified on this inverter family (or the family could not be positivel"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000006 writeTime hour=6 minute=30 timeParam=HOLD_GEN_START_TIME_2"}}
+ }
+}

@@ -1,0 +1,1148 @@
+{
+ "config": {
+  "1000000004": {
+   "modbus hybrid": {"transport_type": "modbus_tcp", "model": "FlexBOSS18", "inverter_family": "EG4_HYBRID", "device_type_code": 10284, "firmware_version": "FAAB-2525", "is_gridboss": false, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "grid_type": "split_phase", "host": "192.0.2.1", "port": 502, "unit_id": 1},
+   "dongle hybrid-dongle": {"transport_type": "wifi_dongle", "model": "FlexBOSS18", "inverter_family": "EG4_HYBRID", "device_type_code": 10284, "firmware_version": "FAAB-2525", "is_gridboss": false, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "grid_type": "split_phase", "host": "192.0.2.1", "port": 8000, "dongle_serial": "BASELINE01"}}
+ },
+ "devices": {
+  "1000000004": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"name": "FlexBOSS18 1000000004", "model": "FlexBOSS18", "manufacturer": "EG4 Electronics", "sw_version": "FAAB-2525", "via": null}},
+  "1000000004-01": {
+   "cloud": {"name": "Battery 1000000004-01", "model": "WP-16/280-1AWLL", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000004_battery_bank"},
+   "hybrid hybrid-dongle": {"name": "Battery 1000000004-01", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000004_battery_bank"}},
+  "1000000004-02": {
+   "cloud": {"name": "Battery 1000000004-02", "model": "WP-16/280-1AWLL", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000004_battery_bank"},
+   "hybrid hybrid-dongle": {"name": "Battery 1000000004-02", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000004_battery_bank"}},
+  "1000000004-03": {
+   "cloud": {"name": "Battery 1000000004-03", "model": "WP-16/280-1AWLL", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000004_battery_bank"},
+   "hybrid hybrid-dongle": {"name": "Battery 1000000004-03", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000004_battery_bank"}},
+  "1000000004-04": {
+   "cloud": {"name": "Battery 1000000004-04", "model": "WP-16/280-1AWLL", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000004_battery_bank"},
+   "hybrid hybrid-dongle": {"name": "Battery 1000000004-04", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000004_battery_bank"}},
+  "1000000004_battery_bank": {
+   "cloud hybrid hybrid-dongle": {"name": "Battery Bank 1000000004", "model": "FlexBOSS18 Battery Bank", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000004"},
+   "modbus dongle": {"name": "Battery Bank (1000000004)", "model": "Battery Bank", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000004"}},
+  "station_10001": {
+   "cloud hybrid hybrid-dongle": {"name": "Station Baseline", "model": "Station", "manufacturer": "EG4 Electronics", "sw_version": null, "via": null}}
+ },
+ "entities": {
+  "binary_sensor|1000000004_off_grid": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "binary_sensor.flexboss18_1000000004_off_grid", "name": "Off-Grid", "translation_key": "off_grid", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "button|1000000004_1000000004-01_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.battery_1000000004_01_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "button|1000000004_1000000004-02_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.battery_1000000004_02_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "button|1000000004_1000000004-03_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.battery_1000000004_03_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "button|1000000004_1000000004-04_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.battery_1000000004_04_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "button|1000000004_refresh_data": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "button.flexboss18_1000000004_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "button|station_10001_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "button.station_baseline_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "number|1000000004_ac_charge_end_voltage": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_ac_charge_end_voltage", "name": "AC Charge End Voltage", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 38, "max": 60, "step": 1, "state": "56.0"}},
+  "number|1000000004_ac_charge_power": {
+   "cloud": {"entity_id": "number.flexboss18_1000000004_ac_charge_power", "name": "AC Charge Power", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 15.0, "step": 0.1, "state": "0.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_ac_charge_power", "name": "AC Charge Power", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 15.0, "step": 0.1, "state": "12.0"}},
+  "number|1000000004_ac_charge_soc_limit": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_ac_charge_soc_limit", "name": "AC Charge SOC Limit", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 101, "step": 1, "state": "100"}},
+  "number|1000000004_ac_charge_start_battery_soc": {
+   "cloud": {"entity_id": "number.flexboss18_1000000004_ac_charge_start_battery_soc", "name": "AC Charge Start Battery SOC", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 90, "step": 1, "state": "60"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_ac_charge_start_battery_soc", "name": "AC Charge Start Battery SOC", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 90, "step": 1, "state": "5"}},
+  "number|1000000004_ac_charge_start_voltage": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_ac_charge_start_voltage", "name": "AC Charge Start Voltage", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 38, "max": 60, "step": 1, "state": "40.0"}},
+  "number|1000000004_ac_couple_end_soc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_ac_couple_end_soc", "name": "AC Couple End SOC", "translation_key": "ac_couple_end_soc", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 101, "step": 1, "state": "unknown"}},
+  "number|1000000004_ac_couple_start_soc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_ac_couple_start_soc", "name": "AC Couple Start SOC", "translation_key": "ac_couple_start_soc", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "100"}},
+  "number|1000000004_battery_charge_current": {
+   "cloud": {"entity_id": "number.flexboss18_1000000004_battery_charge_current", "name": "Battery Charge Current", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "A", "min": 0, "max": 250, "step": 1, "state": "215"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_battery_charge_current", "name": "Battery Charge Current", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "A", "min": 0, "max": 250, "step": 1, "state": "250"}},
+  "number|1000000004_battery_discharge_current": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_battery_discharge_current", "name": "Battery Discharge Current", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "A", "min": 0, "max": 250, "step": 1, "state": "250"}},
+  "number|1000000004_forced_discharge_power": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_forced_discharge_power", "name": "Forced Discharge Power", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 25.5, "step": 0.1, "state": "12.0"}},
+  "number|1000000004_forced_discharge_soc_limit": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_forced_discharge_soc_limit", "name": "Forced Discharge SOC Limit", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "20"}},
+  "number|1000000004_grid_peak_shaving_power": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_grid_peak_shaving_power", "name": "Grid Peak Shaving Power", "translation_key": "grid_peak_shaving_power", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 25.5, "step": 0.1, "state": "0.0"}},
+  "number|1000000004_grid_peak_shaving_power_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_grid_peak_shaving_power_2", "name": "Grid Peak Shaving Power 2", "translation_key": "grid_peak_shaving_power_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 25.5, "step": 0.1, "state": "0.0"}},
+  "number|1000000004_grid_peak_shaving_soc": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_grid_peak_shaving_soc_1", "name": "Grid Peak Shaving SOC 1", "translation_key": "grid_peak_shaving_soc", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "50"}},
+  "number|1000000004_grid_peak_shaving_soc_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_grid_peak_shaving_soc_2", "name": "Grid Peak Shaving SOC 2", "translation_key": "grid_peak_shaving_soc_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "50"}},
+  "number|1000000004_grid_peak_shaving_volt": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_grid_peak_shaving_voltage_1", "name": "Grid Peak Shaving Voltage 1", "translation_key": "grid_peak_shaving_volt", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 64.0, "step": 0.1, "state": "52.0"}},
+  "number|1000000004_grid_peak_shaving_volt_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_grid_peak_shaving_voltage_2", "name": "Grid Peak Shaving Voltage 2", "translation_key": "grid_peak_shaving_volt_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 64.0, "step": 0.1, "state": "52.0"}},
+  "number|1000000004_grid_sell_back_power": {
+   "cloud": {"entity_id": "number.flexboss18_1000000004_grid_sell_back_power", "name": "Grid Sell Back Power", "translation_key": "grid_sell_back_power", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0, "max": 25.5, "step": 0.1, "state": "21.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_grid_sell_back_power", "name": "Grid Sell Back Power", "translation_key": "grid_sell_back_power", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0, "max": 25.5, "step": 0.1, "state": "0.0"}},
+  "number|1000000004_off_grid_cutoff_voltage": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_off_grid_cut_off_voltage", "name": "Off-Grid Cut-Off Voltage", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 58.0, "step": 0.1, "state": "40.0"}},
+  "number|1000000004_off_grid_soc_cutoff": {
+   "cloud": {"entity_id": "number.flexboss18_1000000004_off_grid_soc_cut_off", "name": "Off-Grid SOC Cut-Off", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "10"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_off_grid_soc_cut_off", "name": "Off-Grid SOC Cut-Off", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "0"}},
+  "number|1000000004_on_grid_cutoff_voltage": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_on_grid_cut_off_voltage", "name": "On-Grid Cut-Off Voltage", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 58.0, "step": 0.1, "state": "40.0"}},
+  "number|1000000004_on_grid_soc_cutoff": {
+   "cloud": {"entity_id": "number.flexboss18_1000000004_on_grid_soc_cut_off", "name": "On-Grid SOC Cut-Off", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "20"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_on_grid_soc_cut_off", "name": "On-Grid SOC Cut-Off", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "10"}},
+  "number|1000000004_pv_charge_power": {
+   "cloud": {"entity_id": "number.flexboss18_1000000004_pv_charge_power", "name": "PV Charge Power", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0, "max": 15, "step": 1, "state": "8"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_pv_charge_power", "name": "PV Charge Power", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0, "max": 15, "step": 1, "state": "12"}},
+  "number|1000000004_pv_start_voltage": {
+   "cloud": {"entity_id": "number.flexboss18_1000000004_pv_start_voltage", "name": "PV Start Voltage", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 140, "max": 500, "step": 1, "state": "160"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_pv_start_voltage", "name": "PV Start Voltage", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 140, "max": 500, "step": 1, "state": "200"}},
+  "number|1000000004_quick_charge_duration": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_quick_charge_duration", "name": "Quick Charge Duration", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "min", "min": 1, "max": 1440, "step": 1, "state": "60"}},
+  "number|1000000004_smart_load_end_soc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_smart_load_end_soc", "name": "Smart Load End SOC", "translation_key": "smart_load_end_soc", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "60"}},
+  "number|1000000004_smart_load_end_volt": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_smart_load_end_voltage", "name": "Smart Load End Voltage", "translation_key": "smart_load_end_volt", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 0.0, "max": 100.0, "step": 0.1, "state": "48.0"}},
+  "number|1000000004_smart_load_start_pv_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_smart_load_start_pv_power", "name": "Smart Load Start PV Power", "translation_key": "smart_load_start_pv_power", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 100.0, "step": 0.1, "state": "0.5"}},
+  "number|1000000004_smart_load_start_soc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_smart_load_start_soc", "name": "Smart Load Start SOC", "translation_key": "smart_load_start_soc", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "state": "90"}},
+  "number|1000000004_smart_load_start_volt": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_smart_load_start_voltage", "name": "Smart Load Start Voltage", "translation_key": "smart_load_start_volt", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 0.0, "max": 100.0, "step": 0.1, "state": "54.0"}},
+  "number|1000000004_start_charge_power_threshold": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_start_charge_power_threshold", "name": "Start Charge Power Threshold", "translation_key": "start_charge_power_threshold", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "min": -10000, "max": 10000, "step": 1, "state": "-50"}},
+  "number|1000000004_start_discharge_power_threshold": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_start_discharge_power_threshold", "name": "Start Discharge Power Threshold", "translation_key": "start_discharge_power_threshold", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "min": 50, "max": 10000, "step": 1, "state": "100"}},
+  "number|1000000004_stop_discharge_voltage": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_stop_discharge_voltage", "name": "Stop Discharge Voltage", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 56.0, "step": 0.1, "state": "40.0"}},
+  "number|1000000004_system_charge_soc_limit": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_system_charge_soc_limit", "name": "System Charge SOC Limit", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 101, "step": 1, "state": "101"}},
+  "number|1000000004_system_charge_volt_limit": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "number.flexboss18_1000000004_system_charge_voltage_limit", "name": "System Charge Voltage Limit", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 64.0, "step": 0.1, "state": "59.5"}},
+  "select|1000000004_battery_charge_control": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "select.flexboss18_1000000004_battery_charge_control", "name": "Battery Charge Control", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "options": ["SOC", "Voltage"], "state": "SOC"}},
+  "select|1000000004_battery_discharge_control": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "select.flexboss18_1000000004_battery_discharge_control", "name": "Battery Discharge Control", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "options": ["SOC", "Voltage"], "state": "SOC"}},
+  "select|1000000004_operating_mode": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "select.flexboss18_1000000004_operating_mode", "name": "Operating Mode", "device": "1000000004", "enabled_by_default": false, "available": true, "options": ["Normal", "Standby"], "state": "Normal"}},
+  "select|1000000004_pv_input_mode": {
+   "cloud": {"entity_id": "select.flexboss18_1000000004_pv_input_mode", "name": "PV Input Mode", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "options": ["NO PV", "PV1", "PV2", "PV3", "PV1 & PV2", "PV1 & PV3", "PV2 & PV3", "PV1 & PV2 & PV3"], "state": "PV1 & PV2"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "select.flexboss18_1000000004_pv_input_mode", "name": "PV Input Mode", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "options": ["NO PV", "PV1", "PV2", "PV3", "PV1 & PV2", "PV1 & PV3", "PV2 & PV3", "PV1 & PV2 & PV3"], "state": "NO PV"}},
+  "sensor|1000000004_1000000004-01_battery_bms_model": {
+   "cloud": {"entity_id": "sensor.battery_1000000004_01_bms_model", "name": "BMS Model", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "WP-16/280-1AWLL"}},
+  "sensor|1000000004_1000000004-01_battery_capacity_percentage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_capacity_percentage", "name": "Capacity Percentage", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "76"}},
+  "sensor|1000000004_1000000004-01_battery_cell_temp_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_cell_temperature_delta", "name": "Cell Temperature Delta", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_1000000004-01_battery_cell_voltage_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_cell_voltage_delta", "name": "Cell Voltage Delta", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.005"}},
+  "sensor|1000000004_1000000004-01_battery_charge_rate": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_charge_rate", "name": "Charge Rate", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "%/h", "state_class": "measurement", "state": "18.89"}},
+  "sensor|1000000004_1000000004-01_battery_charge_voltage_ref": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_charge_voltage_reference", "name": "Charge Voltage Reference", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "56.0"}},
+  "sensor|1000000004_1000000004-01_battery_firmware_version": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "2.04"}},
+  "sensor|1000000004_1000000004-01_battery_full_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_full_capacity", "name": "Full Capacity", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "280"}},
+  "sensor|1000000004_1000000004-01_battery_index": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_index", "name": "Index", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000004_1000000004-01_battery_last_polled": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|1000000004_1000000004-01_battery_last_seen": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_last_seen", "name": "Last Seen", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "2026-01-15T23:30:00+00:00"}},
+  "sensor|1000000004_1000000004-01_battery_max_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_max_cell_temperature", "name": "Max Cell Temperature", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"}},
+  "sensor|1000000004_1000000004-01_battery_max_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_max_temp_cell_number", "name": "Max Temp Cell Number", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "4"}},
+  "sensor|1000000004_1000000004-01_battery_max_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_max_cell_voltage", "name": "Max Cell Voltage", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.384"}},
+  "sensor|1000000004_1000000004-01_battery_max_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_max_voltage_cell_number", "name": "Max Voltage Cell Number", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "1"}},
+  "sensor|1000000004_1000000004-01_battery_max_charge_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_max_charge_current", "name": "Max Charge Current", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "140.0"}},
+  "sensor|1000000004_1000000004-01_battery_min_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_min_cell_temperature", "name": "Min Cell Temperature", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"}},
+  "sensor|1000000004_1000000004-01_battery_min_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_min_temp_cell_number", "name": "Min Temp Cell Number", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "4"}},
+  "sensor|1000000004_1000000004-01_battery_min_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_min_cell_voltage", "name": "Min Cell Voltage", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.379"}},
+  "sensor|1000000004_1000000004-01_battery_min_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_min_voltage_cell_number", "name": "Min Voltage Cell Number", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "1"}},
+  "sensor|1000000004_1000000004-01_battery_real_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_current", "name": "Current", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "52.9"}},
+  "sensor|1000000004_1000000004-01_battery_real_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_real_power", "name": "Real Power", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2861.89"}},
+  "sensor|1000000004_1000000004-01_battery_real_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_voltage", "name": "Voltage", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "54.1"}},
+  "sensor|1000000004_1000000004-01_battery_remaining_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_remaining_capacity", "name": "Remaining Capacity", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "212"}},
+  "sensor|1000000004_1000000004-01_battery_rsoc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_relative_soc", "name": "Relative SOC", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "76"}},
+  "sensor|1000000004_1000000004-01_battery_serial_number": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_serial_number", "name": "Serial Number", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "Battery_ID_01"}},
+  "sensor|1000000004_1000000004-01_battery_type": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_battery_type_code", "name": "Battery Type Code", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "BATT_default"}},
+  "sensor|1000000004_1000000004-01_battery_type_text": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_battery_type", "name": "Battery Type", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state": "Lithium"}},
+  "sensor|1000000004_1000000004-01_cycle_count": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_cycle_count", "name": "Cycle Count", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "state_class": "total_increasing", "state": "160"}},
+  "sensor|1000000004_1000000004-01_state_of_health": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_01_state_of_health", "name": "State of Health", "category": "diagnostic", "device": "1000000004-01", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "100"}},
+  "sensor|1000000004_1000000004-02_battery_bms_model": {
+   "cloud": {"entity_id": "sensor.battery_1000000004_02_bms_model", "name": "BMS Model", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "WP-16/280-1AWLL"}},
+  "sensor|1000000004_1000000004-02_battery_capacity_percentage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_capacity_percentage", "name": "Capacity Percentage", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "75"}},
+  "sensor|1000000004_1000000004-02_battery_cell_temp_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_cell_temperature_delta", "name": "Cell Temperature Delta", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_1000000004-02_battery_cell_voltage_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_cell_voltage_delta", "name": "Cell Voltage Delta", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.003"}},
+  "sensor|1000000004_1000000004-02_battery_charge_rate": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_charge_rate", "name": "Charge Rate", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "%/h", "state_class": "measurement", "state": "18.46"}},
+  "sensor|1000000004_1000000004-02_battery_charge_voltage_ref": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_charge_voltage_reference", "name": "Charge Voltage Reference", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "56.0"}},
+  "sensor|1000000004_1000000004-02_battery_firmware_version": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "2.04"}},
+  "sensor|1000000004_1000000004-02_battery_full_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_full_capacity", "name": "Full Capacity", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "280"}},
+  "sensor|1000000004_1000000004-02_battery_index": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_index", "name": "Index", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "1"}},
+  "sensor|1000000004_1000000004-02_battery_last_polled": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|1000000004_1000000004-02_battery_last_seen": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_last_seen", "name": "Last Seen", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "2026-01-15T23:30:00+00:00"}},
+  "sensor|1000000004_1000000004-02_battery_max_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_max_cell_temperature", "name": "Max Cell Temperature", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"}},
+  "sensor|1000000004_1000000004-02_battery_max_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_max_temp_cell_number", "name": "Max Temp Cell Number", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000004_1000000004-02_battery_max_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_max_cell_voltage", "name": "Max Cell Voltage", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.383"}},
+  "sensor|1000000004_1000000004-02_battery_max_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_max_voltage_cell_number", "name": "Max Voltage Cell Number", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "4"}},
+  "sensor|1000000004_1000000004-02_battery_max_charge_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_max_charge_current", "name": "Max Charge Current", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "140.0"}},
+  "sensor|1000000004_1000000004-02_battery_min_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_min_cell_temperature", "name": "Min Cell Temperature", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"}},
+  "sensor|1000000004_1000000004-02_battery_min_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_min_temp_cell_number", "name": "Min Temp Cell Number", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000004_1000000004-02_battery_min_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_min_cell_voltage", "name": "Min Cell Voltage", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.38"}},
+  "sensor|1000000004_1000000004-02_battery_min_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_min_voltage_cell_number", "name": "Min Voltage Cell Number", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "3"}},
+  "sensor|1000000004_1000000004-02_battery_real_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_current", "name": "Current", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "51.7"}},
+  "sensor|1000000004_1000000004-02_battery_real_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_real_power", "name": "Real Power", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2796.97"}},
+  "sensor|1000000004_1000000004-02_battery_real_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_voltage", "name": "Voltage", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "54.1"}},
+  "sensor|1000000004_1000000004-02_battery_remaining_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_remaining_capacity", "name": "Remaining Capacity", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "210"}},
+  "sensor|1000000004_1000000004-02_battery_rsoc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_relative_soc", "name": "Relative SOC", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "75"}},
+  "sensor|1000000004_1000000004-02_battery_serial_number": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_serial_number", "name": "Serial Number", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "Battery_ID_02"}},
+  "sensor|1000000004_1000000004-02_battery_type": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_battery_type_code", "name": "Battery Type Code", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "BATT_default"}},
+  "sensor|1000000004_1000000004-02_battery_type_text": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_battery_type", "name": "Battery Type", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state": "Lithium"}},
+  "sensor|1000000004_1000000004-02_cycle_count": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_cycle_count", "name": "Cycle Count", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "state_class": "total_increasing", "state": "166"}},
+  "sensor|1000000004_1000000004-02_state_of_health": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_02_state_of_health", "name": "State of Health", "category": "diagnostic", "device": "1000000004-02", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "100"}},
+  "sensor|1000000004_1000000004-03_battery_bms_model": {
+   "cloud": {"entity_id": "sensor.battery_1000000004_03_bms_model", "name": "BMS Model", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "WP-16/280-1AWLL"}},
+  "sensor|1000000004_1000000004-03_battery_capacity_percentage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_capacity_percentage", "name": "Capacity Percentage", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "73"}},
+  "sensor|1000000004_1000000004-03_battery_cell_temp_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_cell_temperature_delta", "name": "Cell Temperature Delta", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_1000000004-03_battery_cell_voltage_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_cell_voltage_delta", "name": "Cell Voltage Delta", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.004"}},
+  "sensor|1000000004_1000000004-03_battery_charge_rate": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_charge_rate", "name": "Charge Rate", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "%/h", "state_class": "measurement", "state": "16.64"}},
+  "sensor|1000000004_1000000004-03_battery_charge_voltage_ref": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_charge_voltage_reference", "name": "Charge Voltage Reference", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "56.0"}},
+  "sensor|1000000004_1000000004-03_battery_firmware_version": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "2.04"}},
+  "sensor|1000000004_1000000004-03_battery_full_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_full_capacity", "name": "Full Capacity", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "280"}},
+  "sensor|1000000004_1000000004-03_battery_index": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_index", "name": "Index", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "2"}},
+  "sensor|1000000004_1000000004-03_battery_last_polled": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|1000000004_1000000004-03_battery_last_seen": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_last_seen", "name": "Last Seen", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "2026-01-15T23:30:00+00:00"}},
+  "sensor|1000000004_1000000004-03_battery_max_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_max_cell_temperature", "name": "Max Cell Temperature", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "20.0"}},
+  "sensor|1000000004_1000000004-03_battery_max_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_max_temp_cell_number", "name": "Max Temp Cell Number", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "4"}},
+  "sensor|1000000004_1000000004-03_battery_max_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_max_cell_voltage", "name": "Max Cell Voltage", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.38"}},
+  "sensor|1000000004_1000000004-03_battery_max_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_max_voltage_cell_number", "name": "Max Voltage Cell Number", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "3"}},
+  "sensor|1000000004_1000000004-03_battery_max_charge_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_max_charge_current", "name": "Max Charge Current", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "140.0"}},
+  "sensor|1000000004_1000000004-03_battery_min_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_min_cell_temperature", "name": "Min Cell Temperature", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "20.0"}},
+  "sensor|1000000004_1000000004-03_battery_min_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_min_temp_cell_number", "name": "Min Temp Cell Number", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "4"}},
+  "sensor|1000000004_1000000004-03_battery_min_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_min_cell_voltage", "name": "Min Cell Voltage", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.376"}},
+  "sensor|1000000004_1000000004-03_battery_min_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_min_voltage_cell_number", "name": "Min Voltage Cell Number", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "1"}},
+  "sensor|1000000004_1000000004-03_battery_real_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_current", "name": "Current", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "46.6"}},
+  "sensor|1000000004_1000000004-03_battery_real_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_real_power", "name": "Real Power", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2518.73"}},
+  "sensor|1000000004_1000000004-03_battery_real_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_voltage", "name": "Voltage", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "54.05"}},
+  "sensor|1000000004_1000000004-03_battery_remaining_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_remaining_capacity", "name": "Remaining Capacity", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "204"}},
+  "sensor|1000000004_1000000004-03_battery_rsoc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_relative_soc", "name": "Relative SOC", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "73"}},
+  "sensor|1000000004_1000000004-03_battery_serial_number": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_serial_number", "name": "Serial Number", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "Battery_ID_03"}},
+  "sensor|1000000004_1000000004-03_battery_type": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_battery_type_code", "name": "Battery Type Code", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "BATT_default"}},
+  "sensor|1000000004_1000000004-03_battery_type_text": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_battery_type", "name": "Battery Type", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state": "Lithium"}},
+  "sensor|1000000004_1000000004-03_cycle_count": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_cycle_count", "name": "Cycle Count", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "state_class": "total_increasing", "state": "160"}},
+  "sensor|1000000004_1000000004-03_state_of_health": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_03_state_of_health", "name": "State of Health", "category": "diagnostic", "device": "1000000004-03", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "100"}},
+  "sensor|1000000004_1000000004-04_battery_bms_model": {
+   "cloud": {"entity_id": "sensor.battery_1000000004_04_bms_model", "name": "BMS Model", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "WP-16/280-1AWLL"}},
+  "sensor|1000000004_1000000004-04_battery_capacity_percentage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_capacity_percentage", "name": "Capacity Percentage", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "66"}},
+  "sensor|1000000004_1000000004-04_battery_cell_temp_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_cell_temperature_delta", "name": "Cell Temperature Delta", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_1000000004-04_battery_cell_voltage_delta": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_cell_voltage_delta", "name": "Cell Voltage Delta", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.005"}},
+  "sensor|1000000004_1000000004-04_battery_charge_rate": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_charge_rate", "name": "Charge Rate", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "%/h", "state_class": "measurement", "state": "13.18"}},
+  "sensor|1000000004_1000000004-04_battery_charge_voltage_ref": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_charge_voltage_reference", "name": "Charge Voltage Reference", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "56.0"}},
+  "sensor|1000000004_1000000004-04_battery_firmware_version": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "2.04"}},
+  "sensor|1000000004_1000000004-04_battery_full_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_full_capacity", "name": "Full Capacity", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "280"}},
+  "sensor|1000000004_1000000004-04_battery_index": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_index", "name": "Index", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "3"}},
+  "sensor|1000000004_1000000004-04_battery_last_polled": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|1000000004_1000000004-04_battery_last_seen": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_last_seen", "name": "Last Seen", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "2026-01-15T23:30:00+00:00"}},
+  "sensor|1000000004_1000000004-04_battery_max_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_max_cell_temperature", "name": "Max Cell Temperature", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "20.0"}},
+  "sensor|1000000004_1000000004-04_battery_max_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_max_temp_cell_number", "name": "Max Temp Cell Number", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000004_1000000004-04_battery_max_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_max_cell_voltage", "name": "Max Cell Voltage", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.384"}},
+  "sensor|1000000004_1000000004-04_battery_max_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_max_voltage_cell_number", "name": "Max Voltage Cell Number", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "1"}},
+  "sensor|1000000004_1000000004-04_battery_max_charge_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_max_charge_current", "name": "Max Charge Current", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "140.0"}},
+  "sensor|1000000004_1000000004-04_battery_min_cell_temp": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_min_cell_temperature", "name": "Min Cell Temperature", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "20.0"}},
+  "sensor|1000000004_1000000004-04_battery_min_cell_temp_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_min_temp_cell_number", "name": "Min Temp Cell Number", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000004_1000000004-04_battery_min_cell_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_min_cell_voltage", "name": "Min Cell Voltage", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.379"}},
+  "sensor|1000000004_1000000004-04_battery_min_cell_voltage_num": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_min_voltage_cell_number", "name": "Min Voltage Cell Number", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "1"}},
+  "sensor|1000000004_1000000004-04_battery_real_current": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_current", "name": "Current", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "36.9"}},
+  "sensor|1000000004_1000000004-04_battery_real_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_real_power", "name": "Real Power", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1996.29"}},
+  "sensor|1000000004_1000000004-04_battery_real_voltage": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_voltage", "name": "Voltage", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "54.1"}},
+  "sensor|1000000004_1000000004-04_battery_remaining_capacity": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_remaining_capacity", "name": "Remaining Capacity", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "184"}},
+  "sensor|1000000004_1000000004-04_battery_rsoc": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_relative_soc", "name": "Relative SOC", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "66"}},
+  "sensor|1000000004_1000000004-04_battery_serial_number": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_serial_number", "name": "Serial Number", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "Battery_ID_04"}},
+  "sensor|1000000004_1000000004-04_battery_type": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_battery_type_code", "name": "Battery Type Code", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "BATT_default"}},
+  "sensor|1000000004_1000000004-04_battery_type_text": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_battery_type", "name": "Battery Type", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state": "Lithium"}},
+  "sensor|1000000004_1000000004-04_cycle_count": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_cycle_count", "name": "Cycle Count", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "state_class": "total_increasing", "state": "19"}},
+  "sensor|1000000004_1000000004-04_state_of_health": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.battery_1000000004_04_state_of_health", "name": "State of Health", "category": "diagnostic", "device": "1000000004-04", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "100"}},
+  "sensor|1000000004_ac_charge_energy": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_ac_charge_energy", "name": "AC Charge Energy", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000004_ac_charge_energy_lifetime": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_ac_charge_energy_lifetime", "name": "AC Charge Energy Lifetime", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "29.2"}},
+  "sensor|1000000004_ac_couple_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_ac_couple_power", "name": "AC Couple Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_ac_input_type": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_ac_input_type", "name": "AC Input Type", "translation_key": "ac_input_type", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["grid", "generator"], "state": "grid"}},
+  "sensor|1000000004_ac_power": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_ac_power", "name": "AC Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1344"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_ac_power", "name": "AC Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1734.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_ac_power", "name": "AC Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1734"}},
+  "sensor|1000000004_ac_voltage": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_ac_voltage", "name": "AC Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "252.9"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_ac_voltage", "name": "AC Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "238.2"}},
+  "sensor|1000000004_battery_bank_battery_bank_bms_battery_type": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_battery_type", "name": "Battery Bank Battery Type", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "state": "2"}},
+  "sensor|1000000004_battery_bank_battery_bank_bms_charge_current_limit": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_bms_charge_current_limit", "name": "Battery Bank BMS Charge Current Limit", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "400.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_bms_charge_voltage_ref": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_bms_charge_voltage_reference", "name": "Battery Bank BMS Charge Voltage Reference", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "56.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_bms_discharge_current_limit": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_bms_discharge_current_limit", "name": "Battery Bank BMS Discharge Current Limit", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "400.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_bms_discharge_cutoff": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_bms_discharge_cutoff_voltage", "name": "Battery Bank BMS Discharge Cutoff Voltage", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "45.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_capacity_percent": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_capacity_percent", "name": "Battery Bank Capacity Percent", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "72"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_capacity_percent", "name": "Battery Bank Capacity Percent", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "92.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_cell_voltage_delta_max": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_max_cell_voltage_delta", "name": "Battery Bank Max Cell Voltage Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.005"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_max_cell_voltage_delta", "name": "Battery Bank Max Cell Voltage Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.003"}},
+  "sensor|1000000004_battery_bank_battery_bank_charge_allowed": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_bms_charge_allowed", "name": "BMS Charge Allowed", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["Allowed", "Blocked"], "state": "Allowed"}},
+  "sensor|1000000004_battery_bank_battery_bank_charge_rate": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_charge_rate", "name": "Battery Bank Charge Rate", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "%/h", "state_class": "measurement", "state": "16.85"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_charge_rate", "name": "Battery Bank Charge Rate", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "%/h", "state_class": "measurement", "state": "-5.02"}},
+  "sensor|1000000004_battery_bank_battery_bank_count": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_count", "name": "Battery Count", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "state_class": "measurement", "state": "4"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_count", "name": "Battery Count", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "state_class": "measurement", "state": "2"}},
+  "sensor|1000000004_battery_bank_battery_bank_current": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_current", "name": "Battery Bank Current", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "188.7"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_current", "name": "Battery Bank Current", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "-28.1"}},
+  "sensor|1000000004_battery_bank_battery_bank_current_capacity": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_current_capacity", "name": "Battery Bank Current Capacity", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "817.6"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_current_capacity", "name": "Battery Bank Current Capacity", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "515"}},
+  "sensor|1000000004_battery_bank_battery_bank_cycle_count": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_cycle_count", "name": "Battery Bank Cycle Count", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "state_class": "total_increasing", "state": "19"}},
+  "sensor|1000000004_battery_bank_battery_bank_cycle_count_delta": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_cycle_count_delta", "name": "Battery Bank Cycle Count Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "state_class": "measurement", "state": "147"},
+   "hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_cycle_count_delta", "name": "Battery Bank Cycle Count Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": false, "state_class": "measurement", "state": "unavailable"}},
+  "sensor|1000000004_battery_bank_battery_bank_discharge_allowed": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_bms_discharge_allowed", "name": "BMS Discharge Allowed", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["Allowed", "Blocked"], "state": "Allowed"}},
+  "sensor|1000000004_battery_bank_battery_bank_force_charge": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_bms_force_charge_request", "name": "BMS Force Charge Request", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["Requested", "Idle"], "state": "Idle"}},
+  "sensor|1000000004_battery_bank_battery_bank_full_capacity": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_full_capacity", "name": "Battery Bank Full Capacity", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "1120"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_full_capacity", "name": "Battery Bank Full Capacity", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "560.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_last_polled": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|1000000004_battery_bank_battery_bank_max_capacity": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_max_capacity", "name": "Battery Bank Max Capacity", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "1120"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_max_capacity", "name": "Battery Bank Max Capacity", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "560.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_max_cell_temp": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_max_cell_temperature", "name": "Battery Bank Max Cell Temperature", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "21.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_max_cell_temperature", "name": "Battery Bank Max Cell Temperature", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "28.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_min_cell_temp": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_min_cell_temperature", "name": "Battery Bank Min Cell Temperature", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "20.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_min_cell_temperature", "name": "Battery Bank Min Cell Temperature", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "27.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_min_cell_voltage": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_min_cell_voltage", "name": "Battery Bank Min Cell Voltage", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.376"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_min_cell_voltage", "name": "Battery Bank Min Cell Voltage", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "3.31"}},
+  "sensor|1000000004_battery_bank_battery_bank_min_soh": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_min_soh", "name": "Battery Bank Min SOH", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "100"}},
+  "sensor|1000000004_battery_bank_battery_bank_power": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_power", "name": "Battery Bank Power", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "5208"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_power", "name": "Battery Bank Power", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "-1385.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_remain_capacity": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_remaining_capacity", "name": "Battery Bank Remaining Capacity", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "818"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_remaining_capacity", "name": "Battery Bank Remaining Capacity", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "state": "515"}},
+  "sensor|1000000004_battery_bank_battery_bank_soc": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_soc", "name": "Battery Bank SOC", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "73"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_soc", "name": "Battery Bank SOC", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "92"}},
+  "sensor|1000000004_battery_bank_battery_bank_soc_delta": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_soc_delta", "name": "Battery Bank SOC Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "10"},
+   "hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_soc_delta", "name": "Battery Bank SOC Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": false, "unit": "%", "state_class": "measurement", "state": "unavailable"}},
+  "sensor|1000000004_battery_bank_battery_bank_soh_delta": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_soh_delta", "name": "Battery Bank SOH Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "state": "0"},
+   "hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_soh_delta", "name": "Battery Bank SOH Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": false, "unit": "%", "state_class": "measurement", "state": "unavailable"}},
+  "sensor|1000000004_battery_bank_battery_bank_status": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_status", "name": "Battery Bank Status", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "state": "Charging"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_status", "name": "Battery Bank Status", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "state": "Discharging"}},
+  "sensor|1000000004_battery_bank_battery_bank_temp_delta": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_temperature_delta", "name": "Battery Bank Temperature Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "1.0"}},
+  "sensor|1000000004_battery_bank_battery_bank_voltage": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_voltage", "name": "Battery Bank Voltage", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "54.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_voltage", "name": "Battery Bank Voltage", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "52.9"}},
+  "sensor|1000000004_battery_bank_battery_bank_voltage_delta": {
+   "cloud": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_voltage_delta", "name": "Battery Bank Voltage Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.05"},
+   "hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_voltage_delta", "name": "Battery Bank Voltage Delta", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": false, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "unavailable"}},
+  "sensor|1000000004_battery_bank_battery_bank_voltage_inv_sample": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.battery_bank_1000000004_battery_bank_voltage_inverter_sample", "name": "Battery Bank Voltage (Inverter Sample)", "category": "diagnostic", "device": "1000000004_battery_bank", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "53.0"}},
+  "sensor|1000000004_battery_current": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_battery_current", "name": "Battery Current", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "-28.1"}},
+  "sensor|1000000004_battery_power": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_battery_power", "name": "Battery Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "5208"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_battery_power", "name": "Battery Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "-1385"}},
+  "sensor|1000000004_battery_status": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_battery_status", "name": "Battery Status", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "Charging"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_battery_status", "name": "Battery Status", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "Discharging"}},
+  "sensor|1000000004_battery_temperature": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_battery_temperature", "name": "Battery Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "2"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_battery_temperature", "name": "Battery Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "5.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_battery_temperature", "name": "Battery Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "5"}},
+  "sensor|1000000004_battery_voltage": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_battery_voltage", "name": "Battery Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "54.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_battery_voltage", "name": "Battery Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "52.9"}},
+  "sensor|1000000004_bt_temperature": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_bt_temperature", "name": "BT Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "46.7"}},
+  "sensor|1000000004_bus1_voltage": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_bus_1_voltage", "name": "Bus 1 Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "386.8"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_bus_1_voltage", "name": "Bus 1 Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "364.9"}},
+  "sensor|1000000004_bus2_voltage": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_bus_2_voltage", "name": "Bus 2 Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "333.9"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_bus_2_voltage", "name": "Bus 2 Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "319.8"}},
+  "sensor|1000000004_charging": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_charging", "name": "Charging", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "8.7"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_charging", "name": "Charging", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "28.2"}},
+  "sensor|1000000004_charging_lifetime": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_charging_lifetime", "name": "Charging (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "509.6"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_charging_lifetime", "name": "Charging (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "462.7"}},
+  "sensor|1000000004_connection_transport": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "Cloud"},
+   "modbus": {"entity_id": "sensor.flexboss18_1000000004_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "Modbus"},
+   "dongle": {"entity_id": "sensor.flexboss18_1000000004_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "Dongle"},
+   "hybrid": {"entity_id": "sensor.flexboss18_1000000004_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "Hybrid (Modbus_tcp)"},
+   "hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "Hybrid (Wifi_dongle)"}},
+  "sensor|1000000004_consumption": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_consumption", "name": "Consumption", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "10.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_consumption", "name": "Consumption", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "20.3"}},
+  "sensor|1000000004_consumption_lifetime": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_consumption_lifetime", "name": "Consumption (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "1633.5"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_consumption_lifetime", "name": "Consumption (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "683.1"}},
+  "sensor|1000000004_consumption_power": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_consumption_power", "name": "Consumption Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1344"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_consumption_power", "name": "Consumption Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1767"}},
+  "sensor|1000000004_device_type_code": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_device_type_code", "name": "Device Type Code", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "10284"}},
+  "sensor|1000000004_discharging": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_discharging", "name": "Discharging", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "6.7"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_discharging", "name": "Discharging", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "5.3"}},
+  "sensor|1000000004_discharging_lifetime": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_discharging_lifetime", "name": "Discharging (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "433.9"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_discharging_lifetime", "name": "Discharging (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "388.3"}},
+  "sensor|1000000004_eps_apparent_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_apparent_power", "name": "EPS Apparent Power", "translation_key": "eps_apparent_power", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "VA", "device_class": "apparent_power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_eps_energy": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_energy", "name": "EPS Energy", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000004_eps_energy_lifetime": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_energy_lifetime", "name": "EPS Energy Lifetime", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000004_eps_energy_today_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_energy_today_l1", "name": "EPS Energy Today L1", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000004_eps_energy_today_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_energy_today_l2", "name": "EPS Energy Today L2", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000004_eps_energy_total_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_energy_total_l1", "name": "EPS Energy Total L1", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000004_eps_energy_total_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_energy_total_l2", "name": "EPS Energy Total L2", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000004_eps_frequency": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_eps_frequency", "name": "EPS Frequency", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "59.99"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_frequency", "name": "EPS Frequency", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "60.03"}},
+  "sensor|1000000004_eps_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_power", "name": "EPS Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_power", "name": "EPS Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_eps_power_l1": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_power_l1", "name": "EPS Power L1", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_eps_power_l2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_power_l2", "name": "EPS Power L2", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_eps_voltage": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_eps_voltage", "name": "EPS Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "252.9"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_voltage", "name": "EPS Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "238.2"}},
+  "sensor|1000000004_eps_voltage_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_voltage_l1", "name": "EPS Voltage L1", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "117.8"}},
+  "sensor|1000000004_eps_voltage_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_eps_voltage_l2", "name": "EPS Voltage L2", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "120.2"}},
+  "sensor|1000000004_fault_code": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_fault_code", "name": "Fault Code", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000004_firmware_version": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "FAAB-2525"}},
+  "sensor|1000000004_generator_energy": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_generator_energy", "name": "Generator Energy", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000004_generator_energy_lifetime": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_generator_energy_lifetime", "name": "Generator Energy Lifetime", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000004_generator_frequency": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_generator_frequency", "name": "Generator Frequency", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_generator_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_generator_power", "name": "Generator Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_generator_power", "name": "Generator Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_generator_voltage": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_generator_voltage", "name": "Generator Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_generator_voltage_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_generator_voltage_l1", "name": "Generator Voltage L1", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_generator_voltage_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_generator_voltage_l2", "name": "Generator Voltage L2", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_grid_export": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_grid_export", "name": "Grid Export", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.1"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_export", "name": "Grid Export", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.0"}},
+  "sensor|1000000004_grid_export_lifetime": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_grid_export_lifetime", "name": "Grid Export (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "70.5"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_export_lifetime", "name": "Grid Export (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "1.8"}},
+  "sensor|1000000004_grid_export_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_export_power", "name": "Grid Export Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_export_power", "name": "Grid Export Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_grid_export_power_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_export_power_l1", "name": "Grid Export Power L1", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_grid_export_power_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_export_power_l2", "name": "Grid Export Power L2", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_grid_frequency": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_grid_frequency", "name": "Grid Frequency", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "59.99"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_frequency", "name": "Grid Frequency", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "state": "60.03"}},
+  "sensor|1000000004_grid_import": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_grid_import", "name": "Grid Import", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "0.1"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_import", "name": "Grid Import", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "3.1"}},
+  "sensor|1000000004_grid_import_lifetime": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_grid_import_lifetime", "name": "Grid Import (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "565.8"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_import_lifetime", "name": "Grid Import (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "49.4"}},
+  "sensor|1000000004_grid_import_power": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_import_power", "name": "Grid Import Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_grid_import_power_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_import_power_l1", "name": "Grid Import Power L1", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_grid_import_power_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_import_power_l2", "name": "Grid Import Power L2", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_grid_power": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_power", "name": "Grid Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0.0"}},
+  "sensor|1000000004_grid_type": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_type", "name": "Grid Type", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "split_phase"}},
+  "sensor|1000000004_grid_voltage": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_grid_voltage", "name": "Grid Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "252.3"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_voltage", "name": "Grid Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "238.4"}},
+  "sensor|1000000004_grid_voltage_l1": {
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_voltage_l1", "name": "Grid Voltage L1", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "unknown"}},
+  "sensor|1000000004_grid_voltage_l2": {
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_grid_voltage_l2", "name": "Grid Voltage L2", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "unknown"}},
+  "sensor|1000000004_has_data": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_has_runtime_data", "name": "Has Runtime Data", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "True"}},
+  "sensor|1000000004_internal_temperature": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_internal_temperature", "name": "Internal Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "54"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_internal_temperature", "name": "Internal Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "47.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_internal_temperature", "name": "Internal Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "47"}},
+  "sensor|1000000004_inverter_clock_offset": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_inverter_clock_offset", "name": "Inverter Clock Offset", "translation_key": "inverter_clock_offset", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": false, "unit": "s", "device_class": "duration", "state": "unavailable"}},
+  "sensor|1000000004_inverter_energy": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_inverter_energy", "name": "Inverter Energy", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "17.6"}},
+  "sensor|1000000004_inverter_energy_lifetime": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_inverter_energy_lifetime", "name": "Inverter Energy Lifetime", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "672.4"}},
+  "sensor|1000000004_inverter_family": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_inverter_family", "name": "Inverter Family", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "EG4_HYBRID"}},
+  "sensor|1000000004_inverter_lost_status": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_connection_lost", "name": "Connection Lost", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "False"}},
+  "sensor|1000000004_inverter_power_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_inverter_power_l1", "name": "Inverter Power L1", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_inverter_power_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_inverter_power_l2", "name": "Inverter Power L2", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_inverter_power_rating": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_power_rating", "name": "Power Rating", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "13kW"}},
+  "sensor|1000000004_inverter_running_time": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_inverter_running_time", "name": "Inverter Running Time", "translation_key": "inverter_running_time", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "state": "1826198"}},
+  "sensor|1000000004_last_event": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_last_event", "name": "Last Event", "translation_key": "last_event", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "sensor|1000000004_last_polled": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|1000000004_load_energy": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_load_energy", "name": "Load Energy", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "10.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_load_energy", "name": "Load Energy", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "20.5"}},
+  "sensor|1000000004_load_energy_lifetime": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_load_energy_lifetime", "name": "Load Energy (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "1633.5"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_load_energy_lifetime", "name": "Load Energy (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "687.8"}},
+  "sensor|1000000004_operating_state": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_operating_state", "name": "Operating State", "translation_key": "operating_state", "device": "1000000004", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["standby", "fault", "programming", "pv_to_grid", "pv_charging", "pv_charging_to_grid", "battery_to_grid", "pv_battery_to_grid", "ac_charging", "pv_ac_charging", "off_grid_battery", "ac_coupled_charging", "pv_off_grid", "pv_charging_off_grid", "pv_battery_off_grid"], "state": "pv_charging_to_grid"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_operating_state", "name": "Operating State", "translation_key": "operating_state", "device": "1000000004", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["standby", "fault", "programming", "pv_to_grid", "pv_charging", "pv_charging_to_grid", "battery_to_grid", "pv_battery_to_grid", "ac_charging", "pv_ac_charging", "off_grid_battery", "ac_coupled_charging", "pv_off_grid", "pv_charging_off_grid", "pv_battery_off_grid"], "state": "pv_battery_to_grid"}},
+  "sensor|1000000004_output_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_output_power", "name": "Output Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1855.0"}},
+  "sensor|1000000004_parallel_phase": {
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_parallel_phase", "name": "Parallel Phase", "translation_key": "parallel_phase", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["r", "s", "t"], "state": "unknown"}},
+  "sensor|1000000004_parallel_role": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_parallel_role", "name": "Parallel Role", "translation_key": "parallel_role", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["standalone", "master", "slave", "three_phase_master"], "state": "standalone"}},
+  "sensor|1000000004_parallel_unit_number": {
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_parallel_unit_number", "name": "Parallel Unit Number", "translation_key": "parallel_unit_number", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "sensor|1000000004_power_factor": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_power_factor", "name": "Power Factor", "device": "1000000004", "enabled_by_default": false, "available": true, "device_class": "power_factor", "state_class": "measurement", "state": "1.0"}},
+  "sensor|1000000004_pv1_current": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv1_current", "name": "PV1 Current", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "8.54"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv1_current", "name": "PV1 Current", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "0.49"}},
+  "sensor|1000000004_pv1_power": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv1_power", "name": "PV1 Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "2878"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_pv1_power", "name": "PV1 Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "147.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv1_power", "name": "PV1 Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "147"}},
+  "sensor|1000000004_pv1_voltage": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv1_voltage", "name": "PV1 Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "336.9"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv1_voltage", "name": "PV1 Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "299.3"}},
+  "sensor|1000000004_pv1_yield": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv1_yield", "name": "PV1 Yield", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "15.8"}},
+  "sensor|1000000004_pv1_yield_lifetime": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv1_yield_lifetime", "name": "PV1 Yield Lifetime", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "282.6"}},
+  "sensor|1000000004_pv2_current": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv2_current", "name": "PV2 Current", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "10.11"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv2_current", "name": "PV2 Current", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "0.39"}},
+  "sensor|1000000004_pv2_power": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv2_power", "name": "PV2 Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "3807"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_pv2_power", "name": "PV2 Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "102.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv2_power", "name": "PV2 Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "102"}},
+  "sensor|1000000004_pv2_voltage": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv2_voltage", "name": "PV2 Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "376.6"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv2_voltage", "name": "PV2 Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "262.2"}},
+  "sensor|1000000004_pv2_yield": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv2_yield", "name": "PV2 Yield", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "9.6"}},
+  "sensor|1000000004_pv2_yield_lifetime": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv2_yield_lifetime", "name": "PV2 Yield Lifetime", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "158.4"}},
+  "sensor|1000000004_pv3_current": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv3_current", "name": "PV3 Current", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "0.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv3_current", "name": "PV3 Current", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "state": "0.52"}},
+  "sensor|1000000004_pv3_power": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv3_power", "name": "PV3 Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_pv3_power", "name": "PV3 Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "133.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv3_power", "name": "PV3 Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "133"}},
+  "sensor|1000000004_pv3_voltage": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv3_voltage", "name": "PV3 Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "0.1"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv3_voltage", "name": "PV3 Voltage", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "state": "258.1"}},
+  "sensor|1000000004_pv3_yield": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv3_yield", "name": "PV3 Yield", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "14.7"}},
+  "sensor|1000000004_pv3_yield_lifetime": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv3_yield_lifetime", "name": "PV3 Yield Lifetime", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "268.9"}},
+  "sensor|1000000004_pv_total_power": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv_total_power", "name": "PV Total Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "6685"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_pv_total_power", "name": "PV Total Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "382.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv_total_power", "name": "PV Total Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "382"}},
+  "sensor|1000000004_quick_charge_remaining": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_quick_charge_remaining", "name": "Quick Charge Remaining", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_radiator1_temperature": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_radiator_1_temperature", "name": "Radiator 1 Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "61"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_radiator_1_temperature", "name": "Radiator 1 Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "51.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_radiator_1_temperature", "name": "Radiator 1 Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "51"}},
+  "sensor|1000000004_radiator2_temperature": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_radiator_2_temperature", "name": "Radiator 2 Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "52"},
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_radiator_2_temperature", "name": "Radiator 2 Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "48.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_radiator_2_temperature", "name": "Radiator 2 Temperature", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "state": "48"}},
+  "sensor|1000000004_rectifier_power": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_rectifier_power", "name": "Rectifier Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_rectifier_power_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_rectifier_power_l1", "name": "Rectifier Power L1", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_rectifier_power_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_rectifier_power_l2", "name": "Rectifier Power L2", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_register_99_charge_voltage_reference": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_charge_voltage_reference_register_99", "name": "Charge Voltage Reference (Register 99)", "translation_key": "register_99_charge_voltage_reference", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": false, "unit": "V", "device_class": "voltage", "state": "unavailable"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_charge_voltage_reference_register_99", "name": "Charge Voltage Reference (Register 99)", "translation_key": "register_99_charge_voltage_reference", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state": "55.0"}},
+  "sensor|1000000004_reported_pv_start_voltage": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_pv_start_voltage_reported", "name": "PV Start Voltage (Reported)", "translation_key": "reported_pv_start_voltage", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state": "160.0"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_pv_start_voltage_reported", "name": "PV Start Voltage (Reported)", "translation_key": "reported_pv_start_voltage", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "state": "200.0"}},
+  "sensor|1000000004_smart_load_power": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_smart_load_power", "name": "Smart Load Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "0"}},
+  "sensor|1000000004_state_of_charge": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_state_of_charge", "name": "State of Charge", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "73"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_state_of_charge", "name": "State of Charge", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "state": "92"}},
+  "sensor|1000000004_status_code": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_status_code", "name": "Status Code", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "12"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_status_code", "name": "Status Code", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "20"}},
+  "sensor|1000000004_status_text": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_cloud_status", "name": "Cloud Status", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "normal"}},
+  "sensor|1000000004_total_load_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_total_load_power", "name": "Total Load Power", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "state": "1767"}},
+  "sensor|1000000004_transport_host": {
+   "modbus dongle": {"entity_id": "sensor.flexboss18_1000000004_transport_address", "name": "Transport Address", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "192.0.2.1"}},
+  "sensor|1000000004_warning_code": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_warning_code", "name": "Warning Code", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "0"}},
+  "sensor|1000000004_yield": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_yield", "name": "Yield", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "12.2"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_yield", "name": "Yield", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "40.1"}},
+  "sensor|1000000004_yield_lifetime": {
+   "cloud": {"entity_id": "sensor.flexboss18_1000000004_yield_lifetime", "name": "Yield (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "1240.6"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.flexboss18_1000000004_yield_lifetime", "name": "Yield (Lifetime)", "device": "1000000004", "enabled_by_default": false, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "state": "709.9"}},
+  "sensor|station_10001_api_peak_request_rate": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_api_peak_request_rate", "name": "API Peak Request Rate", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "unit": "req/min", "state_class": "measurement", "state": "<volatile>"}},
+  "sensor|station_10001_api_request_rate": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_api_request_rate", "name": "API Request Rate", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "unit": "req/hr", "state_class": "measurement", "state": "<volatile>"}},
+  "sensor|station_10001_api_requests_today": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_api_requests_today", "name": "API Requests Today", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "unit": "requests", "state_class": "total", "state": "<volatile>"}},
+  "sensor|station_10001_station_address": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_address", "name": "Address", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "unknown"}},
+  "sensor|station_10001_station_country": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_country", "name": "Country", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "United States of America"}},
+  "sensor|station_10001_station_create_date": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_created", "name": "Created", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "2025-05-05T00:00:00"}},
+  "sensor|station_10001_station_last_polled": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "device_class": "timestamp", "state": "<volatile>"}},
+  "sensor|station_10001_station_name": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_station_name", "name": "Station Name", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "Baseline"}},
+  "sensor|station_10001_station_timezone": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_timezone", "name": "Timezone", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "GMT 0"}},
+  "switch|1000000004_ac_charge": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_ac_charge_mode", "name": "AC Charge Mode", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_ac_couple": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_ac_couple", "name": "AC Couple", "translation_key": "ac_couple", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_battery_backup": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_eps_battery_backup", "name": "EPS Battery Backup", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "on"}},
+  "switch|1000000004_battery_backup_ctrl": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_battery_backup_mode", "name": "Battery Backup Mode", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_charge_last": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_charge_last", "name": "Charge Last", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_fast_zero_export": {
+   "cloud": {"entity_id": "switch.flexboss18_1000000004_fast_zero_export", "name": "Fast Zero Export", "translation_key": "fast_zero_export", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_fast_zero_export", "name": "Fast Zero Export", "translation_key": "fast_zero_export", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "on"}},
+  "switch|1000000004_feed_in_grid_en": {
+   "cloud": {"entity_id": "switch.flexboss18_1000000004_grid_sell_back", "name": "Grid Sell Back", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "on"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_grid_sell_back", "name": "Grid Sell Back", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_forced_chg_en": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_pv_charge_priority_mode", "name": "PV Charge Priority Mode", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_forced_dischg_en": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_forced_discharge_mode", "name": "Forced Discharge Mode", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_grid_always_on": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_grid_always_on", "name": "Grid Always On", "translation_key": "grid_always_on", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_grid_peak_shaving": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_grid_peak_shaving_mode", "name": "Grid Peak Shaving Mode", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_off_grid_mode": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_off_grid_mode", "name": "Off Grid Mode", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_pv_sell_to_grid_en": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_export_pv_only", "name": "Export PV Only", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_quick_charge": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_quick_charge", "name": "Quick Charge", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|1000000004_share_battery": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_share_battery", "name": "Share Battery", "translation_key": "share_battery", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "on"}},
+  "switch|1000000004_smart_load": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "switch.flexboss18_1000000004_smart_load", "name": "Smart Load", "translation_key": "smart_load", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}},
+  "switch|station_10001_dst": {
+   "cloud hybrid hybrid-dongle": {"entity_id": "switch.station_baseline_daylight_saving_time", "name": "Daylight Saving Time", "category": "config", "device": "station_10001", "enabled_by_default": false, "available": true, "state": "off"}},
+  "time|1000000004_ac_charge_end_time_1": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_ac_charge_end_time_1", "name": "AC Charge End Time 1", "translation_key": "ac_charge_end_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_ac_charge_end_time_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_ac_charge_end_time_2", "name": "AC Charge End Time 2", "translation_key": "ac_charge_end_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_ac_charge_end_time_3": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_ac_charge_end_time_3", "name": "AC Charge End Time 3", "translation_key": "ac_charge_end_time_3", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_ac_charge_start_time_1": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_ac_charge_start_time_1", "name": "AC Charge Start Time 1", "translation_key": "ac_charge_start_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_ac_charge_start_time_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_ac_charge_start_time_2", "name": "AC Charge Start Time 2", "translation_key": "ac_charge_start_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_ac_charge_start_time_3": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_ac_charge_start_time_3", "name": "AC Charge Start Time 3", "translation_key": "ac_charge_start_time_3", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_charge_end_time_1": {
+   "cloud": {"entity_id": "time.flexboss18_1000000004_forced_charge_end_time_1", "name": "Forced Charge End Time 1", "translation_key": "forced_charge_end_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_charge_end_time_1", "name": "Forced Charge End Time 1", "translation_key": "forced_charge_end_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "23:59:00"}},
+  "time|1000000004_forced_charge_end_time_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_charge_end_time_2", "name": "Forced Charge End Time 2", "translation_key": "forced_charge_end_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_charge_end_time_3": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_charge_end_time_3", "name": "Forced Charge End Time 3", "translation_key": "forced_charge_end_time_3", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_charge_start_time_1": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_charge_start_time_1", "name": "Forced Charge Start Time 1", "translation_key": "forced_charge_start_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_charge_start_time_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_charge_start_time_2", "name": "Forced Charge Start Time 2", "translation_key": "forced_charge_start_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_charge_start_time_3": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_charge_start_time_3", "name": "Forced Charge Start Time 3", "translation_key": "forced_charge_start_time_3", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_discharge_end_time_1": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_discharge_end_time_1", "name": "Forced Discharge End Time 1", "translation_key": "forced_discharge_end_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_discharge_end_time_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_discharge_end_time_2", "name": "Forced Discharge End Time 2", "translation_key": "forced_discharge_end_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_discharge_end_time_3": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_discharge_end_time_3", "name": "Forced Discharge End Time 3", "translation_key": "forced_discharge_end_time_3", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_discharge_start_time_1": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_discharge_start_time_1", "name": "Forced Discharge Start Time 1", "translation_key": "forced_discharge_start_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_discharge_start_time_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_discharge_start_time_2", "name": "Forced Discharge Start Time 2", "translation_key": "forced_discharge_start_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_forced_discharge_start_time_3": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_forced_discharge_start_time_3", "name": "Forced Discharge Start Time 3", "translation_key": "forced_discharge_start_time_3", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_gen_charge_end_time_1": {
+   "cloud modbus dongle": {"entity_id": "time.flexboss18_1000000004_generator_charge_end_time_1", "name": "Generator Charge End Time 1", "translation_key": "gen_charge_end_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "23:59:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_generator_charge_end_time_1", "name": "Generator Charge End Time 1", "translation_key": "gen_charge_end_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000004_gen_charge_end_time_2": {
+   "cloud modbus dongle": {"entity_id": "time.flexboss18_1000000004_generator_charge_end_time_2", "name": "Generator Charge End Time 2", "translation_key": "gen_charge_end_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_generator_charge_end_time_2", "name": "Generator Charge End Time 2", "translation_key": "gen_charge_end_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000004_gen_charge_start_time_1": {
+   "cloud modbus dongle": {"entity_id": "time.flexboss18_1000000004_generator_charge_start_time_1", "name": "Generator Charge Start Time 1", "translation_key": "gen_charge_start_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_generator_charge_start_time_1", "name": "Generator Charge Start Time 1", "translation_key": "gen_charge_start_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000004_gen_charge_start_time_2": {
+   "cloud modbus dongle": {"entity_id": "time.flexboss18_1000000004_generator_charge_start_time_2", "name": "Generator Charge Start Time 2", "translation_key": "gen_charge_start_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_generator_charge_start_time_2", "name": "Generator Charge Start Time 2", "translation_key": "gen_charge_start_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000004_off_grid_end_time_1": {
+   "cloud": {"entity_id": "time.flexboss18_1000000004_off_grid_end_time_1", "name": "Off-Grid End Time 1", "translation_key": "off_grid_end_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "modbus dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_end_time_1", "name": "Off-Grid End Time 1", "translation_key": "off_grid_end_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "23:59:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_end_time_1", "name": "Off-Grid End Time 1", "translation_key": "off_grid_end_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000004_off_grid_end_time_2": {
+   "cloud modbus dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_end_time_2", "name": "Off-Grid End Time 2", "translation_key": "off_grid_end_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_end_time_2", "name": "Off-Grid End Time 2", "translation_key": "off_grid_end_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000004_off_grid_end_time_3": {
+   "cloud modbus dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_end_time_3", "name": "Off-Grid End Time 3", "translation_key": "off_grid_end_time_3", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_end_time_3", "name": "Off-Grid End Time 3", "translation_key": "off_grid_end_time_3", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000004_off_grid_start_time_1": {
+   "cloud modbus dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_start_time_1", "name": "Off-Grid Start Time 1", "translation_key": "off_grid_start_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_start_time_1", "name": "Off-Grid Start Time 1", "translation_key": "off_grid_start_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000004_off_grid_start_time_2": {
+   "cloud modbus dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_start_time_2", "name": "Off-Grid Start Time 2", "translation_key": "off_grid_start_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_start_time_2", "name": "Off-Grid Start Time 2", "translation_key": "off_grid_start_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000004_off_grid_start_time_3": {
+   "cloud modbus dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_start_time_3", "name": "Off-Grid Start Time 3", "translation_key": "off_grid_start_time_3", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"},
+   "hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_off_grid_start_time_3", "name": "Off-Grid Start Time 3", "translation_key": "off_grid_start_time_3", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": false, "state": "unavailable"}},
+  "time|1000000004_peak_shaving_end_time_1": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_peak_shaving_end_time_1", "name": "Peak Shaving End Time 1", "translation_key": "peak_shaving_end_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_peak_shaving_end_time_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_peak_shaving_end_time_2", "name": "Peak Shaving End Time 2", "translation_key": "peak_shaving_end_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_peak_shaving_start_time_1": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_peak_shaving_start_time_1", "name": "Peak Shaving Start Time 1", "translation_key": "peak_shaving_start_time_1", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000004_peak_shaving_start_time_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "time.flexboss18_1000000004_peak_shaving_start_time_2", "name": "Peak Shaving Start Time 2", "translation_key": "peak_shaving_start_time_2", "category": "config", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "update|1000000004_firmware_update": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "update.flexboss18_1000000004_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "state": "off"}}
+ },
+ "controls": {
+  "button|1000000004_1000000004-01_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"press": "no write"}},
+  "button|1000000004_1000000004-02_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"press": "no write"}},
+  "button|1000000004_1000000004-03_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"press": "no write"}},
+  "button|1000000004_1000000004-04_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"press": "no write"}},
+  "button|1000000004_refresh_data": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"press": "no write"}},
+  "button|station_10001_refresh_data": {
+   "cloud hybrid hybrid-dongle": {"press": "no write"}},
+  "number|1000000004_ac_charge_end_voltage": {
+   "cloud": {"38": "1000000004 write holdParam=HOLD_AC_CHARGE_END_BATTERY_VOLTAGE valueText=38", "49": "1000000004 write holdParam=HOLD_AC_CHARGE_END_BATTERY_VOLTAGE valueText=49", "60": "1000000004 write holdParam=HOLD_AC_CHARGE_END_BATTERY_VOLTAGE valueText=60"},
+   "modbus dongle hybrid hybrid-dongle": {"38": "1000000004 H159=380", "49": "1000000004 H159=490", "60": "1000000004 H159=600"}},
+  "number|1000000004_ac_charge_power": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_AC_CHARGE_POWER_CMD valueText=0.0", "7.5": "1000000004 write holdParam=HOLD_AC_CHARGE_POWER_CMD valueText=7.5", "15": "1000000004 write holdParam=HOLD_AC_CHARGE_POWER_CMD valueText=15.0"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H66=0", "7.5": "1000000004 H66=75", "15": "1000000004 H66=150"}},
+  "number|1000000004_ac_charge_soc_limit": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_AC_CHARGE_SOC_LIMIT valueText=0", "50": "1000000004 write holdParam=HOLD_AC_CHARGE_SOC_LIMIT valueText=50", "101": "1000000004 write holdParam=HOLD_AC_CHARGE_SOC_LIMIT valueText=101"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H67=0", "50": "1000000004 H67=50", "101": "1000000004 H67=101"}},
+  "number|1000000004_ac_charge_start_battery_soc": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_AC_CHARGE_START_BATTERY_SOC valueText=0", "45": "1000000004 write holdParam=HOLD_AC_CHARGE_START_BATTERY_SOC valueText=45", "90": "1000000004 write holdParam=HOLD_AC_CHARGE_START_BATTERY_SOC valueText=90"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H160=0", "45": "1000000004 H160=45", "90": "1000000004 H160=90"}},
+  "number|1000000004_ac_charge_start_voltage": {
+   "cloud": {"38": "1000000004 write holdParam=HOLD_AC_CHARGE_START_BATTERY_VOLTAGE valueText=38", "49": "1000000004 write holdParam=HOLD_AC_CHARGE_START_BATTERY_VOLTAGE valueText=49", "60": "1000000004 write holdParam=HOLD_AC_CHARGE_START_BATTERY_VOLTAGE valueText=60"},
+   "modbus dongle hybrid hybrid-dongle": {"38": "1000000004 H158=380", "49": "1000000004 H158=490", "60": "1000000004 H158=600"}},
+  "number|1000000004_ac_couple_end_soc": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000004 write holdParam=_12K_HOLD_AC_COUPLE_END_SOC valueText=0", "50": "1000000004 write holdParam=_12K_HOLD_AC_COUPLE_END_SOC valueText=50", "101": "1000000004 write holdParam=_12K_HOLD_AC_COUPLE_END_SOC valueText=101"}},
+  "number|1000000004_ac_couple_start_soc": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000004 write holdParam=_12K_HOLD_AC_COUPLE_START_SOC valueText=0", "50": "1000000004 write holdParam=_12K_HOLD_AC_COUPLE_START_SOC valueText=50", "100": "1000000004 write holdParam=_12K_HOLD_AC_COUPLE_START_SOC valueText=100"}},
+  "number|1000000004_battery_charge_current": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_LEAD_ACID_CHARGE_RATE valueText=0", "125": "1000000004 write holdParam=HOLD_LEAD_ACID_CHARGE_RATE valueText=125", "250": "1000000004 write holdParam=HOLD_LEAD_ACID_CHARGE_RATE valueText=250"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H101=0", "125": "1000000004 H101=125", "250": "1000000004 H101=250"}},
+  "number|1000000004_battery_discharge_current": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_LEAD_ACID_DISCHARGE_RATE valueText=0", "125": "1000000004 write holdParam=HOLD_LEAD_ACID_DISCHARGE_RATE valueText=125", "250": "1000000004 write holdParam=HOLD_LEAD_ACID_DISCHARGE_RATE valueText=250"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H102=0", "125": "1000000004 H102=125", "250": "1000000004 H102=250"}},
+  "number|1000000004_forced_discharge_power": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_FORCED_DISCHG_POWER_CMD valueText=0.0", "12.8": "1000000004 write holdParam=HOLD_FORCED_DISCHG_POWER_CMD valueText=12.8", "25.5": "1000000004 write holdParam=HOLD_FORCED_DISCHG_POWER_CMD valueText=25.5"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H82=0", "12.8": "1000000004 H82=128", "25.5": "1000000004 H82=255"}},
+  "number|1000000004_forced_discharge_soc_limit": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_FORCED_DISCHG_SOC_LIMIT valueText=0", "50": "1000000004 write holdParam=HOLD_FORCED_DISCHG_SOC_LIMIT valueText=50", "100": "1000000004 write holdParam=HOLD_FORCED_DISCHG_SOC_LIMIT valueText=100"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H83=0", "50": "1000000004 H83=50", "100": "1000000004 H83=100"}},
+  "number|1000000004_grid_peak_shaving_power": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"0": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever th", "12.8": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever th", "25.5": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever th"}},
+  "number|1000000004_grid_peak_shaving_power_2": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"0": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever th", "12.8": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever th", "25.5": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever th"}},
+  "number|1000000004_grid_peak_shaving_soc": {
+   "cloud": {"0": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_SOC valueText=0", "50": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_SOC valueText=50", "100": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_SOC valueText=100"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H207=0", "50": "1000000004 H207=50", "100": "1000000004 H207=100"}},
+  "number|1000000004_grid_peak_shaving_soc_2": {
+   "cloud": {"0": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_SOC_2 valueText=0", "50": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_SOC_2 valueText=50", "100": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_SOC_2 valueText=100"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H218=0", "50": "1000000004 H218=50", "100": "1000000004 H218=100"}},
+  "number|1000000004_grid_peak_shaving_volt": {
+   "cloud": {"40": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_VOLT valueText=40", "52": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_VOLT valueText=52", "64": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_VOLT valueText=64"},
+   "modbus dongle hybrid hybrid-dongle": {"40": "1000000004 H208=400", "52": "1000000004 H208=520", "64": "1000000004 H208=640"}},
+  "number|1000000004_grid_peak_shaving_volt_2": {
+   "cloud": {"40": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_VOLT_2 valueText=40", "52": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_VOLT_2 valueText=52", "64": "1000000004 write holdParam=_12K_HOLD_GRID_PEAK_SHAVING_VOLT_2 valueText=64"},
+   "modbus dongle hybrid hybrid-dongle": {"40": "1000000004 H219=400", "52": "1000000004 H219=520", "64": "1000000004 H219=640"}},
+  "number|1000000004_grid_sell_back_power": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_FEED_IN_GRID_POWER_PERCENT valueText=0", "12.8": "1000000004 write holdParam=HOLD_FEED_IN_GRID_POWER_PERCENT valueText=12.8", "25.5": "1000000004 write holdParam=HOLD_FEED_IN_GRID_POWER_PERCENT valueText=25.5"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H103=0", "12.8": "1000000004 H103=128", "25.5": "1000000004 H103=255"}},
+  "number|1000000004_off_grid_cutoff_voltage": {
+   "cloud": {"40": "1000000004 write holdParam=HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT valueText=40", "49": "1000000004 write holdParam=HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT valueText=49", "58": "1000000004 write holdParam=HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT valueText=58"},
+   "modbus dongle hybrid hybrid-dongle": {"40": "1000000004 H100=400", "49": "1000000004 H100=490", "58": "1000000004 H100=580"}},
+  "number|1000000004_off_grid_soc_cutoff": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_SOC_LOW_LIMIT_EPS_DISCHG valueText=0", "50": "1000000004 write holdParam=HOLD_SOC_LOW_LIMIT_EPS_DISCHG valueText=50", "100": "1000000004 write holdParam=HOLD_SOC_LOW_LIMIT_EPS_DISCHG valueText=100"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H125=0", "50": "1000000004 H125=50", "100": "1000000004 H125=100"}},
+  "number|1000000004_on_grid_cutoff_voltage": {
+   "cloud": {"40": "1000000004 write holdParam=HOLD_ON_GRID_EOD_VOLTAGE valueText=40", "49": "1000000004 write holdParam=HOLD_ON_GRID_EOD_VOLTAGE valueText=49", "58": "1000000004 write holdParam=HOLD_ON_GRID_EOD_VOLTAGE valueText=58"},
+   "modbus dongle hybrid hybrid-dongle": {"40": "1000000004 H169=400", "49": "1000000004 H169=490", "58": "1000000004 H169=580"}},
+  "number|1000000004_on_grid_soc_cutoff": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_DISCHG_CUT_OFF_SOC_EOD valueText=0", "50": "1000000004 write holdParam=HOLD_DISCHG_CUT_OFF_SOC_EOD valueText=50", "100": "1000000004 write holdParam=HOLD_DISCHG_CUT_OFF_SOC_EOD valueText=100"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H105=0", "50": "1000000004 H105=50", "100": "1000000004 H105=100"}},
+  "number|1000000004_pv_charge_power": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_FORCED_CHG_POWER_CMD valueText=0", "8": "1000000004 write holdParam=HOLD_FORCED_CHG_POWER_CMD valueText=8", "15": "1000000004 write holdParam=HOLD_FORCED_CHG_POWER_CMD valueText=15"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H74=0", "8": "1000000004 H74=80", "15": "1000000004 H74=150"}},
+  "number|1000000004_pv_start_voltage": {
+   "cloud": {"140": "1000000004 write holdParam=HOLD_START_PV_VOLT valueText=140", "320": "1000000004 write holdParam=HOLD_START_PV_VOLT valueText=320", "500": "1000000004 write holdParam=HOLD_START_PV_VOLT valueText=500"},
+   "modbus dongle hybrid hybrid-dongle": {"140": "1000000004 H22=1400", "320": "1000000004 H22=3200", "500": "1000000004 H22=5000"}},
+  "number|1000000004_quick_charge_duration": {
+   "cloud modbus dongle hybrid hybrid-dongle": {"1": "no write", "721": "no write", "1440": "no write"}},
+  "number|1000000004_smart_load_end_soc": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_END_SOC valueText=0", "50": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_END_SOC valueText=50", "100": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_END_SOC valueText=100"}},
+  "number|1000000004_smart_load_end_volt": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_END_VOLT valueText=0", "50": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_END_VOLT valueText=50", "100": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_END_VOLT valueText=100"}},
+  "number|1000000004_smart_load_start_pv_power": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000004 write holdParam=_12K_HOLD_START_PV_POWER valueText=0", "50": "1000000004 write holdParam=_12K_HOLD_START_PV_POWER valueText=50", "100": "1000000004 write holdParam=_12K_HOLD_START_PV_POWER valueText=100"}},
+  "number|1000000004_smart_load_start_soc": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_START_SOC valueText=0", "50": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_START_SOC valueText=50", "100": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_START_SOC valueText=100"}},
+  "number|1000000004_smart_load_start_volt": {
+   "cloud hybrid hybrid-dongle": {"0": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_START_VOLT valueText=0", "50": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_START_VOLT valueText=50", "100": "1000000004 write holdParam=_12K_HOLD_SMART_LOAD_START_VOLT valueText=100"}},
+  "number|1000000004_start_charge_power_threshold": {
+   "modbus dongle hybrid hybrid-dongle": {"-10000": "1000000004 H117=55536", "0": "1000000004 H117=0", "10000": "1000000004 H117=10000"}},
+  "number|1000000004_start_discharge_power_threshold": {
+   "cloud": {"50": "1000000004 write holdParam=HOLD_P_TO_USER_START_DISCHG valueText=50", "5025": "1000000004 write holdParam=HOLD_P_TO_USER_START_DISCHG valueText=5025", "10000": "1000000004 write holdParam=HOLD_P_TO_USER_START_DISCHG valueText=10000"},
+   "modbus dongle hybrid hybrid-dongle": {"50": "1000000004 H116=50", "5025": "1000000004 H116=5025", "10000": "1000000004 H116=10000"}},
+  "number|1000000004_stop_discharge_voltage": {
+   "cloud": {"40": "1000000004 write holdParam=_12K_HOLD_STOP_DISCHG_VOLT valueText=40.0", "48": "1000000004 write holdParam=_12K_HOLD_STOP_DISCHG_VOLT valueText=48.0", "56": "1000000004 write holdParam=_12K_HOLD_STOP_DISCHG_VOLT valueText=56.0"},
+   "modbus dongle hybrid hybrid-dongle": {"40": "1000000004 H202=400", "48": "1000000004 H202=480", "56": "1000000004 H202=560"}},
+  "number|1000000004_system_charge_soc_limit": {
+   "cloud": {"0": "1000000004 write holdParam=HOLD_SYSTEM_CHARGE_SOC_LIMIT valueText=0", "50": "1000000004 write holdParam=HOLD_SYSTEM_CHARGE_SOC_LIMIT valueText=50", "101": "1000000004 write holdParam=HOLD_SYSTEM_CHARGE_SOC_LIMIT valueText=101"},
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000004 H227=0", "50": "1000000004 H227=50", "101": "1000000004 H227=101"}},
+  "number|1000000004_system_charge_volt_limit": {
+   "cloud": {"40": "1000000004 write holdParam=HOLD_SYSTEM_CHARGE_VOLT_LIMIT valueText=40", "52": "1000000004 write holdParam=HOLD_SYSTEM_CHARGE_VOLT_LIMIT valueText=52", "64": "1000000004 write holdParam=HOLD_SYSTEM_CHARGE_VOLT_LIMIT valueText=64"},
+   "modbus dongle hybrid hybrid-dongle": {"40": "1000000004 H228=400", "52": "1000000004 H228=520", "64": "1000000004 H228=640"}},
+  "select|1000000004_battery_charge_control": {
+   "cloud": {"SOC": "1000000004 functionControl enable=false functionParam=FUNC_BAT_CHARGE_CONTROL", "Voltage": "1000000004 functionControl enable=true functionParam=FUNC_BAT_CHARGE_CONTROL"},
+   "modbus dongle hybrid hybrid-dongle": {"SOC": "1000000004 H179=4160", "Voltage": "1000000004 H179=4672"}},
+  "select|1000000004_battery_discharge_control": {
+   "cloud": {"SOC": "1000000004 functionControl enable=false functionParam=FUNC_BAT_DISCHARGE_CONTROL", "Voltage": "1000000004 functionControl enable=true functionParam=FUNC_BAT_DISCHARGE_CONTROL"},
+   "modbus dongle hybrid hybrid-dongle": {"SOC": "1000000004 H179=4160", "Voltage": "1000000004 H179=5184"}},
+  "select|1000000004_operating_mode": {
+   "cloud": {"Normal": "1000000004 functionControl enable=true functionParam=FUNC_SET_TO_STANDBY", "Standby": "1000000004 functionControl enable=false functionParam=FUNC_SET_TO_STANDBY"},
+   "modbus dongle hybrid hybrid-dongle": {"Normal": "1000000004 H21=29269", "Standby": "1000000004 H21=28757"}},
+  "select|1000000004_pv_input_mode": {
+   "cloud": {"NO PV": "1000000004 write holdParam=HOLD_PV_INPUT_MODE valueText=0", "PV1": "1000000004 write holdParam=HOLD_PV_INPUT_MODE valueText=1", "PV2": "1000000004 write holdParam=HOLD_PV_INPUT_MODE valueText=2", "PV3": "1000000004 write holdParam=HOLD_PV_INPUT_MODE valueText=3", "PV1 & PV2": "1000000004 write holdParam=HOLD_PV_INPUT_MODE valueText=4", "PV1 & PV3": "1000000004 write holdParam=HOLD_PV_INPUT_MODE valueText=5", "PV2 & PV3": "1000000004 write holdParam=HOLD_PV_INPUT_MODE valueText=6", "PV1 & PV2 & PV3": "1000000004 write holdParam=HOLD_PV_INPUT_MODE valueText=7"},
+   "modbus hybrid": {"NO PV": "refused: HomeAssistantError PV input mode can only be changed locally over a WiFi dongle connection. A Modbus connection may send a write late or more than once, which this register does n", "PV1": "refused: HomeAssistantError PV input mode can only be changed locally over a WiFi dongle connection. A Modbus connection may send a write late or more than once, which this register does n", "PV2": "refused: HomeAssistantError PV input mode can only be changed locally over a WiFi dongle connection. A Modbus connection may send a write late or more than once, which this register does n", "PV3": "refused: HomeAssistantError PV input mode can only be changed locally over a WiFi dongle connection. A Modbus connection may send a write late or more than once, which this register does n", "PV1 & PV2": "refused: HomeAssistantError PV input mode can only be changed locally over a WiFi dongle connection. A Modbus connection may send a write late or more than once, which this register does n", "PV1 & PV3": "refused: HomeAssistantError PV input mode can only be changed locally over a WiFi dongle connection. A Modbus connection may send a write late or more than once, which this register does n", "PV2 & PV3": "refused: HomeAssistantError PV input mode can only be changed locally over a WiFi dongle connection. A Modbus connection may send a write late or more than once, which this register does n", "PV1 & PV2 & PV3": "refused: HomeAssistantError PV input mode can only be changed locally over a WiFi dongle connection. A Modbus connection may send a write late or more than once, which this register does n"},
+   "dongle hybrid-dongle": {"NO PV": "1000000004 H20=0", "PV1": "1000000004 H20=1", "PV2": "1000000004 H20=2", "PV3": "1000000004 H20=3", "PV1 & PV2": "1000000004 H20=4", "PV1 & PV3": "1000000004 H20=5", "PV2 & PV3": "1000000004 H20=6", "PV1 & PV2 & PV3": "1000000004 H20=7"}},
+  "switch|1000000004_ac_charge": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_AC_CHARGE", "off": "1000000004 functionControl enable=false functionParam=FUNC_AC_CHARGE"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H21=29397", "off": "1000000004 H21=29269"}},
+  "switch|1000000004_ac_couple": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_AC_COUPLING_FUNCTION", "off": "1000000004 functionControl enable=false functionParam=FUNC_AC_COUPLING_FUNCTION"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H179=6208", "off": "1000000004 H179=4160"}},
+  "switch|1000000004_battery_backup": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_EPS_EN", "off": "1000000004 functionControl enable=false functionParam=FUNC_EPS_EN"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H21=29269", "off": "1000000004 H21=29268"}},
+  "switch|1000000004_battery_backup_ctrl": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_BATTERY_BACKUP_CTRL", "off": "1000000004 functionControl enable=false functionParam=FUNC_BATTERY_BACKUP_CTRL"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H233=2", "off": "1000000004 H233=0"}},
+  "switch|1000000004_charge_last": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_CHARGE_LAST", "off": "1000000004 functionControl enable=false functionParam=FUNC_CHARGE_LAST"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H110=1082", "off": "1000000004 H110=1066"}},
+  "switch|1000000004_fast_zero_export": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_RUN_WITHOUT_GRID", "off": "1000000004 functionControl enable=false functionParam=FUNC_RUN_WITHOUT_GRID"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H110=1066", "off": "1000000004 H110=1064"}},
+  "switch|1000000004_feed_in_grid_en": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_FEED_IN_GRID_EN", "off": "1000000004 functionControl enable=false functionParam=FUNC_FEED_IN_GRID_EN"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H21=62037", "off": "1000000004 H21=29269"}},
+  "switch|1000000004_forced_chg_en": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_FORCED_CHG_EN", "off": "1000000004 functionControl enable=false functionParam=FUNC_FORCED_CHG_EN"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H21=31317", "off": "1000000004 H21=29269"}},
+  "switch|1000000004_forced_dischg_en": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_FORCED_DISCHG_EN", "off": "1000000004 functionControl enable=false functionParam=FUNC_FORCED_DISCHG_EN"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H21=30293", "off": "1000000004 H21=29269"}},
+  "switch|1000000004_grid_always_on": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_ON_GRID_ALWAYS_ON", "off": "1000000004 functionControl enable=false functionParam=FUNC_ON_GRID_ALWAYS_ON"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H179=36928", "off": "1000000004 H179=4160"}},
+  "switch|1000000004_grid_peak_shaving": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_GRID_PEAK_SHAVING", "off": "1000000004 functionControl enable=false functionParam=FUNC_GRID_PEAK_SHAVING"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H179=4288", "off": "1000000004 H179=4160"}},
+  "switch|1000000004_off_grid_mode": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_GREEN_EN", "off": "1000000004 functionControl enable=false functionParam=FUNC_GREEN_EN"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H110=17450", "off": "1000000004 H110=1066"}},
+  "switch|1000000004_pv_sell_to_grid_en": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_PV_SELL_TO_GRID_EN", "off": "1000000004 functionControl enable=false functionParam=FUNC_PV_SELL_TO_GRID_EN"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H179=4168", "off": "1000000004 H179=4160"}},
+  "switch|1000000004_quick_charge": {
+   "cloud": {"on": "1000000004 start minute=1440", "off": "1000000004 stop "},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H233=1,1440", "off": "1000000004 H233=0"}},
+  "switch|1000000004_share_battery": {
+   "cloud": {"on": "1000000004 functionControl enable=true functionParam=FUNC_BAT_SHARED", "off": "1000000004 functionControl enable=false functionParam=FUNC_BAT_SHARED"},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000004 H110=1066", "off": "1000000004 H110=1058"}},
+  "switch|1000000004_smart_load": {
+   "cloud hybrid hybrid-dongle": {"on": "1000000004 functionControl enable=true functionParam=FUNC_SMART_LOAD_ENABLE", "off": "1000000004 functionControl enable=false functionParam=FUNC_SMART_LOAD_ENABLE"}},
+  "switch|station_10001_dst": {
+   "cloud hybrid hybrid-dongle": {"on": "station edit continent=NORTH_AMERICA country=UNITED_STATES_OF_AMERICA createDate=2025-05-05 daylightSavingTime=True name=Baseline plantId=10001 region=NORTH_AMERICA timezone=ZERO", "off": "station edit continent=NORTH_AMERICA country=UNITED_STATES_OF_AMERICA createDate=2025-05-05 daylightSavingTime=False name=Baseline plantId=10001 region=NORTH_AMERICA timezone=ZERO"}},
+  "time|1000000004_ac_charge_end_time_1": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_AC_CHARGE_END_HOUR valueText=6; 1000000004 write holdParam=HOLD_AC_CHARGE_END_MINUTE valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H69=7686"}},
+  "time|1000000004_ac_charge_end_time_2": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_AC_CHARGE_END_HOUR_1 valueText=6; 1000000004 write holdParam=HOLD_AC_CHARGE_END_MINUTE_1 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H71=7686"}},
+  "time|1000000004_ac_charge_end_time_3": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_AC_CHARGE_END_HOUR_2 valueText=6; 1000000004 write holdParam=HOLD_AC_CHARGE_END_MINUTE_2 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H73=7686"}},
+  "time|1000000004_ac_charge_start_time_1": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_AC_CHARGE_START_HOUR valueText=6; 1000000004 write holdParam=HOLD_AC_CHARGE_START_MINUTE valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H68=7686"}},
+  "time|1000000004_ac_charge_start_time_2": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_AC_CHARGE_START_HOUR_1 valueText=6; 1000000004 write holdParam=HOLD_AC_CHARGE_START_MINUTE_1 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H70=7686"}},
+  "time|1000000004_ac_charge_start_time_3": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_AC_CHARGE_START_HOUR_2 valueText=6; 1000000004 write holdParam=HOLD_AC_CHARGE_START_MINUTE_2 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H72=7686"}},
+  "time|1000000004_forced_charge_end_time_1": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_CHARGE_END_HOUR valueText=6; 1000000004 write holdParam=HOLD_FORCED_CHARGE_END_MINUTE valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H77=7686"}},
+  "time|1000000004_forced_charge_end_time_2": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_CHARGE_END_HOUR_1 valueText=6; 1000000004 write holdParam=HOLD_FORCED_CHARGE_END_MINUTE_1 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H79=7686"}},
+  "time|1000000004_forced_charge_end_time_3": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_CHARGE_END_HOUR_2 valueText=6; 1000000004 write holdParam=HOLD_FORCED_CHARGE_END_MINUTE_2 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H81=7686"}},
+  "time|1000000004_forced_charge_start_time_1": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_CHARGE_START_HOUR valueText=6; 1000000004 write holdParam=HOLD_FORCED_CHARGE_START_MINUTE valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H76=7686"}},
+  "time|1000000004_forced_charge_start_time_2": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_CHARGE_START_HOUR_1 valueText=6; 1000000004 write holdParam=HOLD_FORCED_CHARGE_START_MINUTE_1 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H78=7686"}},
+  "time|1000000004_forced_charge_start_time_3": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_CHARGE_START_HOUR_2 valueText=6; 1000000004 write holdParam=HOLD_FORCED_CHARGE_START_MINUTE_2 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H80=7686"}},
+  "time|1000000004_forced_discharge_end_time_1": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_DISCHARGE_END_HOUR valueText=6; 1000000004 write holdParam=HOLD_FORCED_DISCHARGE_END_MINUTE valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H85=7686"}},
+  "time|1000000004_forced_discharge_end_time_2": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_DISCHARGE_END_HOUR_1 valueText=6; 1000000004 write holdParam=HOLD_FORCED_DISCHARGE_END_MINUTE_1 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H87=7686"}},
+  "time|1000000004_forced_discharge_end_time_3": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_DISCHARGE_END_HOUR_2 valueText=6; 1000000004 write holdParam=HOLD_FORCED_DISCHARGE_END_MINUTE_2 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H89=7686"}},
+  "time|1000000004_forced_discharge_start_time_1": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_DISCHARGE_START_HOUR valueText=6; 1000000004 write holdParam=HOLD_FORCED_DISCHARGE_START_MINUTE valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H84=7686"}},
+  "time|1000000004_forced_discharge_start_time_2": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_DISCHARGE_START_HOUR_1 valueText=6; 1000000004 write holdParam=HOLD_FORCED_DISCHARGE_START_MINUTE_1 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H86=7686"}},
+  "time|1000000004_forced_discharge_start_time_3": {
+   "cloud": {"06:30": "1000000004 write holdParam=HOLD_FORCED_DISCHARGE_START_HOUR_2 valueText=6; 1000000004 write holdParam=HOLD_FORCED_DISCHARGE_START_MINUTE_2 valueText=30"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H88=7686"}},
+  "time|1000000004_gen_charge_end_time_1": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_GEN_END_TIME_1"},
+   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H257=7686"}},
+  "time|1000000004_gen_charge_end_time_2": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_GEN_END_TIME_2"},
+   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H259=7686"}},
+  "time|1000000004_gen_charge_start_time_1": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_GEN_START_TIME_1"},
+   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H256=7686"}},
+  "time|1000000004_gen_charge_start_time_2": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_GEN_START_TIME_2"},
+   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H258=7686"}},
+  "time|1000000004_off_grid_end_time_1": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_END_TIME_1"},
+   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H270=7686"}},
+  "time|1000000004_off_grid_end_time_2": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_END_TIME_2"},
+   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H272=7686"}},
+  "time|1000000004_off_grid_end_time_3": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_END_TIME_3"},
+   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H274=7686"}},
+  "time|1000000004_off_grid_start_time_1": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_START_TIME_1"},
+   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H269=7686"}},
+  "time|1000000004_off_grid_start_time_2": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_START_TIME_2"},
+   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H271=7686"}},
+  "time|1000000004_off_grid_start_time_3": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_START_TIME_3"},
+   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H273=7686"}},
+  "time|1000000004_peak_shaving_end_time_1": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_PEAK_SHAVING_END_TIME_1"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H210=7686"}},
+  "time|1000000004_peak_shaving_end_time_2": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_PEAK_SHAVING_END_TIME_2"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H212=7686"}},
+  "time|1000000004_peak_shaving_start_time_1": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_PEAK_SHAVING_START_TIME_1"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H209=7686"}},
+  "time|1000000004_peak_shaving_start_time_2": {
+   "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_PEAK_SHAVING_START_TIME_2"},
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H211=7686"}}
+ }
+}
