@@ -27,6 +27,7 @@ from .utils import (
     PVInputModeObservation,
     async_write_with_cloud_fallback,
     PV_INPUT_MODE_PORTAL_HINT,
+    PV_INPUT_MODE_REGISTER,
     PV_INPUT_MODE_UNKNOWN_OUTCOME,
     decode_pv_input_mode,
     create_device_info,
@@ -333,7 +334,9 @@ class EG4PVInputModeSelect(EG4BaseSelect):
       register before the write may install after it), which is why it
       never authorizes anything;
     - cloud-only installs write through the portal, which encodes the
-      register itself.
+      register itself. The portal is asked for the current mode first, which
+      also renews an expired session, and then gets exactly one write request.
+      If that fails, the outcome is unknown and it is not repeated.
     """
 
     def __init__(
@@ -624,12 +627,34 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             unknown, latest_raw = self._unknown_raw()
             if unknown:
                 raise self._refusal(option, latest_raw)
-            client = self.coordinator.require_client()
-            result = await client.api.control.write_parameter(
-                self._serial, "HOLD_PV_INPUT_MODE", str(int_value)
-            )
+            control = self.coordinator.require_client().api.control
+            # A single-attempt write does not log in again when the portal
+            # rejects the session, so this read comes first: it does.
+            try:
+                current = await control.read_parameters(
+                    self._serial, PV_INPUT_MODE_REGISTER, 1, use_cache=False
+                )
+            except Exception as err:
+                raise HomeAssistantError(
+                    "PV input mode not changed: its current value could not be "
+                    f"read from the portal ({err})"
+                ) from err
+            current_raw = current.parameters.get(PARAM_HOLD_PV_INPUT_MODE)
+            if decode_pv_input_mode(current_raw) is None:
+                raise self._refusal(option, current_raw)
+            try:
+                result = await control.write_parameter(
+                    self._serial,
+                    PARAM_HOLD_PV_INPUT_MODE,
+                    str(int_value),
+                    single_attempt=True,
+                )
+            except Exception as err:
+                raise HomeAssistantError(
+                    f"{PV_INPUT_MODE_UNKNOWN_OUTCOME} ({err})"
+                ) from err
             if not result.success:
-                raise HomeAssistantError(f"Failed to set PV input mode to {option}")
+                raise HomeAssistantError(PV_INPUT_MODE_UNKNOWN_OUTCOME)
             cloud_written = True
 
         try:

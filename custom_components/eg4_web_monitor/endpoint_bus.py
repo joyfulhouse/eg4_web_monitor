@@ -928,17 +928,6 @@ class _EndpointBusOwner:
         finally:
             self._gate.release()
 
-    async def renew_connection(self, token: int) -> None:
-        """Reconnect on a new socket, so no reply to an earlier request is left.
-
-        Transports to one dongle share its socket, which closes only when all
-        of them let go. The others reconnect at their next request.
-        """
-        async with self.transaction(token):
-            for sharing in list(self._records):
-                await self.invoke(sharing, "disconnect")
-            await self.invoke(token, "connect")
-
     @asynccontextmanager
     async def poll_transaction(self, token: int) -> AsyncIterator[None]:
         """Hold one poll-class turn across nested reads.
@@ -1182,10 +1171,6 @@ class EndpointBusCapability:
 
     async def disconnect(self) -> None:
         await self._owner.invoke(self._token, "disconnect")
-
-    async def async_renew_connection(self) -> None:
-        """Start over on a new socket, for every transport on this endpoint."""
-        await self._owner.renew_connection(self._token)
 
     async def async_shutdown(self) -> None:
         if self._shutdown_task is None:

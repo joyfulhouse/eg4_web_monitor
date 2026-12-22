@@ -2398,13 +2398,13 @@ class EG4DataUpdateCoordinator(
         can show success, and the caller judges it: ``observation.after`` is
         None when it failed.
 
-        A dongle reply does not say which request it answers, and the library
-        keeps the socket after a mismatched one, so replies can lag behind
-        their requests from one call to the next. Hence the new connection
-        first: every reply on it belongs to this call. A lag that starts
-        within the call makes the write's own exchange fail, because the reply
-        it gets is a read's. This relies on the dongle answering in order, and
-        not answering on a new connection what was asked on the old one.
+        A dongle reply does not say which request it answers. pylxpweb
+        0.10.0b25 therefore never sends a request on a connection that still
+        owes the reply to an earlier one (pylxpweb #464), so a late reply
+        cannot authorize or confirm this write. Two things remain assumed, not
+        checked on hardware: the dongle does not answer on a new connection
+        what was asked on the old one, and no stray reply arrives for exactly
+        this inverter, function and register.
 
         ``observation`` records what happened, so the caller can tell a
         refusal (``refused``) or an ambiguous dispatch (``dispatched`` without
@@ -2445,7 +2445,6 @@ class EG4DataUpdateCoordinator(
             raise HomeAssistantError("Inverter control is no longer supported")
 
         async def write(transport: EndpointBusCapability) -> None:
-            await transport.async_renew_connection()
             firmware = (
                 await transport.read_firmware_version()
                 if target[0] == INVERTER_FAMILY_LXP

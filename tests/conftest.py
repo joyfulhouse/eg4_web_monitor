@@ -16,6 +16,8 @@ from pylxpweb.transports.data import (
     InverterRuntimeData,
     MidboxRuntimeData,
 )
+from yarl import URL
+
 from custom_components.eg4_web_monitor.bus_eligibility import LocalBusProvenance
 
 
@@ -71,6 +73,7 @@ async def _refuse_request(
     data: dict[str, Any] | None = None,
     cache_key: str | None = None,
     cache_endpoint: str | None = None,
+    single_attempt: bool = False,
     _retry_count: int = 0,
 ) -> NoReturn:
     """Stand-in for ``LuxpowerClient._request`` — records, then refuses."""
@@ -82,6 +85,23 @@ async def _refuse_session(self: LuxpowerClient) -> NoReturn:
     """Stand-in for ``LuxpowerClient._get_session`` — records, then refuses."""
     _cloud_attempts.append("_get_session")
     raise CloudRequestInTest(_REFUSAL_MESSAGE)
+
+
+class LoopbackCloudClient(LuxpowerClient):
+    """The production client for a test server on this machine, nothing else.
+
+    It keeps the real request code that ``_start_cloud_refusal`` replaces, so a
+    test can count what is sent. Any other address is refused.
+    """
+
+    def __init__(self, base_url: str) -> None:
+        if URL(base_url).host != "127.0.0.1":
+            raise CloudRequestInTest(_REFUSAL_MESSAGE)
+        super().__init__("user", "pass", base_url=base_url)
+
+    # Captured here, before pytest_configure patches the base class.
+    _request = LuxpowerClient._request
+    _get_session = LuxpowerClient._get_session
 
 
 _cloud_patchers: list[Any] = []

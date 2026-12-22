@@ -26,7 +26,7 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-21
 
-### ingest | H20 writes: Modbus stays refused, LXP needs FAAB-27, each write starts on a new connection (#798)
+### ingest | H20 writes: Modbus stays refused, LXP needs FAAB-27, portal writes are sent once (#798)
 
 Follow-up to today's entry on H20 reading 512. pylxpweb #453 tried a single-attempt Modbus
 write so that Modbus-connected inverters could be allowed. Review showed a buffered frame can
@@ -47,18 +47,33 @@ one in pylxpweb #121, whose owner calls the unit an LXP-LB-BR, so it is not evid
 units. Its H20 of 0 is the portal's decoded value, not a raw word. In #798 the portal shows "No PV"
 while the raw word is 512, so that 0 says nothing about the layout on its firmware.
 
-**A dongle reply does not identify its request.** pylxpweb 0.10.0b24 checks serial, function and
-register, but keeps the socket after a mismatched reply and retries reads on it. One stray frame
-therefore makes replies lag, and an H20 reply from one call can pass for the next call's read or
-readback (reproduced offline in #812's review). Each H20 write now starts by closing the dongle's
-socket for every transport sharing it (`endpoint_bus.py` → `renew_connection`). This assumes that the
-dongle answers in order and does not answer on a new socket what was asked on the old one; neither
-was checked on hardware. Other reads and writes over a dongle still have this weakness.
+**A dongle reply does not identify its request.** pylxpweb 0.10.0b24 resent a request on the same
+socket after a mismatched reply, so one stray frame made replies lag, and an H20 reply from one call
+could pass for the next call's read or readback (reproduced offline in #812's review). An earlier
+version of #812 opened a new connection for each write; review showed that was not enough, because
+the lag can start within the call and another transport can keep the old socket open. pylxpweb #465
+fixes it at the source: no request is sent on a socket that still owes a reply. This assumes that the
+dongle does not answer on a new socket what was asked on the old one, and that no stray arrives for
+the same serial, function and register. Neither was checked on hardware.
+
+**Portal writes (cloud-only entries).** pylxpweb repeats a portal write after a transient error by
+default, although the first may have been applied. H20 now uses `single_attempt=True`. That call does
+not log in again when the portal rejects the session, so an uncached read of H20 comes first: it
+renews the session, and its value must be a known mode. It is the portal's decoded value, so on
+LXP-LB-BR it can read 0 while the raw word is 512; as before, that does not block a portal write,
+because the portal encodes the register itself.
 
 A matching same-lease readback is the only success; a lost acknowledgement or readback raises as
 an unknown outcome. There is still no cloud fallback on HYBRID entries. The portal can return raw
 register words, but their freshness was shown on one 18kPV with its dongle online, and a dongle
 that fails locally is usually the portal's path to the inverter too.
+
+### ingest | pylxpweb's consolidated register map is linked from the keeper
+
+pylxpweb #457 (`42aafa1`) merged two independent register maps and two sets of live, read-only
+observations into one graded map. [registers](40-hardware/registers.md) now links it and says how to
+use it: as leads, with its own grade vocabulary, and never as proof that a write is safe. No row or
+grade on the keeper changed, and the two have not been compared row by row.
 
 ### ingest | 3.5.2-beta.9 ships #799, #800, #801 and #802 on pylxpweb 0.10.0b24
 

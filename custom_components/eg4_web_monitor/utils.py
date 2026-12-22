@@ -390,7 +390,8 @@ def pv_input_mode_local_refusal(
     LXP units, and "" means unknown.
 
     - EG4 hybrids: the vendor documents all eight modes.
-    - LXP: FAAB application 0x27 firmware (the first two digits) only. Code
+    - LXP: only with a known device type code and FAAB application 0x27
+      firmware (the first two digits). Code
       analysis of such an image shows register 20 is exactly 0-7 there and
       refuses anything else (pylxpweb #454). Some 18kPVs run it while
       reporting LXP type code 44. Other LXP units are refused: LXP-LB-BR units
@@ -409,7 +410,12 @@ def pv_input_mode_local_refusal(
     if family == INVERTER_FAMILY_EG4_HYBRID:
         return None
     if family == INVERTER_FAMILY_LXP:
-        if code is not None and re.fullmatch(r"(?i)FAAB-27[0-9A-F]{2}", firmware):
+        if code is None:
+            return (
+                "it can't be changed locally on this Luxpower inverter, because "
+                "its device type code isn't known"
+            )
+        if re.fullmatch(r"(?i)FAAB-27[0-9A-F]{2}", firmware):
             return None
         return (
             "it can't be changed locally on Luxpower inverters with this "
