@@ -12,7 +12,7 @@ from enum import StrEnum
 import logging
 import time
 from typing import Any, Protocol, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pylxpweb.transports import (
     RegisterObservation,
@@ -432,6 +432,7 @@ class _EndpointBusOwner:
         self._next_token = 0
         self._wire_tasks: dict[asyncio.Task[Any], int] = {}
         self._epoch = uuid4()
+        self._writes_admitted = 0
         self._snapshot_states: dict[int, _UnitSnapshotState] = {}
         # Generation is allocated owner-globally once per successful
         # publication so (owner_epoch, generation) never repeats within this
@@ -863,6 +864,11 @@ class _EndpointBusOwner:
             raise EndpointOwnerClosingError("Endpoint owner is closing")
         return record
 
+    @property
+    def write_mark(self) -> tuple[UUID, int]:
+        """This owner's epoch and how many writes it has admitted."""
+        return self._epoch, self._writes_admitted
+
     async def invoke(
         self,
         token: int,
@@ -876,6 +882,8 @@ class _EndpointBusOwner:
         await self._gate.acquire(priority=priority, poll=poll and not priority)
         try:
             record = self._open_record(token)
+            if method in _WRITE_OPERATIONS:
+                self._writes_admitted += 1
             operation = cast(
                 Callable[..., Coroutine[Any, Any, Any]], getattr(record.raw, method)
             )
@@ -1152,6 +1160,15 @@ class EndpointBusCapability:
     @property
     def is_midbox_device(self) -> bool:
         return bool(self._owner.get_property(self._token, "is_midbox_device"))
+
+    @property
+    def write_mark(self) -> tuple[UUID, int]:
+        """Mark that changes with every write this endpoint lets onto the wire.
+
+        Reads and writes take turns, so while the mark stays the same, no value
+        read here has been overwritten through this endpoint.
+        """
+        return self._owner.write_mark
 
     def transaction(self) -> Any:
         """Return an async context for an indivisible nested operation."""
