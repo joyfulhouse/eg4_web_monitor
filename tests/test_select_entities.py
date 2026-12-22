@@ -21,6 +21,9 @@ from custom_components.eg4_web_monitor.select import (
     OPERATING_MODE_OPTIONS,
     SMART_PORT_MODE_OPTIONS,
 )
+from custom_components.eg4_web_monitor.cloud_requests import (
+    install_cloud_request_limiter,
+)
 from custom_components.eg4_web_monitor.const import DOMAIN
 from tests.conftest import (
     LoopbackCloudClient,
@@ -882,6 +885,8 @@ async def portal(socket_enabled):
     server = TestServer(app)
     await server.start_server()
     client = LoopbackCloudClient(str(server.make_url("")))
+    # As in production: every request goes through the shared limiter.
+    install_cloud_request_limiter(client, limit=1)
     await client.login()
     fake.seen.clear()
     coordinator = _mock_coordinator(parameters={"HOLD_PV_INPUT_MODE": "0"})

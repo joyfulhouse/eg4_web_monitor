@@ -70,6 +70,37 @@ for two-input models agree. 4 was read raw on 12000XPs (#730) and an SNA PRO-EU 
 nothing known about the DSP, no other SNA firmware read (the PRO-EU's included), and no XP was
 tested.
 
+### ingest | 3.5.2-beta.10 ships #812, #816 and #819 on pylxpweb 0.10.0b25
+
+#812 had already moved the library pin from 0.10.0b24 to 0.10.0b25 in `manifest.json` and
+`tests/requirements-test.txt`, after the published package was verified, so the release change is
+the integration version, the changelog and this entry. 0.10.0b25 declares the same `requires_dist`
+and `requires_python` as 0.10.0b24. Runtime changes since beta.9 are all in #812, #816 and #819;
+#806, #808, #810, #811 and #813 are CI, comments and wiki. Pages that cite an earlier library pin
+record what was checked at that pin and are not repinned. Hardware evidence: one 18KPV, H20 written
+through the cloud portal only (pylxpweb #454 `LIVE-WRITES.md`). The dongle write path has not been
+tried on hardware.
+
+#819 repaired what #812's pin move broke: 0.10.0b25 always passes `single_attempt` to
+`client._request`, and the coordinator's `CloudRequestLimiter.request`, which replaces that method,
+listed its options and lacked this one. Every portal `write_parameter` raised `TypeError` and sent
+nothing. #812's tests missed it because their client had no limiter, or `write_parameter` was
+mocked. They now use the limiter, and a test sends every option of the installed `_request` through
+it. No published version had the bug.
+
+### ingest | H20 on one LXP-LB-BR site: the low byte is the mode, 0x02 above it is unexplained (#798)
+
+The reporter set all eight modes in the portal and read raw 0x0200-0x0207 back through the integration,
+the low digit matching the mode each time (reported in #798; the attached diagnostics show 512 on one
+unit and 519 on the other). Both units report type code 44 and firmware EAAB-2A2B, and run in parallel.
+This answers what the 2026-12-21 entry left open for the low byte at this site; the report doesn't
+say whether both units went through all eight modes. It doesn't explain the 0x02, which stayed
+constant, so nothing shows that writing it back unchanged is right, or that other wiring or models
+have it. The reporter's two cloud-only units show the portal's decoded value,
+which can't tell. Their screenshot of the portal's list for this model reads 0 NO PV, 1 PV1, 2 PV2,
+3 PV3, 4 PV1&2, 5 PV1&3, 6 PV2&3, 7 PV1&2&3: the "12K hybrid" list of the three in the 2026-12-21
+entry. That ties a list to this model in the portal; it doesn't show what the firmware does with it. Decoding and the local-write refusal are unchanged.
+
 ## 2026-12-21
 
 ### ingest | H20 writes: Modbus stays refused, LXP needs FAAB-27, portal writes are sent once (#798)
