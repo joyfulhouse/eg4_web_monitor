@@ -44,7 +44,7 @@ Do not resurrect a supposed portal “batch raw register” endpoint. The curren
 |---|---|---|---|
 | 1. Resolve | Resolve every address into exactly one `(holdParam, valueText)` before the first request. | Any unsafe address raises before any write. | `verified-against-code` — `src/pylxpweb/endpoints/control.py:334-342` |
 | 2. Reject ambiguity | Reject packed schedule addresses, unmapped addresses, multi-name/bitfield registers, canonical bit rows, and signed registers whose negative portal encoding is not proven. | Reject rather than guess. | `verified-against-code` — `src/pylxpweb/endpoints/control.py:353-418` |
-| 3. Scale | Prefer canonical holding scale; otherwise use only the explicit divide-by-ten fallback sets. | Do not apply a universal scale. | `verified-against-code` — `src/pylxpweb/endpoints/control.py:420-439` |
+| 3. Scale | Prefer canonical holding scale; otherwise use only the explicit divide-by-ten fallback sets. | Do not apply a universal scale. These scales are not per family: see [the trap](models-and-scaling.md#one-definition-for-every-family-another-trap). | `verified-against-code` — `src/pylxpweb/endpoints/control.py:420-439` |
 | 4. Write | Call the singular named `write_parameter` in input iteration order. | Stop on first `success=False`; earlier successes remain applied. | `verified-against-code` — `src/pylxpweb/endpoints/control.py:344-351` |
 
 Examples: raw `595` for a divisor-10 register becomes portal string `"59.5"`; a signed negative raw register is refused because the portal may want either `"-1"` or `"65535"` and that encoding is unverified. `verified-against-code` — `src/pylxpweb/endpoints/control.py:409-438`.
