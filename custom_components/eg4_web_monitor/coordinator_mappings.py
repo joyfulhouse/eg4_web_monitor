@@ -1175,8 +1175,9 @@ def _build_runtime_sensor_mapping(
         "grid_current_l2": runtime_data.inverter_rms_current_s,
         "grid_current_l3": runtime_data.inverter_rms_current_t,
         # BMS charge/discharge current limits (registers 81-82).
-        # Not in SENSOR_TYPES — used as intermediate data for computing
-        # battery_bank_charge_rate.
+        # Not in SENSOR_TYPES, so they create no entity, and nothing computes
+        # from them: battery_bank_charge_rate uses the bank's measured current
+        # and full capacity.
         "max_charge_current": runtime_data.bms_charge_current_limit,
         "max_discharge_current": runtime_data.bms_discharge_current_limit,
     }
