@@ -2450,7 +2450,7 @@ class EG4DataUpdateCoordinator(
                 if target[0] == INVERTER_FAMILY_LXP
                 else ""
             )
-            if refusal := pv_input_mode_local_refusal(target, firmware, value):
+            if refusal := pv_input_mode_local_refusal(target, firmware):
                 observation.refused = True
                 raise HomeAssistantError(
                     f"PV input mode not changed: {refusal}. {PV_INPUT_MODE_PORTAL_HINT}"

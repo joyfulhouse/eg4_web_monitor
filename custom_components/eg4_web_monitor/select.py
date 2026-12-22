@@ -14,6 +14,7 @@ from pylxpweb import OperatingMode
 from . import EG4ConfigEntry
 from .const import (
     DEVICE_TYPE_GRIDBOSS,
+    INVERTER_FAMILY_EG4_OFFGRID,
     PARAM_FUNC_BAT_CHARGE_CONTROL,
     PARAM_FUNC_BAT_DISCHARGE_CONTROL,
     PARAM_HOLD_PV_INPUT_MODE,
@@ -26,6 +27,7 @@ from .smart_port_options import create_port_option_entities
 from .utils import (
     PVInputModeObservation,
     async_write_with_cloud_fallback,
+    PV_INPUT_MODE_OFFGRID_REFUSAL,
     PV_INPUT_MODE_PORTAL_HINT,
     PV_INPUT_MODE_REGISTER,
     PV_INPUT_MODE_UNKNOWN_OUTCOME,
@@ -67,6 +69,16 @@ PV_INPUT_MODE_OPTIONS = [
 # Bidirectional mapping: label <-> register value
 PV_INPUT_MODE_TO_VALUE = {label: idx for idx, label in enumerate(PV_INPUT_MODE_OPTIONS)}
 PV_INPUT_VALUE_TO_MODE = {idx: label for idx, label in enumerate(PV_INPUT_MODE_OPTIONS)}
+
+# Off-grid inverters, display only. 4 means two separate inputs in Luxpower's list
+# for two-input models and in the 12000XP's menu. The other names are the 12000XP's own
+# (firmware CEAA); 1 and 2 have none. See PV_INPUT_MODE_OFFGRID_REFUSAL.
+PV_INPUT_OFFGRID_VALUE_TO_MODE = {4: "PV1 & PV2"}
+PV_INPUT_12000XP_VALUE_TO_MODE = {
+    0: "DC source input",
+    3: "Same for 2 MPPTs",
+    4: "PV1 & PV2",
+}
 
 
 # Smart Port mode options (GridBOSS holding register 20, bit-packed 2 bits per port)
@@ -308,6 +320,8 @@ class EG4PVInputModeSelect(EG4BaseSelect):
     Controls holding register 20 (HOLD_PV_INPUT_MODE), values 0-7.
     Model-dependent — not all inverters have 3 MPPT channels.
     Written over a WiFi dongle, or through the portal on cloud-only installs.
+    Never written on EG4 off-grid inverters, whose values mean other things
+    (``PV_INPUT_MODE_OFFGRID_REFUSAL``); they show only names known to be right.
 
     Fail-closed (#798). A write replaces the whole register, and on some
     units (LXP-LB-BR) the register holds values outside 0-7 whose layout is
@@ -359,7 +373,6 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         self._attr_name = "PV Input Mode"
         self._attr_entity_category = EntityCategory.CONFIG
         self._attr_icon = "mdi:solar-panel"
-        self._attr_options = PV_INPUT_MODE_OPTIONS
 
         # Device info for grouping using consolidated utility
         self._attr_device_info = create_device_info(serial, self._model)
@@ -371,6 +384,29 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         # Where the kept word came from: "poll" (a local parameter read) or
         # "write_read" (a write's own same-lease read or readback).
         self._live_unknown_source = "poll"
+
+    def _device(self) -> dict[str, Any]:
+        """This inverter's current coordinator data."""
+        devices = (self.coordinator.data or {}).get("devices") or {}
+        return devices.get(self._serial) or {}
+
+    def _is_off_grid(self) -> bool:
+        """Whether this is an EG4 off-grid inverter, by its detected family."""
+        features = self._device().get("features") or {}
+        return bool(features.get("inverter_family") == INVERTER_FAMILY_EG4_OFFGRID)
+
+    def _labels(self) -> dict[int, str]:
+        """The register values with a known name on this inverter."""
+        if not self._is_off_grid():
+            return PV_INPUT_VALUE_TO_MODE
+        if str(self._device().get("firmware_version")).upper().startswith("CEAA-"):
+            return PV_INPUT_12000XP_VALUE_TO_MODE
+        return PV_INPUT_OFFGRID_VALUE_TO_MODE
+
+    @property
+    def options(self) -> list[str]:
+        """The names this inverter's values can have."""
+        return list(self._labels().values())
 
     def _raw_mode_value(self) -> Any:
         """Return the cached raw HOLD_PV_INPUT_MODE value, or None."""
@@ -453,7 +489,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         if self._optimistic_state is not None:
             return self._optimistic_state
         mode = decode_pv_input_mode(raw)
-        return None if mode is None else PV_INPUT_VALUE_TO_MODE[mode]
+        return None if mode is None else self._labels().get(mode)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -468,7 +504,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             return None
         attributes: dict[str, Any] = {
             "raw_value": raw,
-            "raw_value_recognized": decode_pv_input_mode(raw) is not None,
+            "raw_value_recognized": decode_pv_input_mode(raw) in self._labels(),
             "raw_value_source": (
                 self._live_unknown_source if live is not None else "cache"
             ),
@@ -503,6 +539,14 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             "whole register and could overwrite settings this integration "
             f"does not understand. {PV_INPUT_MODE_PORTAL_HINT}"
         )
+
+    def _refuse_off_grid(self) -> None:
+        """Raise on an off-grid inverter: no route may change its mode."""
+        if self._is_off_grid():
+            raise HomeAssistantError(
+                f"PV input mode not changed: {PV_INPUT_MODE_OFFGRID_REFUSAL}. "
+                f"{PV_INPUT_MODE_PORTAL_HINT}"
+            )
 
     def _local_configured(self) -> bool:
         """Whether this inverter has a local transport, attached or configured."""
@@ -563,6 +607,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
 
     async def async_select_option(self, option: str) -> None:
         """Change the PV input mode over a WiFi dongle or through the portal."""
+        self._refuse_off_grid()
         if option not in PV_INPUT_MODE_TO_VALUE:
             raise HomeAssistantError(f"Invalid PV input mode: {option}")
 
@@ -642,6 +687,8 @@ class EG4PVInputModeSelect(EG4BaseSelect):
             current_raw = current.parameters.get(PARAM_HOLD_PV_INPUT_MODE)
             if decode_pv_input_mode(current_raw) is None:
                 raise self._refusal(option, current_raw)
+            # The family may have been detected during that read.
+            self._refuse_off_grid()
             try:
                 result = await client.api.control.write_parameter(
                     self._serial,

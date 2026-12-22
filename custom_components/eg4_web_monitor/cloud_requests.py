@@ -247,27 +247,20 @@ class CloudRequestLimiter:
         self,
         method: str,
         endpoint: str,
-        *,
-        data: dict[str, Any] | None = None,
-        cache_key: str | None = None,
-        cache_endpoint: str | None = None,
-        _retry_count: int = 0,
+        **kwargs: Any,
     ) -> dict[str, Any]:
-        """Run one pylxpweb request chain, reporting ``apiBlocked`` refusals."""
+        """Run one pylxpweb request chain, reporting ``apiBlocked`` refusals.
+
+        ``kwargs`` go to pylxpweb unchanged. Naming them here broke every
+        portal parameter write once pylxpweb added ``single_attempt``.
+        """
         observation = _API_BLOCKED_OBSERVATION.get()
         if endpoint != _PARAMETER_READ_ENDPOINT:
             observation = None
         if observation is not None:
             observation.parameter_attempts += 1
         try:
-            result = await self._request_chain(
-                method,
-                endpoint,
-                data=data,
-                cache_key=cache_key,
-                cache_endpoint=cache_endpoint,
-                _retry_count=_retry_count,
-            )
+            result = await self._request_chain(method, endpoint, **kwargs)
         except LuxpowerAPIError as err:
             if observation is not None and is_api_blocked_error(err):
                 observation.blocked = True
@@ -280,21 +273,11 @@ class CloudRequestLimiter:
         self,
         method: str,
         endpoint: str,
-        *,
-        data: dict[str, Any] | None = None,
-        cache_key: str | None = None,
-        cache_endpoint: str | None = None,
-        _retry_count: int = 0,
+        **kwargs: Any,
     ) -> dict[str, Any]:
         """Run one pylxpweb request chain inside the account budget."""
         if self._closed:
             raise RuntimeError("Cloud request limiter has been released")
-        kwargs = {
-            "data": data,
-            "cache_key": cache_key,
-            "cache_endpoint": cache_endpoint,
-            "_retry_count": _retry_count,
-        }
         current_task = asyncio.current_task()
         if current_task is not None and self._request_owner.get() is current_task:
             return await self._request(method, endpoint, **kwargs)

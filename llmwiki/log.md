@@ -26,14 +26,42 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
-### ingest | 3.5.2-beta.10 ships #812 on pylxpweb 0.10.0b25
+### ingest | H20 on EG4 off-grid inverters: hybrid mode names don't fit the 12000XP, so no writes (#815)
+
+The 2026-12-21 entry let off-grid units take 0, 1, 2 and 4 locally, because Luxpower's protocol
+lists them as no PV, PV1, PV2 and two separate inputs. **That was wrong for the 12000XP, and
+probably for the 6000XP.** The list is Luxpower's general one and names no XP. Static analysis
+(pylxpweb #454 `FIRMWARE.md`) of one 12000XP image (CEAA-05) shows its own menu, indexed by H20: 0
+"DC source input", 1 and 2 "NULL", 3 "Same for 2 MPPTs", 4 "PV1,PV2,independent". It and one 6000XP
+image (CCAA-xx15) accept 0-4 over Modbus, refuse 5 and above, and have a settings check that turns 1
+or 2 into 4, so a readback right after writing 1 or 2 would have matched and then stopped being
+true. Cloud-only entries had no per-model limit and could send any of the eight.
+
+`verified-against-code`: `select.py` → `EG4PVInputModeSelect._refuse_off_grid` refuses every change
+on the family, local and cloud; `utils.py` → `pv_input_mode_local_refusal` refuses again on the bus.
+Names shown: the menu's for CEAA firmware, otherwise only 4, on which that menu and Luxpower's list
+for two-input models agree. 4 was read raw on 12000XPs (#730) and an SNA PRO-EU (#760). Limits: one
+12000XP and one 6000XP firmware version, no text in the 6000XP image (so its names are inferred),
+nothing known about the DSP, no other SNA firmware read (the PRO-EU's included), and no XP was
+tested.
+
+### ingest | 3.5.2-beta.10 ships #812, #816 and #819 on pylxpweb 0.10.0b25
 
 #812 had already moved the library pin from 0.10.0b24 to 0.10.0b25 in `manifest.json` and
-`tests/requirements-test.txt`, after the published package was verified, so the release change is the
-integration version, the changelog and this entry. 0.10.0b25 declares the same `requires_dist` and
-`requires_python` as 0.10.0b24. Runtime changes since beta.9 are all in #812; #806, #808, #810, #811 and
-#813 are CI, comments and wiki. Pages that cite an earlier library pin record what was checked at that
-pin and are not repinned. Nothing was captured on hardware for this release.
+`tests/requirements-test.txt`, after the published package was verified, so the release change is
+the integration version, the changelog and this entry. 0.10.0b25 declares the same `requires_dist`
+and `requires_python` as 0.10.0b24. Runtime changes since beta.9 are all in #812, #816 and #819;
+#806, #808, #810, #811 and #813 are CI, comments and wiki. Pages that cite an earlier library pin
+record what was checked at that pin and are not repinned. Hardware evidence: one 18KPV, H20 written
+through the cloud portal only (pylxpweb #454 `LIVE-WRITES.md`). The dongle write path has not been
+tried on hardware.
+
+#819 repaired what #812's pin move broke: 0.10.0b25 always passes `single_attempt` to
+`client._request`, and the coordinator's `CloudRequestLimiter.request`, which replaces that method,
+listed its options and lacked this one. Every portal `write_parameter` raised `TypeError` and sent
+nothing. #812's tests missed it because their client had no limiter, or `write_parameter` was
+mocked. They now use the limiter, and a test sends every option of the installed `_request` through
+it. No published version had the bug.
 
 ### ingest | H20 on one LXP-LB-BR site: the low byte is the mode, 0x02 above it is unexplained (#798)
 
