@@ -8,6 +8,7 @@ canonical-for:
 sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/457
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/468
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/470
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/454
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/798
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/817
@@ -128,7 +129,7 @@ verified-against:
 # Accounting rechecked 2026-12-21 at eg4_web_monitor 88e1985: the awk audit prints 459 claims, 45 proven,
 # matching the banner and table; tests/test_llmwiki_register_accounting.py now gates it (#786).
 # The refreshed date applies only to that accounting check; other claims retain their pins.
-# Model-family section added 2026-12-22 from pylxpweb #468 (e27a880) and #454 (f634bdf); the scope of
+# Model-family section added 2026-12-22 from pylxpweb #468 and #470 (b0d667a) and #454 (f634bdf); the scope of
 # the H66, H67, H74 and I171-I173 rows narrowed in the same change. No claim count or grade changed.
 last-verified: 2026-12-22
 ---
@@ -560,7 +561,7 @@ These historic claims are excluded from the current-claim denominator. `refuted`
 
 ## pylxpweb's consolidated register map
 
-pylxpweb has a wider, machine-readable map: [`register-map.yaml`](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/registers/register-map.yaml), summarised in [`REGISTERS.md`](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/registers/REGISTERS.md) ([pylxpweb #457](https://github.com/joyfulhouse/pylxpweb/pull/457)). It covers 2,780 register and family pairs, including many this page has no row for, and lists where its sources disagree. Since [pylxpweb #468](https://github.com/joyfulhouse/pylxpweb/pull/468) it also compares the families address by address: [`FAMILIES.md`](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/registers/FAMILIES.md), with one row per address in `family-comparison.yaml`.
+pylxpweb has a wider, machine-readable map: [`register-map.yaml`](https://github.com/joyfulhouse/pylxpweb/blob/b0d667a303463f4246d6961323ac49e8005b79a3/docs/registers/register-map.yaml), summarised in [`REGISTERS.md`](https://github.com/joyfulhouse/pylxpweb/blob/b0d667a303463f4246d6961323ac49e8005b79a3/docs/registers/REGISTERS.md) ([pylxpweb #457](https://github.com/joyfulhouse/pylxpweb/pull/457)). It covers 2,780 register and family pairs, including many this page has no row for, and lists where its sources disagree. Since [pylxpweb #468](https://github.com/joyfulhouse/pylxpweb/pull/468) it also compares the families address by address: [`FAMILIES.md`](https://github.com/joyfulhouse/pylxpweb/blob/b0d667a303463f4246d6961323ac49e8005b79a3/docs/registers/FAMILIES.md), with one row per address in `family-comparison.yaml`.
 
 - **This page still decides.** The map is a place to look first and a list of leads. It has not been reconciled with this page row by row, so a difference between them is an open question, not a correction.
 - **Its grades are not this wiki's grades.** It uses live-confirmed, owner-reported, cloud-correlated, vendor-documented and inferred, defined in `REGISTERS.md`. Regrade a claim from its own evidence before adding a row here.
@@ -569,7 +570,7 @@ pylxpweb has a wider, machine-readable map: [`register-map.yaml`](https://github
 
 ## What the model families share
 
-The families here are EG4 hybrids (12KPV, 18KPV, FlexBOSS), EG4 off-grid (12000XP, 6000XP) and LXP. The GridBOSS is separate. The tables below are outside the counted ledger. They list only what an agent must know before reusing a register on another model; the full comparison is [`FAMILIES.md`](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/registers/FAMILIES.md).
+The families here are EG4 hybrids (12KPV, 18KPV, FlexBOSS), EG4 off-grid (12000XP, 6000XP) and LXP. The GridBOSS is separate. The tables below are outside the counted ledger. They list only what an agent must know before reusing a register on another model; the full comparison is [`FAMILIES.md`](https://github.com/joyfulhouse/pylxpweb/blob/b0d667a303463f4246d6961323ac49e8005b79a3/docs/registers/FAMILIES.md).
 
 **Rule: a register number may carry over between inverter families. Its unit, range and value names may not.**
 
@@ -586,11 +587,11 @@ The families here are EG4 hybrids (12KPV, 18KPV, FlexBOSS), EG4 off-grid (12000X
 | Register | EG4 hybrids | Off-grid | Off-grid evidence |
 |---|---|---|---|
 | H66, AC charge power | 0.1 kW | Percent fits: the portals of two 12000XPs and an SNA PRO-EU show 100, and the XP images refuse 101 and above. No measured charge power confirms it. Tracked in [#817](https://github.com/joyfulhouse/eg4_web_monitor/issues/817). | `portal-correlated` for the value 100; `inferred` for percent |
-| H177, generator input limit | 0.1 kW | 1 W on an SNA PRO-EU: raw 7370, portal 7370. Watts fit the 12000XP too: portals show 5000 and 10000, another unit reads raw 15000. | `portal-correlated` ([#760](https://github.com/joyfulhouse/eg4_web_monitor/issues/760), [dump](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/inverters/SNA12KUS_52XXXXXX68.md), [#289](https://github.com/joyfulhouse/eg4_web_monitor/issues/289), [#659](https://github.com/joyfulhouse/eg4_web_monitor/issues/659)) |
-| H176, AC input limit | 0.1 kW | 0.1 kW on an SNA PRO-EU. On 12000XPs, raw 240 ([#659](https://github.com/joyfulhouse/eg4_web_monitor/issues/659)) and a portal value of 24 ([#289](https://github.com/joyfulhouse/eg4_web_monitor/issues/289)) fit that, but another portal shows 2400 ([dump](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/inverters/SNA12KUS_52XXXXXX68.md)). | `portal-correlated` for the PRO-EU; `inferred` for the 12000XP |
+| H177, generator input limit | 0.1 kW | 1 W on an SNA PRO-EU: raw 7370, portal 7370. Watts fit the 12000XP too: portals show 5000 and 10000, another unit reads raw 15000. | `portal-correlated` ([#760](https://github.com/joyfulhouse/eg4_web_monitor/issues/760), [dump](https://github.com/joyfulhouse/pylxpweb/blob/b0d667a303463f4246d6961323ac49e8005b79a3/docs/inverters/SNA12KUS_52XXXXXX68.md), [#289](https://github.com/joyfulhouse/eg4_web_monitor/issues/289), [#659](https://github.com/joyfulhouse/eg4_web_monitor/issues/659)) |
+| H176, AC input limit | 0.1 kW | 0.1 kW on an SNA PRO-EU. On 12000XPs, raw 240 ([#659](https://github.com/joyfulhouse/eg4_web_monitor/issues/659)) and a portal value of 24 ([#289](https://github.com/joyfulhouse/eg4_web_monitor/issues/289)) fit that, but another portal shows 2400 ([dump](https://github.com/joyfulhouse/pylxpweb/blob/b0d667a303463f4246d6961323ac49e8005b79a3/docs/inverters/SNA12KUS_52XXXXXX68.md)). | `portal-correlated` for the PRO-EU; `inferred` for the 12000XP |
 | H115, H134, frequency derating | 0.001 Hz | 0.01 Hz on an SNA PRO-EU: 5020 and 4980 on a 50 Hz grid | `inferred` from the grid frequency |
 
-**LXP-EU 12K and LXP-LB 10K** units follow the hybrid scales in the registers below, not the units in Luxpower's table (`portal-correlated`). The portal dumps ([LXP-EU 12K](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/inverters/LXPEU12K_43XXXXXX13.md), [LXP-LB 10K](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/inverters/LXPUS810K_43XXXXXX94.md)) and the raw words ([#668](https://github.com/joyfulhouse/eg4_web_monitor/issues/668), [#603](https://github.com/joyfulhouse/eg4_web_monitor/issues/603)) come from the same models, but were not read at the same time:
+**LXP-EU 12K and LXP-LB 10K** units follow the hybrid scales in the registers below, not the units in Luxpower's table (`portal-correlated`). The portal dumps ([LXP-EU 12K](https://github.com/joyfulhouse/pylxpweb/blob/b0d667a303463f4246d6961323ac49e8005b79a3/docs/inverters/LXPEU12K_43XXXXXX13.md), [LXP-LB 10K](https://github.com/joyfulhouse/pylxpweb/blob/b0d667a303463f4246d6961323ac49e8005b79a3/docs/inverters/LXPUS810K_43XXXXXX94.md)) and the raw words ([#668](https://github.com/joyfulhouse/eg4_web_monitor/issues/668), [#603](https://github.com/joyfulhouse/eg4_web_monitor/issues/603)) come from the same models, but were not read at the same time:
 
 - H115, H134, H176 and H177 match on both. Examples: 50.25 Hz for raw 50250, and 12 kW for raw 120.
 - H74 and H103 match on the 12K: 12 kW for raw 120. H103 also matches on an LXP-LB: 12.1 kW for raw 121 ([#274](https://github.com/joyfulhouse/eg4_web_monitor/issues/274)).

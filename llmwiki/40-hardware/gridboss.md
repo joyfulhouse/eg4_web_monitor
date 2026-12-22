@@ -89,7 +89,7 @@ Do not use UART4 dormancy to infer an inverter-side UART map. The reviewed findi
 
 ## A separate register set
 
-**Never reuse an inverter register on a GridBOSS, or the other way round, because the number matches.** The full address list is in pylxpweb's [`FAMILIES.md`](https://github.com/joyfulhouse/pylxpweb/blob/e27a88003239bc65e46d7ecd7966ef61c000eec8/docs/registers/FAMILIES.md#gridboss).
+**Never reuse an inverter register on a GridBOSS, or the other way round, because the number matches.** The full address list is in pylxpweb's [`FAMILIES.md`](https://github.com/joyfulhouse/pylxpweb/blob/b0d667a303463f4246d6961323ac49e8005b79a3/docs/registers/FAMILIES.md#gridboss).
 
 | Claim | Evidence | Basis and limits |
 |---|---|---|
