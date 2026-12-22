@@ -29,7 +29,9 @@ from .utils import (
     PV_INPUT_MODE_PORTAL_HINT,
     PV_INPUT_MODE_REGISTER,
     PV_INPUT_MODE_UNKNOWN_OUTCOME,
+    control_target,
     decode_pv_input_mode,
+    displayed_pv_input_mode,
     create_device_info,
     generate_unique_id,
     is_supported_control_model,
@@ -439,9 +441,21 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         raw = self._raw_mode_value()
         return decode_pv_input_mode(raw) is None, raw
 
+    def _displayed_mode(self, raw: Any) -> int | None:
+        """The mode to show for an unrecognized word, or None."""
+        device = (self.coordinator.data or {}).get("devices", {}).get(self._serial, {})
+        return displayed_pv_input_mode(
+            raw,
+            control_target(self.coordinator, self._serial),
+            device.get("firmware_version"),
+        )
+
     @property
     def current_option(self) -> str | None:
         """Return the current PV input mode (None when unrecognized).
+
+        A word that blocks writes can still have a known mode for display
+        (``displayed_pv_input_mode``).
 
         An unknown device value takes precedence over an optimistic option:
         the pre-write check saw a recognized value, so an unknown one now
@@ -449,7 +463,8 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         """
         unknown, raw = self._unknown_raw()
         if unknown:
-            return None
+            shown = self._displayed_mode(raw)
+            return None if shown is None else PV_INPUT_VALUE_TO_MODE[shown]
         if self._optimistic_state is not None:
             return self._optimistic_state
         mode = decode_pv_input_mode(raw)
@@ -458,6 +473,9 @@ class EG4PVInputModeSelect(EG4BaseSelect):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Expose the raw word so an unknown state is diagnosable.
+
+        ``raw_value_recognized`` is about the whole word, so it stays False
+        for one whose mode is known but whose other bits are not.
 
         None when nothing has been read. ``raw_value_source`` says whether
         the word is the cached parameter or a write's own same-lease read.
@@ -486,6 +504,11 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         """Log and build the fail-closed refusal for an unknown current value."""
         if raw is None:
             reason = "its current value has not been read yet"
+        elif self._displayed_mode(raw) is not None:
+            reason = (
+                f"register 20 holds {raw} (0x{raw:04X}), the mode plus a value "
+                "whose meaning is not known"
+            )
         else:
             reason = (
                 f"register 20 holds unrecognized raw value {raw!r} "

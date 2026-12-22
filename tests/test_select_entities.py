@@ -1021,6 +1021,79 @@ class TestPVInputModeFailClosed:
         assert select.current_option == "PV1 & PV2"
         assert select.extra_state_attributes["raw_value_recognized"] is True
 
+    def _lxp_lb_br(self, raw, *, code=44, firmware="EAAB-2A2B", family="LXP"):
+        """The select on a unit like those in #798."""
+        coordinator, select = self._select(raw)
+        coordinator.data["devices"][self.SERIAL].update(
+            features={"inverter_family": family, "device_type_code": code},
+            firmware_version=firmware,
+        )
+        return coordinator, select
+
+    # The labels the reporter's portal lists for these values (#798).
+    @pytest.mark.parametrize(
+        ("raw", "option"),
+        [
+            (0x0200, "NO PV"),
+            (0x0201, "PV1"),
+            (0x0202, "PV2"),
+            (0x0203, "PV3"),
+            (0x0204, "PV1 & PV2"),
+            (0x0205, "PV1 & PV3"),
+            (0x0206, "PV2 & PV3"),
+            (0x0207, "PV1 & PV2 & PV3"),
+        ],
+    )
+    def test_observed_lxp_lb_br_words_show_the_mode(self, raw, option):
+        _, select = self._lxp_lb_br(raw)
+
+        assert select.current_option == option
+        # The word as a whole is still not understood.
+        assert select.extra_state_attributes == {
+            "raw_value": raw,
+            "raw_value_recognized": False,
+            "raw_value_source": "cache",
+            "raw_value_hex": f"0x{raw:04X}",
+        }
+
+    @pytest.mark.parametrize(
+        ("raw", "unit"),
+        [
+            (0x0208, {}),
+            (0x0104, {}),
+            (0x0304, {}),
+            (0x0A04, {}),
+            (0x10204, {}),
+            (-508, {}),
+            ("516", {}),  # the portal's decoded form, never a raw word
+            (516.0, {}),
+            (0x0204, {"code": 12}),
+            (0x0204, {"code": None}),
+            (0x0204, {"firmware": "EAAB-2A2C"}),
+            (0x0204, {"firmware": "EAAB-2728"}),
+            (0x0204, {"firmware": "FAAB-2A2B"}),
+            (0x0204, {"firmware": None}),
+            (0x0204, {"family": "EG4_HYBRID", "code": 2092}),
+        ],
+    )
+    def test_anything_else_stays_unknown(self, raw, unit):
+        _, select = self._lxp_lb_br(raw, **unit)
+
+        assert select.current_option is None
+
+    @pytest.mark.asyncio
+    async def test_a_shown_lxp_lb_br_mode_does_not_allow_a_write(self):
+        """Neither route: the 0x02 could be lost by writing the mode alone."""
+        coordinator, select = self._lxp_lb_br(0x0204)
+
+        with pytest.raises(HomeAssistantError, match="0x0204.*EG4 portal"):
+            await select.async_select_option("PV1")
+
+        coordinator.write_pv_input_mode_verified.assert_not_awaited()
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
+        assert select.current_option == "PV1 & PV2"
+        assert select._optimistic_state is None
+
     @pytest.mark.asyncio
     @pytest.mark.parametrize("raw", [512, None])
     async def test_unrecognized_or_unread_cache_blocks_every_write(self, raw):
