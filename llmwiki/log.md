@@ -40,9 +40,10 @@ pin and are not repinned. Nothing was captured on hardware for this release.
 The reporter set all eight modes in the portal and read raw 0x0200-0x0207 back through the integration,
 the low digit matching the mode each time (reported in #798; the attached diagnostics show 512 on one
 unit and 519 on the other). Both units report type code 44 and firmware EAAB-2A2B, and run in parallel.
-This answers what the 2026-12-21 entry left open for the low byte on these two units. It doesn't
-explain the 0x02, which stayed constant, so nothing shows that writing it back unchanged is right, or
-that other wiring or models have it. The reporter's two cloud-only units show the portal's decoded value,
+This answers what the 2026-12-21 entry left open for the low byte at this site; the report doesn't
+say whether both units went through all eight modes. It doesn't explain the 0x02, which stayed
+constant, so nothing shows that writing it back unchanged is right, or that other wiring or models
+have it. The reporter's two cloud-only units show the portal's decoded value,
 which can't tell. Decoding and the local-write refusal are unchanged.
 
 ## 2026-12-21
