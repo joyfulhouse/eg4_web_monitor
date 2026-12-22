@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The device page could show firmware version 1.0.0 instead of the real one, mostly on local connections, until the next restart or reload.
+
 ## [3.5.2-beta.10] - 2026-12-22
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b25](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b25). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.9 and restart Home Assistant. **If you change PV Input Mode from Home Assistant, read the entries under Changed first:** it no longer works on EG4 off-grid inverters (6000XP, 12000XP and other SNA models), not even through the cloud. On other inverters, a local change works on fewer models and only through a WiFi dongle.

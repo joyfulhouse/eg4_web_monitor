@@ -946,6 +946,9 @@ def battery_row_is_absent(battery: Any) -> bool:
 def create_device_info(serial: str, model: str) -> DeviceInfo:
     """Create standardized device info dictionary for Home Assistant entities.
 
+    It leaves the firmware version out: any version given here would replace
+    the one that the other entities of the device have registered.
+
     Args:
         serial: Device serial number
         model: Device model name
@@ -959,7 +962,6 @@ def create_device_info(serial: str, model: str) -> DeviceInfo:
         manufacturer=MANUFACTURER,
         model=model,
         serial_number=serial,
-        sw_version="1.0.0",  # Default version, can be updated from API
     )
 
 
