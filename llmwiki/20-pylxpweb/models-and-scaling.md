@@ -9,7 +9,9 @@ sources:
   - resource: pylxpweb@204b95d:src/pylxpweb/registers/
   - resource: pylxpweb@204b95d:src/pylxpweb/transports/
   - resource: pylxpweb@204b95d:tests/unit/test_models.py
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/468
 verified-against:
+  # "One definition for every family" was added 2026-12-22 and checked at e27a880; other claims keep the pin below.
   pylxpweb: 204b95d
 last-verified: 2026-08-08
 ---
@@ -82,6 +84,20 @@ The offline-tolerance fix commit records that making these fields required cause
 Changing one table does **not** change the other. A new canonical holding row alone does not make a name locally readable or writable; an operational mapping alone does not create canonical metadata. Update both deliberately when both seams are intended. `verified-against-code` — `src/pylxpweb/transports/protocol.py:376-420`, `src/pylxpweb/registers/inverter_holding.py:1818-1881`.
 
 Never infer local bit order from portal list order. Ordinary operational bitfields use list index as bit number, while explicit compound layouts override that rule. `verified-against-code` — `src/pylxpweb/constants/registers.py:1049-1119`, `src/pylxpweb/transports/protocol.py:591-626`.
+
+## One definition for every family: another trap
+
+The library has one definition per inverter register. It holds a single scale and range, which mostly come from EG4 hybrids. **A definition does not show that a unit or range is right on another model, or that the model accepts a write.**
+
+| Code | What it assumes | Evidence |
+|---|---|---|
+| `INVERTER_HOLDING_REGISTERS` | One scale, unit and range per address, for every family | `verified-against-code` at `e27a880` — `registers/inverter_holding.py` |
+| `get_register_to_param_mapping` | One name-to-address map for every inverter family. This says nothing about units. | `verified-against-code` at `e27a880` — `constants/registers.py` |
+| `CLOUD_WRITE_DIV10_REGISTERS` | Raw writes to H66, H74, H82, H103 and H202 are divided by ten for the portal, on every family | `verified-against-code` at `e27a880` — `constants/registers.py` |
+| `set_ac_charge_power`, `ac_charge_power_limit` | Kilowatts on every family | `verified-against-code` at `e27a880` — `devices/inverters/base.py` |
+| `models=ALL` on an input register | Only that the library does not restrict it, not that every model has it | `verified-against-code` at `e27a880` — `registers/inverter_input.py` |
+
+Which registers really differ, and how sure that is: [what the model families share](../40-hardware/registers.md#what-the-model-families-share).
 
 ## Schema-divergence ownership
 

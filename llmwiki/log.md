@@ -48,6 +48,31 @@ hardware. The reporter of #798 did use an earlier version of it on a real LXP-LB
 betas up to beta.9 allowed off-grid changes without the limits beta.9 already had: only over a WiFi
 dongle or on a cloud-only entry. The changelog is corrected.
 
+### ingest | The model families share register addresses, not limits, units or names (pylxpweb #468, #454)
+
+The pages said "all" or "supported" for several registers whose evidence came from EG4 hybrids only,
+and the refuted-claims table said H66 is not a percentage without naming a family. **On off-grid
+models percent fits H66 better**: portals show 100 there and the XP images refuse 101 and above. It
+is still open ([#817](https://github.com/joyfulhouse/eg4_web_monitor/issues/817)). I171-I173 were scoped
+to all inverters, but the decoded 12000XP image does not have them (nor I30 and I44-I45) and the unit answers 0
+([#818](https://github.com/joyfulhouse/eg4_web_monitor/issues/818)).
+
+[registers.md](40-hardware/registers.md#what-the-model-families-share) now has the shared addresses,
+the units and value names that differ, H20 per model, and the registers the XP images can't write. It
+links to pylxpweb's `FAMILIES.md` for the full lists. The LXP-LB-BR high byte `0x02` is not
+fixed for the model: the same two units read 0 on older firmware, so it came with the update or a
+setting changed since. LXP-EU 12K units follow the hybrid scales in six registers,
+and LXP-LB 10K units in five.
+[gridboss.md](40-hardware/gridboss.md#a-separate-register-set) says that the GridBOSS has its own
+register set. [firmware-re.md](40-hardware/firmware-re.md) no longer says that no 6000XP image was
+decoded. [models-and-scaling.md](20-pylxpweb/models-and-scaling.md) and
+[controls-and-writes.md](10-integration/controls-and-writes.md) warn that the library and the AC
+charge power control use one unit for every family.
+
+The counted ledger keeps its claims and grades. Outside it, the 6000XP ARM image went to
+`firmware-proven` in firmware-re.md, because it has been decoded. Limits: one or two firmware versions
+per model, no LXP image, no trace of what the DSP does with H20 or H66, and no XP tested live.
+
 ### ingest | H20 on EG4 off-grid inverters: hybrid mode names don't fit the 12000XP, so no writes (#815)
 
 The 2026-12-21 entry let off-grid units take 0, 1, 2 and 4 locally, because Luxpower's protocol

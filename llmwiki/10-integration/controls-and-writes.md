@@ -13,6 +13,7 @@ canonical-for:
   - the two lock layers - logical control-transaction locks and the endpoint bus owner (gate turns, admission classes, reentrancy, transaction / poll_transaction / control_admission, deadlines, the battery-bridge exception)
 sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/737
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/817
   - resource: tests/test_issue_724_link_down_cloud_params.py
   - resource: custom_components/eg4_web_monitor/utils.py
   - resource: custom_components/eg4_web_monitor/base_entity.py
@@ -81,6 +82,7 @@ verified-against:
 # all of section 3.1 (both lock-layer rows, the endpoint-bus semantics rows and the derived
 # caller sets). Rechecked unchanged against fa8b644 (#790 merge) the same day. Other claims
 # retain their pins.
+# "AC charge power on off-grid models" only: added 2026-12-22, checked at 08913e8 and pylxpweb e27a880.
 last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
@@ -738,6 +740,18 @@ Platform route signatures: `number.py` → `_number_route_signature`,
 | 8 | A seed may only be superseded when a read **observes a concrete value for that field** (`seed.at <= now AND observed[field] is not None`) — not merely because a read started. Otherwise a partial range-read returning `None` clears the seed and reverts a just-written state | `verified-against-code` — seed supersede logic, `coordinator.py:1273-1347` |
 | 9 | Only a **delta test** (write → readback → restore) demonstrates that a write path carries values at all. A no-op write proves format acceptance, not targeting. pylxpweb's cloud `write_parameters({reg: raw})` form-encoded a dict that aiohttp serialised as `data=<key>&data=<key>`, dropping every value while looking successful | Split by what the pin can actually show. The **fix is present**: the named cloud write applies the canonical `ScaleFactor` — `verified-against-code` at pylxpweb `204b95d`, `endpoints/control.py` → `write_parameters` (`:282`, scaling at `:420-431`). The **historical form-encoding defect is not verifiable from a tree in which it is fixed** — `asserted-unverified` (`memory/cloud-raw-register-write-broken.md`), as is "broken since inception". The delta test is `verified-against-code` for the **code path** only; what the write did **physically** stays `asserted-unverified`, because a readback confirms storage and transport |
 | 10 | **A DIV_10-scaled pylxpweb name must be written in engineering units on BOTH paths.** For `_12K_HOLD_GRID_PEAK_SHAVING_{POWER_2,VOLT,VOLT_2}` the transport's named read divides the raw register by 10 and its named write multiplies back (`LOCAL_PARAM_SCALE_DIV10`), so an entity that pre-scales (decivolts via `_write_voltage_register`, or `int(value)` from `_write_parameter`'s default) lands raw ×100 (52.0 V → 5200) or truncates (4.5 kW → 4). The cloud readback for these rows must compare as floats within half a step — the int-truncating comparison reads 4 for a 4.5 write and fails a write that landed | `verified-against-code` — pylxpweb `c78ab7e` `transports/protocol.py` read scaling and `write_named_parameters`; eg4 `PeakShavingNumber` + `_write_cloud_named_parameter` (`_FLOAT_READBACK_TOLERANCE`), [#592](https://github.com/joyfulhouse/eg4_web_monitor/issues/592) change set; tests `TestPeakShavingLocalWrites` / `TestPeakShavingCloudWrites` |
+
+### AC charge power on off-grid models (#817)
+
+`number.py` -> `ACChargePowerNumber` shows kilowatts on every family, and stops at 10 kW unless the
+model is known not to be off-grid (`verified-against-code` at `08913e8`). On the 12000XP and 6000XP
+the register is probably a percentage, so the number shown there may be wrong. Off-grid writes go
+through the portal only, and pylxpweb `set_ac_charge_power` sends the number as typed. If the setting
+is a percentage, "5 kW" probably sets 5 % (not tested; it depends on how the portal stores it). With a
+local read, a raw 50 is shown as 5 kW. Cloud-only, a portal value above 10 is outside the control's
+range, so it shows no value. The unit's evidence is in the
+[register keeper](../40-hardware/registers.md#units-that-differ-between-families). Don't change the
+control before [#817](https://github.com/joyfulhouse/eg4_web_monitor/issues/817) has an answer from an owner.
 
 ### AC charge rejection guidance (#668)
 

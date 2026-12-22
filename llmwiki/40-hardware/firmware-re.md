@@ -11,11 +11,14 @@ sources:
   - resource: docs/reference/firmware/OFFGRID_EPS_REGISTERS.md
   - resource: docs/reference/firmware/HYBRID_EPS_REGISTERS.md
   - resource: docs/reference/firmware/re/00_SUMMARY.md
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/454
   - resource: issue eg4-x00j
   - resource: issue eg4-gzol
   - resource: issue eg4-vr06
   - resource: issue eg4-vypa
 verified-against: bec0190
+# ARM rows for CEAA-05, CCAA-xx15 and IAAB-16 added 2026-12-22 from pylxpweb #454 at f634bdf.
+# Other claims keep the pin above.
 last-verified: 2026-08-13
 ---
 
@@ -53,7 +56,7 @@ Prefer authenticated portal `appLocalUpdate` images because the portal returns a
 |---|---|---|---|
 | `LXP_LB_8_12K` | FlexBOSS21, 18kPV, 12kPV / `EG4_HYBRID` | 18kPV/FlexBOSS ARM and C28x pairs validated; no separately validated 12kPV artifact in the reviewed corpus. | `firmware-proven` for reviewed 18kPV/FlexBOSS images; `lineage-inferred` for 12kPV |
 | `SNA_US_12K` | 12000XP / SNA-US 15K / `EG4_OFFGRID` | ARM base `0x08005000` and MSB-first C28x image validated. | `firmware-proven` |
-| `SNA_US_6000` | 6000XP / `EG4_OFFGRID` | Enum/version convention exists; no reviewed concrete decoded image. | `lineage-inferred` |
+| `SNA_US_6000` | 6000XP / `EG4_OFFGRID` | ARM image `CCAA-xx15` decoded; see [known-good artifacts](#known-good-artifact-boundaries). No C28x image reviewed. | `firmware-proven` for the ARM image |
 | `POWER_HUB` | GridBOSS | Local image has a coherent Cortex-M vector; full load base/section map remains open in [`FIRMWARE_ACQUISITION.md`](../../docs/reference/firmware/FIRMWARE_ACQUISITION.md). | `firmware-proven` for code structure; `asserted-unverified` for full map |
 | `DONGLE_E_WIFI_DONGLE` | Wi-Fi dongle | Separate ESP32/W7500 route and formats. | `lineage-inferred` for inverter semantics; do not use it as inverter register proof |
 
@@ -204,7 +207,9 @@ chip ID; issue `eg4-x00j`).
 | 18kPV/FlexBOSS `Para375`/`Para075` | C28x code under de-framing plus MSB-first words. | `firmware-proven` | Committed raw extracted files are not directly usable. |
 | 12000XP ARM `ceaa-07xx` | 238,856-byte ARM image, base `0x08005000`, coherent vector/pointers. | `firmware-proven` | Applies to the reviewed build, not every off-grid model. |
 | 12000XP C28x `CEAA-xx09` | 139,768-byte word-addressed image at `0x80000`, legal entry and coherent code statistics. | `firmware-proven` | Applies to the reviewed build. |
-| 6000XP | No concrete decoded artifact reviewed. | `asserted-unverified` | [`FIRMWARE_ACQUISITION.md`](../../docs/reference/firmware/FIRMWARE_ACQUISITION.md) records the family enum, not a validated image. Do not transfer the 12000XP I123 proof. |
+| 12000XP ARM `CEAA-05xx` | Holding write and read handlers traced, including the H20 menu. | `firmware-proven` | [`FIRMWARE.md`](https://github.com/joyfulhouse/pylxpweb/blob/f634bdfde672148efedb9ddfd77592e66db04430/docs/registers/live/FIRMWARE.md#other-families) has the SHA-256 and code addresses. One build. |
+| 6000XP ARM `CCAA-xx15xx` | Holding write and read handlers traced. | `firmware-proven` | Same source, and the [#570 verdicts](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5273044579). One build. It has no menu text. No seconds counter was found behind I123, so do not transfer the 12000XP I123 proof. |
+| GridBOSS ARM `IAAB-16xx` | Holding write limits compared with FAAB-27. | `firmware-proven` | Same source. The full load map is still open. |
 | 12kPV hybrid | No separately validated artifact reviewed. | `asserted-unverified` | [`FIRMWARE_ACQUISITION.md`](../../docs/reference/firmware/FIRMWARE_ACQUISITION.md) records portal-family membership, not a decoded-image result. |
 
 ## Method claims permanently retired
