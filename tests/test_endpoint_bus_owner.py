@@ -143,9 +143,6 @@ class _FakeRawTransport:
     async def write_parameters(self, parameters: dict[int, int]) -> bool:
         return await self._probe.run("write_parameters", tuple(parameters.items()))
 
-    async def write_registers_once(self, address: int, values: list[int]) -> bool:
-        return await self._probe.run("write_registers_once", address, tuple(values))
-
     async def read_named_parameters(self, start: int, count: int) -> dict[str, Any]:
         return await self._probe.run("read_named_parameters", start, count)
 
@@ -894,7 +891,7 @@ async def test_writes_pass_poll_backlog_without_starving_reads() -> None:
         asyncio.create_task(capability.read_named_parameters(0, 125)),
         asyncio.create_task(control.write_named_parameters({"power": 50})),
         asyncio.create_task(transaction()),
-        asyncio.create_task(control.write_registers_once(1, [2])),
+        asyncio.create_task(control.write_parameters({1: 2})),
     ]
     await asyncio.sleep(0)
     probe.release.set()
@@ -906,7 +903,7 @@ async def test_writes_pass_poll_backlog_without_starving_reads() -> None:
         "read_parameters",
         "write_parameters",
         "read_battery",
-        "write_registers_once",
+        "write_parameters",
         "read_named_parameters",
     ]
     assert probe.max_in_flight == 1

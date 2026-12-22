@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **PV Input Mode** (#798): **Luxpower LXP-LB inverters (device type 44) can no longer be changed over a local connection.** This affects LXP-LB-US owners too, and any other inverter that reports device type 44, including some 18kPVs. The LXP-LB-BR stores this setting in a way we don't understand yet, and nothing we have recorded tells a US unit from a BR one, so a local write could store a wrong value. Stable v3.5.1 and the betas up to 3.5.2-beta.9 allowed it. Change the mode in the EG4 portal instead. Cloud-only entries are not affected.
+- **PV Input Mode**: a local change now accepts only the modes documented for the inverter. EG4 hybrids and the LXP-EU 12K accept all eight. Other inverters accept NO PV, PV1, PV2 and PV1 & PV2. The value behind "PV3" means two strings in parallel on those models.
+
+### Fixed
+
+- **PV Input Mode**: only reading the new mode back from the inverter now counts as success. If a local write isn't acknowledged, or can't be read back, the change fails with a message saying the mode may or may not have changed, and it is never repeated automatically. Before, a change that couldn't be read back was accepted as unconfirmed.
+- **PV Input Mode**: when the new mode was read back but the refresh that follows fails, the log no longer calls the change unconfirmed. Messages that refuse a change now say that you can make it in the EG4 portal. Changes over Modbus TCP and RS485 are still refused.
+
 ## [3.5.2-beta.9] - 2026-12-21
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b24](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b24). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.8 and restart Home Assistant. **If you change PV Input Mode from Home Assistant, read the PV Input Mode entry below first:** on LOCAL and HYBRID entries it no longer falls back to the cloud, over Modbus TCP or RS485 it is refused for now, and on every entry it refuses while the current value is unrecognized.

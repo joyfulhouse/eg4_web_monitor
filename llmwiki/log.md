@@ -26,6 +26,29 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-21
 
+### ingest | H20 writes: Modbus stays refused, LXP type code 44 refused, readback decides (#798)
+
+Follow-up to today's entry on H20 reading 512. pylxpweb #453 tried a single-attempt Modbus
+write so that Modbus-connected inverters could be allowed. Review showed a buffered frame can
+still leave after the call has ended (serial output paused, on both backends), so #453 is an
+unmerged draft and Modbus TCP/RS485 stay refused. That replaces "until pylxpweb offers a
+single-attempt write" as the condition: it must also not send late.
+
+Local writes now also depend on the model (`verified-against-code`: `utils.py` →
+`pv_input_mode_local_refusal`). LXP type code 44 is refused. BR units report it, and no recorded
+value separates them from US units: the portal labels a BR unit "LXP-LB-US 10K" (#768, #798).
+**Correction to how pylxpweb's `LXPUS810K_43XXXXXX94` capture reads:** its masked serial is the
+one in pylxpweb #121, whose owner calls the unit an LXP-LB-BR, so it is not evidence about US
+units. It records H20 = 0 on firmware `EAAB-2626`, while #798 reports 512 on `EAAB-2A2B`. The
+layout may therefore depend on the firmware version (`inferred`; nothing else was compared).
+The vendor's table lists modes 0-7 for "12K hybrids" and 0-4 for other models, where 3 means two
+strings in parallel, so only 0, 1, 2 and 4 are written outside EG4 hybrids and the LXP-EU 12K.
+
+A matching same-lease readback is the only success; a lost acknowledgement or readback raises as
+an unknown outcome. There is still no cloud fallback on HYBRID entries. The portal can return raw
+register words, but their freshness was shown on one 18kPV with its dongle online, and a dongle
+that fails locally is usually the portal's path to the inverter too.
+
 ### ingest | 3.5.2-beta.9 ships #799, #800, #801 and #802 on pylxpweb 0.10.0b24
 
 The prerelease moves the library pin from 0.10.0b23 to 0.10.0b24 in `manifest.json` and `tests/requirements-test.txt` together. 0.10.0b24 declares the same `requires_dist` and `requires_python` as 0.10.0b23, so no other requirement moved. Its user-visible library fixes are pylxpweb #441 (BMS-derived runtime fields carried from the last accepted runtime when the 80-112 group fails) and #442 (a request racing `LuxpowerClient.close()` raises `LuxpowerSessionClosedError`, a `LuxpowerConnectionError` subclass, so existing connection-error handling covers it). Integration changes since beta.8: #799 (PV Input Mode fails closed, #798), #800 (clock observer families, #728), #801 (DeviceInfo attribute access, #796), #802 (#785/#786 tests and register accounting) and #803 (temporary habluetooth CI pin). Pages that cite "pylxpweb v0.10.0b23 (9a760c5)" record what was checked at that pin and are intentionally not repinned by this release. Nothing was captured on hardware for this release.

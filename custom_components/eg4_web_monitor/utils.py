@@ -12,7 +12,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
-from pylxpweb.constants import DEVICE_TYPE_CODE_SNA, DEVICE_TYPE_CODE_SNA_6000XP
+from pylxpweb.constants import (
+    DEVICE_TYPE_CODE_LXP_EU,
+    DEVICE_TYPE_CODE_LXP_LB,
+    DEVICE_TYPE_CODE_SNA,
+    DEVICE_TYPE_CODE_SNA_6000XP,
+)
 from pylxpweb.exceptions import LuxpowerError
 
 from . import repair_registry as ir
@@ -340,6 +345,11 @@ async def async_write_with_cloud_fallback(
 #: Holding register 20 (``HOLD_PV_INPUT_MODE``): the eight known PV input modes.
 PV_INPUT_MODE_REGISTER = 20
 PV_INPUT_MODE_MAX = 7
+PV_INPUT_MODE_PORTAL_HINT = "You can change it in the EG4 portal."
+PV_INPUT_MODE_UNKNOWN_OUTCOME = (
+    "PV input mode may or may not have changed: the write was sent but not "
+    "confirmed, and it will not be repeated. Check the mode in the EG4 portal"
+)
 
 
 def decode_pv_input_mode(raw: Any) -> int | None:
@@ -365,6 +375,48 @@ def decode_pv_input_mode(raw: Any) -> int | None:
     else:
         return None
     return value if 0 <= value <= PV_INPUT_MODE_MAX else None
+
+
+#: Modes that mean the same in both vendor tables: none, PV1, PV2, PV1 & PV2.
+_PV_INPUT_COMMON_MODES = frozenset({0, 1, 2, 4})
+
+
+def pv_input_mode_local_refusal(
+    target: tuple[str, int | None], value: int
+) -> str | None:
+    """Why ``value`` may not be written locally to ``target``, or None.
+
+    ``target`` is :func:`control_target`'s (family, device type code).
+
+    LXP type code 44 is refused outright. LXP-LB-BR units report it and read
+    512, whose meaning is unknown (#798), and nothing recorded tells them from
+    LXP-LB-US units: the portal calls a BR unit "LXP-LB-US 10K" too, and we
+    have no capture known to come from a US unit (the "LXP-US 8-10K" one in
+    pylxpweb's docs matches the BR unit of pylxpweb #121). To allow US units
+    we need the firmware code, model word (registers 0-1) and raw register 20
+    of a confirmed one, and a value among them that no BR unit shares. To
+    allow BR units we need raw register 20 before and after mode changes made
+    in the EG4 portal. An LXP unit without a type code could be either, so it
+    is refused too.
+
+    The vendor's table gives modes 0-7 for three-string ("12K") hybrids. For
+    other models it stops at 4, and 3 there means two strings in parallel,
+    not PV3, so only the modes both lists share are written.
+    """
+    family, code = target
+    if family == INVERTER_FAMILY_LXP and code in (None, DEVICE_TYPE_CODE_LXP_LB):
+        return (
+            "it can't be changed locally on LXP-LB inverters. Some of them "
+            "(LXP-LB-BR) store this setting in a way that isn't understood yet, "
+            "and Home Assistant can't tell them apart from the others"
+        )
+    if (
+        value in _PV_INPUT_COMMON_MODES
+        or family == INVERTER_FAMILY_EG4_HYBRID
+        or code == DEVICE_TYPE_CODE_LXP_EU
+    ):
+        return None
+    return "this mode isn't documented for this inverter model"
 
 
 class PVInputModeObservation:

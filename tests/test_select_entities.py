@@ -976,7 +976,10 @@ class TestPVInputModeFailClosed:
             await select.async_select_option("NO PV")
 
     @pytest.mark.asyncio
-    async def test_unreadable_readback_is_not_reported_as_success(self, caplog):
+    @pytest.mark.parametrize("refresh_error", [None, HomeAssistantError("down")])
+    async def test_unreadable_readback_is_an_unknown_outcome(
+        self, caplog, refresh_error
+    ):
         coordinator, select = self._select(4, cloud=False)
 
         async def _no_readback(serial, value, observation):
@@ -986,18 +989,19 @@ class TestPVInputModeFailClosed:
             return True
 
         coordinator.write_pv_input_mode_verified = AsyncMock(side_effect=_no_readback)
-        coordinator.async_refresh_device_parameters = AsyncMock(return_value=False)
+        coordinator.async_refresh_device_parameters = AsyncMock(
+            return_value=False, side_effect=refresh_error
+        )
 
         with caplog.at_level("INFO"):
-            await select.async_select_option("NO PV")
+            with pytest.raises(HomeAssistantError, match="may or may not have changed"):
+                await select.async_select_option("NO PV")
 
         assert "Successfully set" not in caplog.text
-        assert "could not be read back" in caplog.text
-        assert "acknowledged but is not confirmed" in caplog.text
-        assert "the write itself succeeded" not in caplog.text
-        # Retained optimistically, bounded by the shared retention TTL.
-        assert select.current_option == "NO PV"
-        assert select._optimistic_retained is True
+        assert coordinator.write_pv_input_mode_verified.await_count == 1
+        # The device's last known value is shown, not the requested one.
+        assert select.current_option == "PV1 & PV2"
+        assert select._optimistic_state is None
 
     @pytest.mark.asyncio
     async def test_live_unknown_from_refusal_survives_into_the_next_call(self):
@@ -1098,7 +1102,7 @@ class TestPVInputModeFailClosed:
     @pytest.mark.asyncio
     async def test_unknown_published_by_partial_refresh_beats_optimism(self, caplog):
         """Readback unreadable; the follow-up refresh is partial (False) but
-        publishes 512. Unknown must win over the retained optimistic option."""
+        publishes 512. It is shown as unknown, not as the requested option."""
         coordinator, select = self._select(4, cloud=False)
 
         async def _no_readback(serial, value, observation):
@@ -1115,10 +1119,9 @@ class TestPVInputModeFailClosed:
         coordinator.async_refresh_device_parameters = AsyncMock(side_effect=_partial)
 
         with caplog.at_level("INFO"):
-            await select.async_select_option("NO PV")
+            with pytest.raises(HomeAssistantError, match="may or may not have changed"):
+                await select.async_select_option("NO PV")
 
-        assert "could not be read back; the change is unconfirmed" in caplog.text
-        assert "the write itself succeeded" not in caplog.text
         assert "Successfully set" not in caplog.text
 
         assert select.current_option is None

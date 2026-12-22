@@ -36,7 +36,6 @@ from pylxpweb.constants import DEVICE_TYPE_CODE_SNA, DEVICE_TYPE_CODE_SNA_6000XP
 from pylxpweb.devices import Station
 from pylxpweb.devices.inverters import InverterModelInfo
 from pylxpweb.devices.inverters.base import BaseInverter
-from pylxpweb.transports import SingleAttemptWriteUnsupportedError
 from pylxpweb.transports.config import TransportConfig, TransportType
 from .const import (
     BLOCK_SIZE_PRESET_REGISTERS,
@@ -163,7 +162,10 @@ from .utils import (
     PV_INPUT_MODE_REGISTER,
     PVInputModeObservation,
     ac_charge_start_1_local_allowed,
+    PV_INPUT_MODE_PORTAL_HINT,
+    PV_INPUT_MODE_UNKNOWN_OUTCOME,
     decode_pv_input_mode,
+    pv_input_mode_local_refusal,
     is_packed_schedule_time,
     async_write_with_cloud_fallback,
     control_target,
@@ -2388,9 +2390,11 @@ class EG4DataUpdateCoordinator(
         integration does not understand must not be overwritten. The control
         target captured before admission is re-checked after that read, since
         the lease serializes the endpoint, not discovery. After the FC06
-        write the register is read back on the same lease. A failed readback
-        leaves ``observation.after`` as None (unconfirmed); it never fails
-        the acknowledged write.
+        write the register is read back on the same lease. Only that readback
+        can show success, and the caller judges it: ``observation.after`` is
+        None when it failed. A late reply to an earlier read cannot stand in
+        for it: the dongle answers in order and its replies name the function
+        and register, so such a reply fails the write's own exchange first.
 
         ``observation`` records what happened, so the caller can tell a
         refusal (``refused``) or an ambiguous dispatch (``dispatched`` without
@@ -2399,28 +2403,40 @@ class EG4DataUpdateCoordinator(
         shell re-raises every failure as ``HomeAssistantError``, so these
         flags are the only reliable distinction.
 
-        The write uses the library's ``write_registers_once()``: exactly one
-        frame, so the pre-read is the last observation before it.
-        ``write_parameters()`` is not an option, because on Modbus TCP and
-        serial it may resend an unacknowledged frame within one call. A shared
-        Home Assistant Modbus connection that can't promise a single frame is
-        refused before anything is sent.
+        Only WiFi dongle connections are allowed: their write path sends each
+        FC06 exactly once (no request-level resend), so the pre-read is the
+        last observation before the only frame. Modbus TCP/serial connections
+        are refused because the library lets pymodbus resend an
+        unacknowledged write within one call.
 
         Raises:
-            HomeAssistantError: untracked connection, no transport,
-                unsupported or changed target, refusal, read or write failure,
-                or an unacknowledged write.
+            HomeAssistantError: non-dongle or untracked connection, no
+                transport, unsupported or changed target, refusal, read or
+                write failure, or an unacknowledged write.
         """
         if type(value) is not int or decode_pv_input_mode(value) is None:
             raise HomeAssistantError(f"Invalid PV input mode value: {value!r}")
-        if self._expected_bus_config(serial) is None:
+        # Single-attempt FC06 only. The WiFi dongle transport sends a write
+        # with no request-level resend; the Modbus TCP/serial transports let
+        # pymodbus resend an unacknowledged frame inside one call, which
+        # could rewrite H20 after it changed, without a fresh pre-read. A
+        # single-attempt write was tried and shelved, because a buffered frame
+        # can still leave after the call has ended (pylxpweb #453).
+        config = self._expected_bus_config(serial)
+        if config is None or config.transport_type != TransportType.WIFI_DONGLE:
             raise HomeAssistantError(
-                "PV input mode can't be changed: this inverter has no single "
-                "active local connection. You can change it in the EG4 portal."
+                "PV input mode can only be changed locally over a WiFi dongle "
+                "connection. A Modbus connection may send a write late or more "
+                "than once, which this register does not allow. "
+                f"{PV_INPUT_MODE_PORTAL_HINT}"
             )
         target = control_target(self, serial)
         if target is None:
             raise HomeAssistantError("Inverter control is no longer supported")
+        if refusal := pv_input_mode_local_refusal(target, value):
+            raise HomeAssistantError(
+                f"PV input mode not changed: {refusal}. {PV_INPUT_MODE_PORTAL_HINT}"
+            )
 
         async def write(transport: EndpointBusCapability) -> None:
             words = await transport.read_parameters(PV_INPUT_MODE_REGISTER, 1)
@@ -2437,18 +2453,15 @@ class EG4DataUpdateCoordinator(
                 raise HomeAssistantError("Control target changed before local write")
             observation.dispatched = True
             try:
-                acknowledged = await transport.write_registers_once(
-                    PV_INPUT_MODE_REGISTER, [value]
+                acknowledged = await transport.write_parameters(
+                    {PV_INPUT_MODE_REGISTER: value}
                 )
-            except SingleAttemptWriteUnsupportedError as err:
-                observation.dispatched = False
-                observation.refused = True
+            except Exception as err:
                 raise HomeAssistantError(
-                    "this Modbus connection may resend a write, which this "
-                    "register does not allow. You can change it in the EG4 portal."
+                    f"{PV_INPUT_MODE_UNKNOWN_OUTCOME} ({err})"
                 ) from err
             if not acknowledged:
-                raise HomeAssistantError("PV input mode write was not acknowledged")
+                raise HomeAssistantError(PV_INPUT_MODE_UNKNOWN_OUTCOME)
             observation.written = True
             try:
                 await asyncio.sleep(_PV_INPUT_MODE_VERIFY_DELAY)
