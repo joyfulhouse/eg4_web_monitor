@@ -22,7 +22,11 @@ from custom_components.eg4_web_monitor.select import (
     SMART_PORT_MODE_OPTIONS,
 )
 from custom_components.eg4_web_monitor.const import DOMAIN
-from tests.conftest import LoopbackCloudClient, wire_coordinator_write_helpers
+from tests.conftest import (
+    LoopbackCloudClient,
+    recorded_cloud_attempts,
+    wire_coordinator_write_helpers,
+)
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -824,6 +828,7 @@ class _Portal:
         self.session_valid = True
         self.mode = "0"
         self.write_reply = {"success": True}
+        self.redirect_reads_to: str | None = None
 
     async def handle(self, request: web.Request) -> web.StreamResponse:
         self.seen.append(request.path)
@@ -836,6 +841,10 @@ class _Portal:
             return web.Response(text="<html>login</html>", content_type="text/html")
         if request.path == self.WRITE:
             return web.json_response(self.write_reply)
+        if self.redirect_reads_to is not None:
+            return web.Response(
+                status=307, headers={"Location": self.redirect_reads_to}
+            )
         return web.json_response(
             {
                 "success": True,
@@ -920,6 +929,21 @@ class TestPVInputModePortalWrite:
             await select.async_select_option("PV2")
 
         assert fake.control_requests() == []
+
+    @pytest.mark.asyncio
+    @pytest.mark.allow_real_cloud_request_path
+    async def test_redirected_read_stays_on_the_test_server(self, portal, dns_lookups):
+        """The select turns the refusal into its own error, so only the record
+        kept for the teardown check shows that the client was sent elsewhere."""
+        fake, select = portal
+        fake.redirect_reads_to = "http://example.invalid/blocked"
+
+        with pytest.raises(HomeAssistantError, match="not changed"):
+            await select.async_select_option("PV2")
+
+        assert dns_lookups == []
+        assert recorded_cloud_attempts() == ["connect http://example.invalid"]
+        assert fake.control_requests() == [fake.READ]
 
 
 class TestPVInputModeFailClosed:
