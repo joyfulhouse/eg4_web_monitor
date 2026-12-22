@@ -318,7 +318,7 @@ class EG4PVInputModeSelect(EG4BaseSelect):
     - with a local transport configured (LOCAL or HYBRID) the mode is
       written ONLY locally, over a WiFi dongle, which sends each write once
       (Modbus connections are refused), and only to models whose register
-      layout is documented. Each local write re-reads the register on its bus lease right before writing, so
+      layout is known (``pv_input_mode_local_refusal``). Each local write re-reads the register on its bus lease right before writing, so
       no cached or displayed value ever authorizes a write;
     - there is no cloud fallback: a portal read of the raw word is not shown
       to be current when the inverter's local link has just failed, and only

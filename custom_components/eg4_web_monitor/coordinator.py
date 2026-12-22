@@ -2396,9 +2396,15 @@ class EG4DataUpdateCoordinator(
         the lease serializes the endpoint, not discovery. After the FC06
         write the register is read back on the same lease. Only that readback
         can show success, and the caller judges it: ``observation.after`` is
-        None when it failed. A late reply to an earlier read cannot stand in
-        for it: the dongle answers in order and its replies name the function
-        and register, so such a reply fails the write's own exchange first.
+        None when it failed.
+
+        A dongle reply does not say which request it answers, and the library
+        keeps the socket after a mismatched one, so replies can lag behind
+        their requests from one call to the next. Hence the new connection
+        first: every reply on it belongs to this call. A lag that starts
+        within the call makes the write's own exchange fail, because the reply
+        it gets is a read's. This relies on the dongle answering in order, and
+        not answering on a new connection what was asked on the old one.
 
         ``observation`` records what happened, so the caller can tell a
         refusal (``refused``) or an ambiguous dispatch (``dispatched`` without
@@ -2439,6 +2445,7 @@ class EG4DataUpdateCoordinator(
             raise HomeAssistantError("Inverter control is no longer supported")
 
         async def write(transport: EndpointBusCapability) -> None:
+            await transport.async_renew_connection()
             firmware = (
                 await transport.read_firmware_version()
                 if target[0] == INVERTER_FAMILY_LXP
@@ -2495,6 +2502,7 @@ class EG4DataUpdateCoordinator(
             failure_args=(PV_INPUT_MODE_REGISTER,),
             translated_error=lambda err: (
                 f"Failed to write register {PV_INPUT_MODE_REGISTER}: {err}"
+                + ("" if "EG4 portal" in str(err) else f". {PV_INPUT_MODE_PORTAL_HINT}")
             ),
         )
 
