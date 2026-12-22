@@ -180,20 +180,18 @@ class TestScheduleTable:
             "key",
             "cloud_prefix",
             "base_register",
-            "gate",
             "windows",
             "bare",
             "wt",
             "lsp",
         ),
         [
-            ("ac_charge", "HOLD_AC_CHARGE", 68, "control", 3, True, False, None),
-            ("ac_first", "HOLD_AC_FIRST", 152, "offgrid", 3, True, False, None),
+            ("ac_charge", "HOLD_AC_CHARGE", 68, 3, True, False, None),
+            ("ac_first", "HOLD_AC_FIRST", 152, 3, True, False, None),
             (
                 "forced_charge",
                 "HOLD_FORCED_CHARGE",
                 76,
-                "control_grid_tied",
                 3,
                 True,
                 False,
@@ -203,19 +201,18 @@ class TestScheduleTable:
                 "forced_discharge",
                 "HOLD_FORCED_DISCHARGE",
                 84,
-                "control_grid_tied",
                 3,
                 True,
                 False,
                 None,
             ),
-            ("peak_shaving", "HOLD_PEAK_SHAVING", 209, "hybrid", 2, False, True, 37),
-            ("gen_charge", "HOLD_GEN", 256, "hybrid_or_offgrid", 2, False, True, None),
-            ("off_grid", "HOLD_OFF_GRID", 269, "hybrid", 3, False, True, None),
+            ("peak_shaving", "HOLD_PEAK_SHAVING", 209, 2, False, True, 37),
+            ("gen_charge", "HOLD_GEN", 256, 2, False, True, None),
+            ("off_grid", "HOLD_OFF_GRID", 269, 3, False, True, None),
         ],
     )
     def test_table_entries(
-        self, key, cloud_prefix, base_register, gate, windows, bare, wt, lsp
+        self, key, cloud_prefix, base_register, windows, bare, wt, lsp
     ):
         """Independently-derived literals: portal holdParams + register probes
         (FlexBOSS21 68-73/209-212/256-259, SNA12K-US blocks 106-111 → 152-157),
@@ -224,7 +221,6 @@ class TestScheduleTable:
         spec = _spec(key)
         assert spec.cloud_prefix == cloud_prefix
         assert spec.base_register == base_register
-        assert spec.gate == gate
         assert spec.windows == windows
         assert spec.bare_first_window is bare
         assert spec.write_via_time_api is wt
