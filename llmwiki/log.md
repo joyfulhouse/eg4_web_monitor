@@ -33,6 +33,35 @@ may write it locally; [data-semantics.md](10-integration/data-semantics.md) has 
 and [controls-and-writes.md](10-integration/controls-and-writes.md) and
 [architecture.md](10-integration/architecture.md) name it. No family gained or lost a schedule or a write.
 
+### ingest | LXP-LB-BR on EAAB-2A2B: the select shows H20's low byte as the mode (#798)
+
+`utils.py` → `displayed_pv_input_mode` gives the select a mode for raw 0x0200-0x0207 on type code 44
+with firmware EAAB-2A2B, and for nothing else. It is for display only: every write check still uses
+`decode_pv_input_mode` on the whole word, so local writes stay refused, and cloud-only entries see
+the portal's plain value. The conditions are where this was seen, not a cause: one unit went through
+all eight modes and a second one at the site reads 0x0200. In hybrid mode the select keeps an
+unrecognized local word until a newer local read, so its mode is shown only while the cached value
+agrees; a mode changed in the portal gives unknown, not the old mode.
+
+Follow-up to the 2026-12-22 entry on this site's low byte, which said nothing about other firmware.
+The older diagnostics in #603 show the same two units on EAAB-2728 with a plain 0 in H20 and the
+same parallel and phase settings. So the firmware update is the likely source of the 0x02, not the
+wiring. That is not proven: battery sharing (on to off) and H180 (100 to 0) changed the same way on
+both units, and several charge and discharge settings changed too.
+
+### lint | Two 3.5.2-beta.10 statements were too broad
+
+The 2026-12-22 entry on the beta.10 release says the dongle write path has not been tried on
+hardware. The reporter of #798 did use an earlier version of it on a real LXP-LB-BR with beta.8
+(wrote 0, read back 512). What is untested is beta.10's verified write. The changelog also said
+betas up to beta.9 allowed off-grid changes without the limits beta.9 already had: only over a WiFi
+dongle or on a cloud-only entry. The changelog is corrected.
+
+### ingest | Constants that nothing used are gone from the module table
+
+[architecture.md](10-integration/architecture.md) listed `ENTITY_PREFIX` as something `const/brand.py`
+provides. No code read it: Home Assistant builds the entity IDs. It was removed, with other unused names.
+
 ### ingest | The model families share register addresses, not limits, units or names (pylxpweb #468, #454)
 
 The pages said "all" or "supported" for several registers whose evidence came from EG4 hybrids only,
