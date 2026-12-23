@@ -99,8 +99,9 @@ class ParallelUpdate:
         return runtime
 
     async def _eps(self, client: LuxpowerClient) -> bool:
-        # The convenience getter returns False on missing data. Here only
-        # explicit readback can establish the prior state or a safe restore.
+        # The convenience getter raises on missing data, but reads through the
+        # cache and does not check which device answered. Here only explicit
+        # readback can establish the prior state or a safe restore.
         client.invalidate_cache_for_device(self.serial)
         response = await client.api.control.read_parameters(self.serial, 21, 1)
         enabled = response.parameters.get("FUNC_EPS_EN")

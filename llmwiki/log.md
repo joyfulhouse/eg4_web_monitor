@@ -33,6 +33,14 @@ every model. `coordinator_local.py` → `_confirm_type_code` now stores the code
 with its family. [data-semantics.md](10-integration/data-semantics.md) §2.1.2 said that such entries are left
 alone.
 
+### ingest | pylxpweb 0.10.0b26 and settings that can be unknown (#827, #833)
+
+pylxpweb now reports a setting that is missing from the portal's answer as missing, not as 0, off or 10 %.
+`tests/test_missing_settings.py` covers the seven entities that can therefore show unknown. The library also
+refuses a named write for the wrong kind of device, and `utils.py` imports that error instead of looking it
+up; [controls-and-writes.md](10-integration/controls-and-writes.md) said the branch has no effect yet. It now
+also lists what the guard does not check: writes by register address.
+
 ### ingest | Every inverter control is in the table of families
 
 The four selects were the last ones. Their rows decide who gets them; their write paths keep their own

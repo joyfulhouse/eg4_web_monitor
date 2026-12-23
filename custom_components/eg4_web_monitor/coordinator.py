@@ -457,6 +457,10 @@ class EG4DataUpdateCoordinator(
     - FirmwareUpdateMixin: Firmware update information extraction
     """
 
+    # Home Assistant sets this without an annotation, and mypy cannot infer it
+    # from the 2026.12 source.
+    config_entry: ConfigEntry | None
+
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize the coordinator."""
         self.entry = entry
@@ -2400,7 +2404,7 @@ class EG4DataUpdateCoordinator(
         None when it failed.
 
         A dongle reply does not say which request it answers. pylxpweb
-        0.10.0b25 therefore never sends a request on a connection that still
+        therefore never sends a request on a connection that still
         owes the reply to an earlier one (pylxpweb #464), so a late reply
         cannot authorize or confirm this write. Two things remain assumed, not
         checked on hardware: the dongle does not answer on a new connection
