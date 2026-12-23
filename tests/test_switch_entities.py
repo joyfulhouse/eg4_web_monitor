@@ -223,10 +223,8 @@ class TestSwitchPlatformSetup:
     async def test_setup_sna_15k_offgrid_creates_controls(self, hass):
         """#259: cloud "SNA-US 15K" (EG4_OFFGRID) gets control switches.
 
-        Its deviceTypeText matches no SUPPORTED_INVERTER_MODELS substring
-        ("15k" is not in the set, no "xp"/"sna" token), so the legacy
-        model-only gate created zero switches. The detected family backstops
-        the gate so the Controls block is populated again.
+        A former gate on the model name created no switches for it. The detected
+        family decides now.
         """
         coordinator = _mock_coordinator(
             has_http=True,
@@ -250,10 +248,9 @@ class TestSwitchPlatformSetup:
 
     @pytest.mark.asyncio
     async def test_setup_unknown_model_and_family_creates_no_controls(self, hass):
-        """No substring match and no known family -> no inverter switches.
+        """No known family -> no inverter switches.
 
-        Guards the family backstop from over-firing: a genuinely unrecognized
-        device must still be skipped (only the station DST switch may remain).
+        An unrecognized device must be skipped (only the station DST switch may remain).
         """
         coordinator = _mock_coordinator(
             has_http=True,
@@ -3260,6 +3257,78 @@ class TestOffgridBatteryBackupGating:
 # ── Grid sell-back controls (GH #135) ────────────────────────────────
 
 
+<<<<<<< HEAD
+=======
+class TestSupportsGridSellback:
+    """Family gating helper for the grid sell controls."""
+
+    def test_offgrid_family_features(self):
+        """Feature-detected EG4_OFFGRID family has no sell-back."""
+        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
+
+        assert not supports_grid_sellback(
+            {"model": "6000XP", "features": {"inverter_family": "EG4_OFFGRID"}}
+        )
+
+    def test_hybrid_family_features(self):
+        """EG4_HYBRID family supports sell-back."""
+        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
+
+        assert supports_grid_sellback(
+            {"model": "FlexBOSS21", "features": {"inverter_family": "EG4_HYBRID"}}
+        )
+
+    def test_lxp_family_features(self):
+        """LXP (EU/BR grid-tied) family supports sell-back."""
+        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
+
+        assert supports_grid_sellback(
+            {"model": "LXP-EU 3650", "features": {"inverter_family": "LXP"}}
+        )
+
+    def test_unknown_family_falls_back_to_model(self):
+        """UNKNOWN family classifies by model name (issue #219 pattern)."""
+        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
+
+        assert not supports_grid_sellback(
+            {"model": "12000XP", "features": {"inverter_family": "UNKNOWN"}}
+        )
+        assert supports_grid_sellback(
+            {"model": "18KPV", "features": {"inverter_family": "UNKNOWN"}}
+        )
+
+    def test_no_features_model_fallback(self):
+        """Missing features dict classifies by model name."""
+        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
+
+        assert not supports_grid_sellback({"model": "6000XP"})
+        assert supports_grid_sellback({"model": "FlexBOSS21"})
+
+    def test_unrecognized_model_defaults_to_allow(self):
+        """Unknown model + unknown family defaults to creating the controls."""
+        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
+
+        assert supports_grid_sellback({"model": "FutureModel 9000"})
+
+    def test_xp_variant_model_strings_blocked(self):
+        """XP-series variants that miss the exact-name table are still
+        classified off-grid by the digits-before-XP pattern (codex HIGH).
+        Without it they would default to allowed."""
+        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
+
+        for model in ("EG4 12000XP", "12000XP-US V2", "EG4-6000XP", "18000XP"):
+            assert not supports_grid_sellback({"model": model}), model
+
+    def test_lxp_models_not_caught_by_xp_pattern(self):
+        """Grid-tied LXP models contain "XP" with a letter before it and
+        must NOT be classified as the off-grid XP series."""
+        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
+
+        for model in ("LXP-EU 3650", "LXP-LB-BR 5K", "LXP 12K"):
+            assert supports_grid_sellback({"model": model}), model
+
+
+>>>>>>> refactor/control-families-number
 class TestLocalParamsCanCarry:
     """The pylxpweb register-map probe behind the local-raw setup gate."""
 
