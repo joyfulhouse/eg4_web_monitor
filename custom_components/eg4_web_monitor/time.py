@@ -14,11 +14,11 @@ register probes in pylxpweb ``docs/inverters/``. Seven families are exposed:
   ``write_time_parameter`` (portal ``writeTime`` endpoint). Peak Shaving reads
   back under the interleaved ``LSP_HOLD_DIS_CHG_POWER_TIME_{n}`` params.
 
-The schedule types, their registers, cloud parameter prefixes, window counts,
-suffix schemes and family gates all come from the declarative
-``SCHEDULE_TIME_TYPES`` table in const/modbus.py (mirroring pylxpweb's
-``SCHEDULE_CONFIGS``). All schedule time entities are registry-disabled by
-default (opt-in advanced feature).
+The schedule types, their registers, cloud parameter prefixes, window counts
+and suffix schemes all come from the declarative ``SCHEDULE_TIME_TYPES`` table
+in const/modbus.py (mirroring pylxpweb's ``SCHEDULE_CONFIGS``). Their families
+come from ``SCHEDULE_FAMILIES`` in control_families.py. All schedule time
+entities are registry-disabled by default (opt-in advanced feature).
 
 Write paths:
 - LOCAL / HYBRID with an attached transport, on a POSITIVELY RESOLVED
@@ -62,6 +62,7 @@ from . import EG4ConfigEntry
 from .base_entity import EG4BaseTime
 from .const import SCHEDULE_TIME_TYPES, ScheduleTimeSpec
 from .control_discovery import setup_control_entity_discovery
+from .control_families import SCHEDULE_FAMILIES, control_shown, local_write_allowed
 from .coordinator import DualFormSeed, EG4DataUpdateCoordinator
 from .parameter_settings import _schedule_window_suffix, schedule_boundary_params
 from .smart_port_options import create_port_option_entities
@@ -69,10 +70,7 @@ from .utils import (
     ac_charge_start_1_local_allowed,
     async_write_with_cloud_fallback,
     flag_offgrid_control_suppression,
-    is_hybrid_family,
     is_offgrid_family,
-    is_positively_non_offgrid_family,
-    is_supported_control_model,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -222,7 +220,7 @@ def offgrid_schedule_devices(
     """Yield ``(serial, spec)`` for each schedule-defined off-grid working mode.
 
     Gated on a POSITIVELY resolved EG4_OFFGRID family (fails closed on
-    UNKNOWN/missing, like the time platform's ``offgrid`` gate): the
+    UNKNOWN/missing): the
     schedule-state entities exist because the family has no AC Charge enable
     toggle, so creating them on grid-tied hardware — where the real switch
     exists — would be noise. Shared by the binary_sensor and button
@@ -266,35 +264,12 @@ async def schedule_register_locks(
 def _schedule_supported(spec: ScheduleTimeSpec, device_data: dict[str, Any]) -> bool:
     """Whether a device should get a schedule type's entities.
 
-    Gates (see the ``ScheduleTimeSpec.gate`` docs in const/modbus.py):
-    - ``offgrid``: only positively-identified EG4_OFFGRID (SNA) hardware —
-      the portal shows the AC First section only on the SNA working-mode
-      page (#295). Fails closed when the family is unknown.
-    - ``hybrid`` / ``hybrid_or_offgrid``: only positively-identified
-      EG4_HYBRID (plus EG4_OFFGRID for Generator charge) hardware — the
-      families verified on the FlexBOSS21. Fails closed.
-    - ``control`` / ``control_grid_tied``: the family-aware control gate
-      (#259/#281); ``control_grid_tied`` additionally suppresses the
-      entities on positively-identified EG4_OFFGRID hardware — the forced
-      discharge schedule matches the forced discharge number controls
-      (PR #220 / issue #197) and the forced charge schedule is
-      cloud-rejected on the family (REMOTE_SET_ERROR on a 12000XP v2 plus
-      portal absence, issue #295 live report).
-
     The writeTime families are additionally skipped when the installed
     pylxpweb is too old to provide ``write_time_parameter``.
     """
-    if not is_supported_control_model(device_data):
-        return False
     if spec.write_via_time_api and not _SUPPORTS_WRITE_TIME:
         return False
-    if spec.gate == "offgrid":
-        return is_offgrid_family(device_data)
-    if spec.gate == "hybrid":
-        return is_hybrid_family(device_data)
-    if spec.gate == "hybrid_or_offgrid":
-        return is_hybrid_family(device_data) or is_offgrid_family(device_data)
-    return not (spec.gate == "control_grid_tied" and is_offgrid_family(device_data))
+    return control_shown(SCHEDULE_FAMILIES[spec.key], device_data)
 
 
 def _create_time_entities(
@@ -544,7 +519,9 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
                 (self.coordinator.data or {}).get("devices", {}).get(self.serial, {})
             )
             blocked_reason: str | None = None
-            if not is_positively_non_offgrid_family(device_data) and not verified_h68:
+            if not verified_h68 and not local_write_allowed(
+                SCHEDULE_FAMILIES[self._spec.key], device_data
+            ):
                 blocked_reason = (
                     f"Cannot set {self._spec.key} schedule time: local Modbus "
                     f"writes to register {self._register} are not "

@@ -454,11 +454,11 @@ result without H19, and would require a published pylxpweb release.
 |---|---|---|---|
 | `is_supported_control_model()` | family and provenance check in §2.1 | closed | `895cbe20` `utils.py` |
 | `is_offgrid_family()` | `family == EG4_OFFGRID` | **open** (False when unknown) — so family-based suppression never removes entities from unidentified hardware | `utils.py:340-348` |
-| `is_hybrid_family()` | `family == EG4_HYBRID` | **closed** (False when unknown) — Generator/Off-Grid/Peak-Shaving schedules were verified on EG4_HYBRID hardware and are only created there | `utils.py:351-359` |
+| `is_hybrid_family()` | `family == EG4_HYBRID` | **closed** (False when unknown) | `utils.py:351-359` |
 | `is_family_control_supported()` | per-family `FUNC_` blocklist (`FAMILY_UNSUPPORTED_CONTROL_PARAMS`) | open | `utils.py:165-182`, map at `:156-162` |
 | `supports_grid_sellback()` | family → `MODEL_NAME_FAMILY_FALLBACK` → `\d+XP\b` regex; defaults True | open | `utils.py:306-337`, regex `:303` |
 | `_supports_eps_battery_backup()` | features → `supports_off_grid`; else model-string `"xp" not in model` | — | `switch.py:92-124` |
-| `_schedule_supported()` | `ScheduleTimeSpec.gate` ∈ `control` / `control_grid_tied` / `offgrid` / `hybrid` / `hybrid_or_offgrid` | per gate | `time.py:82-113` |
+| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. So far it covers the schedules in `time.py` | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
 | `is_control_active()` | regime-gated (SOC vs Voltage) number entities | — | `const/device_types.py:369-382` |
 
 All rows: `verified-against-code`.

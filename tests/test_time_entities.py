@@ -180,20 +180,18 @@ class TestScheduleTable:
             "key",
             "cloud_prefix",
             "base_register",
-            "gate",
             "windows",
             "bare",
             "wt",
             "lsp",
         ),
         [
-            ("ac_charge", "HOLD_AC_CHARGE", 68, "control", 3, True, False, None),
-            ("ac_first", "HOLD_AC_FIRST", 152, "offgrid", 3, True, False, None),
+            ("ac_charge", "HOLD_AC_CHARGE", 68, 3, True, False, None),
+            ("ac_first", "HOLD_AC_FIRST", 152, 3, True, False, None),
             (
                 "forced_charge",
                 "HOLD_FORCED_CHARGE",
                 76,
-                "control_grid_tied",
                 3,
                 True,
                 False,
@@ -203,19 +201,18 @@ class TestScheduleTable:
                 "forced_discharge",
                 "HOLD_FORCED_DISCHARGE",
                 84,
-                "control_grid_tied",
                 3,
                 True,
                 False,
                 None,
             ),
-            ("peak_shaving", "HOLD_PEAK_SHAVING", 209, "hybrid", 2, False, True, 37),
-            ("gen_charge", "HOLD_GEN", 256, "hybrid_or_offgrid", 2, False, True, None),
-            ("off_grid", "HOLD_OFF_GRID", 269, "hybrid", 3, False, True, None),
+            ("peak_shaving", "HOLD_PEAK_SHAVING", 209, 2, False, True, 37),
+            ("gen_charge", "HOLD_GEN", 256, 2, False, True, None),
+            ("off_grid", "HOLD_OFF_GRID", 269, 3, False, True, None),
         ],
     )
     def test_table_entries(
-        self, key, cloud_prefix, base_register, gate, windows, bare, wt, lsp
+        self, key, cloud_prefix, base_register, windows, bare, wt, lsp
     ):
         """Independently-derived literals: portal holdParams + register probes
         (FlexBOSS21 68-73/209-212/256-259, SNA12K-US blocks 106-111 → 152-157),
@@ -224,7 +221,6 @@ class TestScheduleTable:
         spec = _spec(key)
         assert spec.cloud_prefix == cloud_prefix
         assert spec.base_register == base_register
-        assert spec.gate == gate
         assert spec.windows == windows
         assert spec.bare_first_window is bare
         assert spec.write_via_time_api is wt
@@ -342,8 +338,8 @@ class TestTimePlatformSetup:
         created; forced discharge is suppressed (#197/#220 adjudication);
         forced charge is suppressed too (cloud REMOTE_SET_ERROR on a
         12000XP v2 + zero HOLD_FORCED_CHARGE params on the SNA portal page,
-        #295 live report); Generator charge is created (hybrid_or_offgrid
-        gate — regs 256-259 carry gen params on the SNA12K-US probe); Peak
+        #295 live report); Generator charge is created (regs
+        256-259 carry gen params on the SNA12K-US probe); Peak
         Shaving/Off-Grid are EG4_HYBRID-only, so absent."""
         coordinator = _mock_coordinator(model="SNA-US 15K")
         coordinator.data["devices"]["1234567890"]["features"] = {
@@ -893,8 +889,6 @@ class TestWritePaths:
         [
             ("ac_charge", 1, False, 68),
             ("ac_charge", 3, True, 73),
-            ("ac_first", 1, False, 152),
-            ("ac_first", 2, True, 155),
             ("forced_charge", 1, False, 76),
             ("forced_charge", 3, False, 80),
             ("forced_discharge", 1, True, 85),
@@ -905,7 +899,11 @@ class TestWritePaths:
     async def test_local_write_packs_hour_low_minute_high(
         self, schedule, window, is_end, register
     ):
-        """LOCAL: one packed write to the window's register."""
+        """LOCAL: one packed write to the window's register.
+
+        AC First is not here: only EG4_OFFGRID has it, and that family writes
+        through the cloud (see ``test_offgrid_or_unresolved_write_routes_cloud``).
+        """
         coordinator = _mock_coordinator(has_local=True, family="EG4_HYBRID")
         entity = _entity(coordinator, schedule=schedule, window=window, is_end=is_end)
         _prep(entity)
@@ -1211,16 +1209,25 @@ class TestWritePaths:
         """Overnight windows (end < start, e.g. 20:00→08:00) are firmware-legal;
         the entities must not cross-validate the pair."""
         spec = _spec(schedule)
+        offgrid_only = schedule == "ac_first"
         coordinator = _mock_coordinator(
             has_local=True,
             parameters={str(spec.base_register): _pack(20, 0)},
-            family="EG4_HYBRID",
+            family="EG4_OFFGRID" if offgrid_only else "EG4_HYBRID",
         )
         end_entity = _entity(coordinator, schedule=schedule, window=1, is_end=True)
         _prep(end_entity)
 
         await end_entity.async_set_value(time(8, 0))
 
+        if offgrid_only:
+            coordinator.write_register.assert_not_awaited()
+            write = coordinator.client.api.control.write_parameter
+            assert [call.args[1:] for call in write.await_args_list] == [
+                ("HOLD_AC_FIRST_END_HOUR", "8"),
+                ("HOLD_AC_FIRST_END_MINUTE", "0"),
+            ]
+            return
         coordinator.write_register.assert_awaited_once_with(
             spec.base_register + 1, 8, serial="1234567890"
         )
@@ -1494,7 +1501,7 @@ class TestWriteFailureConvergence:
         coordinator = _mock_coordinator(
             has_local=True,
             parameters={str(spec.base_register): _pack(8, 0)},
-            family="EG4_HYBRID",
+            family="EG4_OFFGRID" if schedule == "ac_first" else "EG4_HYBRID",
         )
         # The real coordinator method catches its own exceptions and reports
         # failure by returning False (#362, coordinator_mixins.py), so this
@@ -1511,7 +1518,11 @@ class TestWriteFailureConvergence:
         # Write succeeds; refresh failure is logged, not raised.
         await entity.async_set_value(time(7, 15))
 
-        coordinator.write_register.assert_awaited_once()
+        if schedule == "ac_first":  # off-grid only, so through the cloud
+            coordinator.write_register.assert_not_awaited()
+            assert coordinator.client.api.control.write_parameter.await_count == 2
+        else:
+            coordinator.write_register.assert_awaited_once()
         assert entity._optimistic_value == time(7, 15)
         assert entity.native_value == time(7, 15)
         assert entity.available is True
@@ -1680,12 +1691,13 @@ class TestOffgridScheduleWriteRouting:
         ["EG4_OFFGRID", "UNKNOWN", None],
         ids=["offgrid", "unknown-family", "no-features"],
     )
-    async def test_offgrid_or_unresolved_write_routes_cloud(self, family):
+    @pytest.mark.parametrize("schedule", ["ac_charge", "ac_first"])
+    async def test_offgrid_or_unresolved_write_routes_cloud(self, schedule, family):
         """Off-grid/unresolved + local transport + cloud: the classic cloud
         hour/minute field writes run and the local packed register write
         never fires."""
         coordinator = _mock_coordinator(has_local=True, family=family)
-        entity = _entity(coordinator, schedule="ac_charge", window=1, is_end=False)
+        entity = _entity(coordinator, schedule=schedule, window=1, is_end=False)
         _prep(entity)
 
         if family != "EG4_OFFGRID":
