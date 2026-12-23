@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | Old local entries store the live type code
+
+A version 1 local entry never had a type code, so its first refresh after every start built the sensors of
+every model. `coordinator_local.py` → `_confirm_type_code` now stores the code after a second matching read,
+with its family. [data-semantics.md](10-integration/data-semantics.md) §2.1.2 said that such entries are left
+alone.
+
 ### ingest | Every inverter control is in the table of families
 
 The four selects were the last ones. Their rows decide who gets them; their write paths keep their own

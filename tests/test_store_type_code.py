@@ -36,10 +36,9 @@ class _Site(FakeSite):
 
     def read(self, host, space, address, count):
         if self.second_reads and (space, address, count) == ("holding", 19, 1):
-            answer = self.second_reads.pop(0)
-            if answer is None:
+            if self.second_reads[0] is None:  # also for the library's own retries
                 raise TransportReadError("No answer")
-            return [answer]
+            return [self.second_reads.pop(0)]
         return super().read(host, space, address, count)
 
 
@@ -141,10 +140,26 @@ async def test_a_code_is_stored_only_after_a_matching_second_read(
     with fake_wire(site):
         await start(hass, site, entry, freezer, refreshes=0)
         await _cycle(hass, freezer, entry)
-        assert site.second_reads == []
+        assert site.second_reads == ([None] if answer is None else [])
         assert _stored(entry) == (None, None, None)
+        site.second_reads = []
         await _cycle(hass, freezer, entry)
         assert _stored(entry)[:2] == (54, "EG4_OFFGRID")
+        await _stop(hass, entry)
+
+
+async def test_a_restart_before_the_second_read_changes_nothing(hass, freezer) -> None:
+    freezer.move_to(NOW)
+    site = _Site([load_device("12000XP")])
+    entry = _legacy_entry("modbus", site.devices[0]["serial"])
+    with fake_wire(site):
+        await start(hass, site, entry, freezer, refreshes=0)
+        assert _stored(entry) == (None, None, None)
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        await _cycle(hass, freezer, entry, 2)
+        assert _stored(entry) == (54, "EG4_OFFGRID", "ceaa-0709")
+        assert PV4_TO_6 | THREE_PHASE <= _loaded(hass, entry)
         await _stop(hass, entry)
 
 
@@ -172,15 +187,16 @@ async def test_a_code_without_a_family_is_never_stored(
 
 
 async def test_a_wrong_stored_code_is_corrected(hass, freezer) -> None:
+    """The firmware version that the entry has stays: only a gap is filled."""
     freezer.move_to(NOW)
     site = _Site([load_device("12000XP")])
     with fake_wire(site):
         entry = await build_entry(site, "modbus")
         entry.data["local_transports"][0].update(
-            device_type_code=2092, inverter_family="EG4_HYBRID"
+            device_type_code=2092, inverter_family="EG4_HYBRID", firmware_version="old"
         )
         await start(hass, site, entry, freezer)
-        assert _stored(entry) == (54, "EG4_OFFGRID", "ceaa-0709")
+        assert _stored(entry) == (54, "EG4_OFFGRID", "old")
         await _stop(hass, entry)
 
 

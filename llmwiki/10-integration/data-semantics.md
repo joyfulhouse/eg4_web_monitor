@@ -382,6 +382,19 @@ reports correct runtime detection and stale registry metadata on beta.2
 `_refresh_6000xp_model` in `coordinator_local.py` target that exact old
 label and preserve user names (`verified-against-code`).
 
+**Entries without a stored code** come from the version 1 migration. They store
+no family either: the one picked by hand was often left at its default, and only
+an unused key ever held it. Their static first refresh therefore had the sensors
+of every phase and PV4-PV6, and Home Assistant kept them. On a local entry,
+`coordinator_local.py` → `_confirm_type_code` now compares the live H19 with the
+stored code. If they differ, it reads H19 a second time and stores code, family
+and a missing firmware version, so that the next start knows the inverter. Codes
+without a family in pylxpweb (0, 50, unknown ones) are never stored; 16390 is
+stored with `UNKNOWN`. The running entry isn't reloaded: `options_changed` in
+`__init__.py` recognizes this save (`saved_entry_data`). A HYBRID entry doesn't
+need it, because its first refresh already uses live data
+(`verified-against-code`, `tests/test_store_type_code.py`).
+
 ### 2.1.3 H19 = 0 and the session detection cache (#767)
 
 **A stored family is not an identification.** For a code pylxpweb does not
