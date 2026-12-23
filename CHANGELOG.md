@@ -7,17 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **You can change the grid type (phase) of a local inverter** that is already set up: Reconfigure > Change Grid Type (Phase). Before, it could only be chosen when adding an inverter. It decides which sensors are shown. Nothing is sent to the inverter.
+
 ### Removed
 
 - **PV3 sensors of the EG4 12000XP** (#821). This inverter has only two PV inputs, so PV3 Voltage, PV3 Power, PV3 Current, PV3 Yield and PV3 Yield Lifetime always showed 0. They are removed from Home Assistant, and a notice under Repairs tells you so. Your recorded history isn't deleted, and PV1, PV2 and the PV totals don't change. If a dashboard or automation uses a PV3 sensor of a 12000XP, remove it there. We recognize a 12000XP by its device type code (54 or 2102) together with CEAA firmware. As long as neither has been read, the sensors stay as they were; on a cloud-only entry they can then show up for a short time after a start with a failed portal request, and on an old local entry (see the first item under Changed) once more at the first start with this version. The 6000XP and all other models keep their PV3 sensors.
 
 ### Changed
 
-- **Old local entries lose 24 to 44 sensors that don't fit the inverter.** This affects entries with a Modbus TCP or WiFi dongle connection that were first set up with an early version (config entry version 1) and whose inverter was not added again since. The other entries store the inverter's type code; these don't, so they started with every sensor that any model could have. The integration now reads the code twice and stores it. **From the next restart or reload after that,** the sensors that don't fit are no longer provided. They are shown as unavailable, and their history stays. You can delete them once you don't need them.
-  - EG4 inverters: 24 sensors, which are Grid and EPS Voltage R, S and T, Grid Current L1, L2 and L3, and everything for PV4, PV5 and PV6. **Grid Current L1 is the only one with a value that no other sensor shows.**
-  - Luxpower inverters (type codes 12 and 20): 37 sensors, which are the L1 and L2 sensors of a split-phase connection, Grid Voltage, EPS Voltage, and everything for PV4, PV5 and PV6. The R, S and T sensors stay. SNA PRO-EU: 44 sensors, all of the above.
-  - **If your EG4 inverters are connected three-phase, or your Luxpower inverter isn't, choose the phase once:** Settings > Devices & services > EG4 Web Monitor > Reconfigure. That brings back the sensors for that phase.
-  - Nothing is stored if the inverter doesn't answer, the two readings differ, or the code is 0 or unknown.
+- **Old local entries lose 24 to 44 sensors that don't fit the inverter.** This affects entries with a Modbus TCP or WiFi dongle connection that were first set up with an early version (config entry version 1) and whose inverter was not added again since. The other entries store the inverter's type code; these don't, so they started with every sensor that any model could have. The integration now reads the code twice and stores it, with the firmware version. **From the next restart or reload after that,** the sensors that don't fit are no longer provided. They are shown as unavailable, and their history stays. You can delete them once you don't need them.
+  - EG4 inverters, and Luxpower inverters with type code 44 (LXP-LB): 24 sensors, which are Grid and EPS Voltage R, S and T, Grid Current L1, L2 and L3, and everything for PV4, PV5 and PV6. **Grid Current L1 is the only one with a meaningful value that no other sensor shows.**
+  - Luxpower inverters with type code 12 (LXP-EU) or 20: 37 sensors, which are the L1 and L2 sensors of a split-phase connection, Grid Voltage, EPS Voltage, and everything for PV4, PV5 and PV6. The R, S and T sensors stay.
+  - SNA PRO-EU: 44 sensors, all of the above.
+  - **Two groups of owners must set the grid type once,** because these entries never stored it: Settings > Devices & services > EG4 Web Monitor > ⋮ > Reconfigure > Change Grid Type (Phase). The sensors then come back with their history.
+    - Three-phase systems of EG4 inverters, or of Luxpower inverters with type code 44. Until then they lack Grid and EPS Voltage R, S and T, and Grid Current L1, L2 and L3.
+    - Luxpower inverters with type code 12 or 20 that are not connected three-phase. Until then they lack Grid Voltage, EPS Voltage and the L1 and L2 sensors.
+  - Nothing is stored if the inverter doesn't answer, the two readings differ, the code is 0 or unknown, or the address leads to another inverter.
 - **Seven settings can now show unknown instead of a wrong 0, off or 10 %** (#833): the Battery Backup switch, AC Charge Power, PV Charge Power, Battery Charge Current, Battery Discharge Current, and the On-Grid and Off-Grid SOC Cut-Off. This happens when the portal's answer doesn't contain the setting: on cloud-only entries, and on hybrid entries for an inverter that has no local connection or has lost it. It can also happen on a hybrid entry until the first complete local reading. Before, you couldn't tell a missing value from a real 0. On an inverter without a local connection, the Battery Backup switch keeps its last known state, if it has one. If an automation compares one of these with a number, make sure it can handle unknown.
 - **Some settings that belong to the other kind of device (inverter or GridBOSS), such as System Charge SOC Limit, are no longer written over a local connection** (#827). Such a write is refused with an error, and isn't tried through the cloud after that. PV Input Mode, the schedule times and some others are not checked yet. You can only meet this if an address in your configuration leads to another device than before.
 - Requires [pylxpweb 0.10.0b26](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b26).

@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Cloud-Verbindung entfernen",
           "reconfigure_cloud_add": "Cloud-Zugangsdaten hinzufügen",
           "reconfigure_address": "IP-Adresse des Geräts ändern",
+          "reconfigure_phase": "Netztyp (Phasen) ändern",
           "reconfigure_devices": "Lokale Geräte verwalten"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "Gerät",
           "host": "Neue IP-Adresse"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Netztyp (Phasen) ändern",
+        "description": "Wählen Sie den Wechselrichter.",
+        "data": {
+          "device": "Gerät"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Netztyp (Phasen) ändern",
+        "description": "**{device}**\n\nIst unten nichts ausgewählt, wurde noch kein Netztyp festgelegt. Er bestimmt nur, welche Sensoren Home Assistant anzeigt. An den Wechselrichter wird nichts gesendet.",
+        "data": {
+          "grid_type": "Netztyp"
+        },
+        "data_description": {
+          "grid_type": "Split Phase fuer US 120V/240V (L1/L2), Einphasig fuer Brasilien 220V oder EU 230V, Dreiphasig fuer R/S/T-Systeme"
         }
       },
       "reconfigure_devices": {

@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Usun polaczenie z chmura",
           "reconfigure_cloud_add": "Dodaj dane chmury",
           "reconfigure_address": "Zmień adres IP urządzenia",
+          "reconfigure_phase": "Zmień typ sieci (fazy)",
           "reconfigure_devices": "Zarzadzaj urzadzeniami lokalnymi"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "Urzadzenie",
           "host": "Nowy adres IP"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Zmień typ sieci (fazy)",
+        "description": "Wybierz falownik.",
+        "data": {
+          "device": "Urzadzenie"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Zmień typ sieci (fazy)",
+        "description": "**{device}**\n\nJeśli poniżej nic nie jest zaznaczone, typ sieci nie został jeszcze ustawiony. Decyduje on tylko o tym, które czujniki pokazuje Home Assistant. Do falownika nic nie jest wysyłane.",
+        "data": {
+          "grid_type": "Typ sieci"
+        },
+        "data_description": {
+          "grid_type": "Split Phase dla US 120V/240V (L1/L2), Jednofazowe dla Brazylii 220V lub EU 230V, Trojfazowe dla systemow R/S/T"
         }
       },
       "reconfigure_devices": {
