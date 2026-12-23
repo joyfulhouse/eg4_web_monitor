@@ -218,7 +218,7 @@ listing; `ls` the directory for the rest):
 - `_config_flow/` — `__init__.py` (unified `EG4ConfigFlow`), `battery.py`,
   `discovery.py`, `schemas.py`, `helpers.py`, `options.py`, `serial_ports.py`.
 - `const/` — a **package, not a `const.py` module**. Main modules: `brand.py`
-  (`ENTITY_PREFIX`), `config_keys.py` (`DEFAULT_*` intervals), `modbus.py`,
+  (`BrandConfig`), `config_keys.py` (`DEFAULT_*` intervals), `modbus.py`,
   `midbox.py`, `sensors/types.py` (`SensorConfig` TypedDict), `device_types.py`,
   `limits.py`, `diagnostics.py`, `operating_state.py`, `working_modes.py`.
 - `coordinator.py` (composes the mixins), `coordinator_http.py`,
