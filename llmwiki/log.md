@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | The families of the numbers are in the same table
+
+`number.py` no longer decides by itself which family gets a number or may write it locally; each number has
+a row in `control_families.py`. [data-semantics.md](10-integration/data-semantics.md),
+[controls-and-writes.md](10-integration/controls-and-writes.md) and
+[architecture.md](10-integration/architecture.md) now point there. No family gained or lost a number or a write.
+
 ### ingest | The families of the schedules are in one table
 
 `ScheduleTimeSpec.gate` is gone. `control_families.py` now says which families get a schedule and which
