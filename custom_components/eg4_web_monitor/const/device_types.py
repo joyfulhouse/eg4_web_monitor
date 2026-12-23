@@ -52,9 +52,6 @@ INVERTER_FAMILY_LXP = "LXP"  # Luxpower (LXP-EU, LXP-LB-BR, LXP-LV)
 # both classify it as unresolved.
 INVERTER_FAMILY_UNKNOWN = "UNKNOWN"
 
-# Single-phase EPS evidence only (#760). No control family assignment.
-DEVICE_TYPE_CODE_SNA_PRO_EU = 0x4006
-
 # =============================================================================
 # Deprecated Legacy Aliases
 # =============================================================================

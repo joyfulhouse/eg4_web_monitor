@@ -11,11 +11,11 @@ from homeassistant.config_entries import ConfigEntry, SIGNAL_CONFIG_ENTRY_CHANGE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_PRO_EU
 from pylxpweb.devices.inverters import DEVICE_TYPE_CODE_TO_FAMILY, InverterModelInfo
 
 from . import repair_registry as ir
 from .const import CONF_CONNECTION_TYPE, CONNECTION_TYPE_HTTP, DOMAIN
-from .const.device_types import DEVICE_TYPE_CODE_SNA_PRO_EU
 from .entry_overlap import _local_claims, _serials
 
 MODEL_LABELS = "model_labels"
