@@ -29,6 +29,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers import aiohttp_client
 from pylxpweb import LuxpowerClient
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_PRO_EU
 from pylxpweb.exceptions import (
     LuxpowerAPIError,
     LuxpowerAuthError,
@@ -1253,11 +1254,16 @@ class EG4ConfigFlow(
         )
 
     def _phase_devices(self) -> dict[str, dict[str, Any]]:
-        """Return the local inverters by serial. A GridBOSS has no phase setting."""
+        """Return the local inverters by serial for which the phase is a choice.
+
+        A GridBOSS has no phase setting, and an SNA PRO-EU is always single-phase.
+        """
         return {
             device["serial"]: device
             for device in self._local_transports
-            if device.get("serial") and not device.get("is_gridboss")
+            if device.get("serial")
+            and not device.get("is_gridboss")
+            and device.get("device_type_code") != DEVICE_TYPE_CODE_SNA_PRO_EU
         }
 
     async def async_step_reconfigure_phase(
