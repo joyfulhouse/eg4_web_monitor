@@ -1274,6 +1274,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_CHG_POWER_PERCENT_CMD": 60}, False
 
@@ -1319,6 +1320,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_CHG_POWER_PERCENT_CMD": 60}, True
 
@@ -1349,6 +1351,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             read_started.set()
             await release_read.wait()
@@ -1386,6 +1389,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_SYSTEM_CHARGE_SOC_LIMIT": 95}, False
 
@@ -1426,6 +1430,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_CHG_POWER_PERCENT_CMD": 75}, True
 
@@ -1477,6 +1482,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_CHG_POWER_PERCENT_CMD": 60}, True
 
@@ -1751,6 +1757,7 @@ class TestPerDeviceParamRetry:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             read_calls.append(transport)
             return {"PARAM": 1}, True
@@ -1784,6 +1791,7 @@ class TestPerDeviceParamRetry:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             read_calls.append(transport)
             # B's read is permanently partial; A's is complete.
