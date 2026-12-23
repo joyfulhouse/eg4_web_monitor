@@ -14,9 +14,12 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from pylxpweb.exceptions import LuxpowerDeviceError
+from pylxpweb.transports.exceptions import TransportWriteError
 
 from tests.product_baseline_harness import (
     NOW,
@@ -165,6 +168,94 @@ async def test_a_write_between_the_reads_is_not_undone(
         assert [await write for write in writes] == [True]
         assert site.writes == [f"{site.devices[0]['serial']} H66=31"]
         assert parameters[KEY] == 31
+        assert site.times_read(66) == 2
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_an_older_read_that_ends_during_the_poll_is_not_used(
+    hass, freezer, mode: str
+) -> None:
+    """A control's own read holds the old H66, then H66 is written, then we poll."""
+    async with _running(hass, freezer, "18KPV", mode) as running:
+        coordinator, site = running.coordinator, running.site
+        serial, inverter = site.devices[0]["serial"], _inverter(running)
+        freezer.tick(timedelta(minutes=40))
+        # So that the refresh of the coming poll answers from its cache.
+        assert await coordinator.async_refresh_device_parameters(serial)
+        freezer.tick(timedelta(minutes=30))
+        tasks: dict[str, asyncio.Task[Any]] = {}
+        polling = asyncio.Event()
+        read, refresh = inverter.transport.read_named_parameters, inverter.refresh
+
+        async def read_named(address: int, count: int) -> dict[str, Any]:
+            values = await read(address, count)
+            if not tasks and address == 0:
+                tasks["write"] = asyncio.ensure_future(
+                    inverter.transport.write_parameters({66: 31})
+                )
+                assert await tasks["write"]
+                tasks["poll"] = asyncio.ensure_future(coordinator.async_refresh())
+                await polling.wait()
+            return values
+
+        async def start_refresh(*args: Any, **kwargs: Any) -> None:
+            polling.set()
+            await refresh(*args, **kwargs)
+
+        with (
+            patch.object(
+                type(inverter.transport),
+                "read_named_parameters",
+                lambda self, address, count: read_named(address, count),
+            ),
+            patch.object(inverter, "refresh", start_refresh),
+        ):
+            await coordinator.async_refresh_device_parameters(serial)
+            await tasks["poll"]
+            await hass.async_block_till_done(wait_background_tasks=True)
+        assert coordinator.data["parameters"][serial][KEY] == 31
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_a_failed_write_may_still_arrive_between_the_reads(
+    hass, freezer, mode: str
+) -> None:
+    async with _running(hass, freezer, "18KPV", mode) as running:
+        site = running.site
+        freezer.tick(timedelta(minutes=70))
+        site.local_writes_fail = True
+        with pytest.raises(TransportWriteError):
+            await _inverter(running).transport.write_parameters({66: 31})
+
+        def arrive(address: int, count: int) -> None:
+            if address <= 249 < address + count:
+                site.devices[0]["holding"][66] = 31
+
+        site.before_read = arrive
+        await running.coordinator.async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        serial = site.devices[0]["serial"]
+        assert running.coordinator.data["parameters"][serial][KEY] == 31
+
+        site.before_read = None
+        site.reads.clear()
+        await _hourly_poll(running, freezer)
+        assert site.times_read(66) == 1
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_another_connection_does_not_vouch_for_the_first_read(
+    hass, freezer, mode: str
+) -> None:
+    async with _running(hass, freezer, "18KPV", mode) as running:
+        site, owner = running.site, _inverter(running).transport._owner
+
+        def replace(address: int, count: int) -> None:
+            if address <= 249 < address + count:
+                owner._epoch = uuid4()
+
+        site.before_read = replace
+        await _hourly_poll(running, freezer)
         assert site.times_read(66) == 2
 
 

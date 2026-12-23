@@ -214,13 +214,18 @@ class _RefreshParameterRead:
         self._write_mark = getattr(inverter.transport, "write_mark", None)
         before = freshness_snapshot(inverter)
         self._generation = None if before is None else before.generation
+        # A read that is already running, such as the one after a control write,
+        # can end during this poll with values from before the write mark.
+        reading = getattr(inverter, "_parameters_cache_lock", None)
+        if reading is None or reading.locked():
+            self._generation = None
 
     def overwritten(self, bus: EndpointBusCapability) -> bool:
-        """Whether a write has gone out since before ``refresh()``.
+        """Whether a write may have reached the inverter since before ``refresh()``.
 
         Also true when ``bus`` is not the endpoint that ``refresh()`` used.
         """
-        return bus.write_mark != self._write_mark
+        return self._write_mark is None or bus.write_mark != self._write_mark
 
     def by_register(self, bus: EndpointBusCapability) -> dict[int, dict[str, Any]]:
         """Named values per register, for the registers read in this poll.
