@@ -16,10 +16,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_PRO_EU
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.exceptions import LuxpowerDeviceError
 from . import repair_registry as ir
-from .const.device_types import DEVICE_TYPE_CODE_SNA_PRO_EU
 from .const import (
     CONF_GRID_TYPE,
     CONF_INCLUDE_AC_COUPLE_PV,

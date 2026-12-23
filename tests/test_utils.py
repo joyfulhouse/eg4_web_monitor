@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.util import dt as dt_util
 from pylxpweb.exceptions import (
     LuxpowerAPIError,
@@ -228,6 +229,8 @@ class TestCreateDeviceInfo:
         assert info.manufacturer == "EG4 Electronics"
         assert info.model == "FlexBOSS21"
         assert info.serial_number == "1234567890"
+        # A version here would replace the real one on the device page.
+        assert info.sw_version is UNDEFINED
 
     def test_gridboss_device(self):
         """Test GridBOSS device info creation."""
@@ -287,7 +290,7 @@ class TestIsSupportedControlModel:
         )
 
     def test_unknown_model_and_family_not_supported(self):
-        """No substring match and no known family → not supported (fails closed)."""
+        """No known family → not supported (fails closed)."""
         assert (
             is_supported_control_model(
                 {"model": "SNA-US 15K", "features": {"inverter_family": "UNKNOWN"}}

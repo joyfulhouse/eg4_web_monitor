@@ -104,6 +104,7 @@ from .coordinator_mappings import (
 from .utils import (
     _resolve_chart_day_timezone,
     clean_battery_display_name,
+    known_firmware_version,
     uses_h233_quick_charge,
     normalize_event_row,
     uses_h234_quick_charge,
@@ -189,11 +190,6 @@ CLOUD_PARAM_STORE_FETCH_TIMEOUT = 30.0
 # spacing instead of on every ~20-30 s poll: the same trade the parameter
 # refresh makes with _PARAMETER_RETRY_INTERVAL (#282), and the same value.
 CLOUD_PARAM_STORE_RETRY_FLOOR = 120.0
-
-# Historical names, kept because they are the ones the AC-couple tests and
-# earlier review threads refer to.
-AC_COUPLE_SOC_FETCH_INTERVAL = CLOUD_PARAM_STORE_FETCH_INTERVAL
-AC_COUPLE_SOC_FETCH_TIMEOUT = CLOUD_PARAM_STORE_FETCH_TIMEOUT
 
 # ── Shared connectivity breaker for supplemental cloud side-fetches (#511) ──
 # Every guarded side-fetch (quick-charge status, per-string PV energy, event
@@ -4633,10 +4629,9 @@ class DeviceInfoMixin(_MixinBase):
 
         if device_type != "parallel_group":
             device_info["serial_number"] = serial
-            sw_version = "1.0.0"
-            if device_type in ["gridboss", "inverter"]:
-                sw_version = device_data.get("firmware_version", "1.0.0")
-            device_info["sw_version"] = sw_version
+            # Without the key, the device page keeps the version it has.
+            if version := known_firmware_version(device_data):
+                device_info["sw_version"] = version
 
         linked = True
         if device_type in ["inverter", "gridboss"]:

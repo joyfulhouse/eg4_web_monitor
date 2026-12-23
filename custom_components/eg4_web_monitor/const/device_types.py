@@ -27,8 +27,6 @@ from .config_keys import CONTROL_MODE_SOC, CONTROL_MODE_VOLTAGE
 
 DEVICE_TYPE_INVERTER = "inverter"
 DEVICE_TYPE_GRIDBOSS = "gridboss"
-DEVICE_TYPE_BATTERY = "battery"
-DEVICE_TYPE_STATION = "station"
 
 # =============================================================================
 # Inverter Family Constants
@@ -53,9 +51,6 @@ INVERTER_FAMILY_LXP = "LXP"  # Luxpower (LXP-EU, LXP-LB-BR, LXP-LV)
 # "family known": ``is_offgrid_family`` and ``is_family_control_supported``
 # both classify it as unresolved.
 INVERTER_FAMILY_UNKNOWN = "UNKNOWN"
-
-# Single-phase EPS evidence only (#760). No control family assignment.
-DEVICE_TYPE_CODE_SNA_PRO_EU = 0x4006
 
 # =============================================================================
 # Deprecated Legacy Aliases
