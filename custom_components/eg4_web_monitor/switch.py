@@ -400,17 +400,11 @@ class EG4InverterSwitch(EG4BaseSwitch):
         self._families = SWITCH_FAMILIES[entity_key]
         super().__init__(coordinator, serial, entity_key, name, **kwargs)
 
-    async def _execute_local_with_fallback(
-        self, action_name: str, parameter: str, value: bool, **kwargs: Any
-    ) -> None:
+    def _local_write_blocked_reason(self, action_name: str) -> str | None:
         """Write locally only on a family that the row allows to."""
-        if not local_write_allowed(self._families, self._device_data):
-            kwargs["local_write_blocked_reason"] = (
-                f"Cannot set {action_name}: no local write for this inverter family"
-            )
-        await super()._execute_local_with_fallback(
-            action_name, parameter, value, **kwargs
-        )
+        if local_write_allowed(self._families, self._device_data):
+            return None
+        return f"Cannot set {action_name}: no local write for this inverter family"
 
 
 class EG4QuickChargeSwitch(EG4InverterSwitch):
