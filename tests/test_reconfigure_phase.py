@@ -166,10 +166,15 @@ async def test_the_phase_of_an_old_entry(
         await hass.async_block_till_done(wait_background_tasks=True)
 
 
-@pytest.mark.parametrize("mode", ["cloud", "modbus"])
-async def test_not_offered_without_a_local_inverter(hass, freezer, mode) -> None:
+@pytest.mark.parametrize(
+    ("device_id", "mode"),
+    [("18KPV", "cloud"), ("GridBOSS", "modbus"), ("SNA-PRO-EU", "modbus")],
+)
+async def test_not_offered_where_it_has_no_effect(
+    hass, freezer, device_id, mode
+) -> None:
     freezer.move_to(NOW)
-    site = FakeSite([load_device("18KPV" if mode == "cloud" else "GridBOSS")])
+    site = FakeSite([load_device(device_id)])
     with fake_wire(site):
         entry = await build_entry(site, mode)
         entry.add_to_hass(hass)

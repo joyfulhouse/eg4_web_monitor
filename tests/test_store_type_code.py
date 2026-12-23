@@ -272,6 +272,61 @@ async def test_an_address_that_leads_to_another_inverter(hass, freezer, stored) 
         await _stop(hass, entry)
 
 
+@pytest.mark.parametrize("mode", ["modbus", "dongle"])
+@pytest.mark.parametrize(
+    ("typed", "actual", "stored"),
+    [
+        ("ba12345678", "BA12345678", 54),
+        ("BA12345678 ", "BA12345678", 54),
+        ("BA12345679", "BA12345678", None),
+        ("BA12345678", "\0" * 10, None),
+    ],
+    ids=["lower case", "space", "wrong digit", "empty registers"],
+)
+async def test_a_serial_number_that_was_typed_by_hand(
+    hass, freezer, caplog, mode, typed, actual, stored
+) -> None:
+    """If it does not match, one check and one warning, not one per refresh."""
+    freezer.move_to(NOW)
+    device = load_device("12000XP")
+    device["serial"] = typed
+    for index in range(5):
+        low, high = actual[2 * index : 2 * index + 2].encode()
+        device["input"][115 + index] = low | high << 8
+    site = _Site([device])
+    entry = _legacy_entry(mode, typed)
+    with fake_wire(site):
+        await start(hass, site, entry, freezer, refreshes=0)
+        await _cycle(hass, freezer, entry, 2)
+        reads = [item[1:] for item in site.reads].count(("holding", 19, 1))
+        await _cycle(hass, freezer, entry, 3)
+        assert reads == [item[1:] for item in site.reads].count(("holding", 19, 1))
+        assert _stored(entry)[0] == stored
+        assert caplog.text.count("its type code is not stored") == (stored is None)
+        await _stop(hass, entry)
+
+
+async def test_two_readings_that_keep_differing_warn_once(
+    hass, freezer, caplog
+) -> None:
+    freezer.move_to(NOW)
+    site = _Site([load_device("12000XP")])
+    entry = _legacy_entry("modbus", site.devices[0]["serial"])
+    site.second_reads = [54, 2092, 2092, 2092, 54]
+    with fake_wire(site):
+        await start(hass, site, entry, freezer, refreshes=0)
+        await _cycle(hass, freezer, entry, 3)
+        assert _stored(entry)[0] is None
+        assert [
+            record.levelname
+            for record in caplog.records
+            if "Type code of" in record.getMessage()
+        ].count("WARNING") == 1
+        await _cycle(hass, freezer, entry)
+        assert _stored(entry)[0] == 54
+        await _stop(hass, entry)
+
+
 async def test_several_inverters_and_a_later_change(hass, freezer) -> None:
     """One save for all, no reload; a real change still reloads the entry."""
     freezer.move_to(NOW)
