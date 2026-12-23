@@ -1932,6 +1932,7 @@ class EG4BaseSwitch(EG4OptimisticEntity, SwitchEntity):
         cloud_enable_method: str | None = None,
         cloud_disable_method: str | None = None,
         after_local_write: Callable[[], Awaitable[None]] | None = None,
+        local_write_blocked_reason: str | None = None,
     ) -> None:
         """Execute a switch action preferring local transport, falling back to cloud.
 
@@ -1959,6 +1960,8 @@ class EG4BaseSwitch(EG4OptimisticEntity, SwitchEntity):
                 FALLBACK write — the cloud envelope already refreshes
                 parameters, and running both coalesces to two forced reads
                 for one logical write. Never invoked on the cloud route.
+            local_write_blocked_reason: When set, only the cloud may write. It
+                is the error text if there is no cloud connection.
 
         Raises:
             ValueError: If exactly one of ``cloud_enable_method`` /
@@ -2051,6 +2054,7 @@ class EG4BaseSwitch(EG4OptimisticEntity, SwitchEntity):
                 action_name,
                 local_write=local_write,
                 cloud_write=cloud_write if cloud_available else None,
+                local_write_blocked_reason=local_write_blocked_reason,
             )
         except HomeAssistantError:
             # A revoked cloud retry never enters the cloud write envelope.

@@ -4,22 +4,27 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.eg4_web_monitor.const import SCHEDULE_TIME_TYPES
 from custom_components.eg4_web_monitor.control_families import (
     NUMBER_FAMILIES,
     SCHEDULE_FAMILIES,
+    SWITCH_FAMILIES,
     ControlFamilies,
     control_shown,
     local_write_allowed,
 )
+from custom_components.eg4_web_monitor.switch import EG4OffGridModeSwitch
 from custom_components.eg4_web_monitor.utils import (
     CONTROL_CAPABLE_FAMILIES,
     uses_h233_quick_charge,
 )
 from tests.product_baseline_harness import FIXTURES
+from tests.test_switch_entities import _mock_coordinator
 
 TYPE_CODES = {"EG4_HYBRID": 2092, "LXP": 44, "EG4_OFFGRID": 54}
 EVERYWHERE = ControlFamilies(
@@ -44,22 +49,29 @@ def test_every_schedule_has_one_row_and_every_row_a_schedule() -> None:
     assert [spec.key for spec in SCHEDULE_TIME_TYPES] == list(SCHEDULE_FAMILIES)
 
 
-def test_every_number_row_has_a_number() -> None:
-    """The other way round, a number without a row fails when it is created."""
+@pytest.mark.parametrize(
+    ("platform", "table"),
+    [("number", NUMBER_FAMILIES), ("switch", SWITCH_FAMILIES)],
+    ids=["number", "switch"],
+)
+def test_every_row_has_a_control(
+    platform: str, table: dict[str, ControlFamilies]
+) -> None:
+    """The other way round, a control without a row fails when it is created."""
     found = set()
     for path in (FIXTURES / "snapshots").glob("*.json"):
         for name in json.loads(path.read_text())["entities"]:
-            platform, _, unique_id = name.partition("|")
-            if platform == "number":
+            found_on, _, unique_id = name.partition("|")
+            if found_on == platform:
                 found.add(unique_id.partition("_")[2])
-    assert NUMBER_FAMILIES.keys() <= found
+    assert table.keys() <= found
 
 
 @pytest.mark.parametrize(
     "row",
     [
         pytest.param(row, id=key)
-        for table in (SCHEDULE_FAMILIES, NUMBER_FAMILIES)
+        for table in (SCHEDULE_FAMILIES, NUMBER_FAMILIES, SWITCH_FAMILIES)
         for key, row in table.items()
     ],
 )
@@ -141,10 +153,67 @@ def test_number_families() -> None:
     )
 
 
+def test_switch_families() -> None:
+    _check_rows(
+        SWITCH_FAMILIES,
+        [
+            ("quick_charge", "EG4_HYBRID LXP EG4_OFFGRID", "EG4_HYBRID LXP"),
+            ("smart_load", "EG4_HYBRID LXP EG4_OFFGRID", ""),
+            (
+                "ac_couple battery_backup off_grid_mode charge_last forced_chg_en "
+                "share_battery grid_always_on",
+                "EG4_HYBRID LXP EG4_OFFGRID",
+                "EG4_HYBRID LXP EG4_OFFGRID",
+            ),
+            (
+                "ac_charge forced_dischg_en grid_peak_shaving battery_backup_ctrl "
+                "feed_in_grid_en pv_sell_to_grid_en fast_zero_export",
+                "EG4_HYBRID LXP",
+                "EG4_HYBRID LXP",
+            ),
+        ],
+    )
+
+
+@pytest.mark.parametrize("cloud", [True, False])
+@pytest.mark.parametrize("allowed", [True, False])
+async def test_a_switch_is_written_locally_only_where_its_row_says_so(
+    monkeypatch: pytest.MonkeyPatch, allowed: bool, cloud: bool
+) -> None:
+    """No row differs from ``shown`` here yet, so a made-up one shows the check."""
+    monkeypatch.setitem(
+        SWITCH_FAMILIES,
+        "off_grid_mode",
+        ControlFamilies(
+            EVERYWHERE.shown, frozenset({"EG4_HYBRID"} if allowed else ()), "None."
+        ),
+    )
+    coordinator = _mock_coordinator(has_local=True, has_http=cloud)
+    switch = EG4OffGridModeSwitch(coordinator, "1234567890")
+    switch.hass = MagicMock()
+    switch.async_write_ha_state = MagicMock()
+    cloud_write = coordinator.get_inverter_object("1234567890").enable_green_mode
+    if allowed or cloud:
+        await switch.async_turn_on()
+    else:
+        with pytest.raises(HomeAssistantError, match="no local write"):
+            await switch.async_turn_on()
+    assert coordinator.write_named_parameter.await_count == allowed
+    assert cloud_write.await_count == (cloud and not allowed)
+
+
 @pytest.mark.parametrize("family", [*TYPE_CODES, "UNKNOWN"])
-def test_live_quick_charge_minutes_follow_their_row(family: str) -> None:
+@pytest.mark.parametrize(
+    "row",
+    [
+        pytest.param(NUMBER_FAMILIES["quick_charge_duration"], id="number"),
+        pytest.param(SWITCH_FAMILIES["quick_charge"], id="switch"),
+    ],
+)
+def test_live_quick_charge_writes_follow_their_row(
+    row: ControlFamilies, family: str
+) -> None:
     """Its own check decides, because it also looks at model and firmware."""
-    row = NUMBER_FAMILIES["quick_charge_duration"]
     device = _device(family)
     assert uses_h233_quick_charge(device) is local_write_allowed(row, device)
 

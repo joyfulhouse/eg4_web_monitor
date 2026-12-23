@@ -3,9 +3,7 @@
 This module contains configurations for inverter working modes and SOC limit
 parameters used by switch and number entities.
 
-Optional per-mode gating keys (read by switch.py setup):
-- ``grid_tied_only``: skip the switch on EG4_OFFGRID inverters (12000XP /
-  6000XP have no grid sell-back).
+Which families get a mode is in ``SWITCH_FAMILIES`` (control_families.py).
 
 Optional per-mode presentation keys (read by EG4WorkingModeSwitch):
 - ``entity_key``: override for the unique_id/entity_id key when the
@@ -51,7 +49,7 @@ from homeassistant.const import EntityCategory
 
 WORKING_MODES: dict[str, dict[str, Any]] = {
     # AC Charge Mode (FUNC_AC_CHARGE, reg 21 bit 7). Kept for grid-tied
-    # families; suppressed on EG4_OFFGRID via FAMILY_UNSUPPORTED_CONTROL_PARAMS
+    # families; not on EG4_OFFGRID, see SWITCH_FAMILIES in control_families.py
     # (GH #563): the SNA portal models AC Charge as a schedule-defined working
     # mode (time windows, no master toggle) and the off-grid firmware RE
     # session graded the backing bit firmware-proven-inert there — stored and
@@ -128,7 +126,6 @@ WORKING_MODES: dict[str, dict[str, Any]] = {
         "description": "Allow exporting (selling) surplus power to the grid",
         "icon": "mdi:transmission-tower-export",
         "entity_category": EntityCategory.CONFIG,
-        "grid_tied_only": True,
     },
     # Export PV Only (FUNC_PV_SELL_TO_GRID_EN, GH #135) — register 179
     # bit 3, pinned 2026-06-12 via authorized live cloud toggles
@@ -143,7 +140,6 @@ WORKING_MODES: dict[str, dict[str, Any]] = {
         "description": "Only export PV surplus to the grid (never battery)",
         "icon": "mdi:solar-power-variant",
         "entity_category": EntityCategory.CONFIG,
-        "grid_tied_only": True,
     },
     # Fast Zero Export (FUNC_RUN_WITHOUT_GRID, GH #274) — register 110
     # bit 1 ("FunctionEn1.ubFastZeroExport" in the LXP protocol PDF; same
@@ -162,7 +158,6 @@ WORKING_MODES: dict[str, dict[str, Any]] = {
         "description": "Speed up zero-export control (opposite of Grid Sell Back)",
         "icon": "mdi:transmission-tower-off",
         "entity_category": EntityCategory.CONFIG,
-        "grid_tied_only": True,
         # entity_key/translation_key: the param name would yield
         # "run_without_grid", which misdescribes the function — the web
         # UIs and the protocol PDF both call it Fast Zero Export.

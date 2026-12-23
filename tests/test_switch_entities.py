@@ -21,9 +21,7 @@ from custom_components.eg4_web_monitor.const import (
 )
 import custom_components.eg4_web_monitor.switch as switch_module
 from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
-from custom_components.eg4_web_monitor.utils import is_family_control_supported
 from custom_components.eg4_web_monitor.switch import (
-    _supports_eps_battery_backup,
     async_setup_entry,
     EG4ACCoupleSwitch,
     EG4SmartLoadSwitch,
@@ -180,108 +178,25 @@ def _prep(entity: object) -> None:
     entity.async_write_ha_state = MagicMock()  # type: ignore[attr-defined]
 
 
-# ── _supports_eps_battery_backup ─────────────────────────────────────
-
-
-class TestSupportsEpsBatteryBackup:
-    """Test the EPS feature-detection helper."""
-
-    def test_feature_offgrid_family(self):
-        """Off-grid family KEEPS the EPS switch (#289 / PR #307 review).
-
-        The SNA12K-US reference dump shows FUNC_EPS_EN live and actively
-        ENABLED on EG4_OFFGRID hardware, so the XP-v2 portal-absence
-        evidence must not family-gate the switch away from SNA owners.
-        """
-        device_data = {
-            "features": {
-                "inverter_family": INVERTER_FAMILY_EG4_OFFGRID,
-                "supports_off_grid": True,
-            }
-        }
-        assert _supports_eps_battery_backup(device_data) is True
-
-    def test_feature_hybrid_family(self):
-        """Hybrid family without explicit off_grid flag defaults True."""
-        device_data = {"features": {"inverter_family": "EG4_HYBRID"}}
-        assert _supports_eps_battery_backup(device_data) is True
-
-    def test_fallback_xp_model(self):
-        """XP models are excluded when no features available."""
-        assert _supports_eps_battery_backup({"model": "12000XP"}) is False
-        assert _supports_eps_battery_backup({"model": "6000xp"}) is False
-
-    def test_fallback_flexboss_model(self):
-        """FlexBOSS models are supported when no features available."""
-        assert _supports_eps_battery_backup({"model": "FlexBOSS21"}) is True
-
-
-# ── Family control capability map (GH #289) ─────────────────────────
-
-
-class TestFamilyControlCapabilityMap:
-    """is_family_control_supported() — firmware-rejected control gating."""
-
-    def test_offgrid_rejects_battery_backup_ctrl_and_ac_charge(self):
-        """EG4_OFFGRID rejects exactly FUNC_BATTERY_BACKUP_CTRL and FUNC_AC_CHARGE.
-
-        Battery Backup enters on a live rejected-write report (the 12000XP
-        v2 "failed to enable working mode"). AC Charge enters on the #563
-        evidence: schedule-defined on the SNA portal and firmware-proven-inert
-        (H21 b7 stored but never consumed by the off-grid build's charge
-        logic). FUNC_EPS_EN must NOT be listed: the SNA12K-US reference dump
-        shows it actively enabled on the same family (Opus review on PR #307).
-        """
-        device_data = {"features": {"inverter_family": INVERTER_FAMILY_EG4_OFFGRID}}
-        assert not is_family_control_supported(device_data, "FUNC_BATTERY_BACKUP_CTRL")
-        assert not is_family_control_supported(device_data, "FUNC_AC_CHARGE")
-        assert is_family_control_supported(device_data, "FUNC_EPS_EN")
-
-    def test_offgrid_keeps_unlisted_controls(self):
-        """Controls without rejection evidence stay enabled on EG4_OFFGRID.
-
-        EPS (live-enabled on the SNA reference unit), Off Grid Mode
-        (accepted-then-self-reverted) and Charge Last (sticks, possibly
-        inert) are deliberately NOT in the map — the #289 adjudication
-        requires a rejected-write report (or the #563 firmware-proven-inert
-        equivalent) and fails open on ambiguity.
-        """
-        device_data = {"features": {"inverter_family": INVERTER_FAMILY_EG4_OFFGRID}}
-        for param in (
-            "FUNC_EPS_EN",
-            "FUNC_GREEN_EN",
-            "FUNC_CHARGE_LAST",
-        ):
-            assert is_family_control_supported(device_data, param), param
-
-    def test_grid_tied_families_unrestricted(self):
-        """EG4_HYBRID and LXP keep every control."""
-        for family in ("EG4_HYBRID", "LXP"):
-            device_data = {"features": {"inverter_family": family}}
-            for param in ("FUNC_EPS_EN", "FUNC_BATTERY_BACKUP_CTRL"):
-                assert is_family_control_supported(device_data, param), (
-                    family,
-                    param,
-                )
-
-    def test_unknown_or_missing_family_fails_open(self):
-        """Suppression needs a positively identified family."""
-        for device_data in (
-            {"model": "12000XP"},
-            {"model": "12000XP", "features": {}},
-            {"model": "12000XP", "features": {"inverter_family": "UNKNOWN"}},
-            {"model": "12000XP", "features": None},
-        ):
-            assert is_family_control_supported(
-                device_data, "FUNC_BATTERY_BACKUP_CTRL"
-            ), device_data
-
-
 # ── async_setup_entry ────────────────────────────────────────────────
 
 
 class TestSwitchPlatformSetup:
     """Test switch platform setup."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("flag", [None, True, False])
+    async def test_eps_switch_follows_the_flag_of_the_unit(self, hass, flag):
+        """pylxpweb can say that one unit has no EPS, whatever its family."""
+        features = {"inverter_family": "EG4_HYBRID"}
+        if flag is not None:
+            features["supports_off_grid"] = flag
+        entry = MagicMock()
+        entry.runtime_data = _mock_coordinator(device_data={"features": features})
+        entities = []
+        await async_setup_entry(hass, entry, lambda e, **kw: entities.extend(e))
+        created = any(isinstance(e, EG4BatteryBackupSwitch) for e in entities)
+        assert created is (flag is not False)
 
     @pytest.mark.asyncio
     async def test_setup_with_inverter(self, hass):
@@ -3345,76 +3260,6 @@ class TestOffgridBatteryBackupGating:
 # ── Grid sell-back controls (GH #135) ────────────────────────────────
 
 
-class TestSupportsGridSellback:
-    """Family gating helper for the grid sell controls."""
-
-    def test_offgrid_family_features(self):
-        """Feature-detected EG4_OFFGRID family has no sell-back."""
-        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
-
-        assert not supports_grid_sellback(
-            {"model": "6000XP", "features": {"inverter_family": "EG4_OFFGRID"}}
-        )
-
-    def test_hybrid_family_features(self):
-        """EG4_HYBRID family supports sell-back."""
-        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
-
-        assert supports_grid_sellback(
-            {"model": "FlexBOSS21", "features": {"inverter_family": "EG4_HYBRID"}}
-        )
-
-    def test_lxp_family_features(self):
-        """LXP (EU/BR grid-tied) family supports sell-back."""
-        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
-
-        assert supports_grid_sellback(
-            {"model": "LXP-EU 3650", "features": {"inverter_family": "LXP"}}
-        )
-
-    def test_unknown_family_falls_back_to_model(self):
-        """UNKNOWN family classifies by model name (issue #219 pattern)."""
-        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
-
-        assert not supports_grid_sellback(
-            {"model": "12000XP", "features": {"inverter_family": "UNKNOWN"}}
-        )
-        assert supports_grid_sellback(
-            {"model": "18KPV", "features": {"inverter_family": "UNKNOWN"}}
-        )
-
-    def test_no_features_model_fallback(self):
-        """Missing features dict classifies by model name."""
-        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
-
-        assert not supports_grid_sellback({"model": "6000XP"})
-        assert supports_grid_sellback({"model": "FlexBOSS21"})
-
-    def test_unrecognized_model_defaults_to_allow(self):
-        """Unknown model + unknown family defaults to creating the controls."""
-        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
-
-        assert supports_grid_sellback({"model": "FutureModel 9000"})
-
-    def test_xp_variant_model_strings_blocked(self):
-        """XP-series variants that miss the exact-name table are still
-        classified off-grid by the digits-before-XP pattern (codex HIGH):
-        these pass SUPPORTED_INVERTER_MODELS' "xp" substring and would
-        otherwise default to allowed."""
-        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
-
-        for model in ("EG4 12000XP", "12000XP-US V2", "EG4-6000XP", "18000XP"):
-            assert not supports_grid_sellback({"model": model}), model
-
-    def test_lxp_models_not_caught_by_xp_pattern(self):
-        """Grid-tied LXP models contain "XP" with a letter before it and
-        must NOT be classified as the off-grid XP series."""
-        from custom_components.eg4_web_monitor.utils import supports_grid_sellback
-
-        for model in ("LXP-EU 3650", "LXP-LB-BR 5K", "LXP 12K"):
-            assert supports_grid_sellback({"model": model}), model
-
-
 class TestLocalParamsCanCarry:
     """The pylxpweb register-map probe behind the local-raw setup gate."""
 
@@ -3777,7 +3622,7 @@ class TestFastZeroExportGating:
 
     Both web UIs (EG4 monitor, GH #135 screenshot; Luxpower, GH #274
     screenshot) expose the toggle on grid-tied models, so creation follows
-    the grid_tied_only/supports_grid_sellback gate: EG4_HYBRID and LXP get
+    the table of families: EG4_HYBRID and LXP get
     it, EG4_OFFGRID does not.
     """
 
