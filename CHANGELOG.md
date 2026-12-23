@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- **PV3 sensors of the EG4 12000XP** (#821). This inverter has only two PV inputs, so PV3 Voltage, PV3 Power, PV3 Current, PV3 Yield and PV3 Yield Lifetime always showed 0. They are removed from Home Assistant, and a notice under Repairs tells you so. Your recorded history isn't deleted, and PV1, PV2 and the PV totals don't change. If a dashboard or automation uses a PV3 sensor of a 12000XP, remove it there. We recognize a 12000XP by its device type code (54 or 2102) together with CEAA firmware. If the firmware version can't be read, the sensors stay as they were. The 6000XP and all other models keep their PV3 sensors.
+- **PV3 sensors of the EG4 12000XP** (#821). This inverter has only two PV inputs, so PV3 Voltage, PV3 Power, PV3 Current, PV3 Yield and PV3 Yield Lifetime always showed 0. They are removed from Home Assistant, and a notice under Repairs tells you so. Your recorded history isn't deleted, and PV1, PV2 and the PV totals don't change. If a dashboard or automation uses a PV3 sensor of a 12000XP, remove it there. We recognize a 12000XP by its device type code (54 or 2102) together with CEAA firmware. As long as neither has been read, the sensors stay as they were; on a cloud-only entry they can then show up for a short time after a start with a failed portal request. The 6000XP and all other models keep their PV3 sensors.
 
 ### Changed
 
