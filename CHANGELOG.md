@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.5.2-beta.11] - 2026-12-23
 
-Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b26](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b26). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.10 and restart Home Assistant; sensors that this version removed are then created again. **Some sensors are removed or become unavailable,** because they never fit the inverter. Read the entries below if you have a 12000XP, an 18kPV that reports itself as a Luxpower inverter, or a local entry that you set up long ago. If that old entry belongs to a three-phase system, you must set the grid type once.
+Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b26](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b26). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.10 and restart Home Assistant. The sensors listed under Removed are then created again. The 24 to 44 sensors of an old local entry (first item under Changed) are not: the type code stays stored, so they stay or become unavailable. If you need some of them, set the grid type in this version **before** you roll back; beta.10 has no step for it. **Some sensors are removed or become unavailable,** because they never fit the inverter. Read the entries below if you have a 12000XP, an 18kPV that reports itself as a Luxpower inverter, or a local entry that you set up long ago. If that old entry belongs to a three-phase system, you must set the grid type once.
 
 ### Removed
 
