@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -132,12 +133,24 @@ async def test_in_range_integer_succeeds(
     """Exact boundary integers reach the mocked write successfully."""
     value = float(min_v) if bound == "min" else float(max_v)
     coordinator = _mock_coordinator(has_local=True)
-    # Positively resolved non-off-grid family: keeps the local write route
-    # for the #558 protected registers so the boundary write is observable.
+    # Only EG4_OFFGRID has the end SOC, and it writes through the cloud. The
+    # others write locally on a positively resolved non-off-grid family (#558).
+    cloud_only = entity_type is ACChargeEndBatterySOCNumber
     coordinator.data["devices"]["1234567890"]["features"] = {
-        "inverter_family": "EG4_HYBRID"
+        "inverter_family": "EG4_OFFGRID" if cloud_only else "EG4_HYBRID"
     }
+    cloud_write = coordinator.client.api.control.write_parameter = AsyncMock(
+        return_value=MagicMock(success=True)
+    )
     entity = entity_type(coordinator, "1234567890")
     _prep(entity)
 
     await entity.async_set_native_value(value)
+
+    if cloud_only:
+        cloud_write.assert_awaited_once_with(
+            "1234567890", "HOLD_AC_CHARGE_END_BATTERY_SOC", str(int(value))
+        )
+    else:
+        coordinator.write_named_parameter.assert_awaited_once()
+        cloud_write.assert_not_awaited()
