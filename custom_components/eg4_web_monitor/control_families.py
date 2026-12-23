@@ -160,21 +160,28 @@ NUMBER_FAMILIES: dict[str, ControlFamilies] = {
         key: ControlFamilies(
             shown=_GRID_TIED,
             local_write=_GRID_TIED,
-            evidence=f"HYBRID: portal values match {register} (#592). LXP: none.",
+            evidence=f"HYBRID: {hybrid}. LXP: none.",
         )
-        for key, register in (
-            ("grid_peak_shaving_power", "H206"),
-            ("grid_peak_shaving_power_2", "H232"),
-            ("grid_peak_shaving_soc", "H207"),
-            ("grid_peak_shaving_soc_2", "H218"),
-            ("grid_peak_shaving_volt", "H208"),
-            ("grid_peak_shaving_volt_2", "H219"),
+        for key, hybrid in (
+            (
+                "grid_peak_shaving_power",
+                "local writes of H206 were kept on two 18kPVs (#328) and a "
+                "FlexBOSS21 (#707)",
+            ),
+            (
+                "grid_peak_shaving_power_2",
+                "local writes of H232 were kept on two 18kPVs (#328)",
+            ),
+            ("grid_peak_shaving_soc", "portal values match H207 (#592)"),
+            ("grid_peak_shaving_soc_2", "portal values match H218 (#592)"),
+            ("grid_peak_shaving_volt", "portal values match H208 (#592)"),
+            ("grid_peak_shaving_volt_2", "portal values match H219 (#592)"),
         )
     },
     "forced_discharge_power": ControlFamilies(
         shown=_GRID_TIED,
         local_write=_GRID_TIED,
-        evidence="HYBRID, LXP: portal values match H82.",
+        evidence="HYBRID: portal values match H82. LXP: its unit there is open.",
     ),
     "forced_discharge_soc_limit": ControlFamilies(
         shown=_GRID_TIED,
@@ -211,8 +218,8 @@ NUMBER_FAMILIES: dict[str, ControlFamilies] = {
     "ac_charge_power": ControlFamilies(
         shown=_EVERY,
         local_write=_GRID_TIED,
-        evidence="HYBRID, LXP: portal values match H66, no write on record. "
-        "OFFGRID: the unit of H66 is open (#817).",
+        evidence="HYBRID: portal values match H66. LXP: its unit there is open. "
+        "OFFGRID: percent fits better than kW (#817).",
     ),
     "pv_charge_power": ControlFamilies(
         shown=_EVERY,
@@ -232,7 +239,7 @@ NUMBER_FAMILIES: dict[str, ControlFamilies] = {
     "system_charge_soc_limit": ControlFamilies(
         shown=_EVERY,
         local_write=_GRID_TIED,
-        evidence="HYBRID: H227 toggled on an 18kPV. LXP, OFFGRID: none.",
+        evidence="HYBRID: 80, 101 and back seen in H227 on an 18kPV. LXP, OFFGRID: none.",
     ),
     "on_grid_soc_cutoff": ControlFamilies(
         shown=_EVERY,
@@ -295,13 +302,14 @@ NUMBER_FAMILIES: dict[str, ControlFamilies] = {
     "start_discharge_power_threshold": ControlFamilies(
         shown=_GRID_TIED,
         local_write=_GRID_TIED,
-        evidence="Portal values match H116 (#272, #628).",
+        evidence="LXP: H116 works in both directions in one hybrid setup (#272), and "
+        "the portal accepts 0 W (#628). HYBRID: none.",
     ),
     "start_charge_power_threshold": ControlFamilies(
         shown=_GRID_TIED,
         local_write=_GRID_TIED,
-        evidence="None on any family. H117 has no portal name, so there is no "
-        "cloud write either.",
+        evidence="LXP: one unit reads -50 W and rejects every write (#272). HYBRID: "
+        "none. H117 has no portal name, so there is no cloud write either.",
     ),
 }
 
