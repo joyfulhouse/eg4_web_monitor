@@ -13,7 +13,7 @@ import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -34,6 +34,7 @@ from .const import (
     GRID_TYPE_SPLIT_PHASE,
     INVERTER_FAMILY_DEFAULT_MODELS,
     MANUFACTURER,
+    PV3_SENSORS,
 )
 from .coordinator_mixins import (
     BATTERY_CARRY_FORWARD_MAX_AGE,
@@ -2153,6 +2154,25 @@ class LocalTransportMixin(_MixinBase):
             self.entry, data=self.saved_entry_data
         )
 
+    def _skip_removed_sensors(
+        self, sensors: dict[str, Any], serial: str, keys: frozenset[str]
+    ) -> None:
+        """Leave out ``keys`` if an earlier live reading removed them.
+
+        An entry whose type code can't be stored would otherwise create them
+        again at every start. Such an inverter has its other sensors in the
+        registry; a new one has none and gets them all.
+        """
+        registry = er.async_get(self.hass)
+
+        def known(key: str) -> bool:
+            unique_id = f"{serial}_{key}"
+            return registry.async_get_entity_id("sensor", DOMAIN, unique_id) is not None
+
+        if known("pv2_power") and not any(known(key) for key in keys):
+            for key in keys:
+                sensors.pop(key, None)
+
     def _build_static_local_data(self) -> dict[str, Any]:
         """Build device data from config entry metadata without register reads.
 
@@ -2214,6 +2234,8 @@ class LocalTransportMixin(_MixinBase):
                 # Without a stored firmware version, PV3 waits for the first
                 # live read. Sensors created here would stay.
                 features["pv_string_count"] = 2
+            elif two is None and not is_gridboss:
+                self._skip_removed_sensors(sensors, serial, PV3_SENSORS)
 
             if features.get("family_source") == "model_fallback":
                 # Behavior change for legacy UNKNOWN-family entries: the static
