@@ -142,9 +142,7 @@ def _create_switch_entities(
             model_lower = model.lower() if isinstance(model, str) else ""
 
             # Check if device model is known to support switch functions.
-            # Matches by model-name substring or, for cloud deviceTypeText
-            # variants the substrings miss (e.g. "SNA-US 15K", #259), by the
-            # detected inverter family.
+            # By detected family and type code, never by model name (#259).
             _LOGGER.debug(
                 "Switch setup for %s: model=%s, model_lower=%s, family=%s",
                 serial,

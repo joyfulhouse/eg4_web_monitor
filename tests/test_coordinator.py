@@ -66,7 +66,6 @@ from custom_components.eg4_web_monitor.coordinator_mappings import (
     compute_parallel_group_soc,
 )
 from custom_components.eg4_web_monitor.coordinator_mixins import (
-    AC_COUPLE_SOC_FETCH_INTERVAL,
     CLOUD_PARAM_STORE_FETCH_INTERVAL,
     CLOUD_PARAM_STORE_RETRY_FLOOR,
     apply_gridboss_overlay,
@@ -9565,7 +9564,7 @@ class TestACCoupleSOCStore:
             return_value={"start_soc": 90, "end_soc": 95}
         )
         coordinator._last_status_fetch[f"ac_couple_{self.SERIAL}"] = (
-            time.monotonic() - AC_COUPLE_SOC_FETCH_INTERVAL - 1
+            time.monotonic() - CLOUD_PARAM_STORE_FETCH_INTERVAL - 1
         )
 
         second: dict[str, Any] = {}
