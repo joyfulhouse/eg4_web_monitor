@@ -3,7 +3,7 @@
 import logging
 import re
 import zoneinfo
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -17,6 +17,7 @@ from pylxpweb.constants import (
     DEVICE_TYPE_CODE_SNA,
     DEVICE_TYPE_CODE_SNA_6000XP,
 )
+from pylxpweb import exceptions as pylxpweb_exceptions
 from pylxpweb.exceptions import LuxpowerError
 
 from . import repair_registry as ir
@@ -206,6 +207,24 @@ def is_family_control_supported(device_data: dict[str, Any], param: str) -> bool
     return unsupported is None or param not in unsupported
 
 
+# pylxpweb raises this before it sends a named write that belongs to the other
+# kind of device (GridBOSS or inverter). Releases up to 0.10.0b25 don't have it;
+# isinstance() with an empty tuple is always False.
+PYLXPWEB_WRONG_DEVICE: type[Exception] | tuple[()] = getattr(
+    pylxpweb_exceptions, "WrongDeviceKindError", ()
+)
+
+
+def _wrong_device_cause(err: BaseException) -> Exception | None:
+    """Return pylxpweb's wrong-device error if it is what caused ``err``."""
+    cause: BaseException | None = err
+    while cause is not None:
+        if isinstance(cause, PYLXPWEB_WRONG_DEVICE):
+            return cause
+        cause = cause.__cause__
+    return None
+
+
 async def async_write_with_cloud_fallback(
     coordinator: "EG4DataUpdateCoordinator",
     serial: str,
@@ -231,6 +250,9 @@ async def async_write_with_cloud_fallback(
       exists (both paths set absolute state, so a double-write is safe).
       Without a cloud client the local error propagates unchanged, so
       LOCAL-only installs keep their existing error behavior.
+      The one exception: pylxpweb refused the setting because it belongs to
+      the other kind of device (#827). The cloud would write the same wrong
+      setting without that check.
     - Local transport attached but pylxpweb reports the link DOWN: go straight
       to the cloud instead of waiting out a doomed Modbus timeout. Reads keep
       probing the link each poll cycle, so recovery re-enables local writes.
@@ -301,7 +323,12 @@ async def async_write_with_cloud_fallback(
             try:
                 await local_write()
                 return
-            except HomeAssistantError:
+            except HomeAssistantError as err:
+                if (wrong_device := _wrong_device_cause(err)) is not None:
+                    raise HomeAssistantError(
+                        f"{wrong_device} Check that the local connection of "
+                        f"{serial} leads to that device."
+                    ) from err
                 if not cloud_available:
                     raise
                 if control_target(coordinator, serial) != target:
@@ -970,8 +997,21 @@ def battery_row_is_absent(battery: Any) -> bool:
 # These functions eliminate code duplication across multiple platform files
 
 
+def known_firmware_version(device_data: Mapping[str, Any]) -> str | None:
+    """Return the firmware version of a device, or None while it is not known.
+
+    Until a read succeeds, the version is missing, empty (cloud) or "Unknown"
+    (local). None of these may replace a version on the device page.
+    """
+    version = str(device_data.get("firmware_version") or "").strip()
+    return None if version.lower() in ("", "unknown") else version
+
+
 def create_device_info(serial: str, model: str) -> DeviceInfo:
     """Create standardized device info dictionary for Home Assistant entities.
+
+    It leaves the firmware version out: any version given here would replace
+    the one that the other entities of the device have registered.
 
     Args:
         serial: Device serial number
@@ -986,7 +1026,6 @@ def create_device_info(serial: str, model: str) -> DeviceInfo:
         manufacturer=MANUFACTURER,
         model=model,
         serial_number=serial,
-        sw_version="1.0.0",  # Default version, can be updated from API
     )
 
 

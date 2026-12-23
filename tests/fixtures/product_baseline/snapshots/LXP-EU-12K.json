@@ -978,8 +978,8 @@
    "cloud": {"on": "1000000009 functionControl enable=true functionParam=FUNC_PV_SELL_TO_GRID_EN", "off": "1000000009 functionControl enable=false functionParam=FUNC_PV_SELL_TO_GRID_EN"},
    "modbus dongle hybrid hybrid-dongle": {"on": "1000000009 H179=72", "off": "1000000009 H179=64"}},
   "switch|1000000009_quick_charge": {
-   "cloud": {"on": "1000000009 start minute=1440", "off": "1000000009 stop "},
-   "modbus dongle hybrid hybrid-dongle": {"on": "1000000009 H233=17,1440", "off": "1000000009 H233=16"}},
+   "cloud": {"on": "1000000009 start minute=60", "off": "1000000009 stop "},
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000009 H233=17,60", "off": "1000000009 H233=16"}},
   "switch|1000000009_share_battery": {
    "cloud": {"on": "1000000009 functionControl enable=true functionParam=FUNC_BAT_SHARED", "off": "1000000009 functionControl enable=false functionParam=FUNC_BAT_SHARED"},
    "modbus dongle hybrid hybrid-dongle": {"on": "1000000009 H110=1032", "off": "1000000009 H110=1024"}},
