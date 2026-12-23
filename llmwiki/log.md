@@ -26,6 +26,14 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-23
 
+### ingest | Extra pins in the test constraints
+
+pymodbus 3.17.0 renamed a class that Home Assistant's modbus integration imports, so a fresh test
+environment failed until #860 pinned the version that Home Assistant pins.
+[quality-gates.md](50-operations/quality-gates.md) named only two of the five extra pins; it now names
+all of them and the tests that check them. `docs/DEVELOPMENT.md`, `AGENTS.md` and `tests/run_tests.py`
+installed the test requirements without a constraints file, so they missed every pin.
+
 ### ingest | 3.5.2-beta.11 ships the family clean-up on pylxpweb 0.10.0b26
 
 #845 had already moved the library pin, so the release change is the integration version, the changelog and

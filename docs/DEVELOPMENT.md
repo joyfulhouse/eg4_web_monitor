@@ -15,8 +15,12 @@ git clone https://github.com/joyfulhouse/eg4_web_monitor.git
 cd eg4_web_monitor
 uv venv --python 3.14
 source .venv/bin/activate
-uv pip install -r tests/requirements-test.txt
+uv pip install -r tests/requirements-test.txt -c tests/constraints-ha-latest.txt
 ```
+
+The constraints file selects the newest Home Assistant version that CI tests, with matching
+versions of some of its packages. Without it, newer packages can get installed that Home
+Assistant doesn't support yet, and tests fail.
 
 ## Quality Checks
 

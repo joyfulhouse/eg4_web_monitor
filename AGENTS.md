@@ -313,8 +313,10 @@ uv run python tests/validate_gold_tier.py
 uv run python tests/validate_platinum_tier.py
 ```
 
-The repo has no `pyproject.toml`, so `uv run` uses the active environment. Install
-`tests/requirements-test.txt` into it first. The pytest run includes
+The repo has no `pyproject.toml`, so `uv run` uses the active environment. Install the
+test requirements into it first, always with a constraints file:
+`uv pip install -r tests/requirements-test.txt -c tests/constraints-ha-latest.txt`.
+The pytest run includes
 `tests/test_llmwiki_okf.py`, so a wiki-only change is gated too.
 
 `prek.toml` (not `.pre-commit-config.yaml`) holds the ruff/mypy pre-commit hooks.
