@@ -190,7 +190,7 @@ def test_switch_families() -> None:
 
 
 def test_select_families() -> None:
-    """The write paths of the first line don't check the family again."""
+    """The write paths of the first line check the family, but not their row."""
     _check_rows(
         SELECT_FAMILIES,
         [
