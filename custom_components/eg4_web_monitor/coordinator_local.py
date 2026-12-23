@@ -1625,7 +1625,14 @@ class LocalTransportMixin(_MixinBase):
                     self._firmware_cache[serial] = fw
                 firmware_version = self._firmware_cache[serial]
                 await self._confirm_type_code(
-                    config, transport, features, firmware_version
+                    config,
+                    self._endpoint_bus_registry.validate_capability(
+                        transport,
+                        serial=serial,
+                        expected_config=self._expected_bus_config(serial),
+                    ),
+                    features,
+                    firmware_version,
                 )
 
                 runtime_data = inverter.transport_runtime
@@ -2073,7 +2080,7 @@ class LocalTransportMixin(_MixinBase):
     async def _confirm_type_code(
         self,
         config: Mapping[str, Any],
-        transport: Any,
+        transport: EndpointBusCapability | None,
         features: Mapping[str, Any],
         firmware: str,
     ) -> None:
@@ -2086,7 +2093,8 @@ class LocalTransportMixin(_MixinBase):
         serial = config.get("serial", "")
         code = features.get("device_type_code")
         if (
-            family_to_store(code) is None
+            transport is None
+            or family_to_store(code) is None
             or code == config.get("device_type_code")
             or code == self._confirmed_type_codes.get(serial, (None,))[0]
         ):
