@@ -33,6 +33,8 @@ environment failed until #860 pinned the version that Home Assistant pins.
 [quality-gates.md](50-operations/quality-gates.md) named only two of the five extra pins; it now names
 all of them and the tests that check them. `docs/DEVELOPMENT.md`, `AGENTS.md` and `tests/run_tests.py`
 installed the test requirements without a constraints file, so they missed every pin.
+[dev-environment.md](50-operations/dev-environment.md) called the procedure in `docs/DEVELOPMENT.md`
+historical; both now give the same commands.
 
 ### ingest | 3.5.2-beta.11 ships the family clean-up on pylxpweb 0.10.0b26
 

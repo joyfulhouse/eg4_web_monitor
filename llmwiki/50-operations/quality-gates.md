@@ -29,7 +29,7 @@ verified-against:
   eg4_web_monitor: 9f6d6e2
   hacs-action: d556e736
   hacs-integration: 0704ffc6
-last-verified: 2026-11-11
+last-verified: 2026-12-23
 ---
 
 # Quality gates

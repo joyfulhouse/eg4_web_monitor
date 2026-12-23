@@ -144,8 +144,8 @@ def test_pin_matches_ha_constraints(target: str, package: str) -> None:
     - habluetooth (temporary): without the pin CI resolved 10.x, which breaks
       pytest-homeassistant's bluetooth fixtures on every hass-fixture test. Remove
       it here and in the constraints files once HA supports habluetooth 10.x.
-    - pymodbus: without the pin a fresh install gets 3.17.0, which renamed ModbusPDU.
-      HA's modbus integration imports that name.
+    - pymodbus: without the pin a fresh install on 2026-12-23 got 3.17.0, which
+      renamed ModbusPDU. HA's modbus integration imports that name.
     """
     pins = (ROOT / f"tests/constraints-ha-{target}.txt").read_text().splitlines()
     ha_pin = next(
