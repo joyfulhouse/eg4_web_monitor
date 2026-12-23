@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Il tuo nome utente dell'account {brand_name} Web Monitor",
           "password": "La tua password dell'account {brand_name} Web Monitor",
-          "base_url": "L'URL base per l'API {brand_name} Web Monitor",
+          "base_url": "L'URL base per l'API {brand_name} Web Monitor. Per gli account Luxpower: sostituisci monitor.eg4electronics.com con il tuo server, ad esempio us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Abilita la verifica del certificato SSL per connessioni sicure",
           "dst_sync": "Sincronizza automaticamente le impostazioni dell'ora legale sull'inverter in base al fuso orario di Home Assistant"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "Il tuo nome utente dell'account {brand_name} Web Monitor",
           "password": "La tua password dell'account {brand_name} Web Monitor",
-          "base_url": "L'URL base per l'API {brand_name} Web Monitor",
+          "base_url": "L'URL base per l'API {brand_name} Web Monitor. Per gli account Luxpower: sostituisci monitor.eg4electronics.com con il tuo server, ad esempio us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Abilita la verifica del certificato SSL per connessioni sicure",
           "dst_sync": "Sincronizza automaticamente le impostazioni dell'ora legale"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "Il tuo nome utente dell'account {brand_name} Web Monitor",
           "password": "La tua password dell'account {brand_name} Web Monitor",
-          "base_url": "L'URL base per l'API {brand_name} Web Monitor",
+          "base_url": "L'URL base per l'API {brand_name} Web Monitor. Per gli account Luxpower: sostituisci monitor.eg4electronics.com con il tuo server, ad esempio us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Abilita la verifica del certificato SSL per connessioni sicure",
           "dst_sync": "Sincronizza automaticamente le impostazioni dell'ora legale"
         }

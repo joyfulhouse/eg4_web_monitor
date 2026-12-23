@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Nom d'utilisateur de votre compte {brand_name} Web Monitor",
           "password": "Mot de passe de votre compte {brand_name} Web Monitor",
-          "base_url": "URL de base de l'API {brand_name} Web Monitor",
+          "base_url": "URL de base de l'API {brand_name} Web Monitor. Pour un compte Luxpower : remplacez monitor.eg4electronics.com par votre propre serveur, par exemple us.luxpowertek.com ou eu.luxpowertek.com.",
           "verify_ssl": "Activer la verification du certificat SSL pour des connexions securisees",
           "dst_sync": "Synchroniser automatiquement les parametres d'heure d'ete de votre onduleur en fonction du fuseau horaire de Home Assistant"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "Nom d'utilisateur de votre compte {brand_name} Web Monitor",
           "password": "Mot de passe de votre compte {brand_name} Web Monitor",
-          "base_url": "URL de base de l'API {brand_name} Web Monitor",
+          "base_url": "URL de base de l'API {brand_name} Web Monitor. Pour un compte Luxpower : remplacez monitor.eg4electronics.com par votre propre serveur, par exemple us.luxpowertek.com ou eu.luxpowertek.com.",
           "verify_ssl": "Activer la verification du certificat SSL pour des connexions securisees",
           "dst_sync": "Synchroniser automatiquement les parametres d'heure d'ete"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "Nom d'utilisateur de votre compte {brand_name} Web Monitor",
           "password": "Mot de passe de votre compte {brand_name} Web Monitor",
-          "base_url": "URL de base de l'API {brand_name} Web Monitor",
+          "base_url": "URL de base de l'API {brand_name} Web Monitor. Pour un compte Luxpower : remplacez monitor.eg4electronics.com par votre propre serveur, par exemple us.luxpowertek.com ou eu.luxpowertek.com.",
           "verify_ssl": "Activer la verification du certificat SSL pour des connexions securisees",
           "dst_sync": "Synchroniser automatiquement les parametres d'heure d'ete"
         }

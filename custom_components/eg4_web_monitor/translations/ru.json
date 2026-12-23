@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Имя пользователя вашего аккаунта {brand_name} Web Monitor",
           "password": "Пароль вашего аккаунта {brand_name} Web Monitor",
-          "base_url": "Базовый URL для API {brand_name} Web Monitor",
+          "base_url": "Базовый URL для API {brand_name} Web Monitor. Для аккаунтов Luxpower: замените monitor.eg4electronics.com на свой сервер, например us.luxpowertek.com или eu.luxpowertek.com.",
           "verify_ssl": "Включить проверку SSL-сертификата для безопасного соединения",
           "dst_sync": "Автоматически синхронизировать настройки летнего времени с инвертором на основе часового пояса Home Assistant"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "Имя пользователя вашего аккаунта {brand_name} Web Monitor",
           "password": "Пароль вашего аккаунта {brand_name} Web Monitor",
-          "base_url": "Базовый URL для API {brand_name} Web Monitor",
+          "base_url": "Базовый URL для API {brand_name} Web Monitor. Для аккаунтов Luxpower: замените monitor.eg4electronics.com на свой сервер, например us.luxpowertek.com или eu.luxpowertek.com.",
           "verify_ssl": "Включить проверку SSL-сертификата для безопасного соединения",
           "dst_sync": "Автоматически синхронизировать настройки летнего времени"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "Имя пользователя вашего аккаунта {brand_name} Web Monitor",
           "password": "Пароль вашего аккаунта {brand_name} Web Monitor",
-          "base_url": "Базовый URL для API {brand_name} Web Monitor",
+          "base_url": "Базовый URL для API {brand_name} Web Monitor. Для аккаунтов Luxpower: замените monitor.eg4electronics.com на свой сервер, например us.luxpowertek.com или eu.luxpowertek.com.",
           "verify_ssl": "Включить проверку SSL-сертификата для безопасного соединения",
           "dst_sync": "Автоматически синхронизировать настройки летнего времени"
         }

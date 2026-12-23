@@ -23,7 +23,7 @@
         "data_description": {
           "username": "您的 {brand_name} Web Monitor 账户用户名",
           "password": "您的 {brand_name} Web Monitor 账户密码",
-          "base_url": "{brand_name} Web Monitor API 的基础 URL",
+          "base_url": "{brand_name} Web Monitor API 的基础 URL。Luxpower 用户：请将 monitor.eg4electronics.com 替换为您自己的服务器，例如 us.luxpowertek.com 或 eu.luxpowertek.com。",
           "verify_ssl": "启用 SSL 证书验证以确保安全连接",
           "dst_sync": "根据您的 Home Assistant 时区自动同步逆变器的夏令时设置"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "您的 {brand_name} Web Monitor 账户用户名",
           "password": "您的 {brand_name} Web Monitor 账户密码",
-          "base_url": "{brand_name} Web Monitor API 的基础 URL",
+          "base_url": "{brand_name} Web Monitor API 的基础 URL。Luxpower 用户：请将 monitor.eg4electronics.com 替换为您自己的服务器，例如 us.luxpowertek.com 或 eu.luxpowertek.com。",
           "verify_ssl": "启用 SSL 证书验证以确保安全连接",
           "dst_sync": "自动同步夏令时设置"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "您的 {brand_name} Web Monitor 账户用户名",
           "password": "您的 {brand_name} Web Monitor 账户密码",
-          "base_url": "{brand_name} Web Monitor API 的基础 URL",
+          "base_url": "{brand_name} Web Monitor API 的基础 URL。Luxpower 用户：请将 monitor.eg4electronics.com 替换为您自己的服务器，例如 us.luxpowertek.com 或 eu.luxpowertek.com。",
           "verify_ssl": "启用 SSL 证书验证以确保安全连接",
           "dst_sync": "自动同步夏令时设置"
         }

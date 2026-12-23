@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Nazwa uzytkownika konta {brand_name} Web Monitor",
           "password": "Haslo do konta {brand_name} Web Monitor",
-          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor",
+          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor. W przypadku konta Luxpower: zastąp monitor.eg4electronics.com adresem swojego serwera, na przykład us.luxpowertek.com lub eu.luxpowertek.com.",
           "verify_ssl": "Wlacz weryfikacje certyfikatu SSL dla bezpiecznych polaczen",
           "dst_sync": "Automatycznie synchronizuj ustawienia czasu letniego z falownikiem na podstawie strefy czasowej Home Assistant"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "Nazwa uzytkownika konta {brand_name} Web Monitor",
           "password": "Haslo do konta {brand_name} Web Monitor",
-          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor",
+          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor. W przypadku konta Luxpower: zastąp monitor.eg4electronics.com adresem swojego serwera, na przykład us.luxpowertek.com lub eu.luxpowertek.com.",
           "verify_ssl": "Wlacz weryfikacje certyfikatu SSL dla bezpiecznych polaczen",
           "dst_sync": "Automatycznie synchronizuj ustawienia czasu letniego"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "Nazwa uzytkownika konta {brand_name} Web Monitor",
           "password": "Haslo do konta {brand_name} Web Monitor",
-          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor",
+          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor. W przypadku konta Luxpower: zastąp monitor.eg4electronics.com adresem swojego serwera, na przykład us.luxpowertek.com lub eu.luxpowertek.com.",
           "verify_ssl": "Wlacz weryfikacje certyfikatu SSL dla bezpiecznych polaczen",
           "dst_sync": "Automatycznie synchronizuj ustawienia czasu letniego"
         }

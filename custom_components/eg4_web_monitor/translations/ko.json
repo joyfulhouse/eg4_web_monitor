@@ -23,7 +23,7 @@
         "data_description": {
           "username": "{brand_name} 웹 모니터 계정 사용자 이름",
           "password": "{brand_name} 웹 모니터 계정 비밀번호",
-          "base_url": "{brand_name} 웹 모니터 API의 기본 URL",
+          "base_url": "{brand_name} 웹 모니터 API의 기본 URL. Luxpower 사용자는 monitor.eg4electronics.com을 본인의 서버(예: us.luxpowertek.com 또는 eu.luxpowertek.com)로 바꾸세요.",
           "verify_ssl": "보안 연결을 위한 SSL 인증서 확인 활성화",
           "dst_sync": "Home Assistant 시간대에 따라 인버터에 일광 절약 시간 설정을 자동으로 동기화"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "{brand_name} 웹 모니터 계정 사용자 이름",
           "password": "{brand_name} 웹 모니터 계정 비밀번호",
-          "base_url": "{brand_name} 웹 모니터 API의 기본 URL",
+          "base_url": "{brand_name} 웹 모니터 API의 기본 URL. Luxpower 사용자는 monitor.eg4electronics.com을 본인의 서버(예: us.luxpowertek.com 또는 eu.luxpowertek.com)로 바꾸세요.",
           "verify_ssl": "보안 연결을 위한 SSL 인증서 확인 활성화",
           "dst_sync": "일광 절약 시간 설정 자동 동기화"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "{brand_name} 웹 모니터 계정 사용자 이름",
           "password": "{brand_name} 웹 모니터 계정 비밀번호",
-          "base_url": "{brand_name} 웹 모니터 API의 기본 URL",
+          "base_url": "{brand_name} 웹 모니터 API의 기본 URL. Luxpower 사용자는 monitor.eg4electronics.com을 본인의 서버(예: us.luxpowertek.com 또는 eu.luxpowertek.com)로 바꾸세요.",
           "verify_ssl": "보안 연결을 위한 SSL 인증서 확인 활성화",
           "dst_sync": "일광 절약 시간 설정 자동 동기화"
         }

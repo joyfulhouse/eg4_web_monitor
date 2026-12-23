@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Seu nome de usuário da conta {brand_name} Web Monitor",
           "password": "Sua senha da conta {brand_name} Web Monitor",
-          "base_url": "A URL base para a API {brand_name} Web Monitor",
+          "base_url": "A URL base para a API {brand_name} Web Monitor. Para contas Luxpower: substitua monitor.eg4electronics.com pelo seu próprio servidor, por exemplo us.luxpowertek.com ou eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificação de certificado SSL para conexões seguras",
           "dst_sync": "Sincronizar automaticamente as configurações de Horário de Verão com seu inversor baseado no fuso horário do Home Assistant"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "Seu nome de usuário da conta {brand_name} Web Monitor",
           "password": "Sua senha da conta {brand_name} Web Monitor",
-          "base_url": "A URL base para a API {brand_name} Web Monitor",
+          "base_url": "A URL base para a API {brand_name} Web Monitor. Para contas Luxpower: substitua monitor.eg4electronics.com pelo seu próprio servidor, por exemplo us.luxpowertek.com ou eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificação de certificado SSL para conexões seguras",
           "dst_sync": "Sincronizar automaticamente as configurações de Horário de Verão"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "Seu nome de usuário da conta {brand_name} Web Monitor",
           "password": "Sua senha da conta {brand_name} Web Monitor",
-          "base_url": "A URL base para a API {brand_name} Web Monitor",
+          "base_url": "A URL base para a API {brand_name} Web Monitor. Para contas Luxpower: substitua monitor.eg4electronics.com pelo seu próprio servidor, por exemplo us.luxpowertek.com ou eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificação de certificado SSL para conexões seguras",
           "dst_sync": "Sincronizar automaticamente as configurações de Horário de Verão"
         }

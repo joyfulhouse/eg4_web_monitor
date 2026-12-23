@@ -225,9 +225,11 @@ monitoring.
 1. Go to **Settings → Devices & Services** → **Add Integration**.
 2. Search for **EG4 Web Monitor** and select it.
 3. Choose a starting point:
-   - **Cloud (HTTP):** enter your EG4 Monitor credentials (username, password,
+   - **Cloud (HTTP):** enter your EG4 or Luxpower credentials (username, password,
      base URL), select your station, and optionally add a local device to create
-     a hybrid connection.
+     a hybrid connection. Luxpower owners
+     replace `monitor.eg4electronics.com` in the base URL with their own server, for
+     example `us.luxpowertek.com` or `eu.luxpowertek.com`.
    - **Local Device:** choose Modbus TCP, WiFi Dongle, or Serial; enter the
      connection details. The model and serial number are auto-detected.
 

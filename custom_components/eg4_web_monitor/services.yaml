@@ -1,6 +1,6 @@
 refresh_data:
   name: Refresh EG4 Data
-  description: Force refresh of all EG4 inverter data from the API
+  description: Force refresh of all inverter data from the EG4 or Luxpower API
   fields:
     entry_id:
       name: Config Entry ID

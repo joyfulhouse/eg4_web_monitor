@@ -23,7 +23,7 @@
         "data_description": {
           "username": "{brand_name} Web Monitorアカウントのユーザー名",
           "password": "{brand_name} Web Monitorアカウントのパスワード",
-          "base_url": "{brand_name} Web Monitor APIのベースURL",
+          "base_url": "{brand_name} Web Monitor APIのベースURL。Luxpower をお使いの場合は、monitor.eg4electronics.com をご自分のサーバー（例：us.luxpowertek.com または eu.luxpowertek.com）に置き換えてください。",
           "verify_ssl": "安全な接続のためSSL証明書の検証を有効にする",
           "dst_sync": "Home Assistantのタイムゾーンに基づいて、インバーターの夏時間設定を自動的に同期する"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "{brand_name} Web Monitorアカウントのユーザー名",
           "password": "{brand_name} Web Monitorアカウントのパスワード",
-          "base_url": "{brand_name} Web Monitor APIのベースURL",
+          "base_url": "{brand_name} Web Monitor APIのベースURL。Luxpower をお使いの場合は、monitor.eg4electronics.com をご自分のサーバー（例：us.luxpowertek.com または eu.luxpowertek.com）に置き換えてください。",
           "verify_ssl": "安全な接続のためSSL証明書の検証を有効にする",
           "dst_sync": "夏時間設定を自動的に同期"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "{brand_name} Web Monitorアカウントのユーザー名",
           "password": "{brand_name} Web Monitorアカウントのパスワード",
-          "base_url": "{brand_name} Web Monitor APIのベースURL",
+          "base_url": "{brand_name} Web Monitor APIのベースURL。Luxpower をお使いの場合は、monitor.eg4electronics.com をご自分のサーバー（例：us.luxpowertek.com または eu.luxpowertek.com）に置き換えてください。",
           "verify_ssl": "安全な接続のためSSL証明書の検証を有効にする",
           "dst_sync": "夏時間設定を自動的に同期"
         }

@@ -19,9 +19,9 @@ Monitor and control EG4 solar inverters, GridBOSS, and batteries in Home Assista
 This integration connects your EG4 solar equipment to Home Assistant so you can
 see real-time production, battery, and grid data, control charging and operating
 modes, and build automations around your energy system. It works with the EG4
-cloud account you already use, or directly against your hardware over Modbus for
+or Luxpower cloud account you already use, or directly against your hardware over Modbus for
 fast, internet-free local polling. No technical knowledge of solar systems is
-required — if you can use the EG4 Monitor app, you can use this integration.
+required — if you can use the EG4 or Luxpower app, you can use this integration.
 
 ## Features
 
@@ -59,7 +59,7 @@ Use the firmware entity of **one inverter at a time** in cloud or hybrid
 mode. Confirm the safe order with the installer and plan for an interruption
 when the inverter restarts. Check that no one else is starting an update.
 
-1. Select **Install** for the chosen inverter. If EG4 returns its parallel
+1. Select **Install** for the chosen inverter. If the portal returns its parallel
    warning, HA pauses the request. Its standard dialog has no grid-mode field.
 2. Open **Settings > Repairs** within ten minutes. Check the device and both
    versions. Select exactly one mode and acknowledge the interruption risk.
@@ -136,8 +136,10 @@ and WiFi dongle setup, options (refresh intervals), and reconfiguration.
 1. Go to **Settings → Devices & Services → Add Integration**.
 2. Search for **EG4 Web Monitor** and select it.
 3. Choose a starting point:
-   - **Cloud (HTTP):** enter your EG4 Monitor credentials and select a station;
-     optionally add a local device to create a hybrid connection.
+   - **Cloud (HTTP):** enter your EG4 or Luxpower credentials and select a station;
+     optionally add a local device to create a hybrid connection. Luxpower owners
+     replace `monitor.eg4electronics.com` in the base URL with their own server, for
+     example `us.luxpowertek.com` or `eu.luxpowertek.com`.
    - **Local Device:** pick Modbus TCP, WiFi Dongle, or Serial (USB/RS485) and
      enter the connection details — the model and serial number are
      auto-detected.
@@ -447,7 +449,7 @@ The integration registers these service actions (callable from **Developer Tools
 
 | Service | Description |
 |---------|-------------|
-| `eg4_web_monitor.refresh_data` | Force an immediate refresh of all EG4 device data from the API. Optional `entry_id` targets a single config entry (default: all). |
+| `eg4_web_monitor.refresh_data` | Force an immediate refresh of all device data from the EG4 or Luxpower API. Optional `entry_id` targets a single config entry (default: all). |
 | `eg4_web_monitor.reconcile_history` | Backfill missing energy statistics from the EG4 or Luxpower cloud for gaps in your energy-sensor history (requires cloud/hybrid mode). Accepts `lookback_hours` or an explicit `start_date`/`end_date`, and an optional `entry_id`. |
 | `eg4_web_monitor.import_historical_data` | Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 or Luxpower cloud into Home Assistant long-term statistics as external statistics, selectable in the Energy dashboard. |
 | `eg4_web_monitor.fetch_events` | Fetch the recent portal event log (faults, warnings, notices) for one device or every inverter/GridBOSS in a config entry and return it as response data (requires cloud/hybrid mode). |

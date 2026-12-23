@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Uw {brand_name} Web Monitor-accountgebruikersnaam",
           "password": "Uw {brand_name} Web Monitor-accountwachtwoord",
-          "base_url": "De basis-URL voor de {brand_name} Web Monitor API",
+          "base_url": "De basis-URL voor de {brand_name} Web Monitor API. Voor Luxpower-accounts: vervang monitor.eg4electronics.com door uw eigen server, bijvoorbeeld us.luxpowertek.com of eu.luxpowertek.com.",
           "verify_ssl": "SSL-certificaatverificatie inschakelen voor beveiligde verbindingen",
           "dst_sync": "Zomertijdinstellingen automatisch synchroniseren met uw omvormer op basis van uw Home Assistant-tijdzone"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "Uw {brand_name} Web Monitor-accountgebruikersnaam",
           "password": "Uw {brand_name} Web Monitor-accountwachtwoord",
-          "base_url": "De basis-URL voor de {brand_name} Web Monitor API",
+          "base_url": "De basis-URL voor de {brand_name} Web Monitor API. Voor Luxpower-accounts: vervang monitor.eg4electronics.com door uw eigen server, bijvoorbeeld us.luxpowertek.com of eu.luxpowertek.com.",
           "verify_ssl": "SSL-certificaatverificatie inschakelen voor beveiligde verbindingen",
           "dst_sync": "Zomertijdinstellingen automatisch synchroniseren"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "Uw {brand_name} Web Monitor-accountgebruikersnaam",
           "password": "Uw {brand_name} Web Monitor-accountwachtwoord",
-          "base_url": "De basis-URL voor de {brand_name} Web Monitor API",
+          "base_url": "De basis-URL voor de {brand_name} Web Monitor API. Voor Luxpower-accounts: vervang monitor.eg4electronics.com door uw eigen server, bijvoorbeeld us.luxpowertek.com of eu.luxpowertek.com.",
           "verify_ssl": "SSL-certificaatverificatie inschakelen voor beveiligde verbindingen",
           "dst_sync": "Zomertijdinstellingen automatisch synchroniseren"
         }

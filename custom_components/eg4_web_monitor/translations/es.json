@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Su nombre de usuario de la cuenta {brand_name} Web Monitor",
           "password": "Su contrasena de la cuenta {brand_name} Web Monitor",
-          "base_url": "La URL base para la API de {brand_name} Web Monitor",
+          "base_url": "La URL base para la API de {brand_name} Web Monitor. Para cuentas de Luxpower: sustituya monitor.eg4electronics.com por su propio servidor, por ejemplo us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificacion de certificado SSL para conexiones seguras",
           "dst_sync": "Sincronizar automaticamente la configuracion de horario de verano con su inversor segun la zona horaria de Home Assistant"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "Su nombre de usuario de la cuenta {brand_name} Web Monitor",
           "password": "Su contrasena de la cuenta {brand_name} Web Monitor",
-          "base_url": "La URL base para la API de {brand_name} Web Monitor",
+          "base_url": "La URL base para la API de {brand_name} Web Monitor. Para cuentas de Luxpower: sustituya monitor.eg4electronics.com por su propio servidor, por ejemplo us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificacion de certificado SSL para conexiones seguras",
           "dst_sync": "Sincronizar automaticamente la configuracion de horario de verano"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "Su nombre de usuario de la cuenta {brand_name} Web Monitor",
           "password": "Su contrasena de la cuenta {brand_name} Web Monitor",
-          "base_url": "La URL base para la API de {brand_name} Web Monitor",
+          "base_url": "La URL base para la API de {brand_name} Web Monitor. Para cuentas de Luxpower: sustituya monitor.eg4electronics.com por su propio servidor, por ejemplo us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificacion de certificado SSL para conexiones seguras",
           "dst_sync": "Sincronizar automaticamente la configuracion de horario de verano"
         }
