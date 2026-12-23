@@ -423,7 +423,7 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
             f"Cannot set {label}: local Modbus writes to register {register} "
             "are not hardware-verified on this inverter family (or the "
             "family could not be positively identified), so this control "
-            "writes through the EG4 cloud API only (issue #558) — add cloud "
+            "writes through the EG4 or Luxpower cloud API only (issue #558) — add cloud "
             "credentials to this integration entry to use it"
         )
 

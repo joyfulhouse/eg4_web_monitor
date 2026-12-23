@@ -73,7 +73,7 @@ when the inverter restarts. Check that no one else is starting an update.
    unchanged and stops if the inverter reports grid voltage or frequency.
 4. Follow progress on the update entity. Verify firmware, power delivery and
    EPS backup on the inverter before updating another unit. If the operation
-   is interrupted, check **Repairs** and the EG4 portal. Confirm the transfer
+   is interrupted, check **Repairs** and the EG4 or Luxpower portal. Confirm the transfer
    has ended before restoring EPS manually or retrying. HA never resumes an
    interrupted confirmation automatically.
 
@@ -117,7 +117,7 @@ grant controls or enable firmware installation. See the
 
 | Connection type | Description | Default update speed | Internet required |
 |---|---|---|---|
-| **Cloud API (HTTP)** | Connect via EG4's cloud service | 120 seconds | Yes |
+| **Cloud API (HTTP)** | Connect via the EG4 or Luxpower cloud service | 120 seconds | Yes |
 | **Local Modbus TCP** | Direct RS485 connection via adapter | 5 seconds | No |
 | **WiFi dongle** | Direct connection via the inverter's WiFi dongle | 30 seconds | No |
 | **Serial Modbus (USB/RS485)** | Direct USB-to-RS485 serial connection | 5 seconds | No |
@@ -173,7 +173,7 @@ API-to-sensor mapping is in [docs/DATA_MAPPING.md](docs/DATA_MAPPING.md).
 If you install the integration on an existing EG4 system, Home Assistant only
 has energy history from the install date forward. The
 `eg4_web_monitor.import_historical_data` service backfills plant-level **daily**
-energy history from the EG4 cloud into Home Assistant long-term statistics:
+energy history from the EG4 or Luxpower cloud into Home Assistant long-term statistics:
 PV yield, consumption, grid import, grid export, battery charge, and battery
 discharge (whichever of these the cloud returns for your system).
 
@@ -299,7 +299,7 @@ Notes:
 - **255 sentinel:** a factory-disabled End threshold reads `255` ("never
   stop"). The entity shows *unknown* with a `disabled_sentinel: true`
   attribute in that state; 255 cannot be written from the 0-100 slider —
-  set any 0-100 value to take control, or restore 255 from the EG4 portal.
+  set any 0-100 value to take control, or restore 255 from the EG4 or Luxpower portal.
 
 For an on-demand transfer, toggling the switch is the simplest lever:
 
@@ -402,7 +402,7 @@ automation:
 
 ## Portal Event Log (Last Event sensor + fetch_events)
 
-Some events exist **only** in the EG4 portal's event log — transients that fall
+Some events exist **only** in the portal's event log — transients that fall
 between register polls and are pushed to the cloud out-of-band by the device —
 so they never appear in the register-backed Fault/Warning Code sensors. In
 **Cloud** and **Hybrid** modes the integration surfaces them two ways:
@@ -448,8 +448,8 @@ The integration registers these service actions (callable from **Developer Tools
 | Service | Description |
 |---------|-------------|
 | `eg4_web_monitor.refresh_data` | Force an immediate refresh of all EG4 device data from the API. Optional `entry_id` targets a single config entry (default: all). |
-| `eg4_web_monitor.reconcile_history` | Backfill missing energy statistics from the EG4 cloud for gaps in your energy-sensor history (requires cloud/hybrid mode). Accepts `lookback_hours` or an explicit `start_date`/`end_date`, and an optional `entry_id`. |
-| `eg4_web_monitor.import_historical_data` | Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 cloud into Home Assistant long-term statistics as external statistics, selectable in the Energy dashboard. |
+| `eg4_web_monitor.reconcile_history` | Backfill missing energy statistics from the EG4 or Luxpower cloud for gaps in your energy-sensor history (requires cloud/hybrid mode). Accepts `lookback_hours` or an explicit `start_date`/`end_date`, and an optional `entry_id`. |
+| `eg4_web_monitor.import_historical_data` | Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 or Luxpower cloud into Home Assistant long-term statistics as external statistics, selectable in the Energy dashboard. |
 | `eg4_web_monitor.fetch_events` | Fetch the recent portal event log (faults, warnings, notices) for one device or every inverter/GridBOSS in a config entry and return it as response data (requires cloud/hybrid mode). |
 
 Example — force a data refresh:

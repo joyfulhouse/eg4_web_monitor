@@ -528,7 +528,7 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
                     f"writes to register {self._register} are not "
                     "hardware-verified on this inverter family (or the family "
                     "could not be positively identified), so this control "
-                    "writes through the EG4 cloud API only (issue #558) — add "
+                    "writes through the EG4 or Luxpower cloud API only (issue #558) — add "
                     "cloud credentials to this integration entry to use it"
                 )
             await async_write_with_cloud_fallback(

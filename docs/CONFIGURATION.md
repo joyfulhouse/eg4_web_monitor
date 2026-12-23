@@ -22,7 +22,7 @@ upfront.
 
 | Connection type | Description | Default update speed | Internet required |
 |---|---|---|---|
-| **Cloud API (HTTP)** | Connect via EG4's cloud service | 120 seconds | Yes |
+| **Cloud API (HTTP)** | Connect via the EG4 or Luxpower cloud service | 120 seconds | Yes |
 | **Local Modbus TCP** | Direct RS485 connection via adapter | 5 seconds | No |
 | **WiFi dongle** | Direct connection via the inverter's WiFi dongle | 30 seconds | No |
 | **Serial Modbus (USB/RS485)** | Direct USB-to-RS485 serial connection | 5 seconds | No |
@@ -75,10 +75,10 @@ serial that establishes that relationship.
 
 ### Cloud API (HTTP)
 
-The easiest setup. Uses your EG4 Monitor account credentials to communicate with
-EG4's cloud servers. No additional hardware is needed and it works anywhere with
+The easiest setup. Uses your EG4 or Luxpower account credentials to communicate
+with that company's cloud servers. No additional hardware is needed and it works anywhere with
 internet, at the cost of a 120-second default update interval and a dependency on
-EG4's servers.
+those servers.
 
 ### Local Modbus TCP with a Waveshare RS485 adapter
 
@@ -283,7 +283,7 @@ After setup, click **Configure** on the integration to customize:
 > sustain much below its 30-second default; for the cloud API, the 120-second
 > default balances responsiveness with server load.
 
-If you change settings directly on the EG4 website (not through Home Assistant),
+If you change settings directly on the EG4 or Luxpower website (not through Home Assistant),
 parameter data such as working-mode switches may take up to the parameter
 refresh interval to update. Press the refresh-data button to force an immediate
 parameter sync.
@@ -412,7 +412,7 @@ grid/AC charging stops. Both are writable and automatable from Home Assistant.
 
 Native Home Assistant **time** entities expose the portal's working-mode schedule
 windows, so automations can reshape charging/discharging windows instead of
-editing them in the EG4 web portal. Seven schedule families are supported, each
+editing them in the EG4 or Luxpower portal. Seven schedule families are supported, each
 with up to three windows × (start, end):
 
 | Schedule | Windows | Availability |
@@ -425,7 +425,7 @@ with up to three windows × (start, end):
 | **Generator Charge** | 2 | EG4_HYBRID and EG4 Off-Grid families |
 | **Off-Grid** | 3 | EG4_HYBRID family |
 
-Values follow parameter polling, so changes made in the EG4 portal appear in
+Values follow parameter polling, so changes made in the EG4 or Luxpower portal appear in
 Home Assistant; LOCAL/HYBRID write the packed register directly while cloud uses
 the portal's named parameters. Whether a schedule is *honored* is still governed
 by the matching enable switch (e.g. the AC Charge switch, register 21 bit 7).
@@ -447,12 +447,12 @@ or delivering power, so reading them back cannot detect this condition.
 Home Assistant rejects **Unused** writes before sending a device command, on
 cloud, local, and hybrid connections. The value remains listed so a port
 configured as Unused outside Home Assistant can still display its mode. Use
-the EG4 portal for Unused configuration.
+the EG4 or Luxpower portal for Unused configuration.
 
 The separate enable flag is the **Smart Load Enable** switch on the port
 device, which exists only with a local connection to the GridBOSS (see
 [Smart port settings](#smart-port-settings)). On a cloud-only GridBOSS the
-flag is set in the EG4 portal. Selecting **Smart Load** sets only the mode; it
+flag is set in the EG4 or Luxpower portal. Selecting **Smart Load** sets only the mode; it
 does not turn on Smart Load Enable. This also applies when a port was
 configured as Unused in the portal: check its enable flag before expecting it
 to deliver power.
@@ -469,7 +469,7 @@ mean the port is in Smart Load mode or delivering power.
 
 **Recovery after an earlier Unused/Smart Load round trip:** check **Smart Load
 Enable** for the affected port: the port device's switch with a local
-connection, otherwise the EG4 portal. If that load should be running, turn it
+connection, otherwise the EG4 or Luxpower portal. If that load should be running, turn it
 back on and check the load's actual power. Merely selecting Smart Load again
 does not repair the disabled flag. Replace automations that use Unused/Smart
 Load as pause/resume; the Unused step now raises an error. With a local
@@ -518,7 +518,7 @@ current for the GridBOSS.
 
 With a local connection to the GridBOSS (LOCAL, or HYBRID with its dongle
 or Modbus adapter configured), each port device also carries the settings the
-EG4 portal shows for that port. They are read from and written to the
+EG4 or Luxpower portal shows for that port. They are read from and written to the
 GridBOSS over the local connection only, so a cloud-only GridBOSS doesn't get
 them.
 
@@ -628,8 +628,8 @@ in `services.yaml`).
 | Service | Description |
 |---|---|
 | `eg4_web_monitor.refresh_data` | Force an immediate refresh of all device data, bypassing the polling interval. Optional `entry_id` targets a single config entry (default: all). |
-| `eg4_web_monitor.reconcile_history` | Backfill missing energy statistics from the EG4 cloud for gaps in your energy-sensor history (requires cloud/hybrid mode). Accepts `lookback_hours` or an explicit `start_date`/`end_date`, and an optional `entry_id`. |
-| `eg4_web_monitor.import_historical_data` | Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 cloud into Home Assistant long-term statistics as external statistics, selectable in the Energy dashboard. Idempotent, bounded to 2 years per call, with a `dry_run` preview. Requires cloud/hybrid mode (#73). See the README for a full walkthrough. |
+| `eg4_web_monitor.reconcile_history` | Backfill missing energy statistics from the EG4 or Luxpower cloud for gaps in your energy-sensor history (requires cloud/hybrid mode). Accepts `lookback_hours` or an explicit `start_date`/`end_date`, and an optional `entry_id`. |
+| `eg4_web_monitor.import_historical_data` | Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 or Luxpower cloud into Home Assistant long-term statistics as external statistics, selectable in the Energy dashboard. Idempotent, bounded to 2 years per call, with a `dry_run` preview. Requires cloud/hybrid mode (#73). See the README for a full walkthrough. |
 
 ```yaml
 # Force an immediate data refresh

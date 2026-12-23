@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "EG4 Web Monitor Setup",
-        "description": "Connect your EG4 cloud account for full access to all features including GridBOSS, Quick Charge, and firmware updates. You can add local devices later for faster polling.",
+        "description": "Connect your EG4 or Luxpower cloud account for full access to all features including GridBOSS, Quick Charge, and firmware updates. You can add local devices later for faster polling.",
         "menu_options": {
           "cloud_credentials": "Connect Cloud Account",
           "local_device_type": "Skip — Local Only",
@@ -1123,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "Refresh Data",
-      "description": "Force an immediate refresh of device data from the EG4 API, bypassing the normal polling interval.",
+      "description": "Force an immediate refresh of device data from the EG4 or Luxpower API, bypassing the normal polling interval.",
       "fields": {
         "entry_id": {
           "name": "Configuration Entry ID",
@@ -1133,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "Reconcile Energy History",
-      "description": "Backfill missing energy statistics from the EG4 cloud API. This service fetches historical energy data and imports it into Home Assistant's statistics database for any gaps in your energy sensor history. Requires cloud credentials (HTTP or Hybrid connection mode).",
+      "description": "Backfill missing energy statistics from the EG4 or Luxpower cloud API. This service fetches historical energy data and imports it into Home Assistant's statistics database for any gaps in your energy sensor history. Requires cloud credentials (HTTP or Hybrid connection mode).",
       "fields": {
         "lookback_hours": {
           "name": "Lookback Hours",
@@ -1155,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "Import Historical Data",
-      "description": "Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 cloud into Home Assistant long-term statistics. Data is written as separate external statistics that can be selected in the Energy dashboard; existing sensor history is never modified. Re-running the same or overlapping ranges is safe.",
+      "description": "Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 or Luxpower cloud into Home Assistant long-term statistics. Data is written as separate external statistics that can be selected in the Energy dashboard; existing sensor history is never modified. Re-running the same or overlapping ranges is safe.",
       "fields": {
         "config_entry": {
           "name": "Config Entry",
@@ -1349,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "AC Charge switch removed from {model} {serial}",

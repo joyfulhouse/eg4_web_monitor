@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configurazione EG4 Web Monitor",
-        "description": "Collega il tuo account cloud EG4 per accedere a tutte le funzionalita inclusi GridBOSS, Ricarica Rapida e aggiornamenti firmware. Puoi aggiungere dispositivi locali in seguito per un polling piu veloce.",
+        "description": "Collega il tuo account cloud EG4 o Luxpower per accedere a tutte le funzionalita inclusi GridBOSS, Ricarica Rapida e aggiornamenti firmware. Puoi aggiungere dispositivi locali in seguito per un polling piu veloce.",
         "menu_options": {
           "cloud_credentials": "Collega Account Cloud",
           "local_device_type": "Salta — Solo Locale",
@@ -1123,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "Aggiorna Dati",
-      "description": "Forza un aggiornamento immediato dei dati del dispositivo dall'API EG4, bypassando l'intervallo di polling normale.",
+      "description": "Forza un aggiornamento immediato dei dati del dispositivo dall'API EG4 o Luxpower, bypassando l'intervallo di polling normale.",
       "fields": {
         "entry_id": {
           "name": "ID Voce Configurazione",
@@ -1133,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "Riconcilia cronologia energetica",
-      "description": "Colmare le statistiche energetiche mancanti dall'API cloud EG4. Questo servizio recupera i dati energetici storici e li importa nel database delle statistiche di Home Assistant per eventuali lacune nella cronologia dei sensori energetici. Richiede credenziali cloud (modalità di connessione HTTP o ibrida).",
+      "description": "Colmare le statistiche energetiche mancanti dall'API cloud EG4 o Luxpower. Questo servizio recupera i dati energetici storici e li importa nel database delle statistiche di Home Assistant per eventuali lacune nella cronologia dei sensori energetici. Richiede credenziali cloud (modalità di connessione HTTP o ibrida).",
       "fields": {
         "lookback_hours": {
           "name": "Ore di retrospettiva",
@@ -1155,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "Importa dati storici",
-      "description": "Importa lo storico energetico giornaliero a livello di impianto (produzione FV, consumo, import/export di rete, carica/scarica batteria) dal cloud EG4 nelle statistiche a lungo termine di Home Assistant. I dati vengono scritti come statistiche esterne separate selezionabili nella dashboard Energia; lo storico dei sensori esistenti non viene mai modificato. Rieseguire intervalli uguali o sovrapposti è sicuro.",
+      "description": "Importa lo storico energetico giornaliero a livello di impianto (produzione FV, consumo, import/export di rete, carica/scarica batteria) dal cloud EG4 o Luxpower nelle statistiche a lungo termine di Home Assistant. I dati vengono scritti come statistiche esterne separate selezionabili nella dashboard Energia; lo storico dei sensori esistenti non viene mai modificato. Rieseguire intervalli uguali o sovrapposti è sicuro.",
       "fields": {
         "config_entry": {
           "name": "Voce di configurazione",
@@ -1349,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "Interruttore di carica AC rimosso da {model} {serial}",

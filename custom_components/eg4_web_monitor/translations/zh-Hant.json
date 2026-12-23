@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "EG4 Web Monitor 設定",
-        "description": "連接您的 EG4 雲端帳戶以獲取所有功能，包括 GridBOSS、快速充電和韌體更新。您可以稍後新增本機裝置以實現更快的輪詢。",
+        "description": "連接您的 EG4 或 Luxpower 雲端帳戶以獲取所有功能，包括 GridBOSS、快速充電和韌體更新。您可以稍後新增本機裝置以實現更快的輪詢。",
         "menu_options": {
           "cloud_credentials": "連接雲端帳戶",
           "local_device_type": "略過 — 僅本機",
@@ -1123,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "重新整理資料",
-      "description": "強制立即從 EG4 API 重新整理裝置資料，略過正常輪詢間隔。",
+      "description": "強制立即從 EG4 或 Luxpower API 重新整理裝置資料，略過正常輪詢間隔。",
       "fields": {
         "entry_id": {
           "name": "設定項目 ID",
@@ -1133,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "核對能源歷史",
-      "description": "從EG4雲端API補充缺失的能源統計資料。此服務擷取歷史能源資料並將其匯入Home Assistant的統計資料庫，以填補能源感測器歷史中的空白。需要雲端憑據（HTTP或混合連線模式）。",
+      "description": "從 EG4 或 Luxpower 雲端 API 補充缺失的能源統計資料。此服務擷取歷史能源資料並將其匯入Home Assistant的統計資料庫，以填補能源感測器歷史中的空白。需要雲端憑據（HTTP或混合連線模式）。",
       "fields": {
         "lookback_hours": {
           "name": "回溯小時數",
@@ -1155,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "匯入歷史資料",
-      "description": "將電站層級的每日能源歷史（太陽能發電、用電量、電網買電/賣電、電池充電/放電）從 EG4 雲端匯入 Home Assistant 長期統計。資料會寫入為可在能源儀表板中選取的獨立外部統計；現有感測器歷史絕不會被修改。重複執行相同或重疊的範圍是安全的。",
+      "description": "將電站層級的每日能源歷史（太陽能發電、用電量、電網買電/賣電、電池充電/放電）從 EG4 或 Luxpower 雲端匯入 Home Assistant 長期統計。資料會寫入為可在能源儀表板中選取的獨立外部統計；現有感測器歷史絕不會被修改。重複執行相同或重疊的範圍是安全的。",
       "fields": {
         "config_entry": {
           "name": "設定項目",
@@ -1349,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "交流充電開關已從 {model} {serial} 移除",
