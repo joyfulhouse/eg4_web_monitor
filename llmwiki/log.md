@@ -31,7 +31,15 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 pylxpweb now reports a setting that is missing from the portal's answer as missing, not as 0, off or 10 %.
 `tests/test_missing_settings.py` covers the seven entities that can therefore show unknown. The library also
 refuses a named write for the wrong kind of device, and `utils.py` imports that error instead of looking it
-up; [controls-and-writes.md](10-integration/controls-and-writes.md) said the branch has no effect yet.
+up; [controls-and-writes.md](10-integration/controls-and-writes.md) said the branch has no effect yet. It now
+also lists what the guard does not check: writes by register address.
+
+### ingest | Every inverter control is in the table of families
+
+The four selects were the last ones. Their rows decide who gets them; their write paths keep their own
+checks, and tests compare the two. [data-semantics.md](10-integration/data-semantics.md),
+[architecture.md](10-integration/architecture.md) and [README.md](README.md) no longer speak of controls
+without a row, except for GridBOSS.
 
 ### ingest | The clear-schedule buttons are in the table of families
 

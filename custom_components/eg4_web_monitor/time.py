@@ -224,7 +224,8 @@ def offgrid_schedule_devices(
     schedule-state entities exist because the family has no AC Charge enable
     toggle, so creating them on grid-tied hardware — where the real switch
     exists — would be noise. Shared by the binary_sensor and button
-    platforms so the family gate and the schedule-key set have one home;
+    platforms so the schedule-key set has one home. A button also needs its
+    family in ``BUTTON_FAMILIES``;
     write-capable entities additionally gate on a cloud client at their own
     platform (the read-only sensors must not).
     """
