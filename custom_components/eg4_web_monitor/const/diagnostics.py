@@ -59,23 +59,6 @@ DIAGNOSTIC_BATTERY_SENSOR_KEYS = frozenset(
 )
 
 # =============================================================================
-# Supported Inverter Models
-# =============================================================================
-# Model identifiers for number/switch entities that require model-specific logic
-
-SUPPORTED_INVERTER_MODELS = frozenset(
-    {
-        "flexboss",
-        "18kpv",
-        "18k",
-        "12kpv",
-        "12k",
-        "xp",
-        "lxp",
-    }
-)
-
-# =============================================================================
 # Task Management Constants
 # =============================================================================
 

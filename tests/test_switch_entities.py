@@ -308,10 +308,8 @@ class TestSwitchPlatformSetup:
     async def test_setup_sna_15k_offgrid_creates_controls(self, hass):
         """#259: cloud "SNA-US 15K" (EG4_OFFGRID) gets control switches.
 
-        Its deviceTypeText matches no SUPPORTED_INVERTER_MODELS substring
-        ("15k" is not in the set, no "xp"/"sna" token), so the legacy
-        model-only gate created zero switches. The detected family backstops
-        the gate so the Controls block is populated again.
+        A former gate on the model name created no switches for it. The detected
+        family decides now.
         """
         coordinator = _mock_coordinator(
             has_http=True,
@@ -3398,9 +3396,8 @@ class TestSupportsGridSellback:
 
     def test_xp_variant_model_strings_blocked(self):
         """XP-series variants that miss the exact-name table are still
-        classified off-grid by the digits-before-XP pattern (codex HIGH):
-        these pass SUPPORTED_INVERTER_MODELS' "xp" substring and would
-        otherwise default to allowed."""
+        classified off-grid by the digits-before-XP pattern (codex HIGH).
+        Without it they would default to allowed."""
         from custom_components.eg4_web_monitor.utils import supports_grid_sellback
 
         for model in ("EG4 12000XP", "12000XP-US V2", "EG4-6000XP", "18000XP"):
