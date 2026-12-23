@@ -123,9 +123,7 @@ def _create_select_entities(
                 (device_data.get("features") or {}).get("inverter_family"),
             )
 
-            # Matches by model-name substring or, for cloud deviceTypeText
-            # variants the substrings miss (e.g. "SNA-US 15K", #259), by the
-            # detected inverter family.
+            # By detected family and type code, never by model name (#259).
             if is_supported_control_model(device_data):
                 # Add operating mode select
                 entities.append(
