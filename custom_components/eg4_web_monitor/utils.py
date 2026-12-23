@@ -17,8 +17,7 @@ from pylxpweb.constants import (
     DEVICE_TYPE_CODE_SNA,
     DEVICE_TYPE_CODE_SNA_6000XP,
 )
-from pylxpweb import exceptions as pylxpweb_exceptions
-from pylxpweb.exceptions import LuxpowerError
+from pylxpweb.exceptions import LuxpowerError, WrongDeviceKindError
 
 from . import repair_registry as ir
 
@@ -207,19 +206,15 @@ def is_family_control_supported(device_data: dict[str, Any], param: str) -> bool
     return unsupported is None or param not in unsupported
 
 
-# pylxpweb raises this before it sends a named write that belongs to the other
-# kind of device (GridBOSS or inverter). Releases up to 0.10.0b25 don't have it;
-# isinstance() with an empty tuple is always False.
-PYLXPWEB_WRONG_DEVICE: type[Exception] | tuple[()] = getattr(
-    pylxpweb_exceptions, "WrongDeviceKindError", ()
-)
-
-
 def _wrong_device_cause(err: BaseException) -> Exception | None:
-    """Return pylxpweb's wrong-device error if it is what caused ``err``."""
+    """Return pylxpweb's wrong-device error if it is what caused ``err``.
+
+    pylxpweb raises it before it sends a named write that belongs to the other
+    kind of device (GridBOSS or inverter).
+    """
     cause: BaseException | None = err
     while cause is not None:
-        if isinstance(cause, PYLXPWEB_WRONG_DEVICE):
+        if isinstance(cause, WrongDeviceKindError):
             return cause
         cause = cause.__cause__
     return None
