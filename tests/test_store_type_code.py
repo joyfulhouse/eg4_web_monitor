@@ -7,7 +7,7 @@ from pylxpweb.transports.exceptions import TransportReadError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.eg4_web_monitor._config_flow.helpers import store_type_codes
-from custom_components.eg4_web_monitor.const import DOMAIN
+from custom_components.eg4_web_monitor.const import DOMAIN, LOAD_ENERGY_SENSORS
 from tests.product_baseline_harness import (
     BETWEEN_REFRESHES,
     NOW,
@@ -91,7 +91,11 @@ def _stored(entry, index: int = 0) -> tuple:
     ("device_id", "expected", "gone"),
     [
         ("18KPV", (2092, "EG4_HYBRID", "FAAB-2727"), PV4_TO_6 | THREE_PHASE),
-        ("12000XP", (54, "EG4_OFFGRID", "ceaa-0709"), PV4_TO_6 | THREE_PHASE),
+        (
+            "12000XP",
+            (54, "EG4_OFFGRID", "ceaa-0709"),
+            PV4_TO_6 | THREE_PHASE | LOAD_ENERGY_SENSORS,  # #818
+        ),
         ("LXP-EU-12K", (12, "LXP", "FAAB-2525"), None),
     ],
 )
