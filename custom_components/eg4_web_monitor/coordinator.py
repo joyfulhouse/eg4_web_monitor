@@ -758,6 +758,10 @@ class EG4DataUpdateCoordinator(
         # this coordinator saved with them; see _confirm_type_code.
         self._confirmed_type_codes: dict[str, tuple[int, str]] = {}
         self._type_codes_to_save = False
+        # Serials whose second read or serial number did not match; the second
+        # kind is not checked again before the next start or reload.
+        self._type_code_doubts: set[str] = set()
+        self._type_code_refused: set[str] = set()
         self.saved_entry_data: dict[str, Any] | None = None
 
         # Cloud per-string lifetime totals are reconstructed by summing yearly
