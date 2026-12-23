@@ -86,6 +86,7 @@ from .const.midbox import (
 )
 from .gridboss_topology import group_consumption_source
 from .endpoint_bus import EndpointBusCapability, physical_endpoint_key
+from .parameter_settings import freshness_snapshot
 from .smart_port_devices import serials_awaiting_port_mode
 from .utils import (
     battery_row_is_absent,
@@ -197,6 +198,56 @@ def parameters_hold_cloud_values(params: Any) -> bool:
         isinstance(value, str) and key.startswith("HOLD_")
         for key, value in params.items()
     )
+
+
+class _RefreshParameterRead:
+    """The parameter registers that this poll's ``refresh()`` read.
+
+    Once an hour ``refresh()`` reads H0-H249, and the entity parameter read
+    needs most of the same registers a moment later. Create this before
+    ``refresh()``; afterwards it tells which values need no second read.
+    """
+
+    def __init__(self, inverter: Any) -> None:
+        """Note the last read and the write mark before ``refresh()``."""
+        self._inverter = inverter
+        self._write_mark = getattr(inverter.transport, "write_mark", None)
+        before = freshness_snapshot(inverter)
+        self._generation = None if before is None else before.generation
+        # A read that is already running, such as the one after a control write,
+        # can end during this poll with values from before the write mark.
+        reading = getattr(inverter, "_parameters_cache_lock", None)
+        if reading is None or reading.locked():
+            self._generation = None
+
+    def overwritten(self, bus: EndpointBusCapability) -> bool:
+        """Whether a write may have reached the inverter since before ``refresh()``.
+
+        Also true when ``bus`` is not the endpoint that ``refresh()`` used.
+        """
+        return self._write_mark is None or bus.write_mark != self._write_mark
+
+    def by_register(self, bus: EndpointBusCapability) -> dict[int, dict[str, Any]]:
+        """Named values per register, for the registers read in this poll.
+
+        Empty when ``refresh()`` served its cache, read from the cloud, or may
+        have been overtaken by a write. A failed range is missing.
+        """
+        if self._generation is None or self.overwritten(bus):
+            return {}
+        freshness = freshness_snapshot(self._inverter)
+        if (
+            freshness is None
+            or freshness.generation == self._generation
+            or freshness.last_read.source != "local"
+        ):
+            return {}
+        values: dict[int, dict[str, Any]] = {}
+        for key in freshness.last_read.keys:
+            register = freshness.observation(key).register
+            if register is not None:
+                values.setdefault(register, {})[key] = self._inverter.parameters[key]
+        return values
 
 
 class LocalTransportMixin(_MixinBase):
@@ -558,6 +609,7 @@ class LocalTransportMixin(_MixinBase):
         transport: EndpointBusCapability,
         device_data: dict[str, Any] | None = None,
         device: Any = None,
+        earlier: _RefreshParameterRead | None = None,
     ) -> tuple[dict[str, Any], bool]:
         """Read configuration parameters using library's named parameter mapping.
 
@@ -570,6 +622,8 @@ class LocalTransportMixin(_MixinBase):
                 for family-gated ranges; None reads the family-agnostic set.
             device: The BaseInverter owning ``transport``, for the link-down
                 gate below; None skips the gate (direct-transport callers).
+            earlier: What this poll's ``refresh()`` read. Ranges it covers
+                completely are not read again.
 
         Returns:
             Tuple of (parameter dict matching HTTP API format, completeness
@@ -750,7 +804,23 @@ class LocalTransportMixin(_MixinBase):
                 *hybrid_schedule_ranges,
             ]
 
-            for start, count in register_ranges:
+            known = earlier.by_register(transport) if earlier else {}
+
+            def is_known(span: tuple[int, int]) -> bool:
+                return all(register in known for register in range(span[0], sum(span)))
+
+            # Known ranges come last: a write may go out while the others are
+            # read. Then the values from refresh() may be older than the write,
+            # and the known ranges are read again too.
+            for start, count in sorted(register_ranges, key=is_known):
+                if (
+                    earlier
+                    and is_known((start, count))
+                    and not earlier.overwritten(transport)
+                ):
+                    for register in range(start, start + count):
+                        params.update(known[register])
+                    continue
                 try:
                     named_params = await transport.read_named_parameters(start, count)
                     params.update(named_params)
@@ -1491,6 +1561,7 @@ class LocalTransportMixin(_MixinBase):
                 # (or fall back to the direct check for the deprecated single-
                 # device path which doesn't set _include_params_this_cycle).
                 include_params = getattr(self, "_include_params_this_cycle", False)
+                refresh_read = _RefreshParameterRead(inverter)
                 await inverter.refresh(include_parameters=include_params)
 
                 features: dict[str, Any] = {}
@@ -1783,7 +1854,10 @@ class LocalTransportMixin(_MixinBase):
                         param_data,
                         param_read_complete,
                     ) = await self._read_modbus_parameters(
-                        param_transport, device_data, device=inverter
+                        param_transport,
+                        device_data,
+                        device=inverter,
+                        earlier=refresh_read,
                     )
                     param_data = self._reconcile_parameter_read(
                         serial,

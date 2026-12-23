@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **PV Input Mode on the LXP-LB-BR now shows the mode instead of unknown** (#798, reported by ivanfmartinez), on a local connection with firmware EAAB-2A2B. There the register holds the mode plus a `0x02` whose meaning we don't know. The mode can still not be changed from Home Assistant over a local connection on these inverters; use the EG4 or Luxpower portal. `raw_value` and `raw_value_hex` still show the whole value, and `raw_value_recognized` stays false. Any other value outside 0-7, or such a value on other firmware, still shows unknown. Cloud-only entries don't change. If the local connection is lost and the portal reports another mode, the select shows unknown until the next local reading. After updating an inverter's firmware, reload the integration so that it sees the new version. This is based on one site with two inverters.
 
+### Fixed
+
+- The device page could show firmware version 1.0.0, "Unknown" or nothing in place of the real one. It now keeps the version that it already shows.
+
 ## [3.5.2-beta.10] - 2026-12-22
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b25](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b25). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.9 and restart Home Assistant. **If you change PV Input Mode from Home Assistant, read the entries under Changed first:** it no longer works on EG4 off-grid inverters (6000XP, 12000XP and other SNA models), not even through the cloud. On other inverters, a local change works on fewer models and only through a WiFi dongle.
