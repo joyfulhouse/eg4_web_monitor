@@ -23,6 +23,7 @@ from .const import (
     DOMAIN,
     ScheduleTimeSpec,
 )
+from .control_families import BUTTON_FAMILIES, control_shown
 from .coordinator import (
     DISCOVERY_LISTENER_CONTEXT,
     EG4DataUpdateCoordinator,
@@ -35,8 +36,6 @@ from .time import (
 )
 from .utils import (
     generate_unique_id,
-    is_offgrid_family,
-    is_supported_control_model,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -211,9 +210,9 @@ def _new_clear_schedule_buttons(
 ) -> tuple[list["EG4ClearScheduleButton"], set[tuple[str, str]]]:
     """Build clear-schedule buttons for off-grid inverters not in ``known``.
 
-    The device iteration and family gate live in
     ``time.offgrid_schedule_devices`` (shared with the schedule-state
-    sensors); the button platform ALONE additionally gates on a cloud
+    sensors) lists the devices, and ``BUTTON_FAMILIES`` decides who gets a
+    button. The button platform ALONE additionally gates on a cloud
     client: the clear is cloud-routed only — local off-grid schedule writes
     remain evidence-gated (#558/#570), so a LOCAL-only install gets no
     button rather than an unsanctioned write path (the read-only sensors
@@ -231,12 +230,13 @@ def _new_clear_schedule_buttons(
         return [], known
     entities: list[EG4ClearScheduleButton] = []
     for serial, spec in offgrid_schedule_devices(coordinator):
-        if not is_supported_control_model(coordinator.data["devices"][serial]):
-            continue
         if (serial, spec.key) in known:
             continue
+        button = EG4ClearScheduleButton(coordinator, serial, spec)
+        if not control_shown(button.families, coordinator.data["devices"][serial]):
+            continue
         known.add((serial, spec.key))
-        entities.append(EG4ClearScheduleButton(coordinator, serial, spec))
+        entities.append(button)
     return entities, known
 
 
@@ -521,6 +521,7 @@ class EG4ClearScheduleButton(EG4DeviceEntity, ButtonEntity):
         """
         super().__init__(coordinator, serial)
         self._spec = spec
+        self.families = BUTTON_FAMILIES[f"clear_{spec.key}_schedule"]
         # Name comes from the translation key
         # (entity.button.clear_{key}_schedule.name) so it localizes.
         self._attr_translation_key = f"clear_{spec.key}_schedule"
@@ -542,10 +543,8 @@ class EG4ClearScheduleButton(EG4DeviceEntity, ButtonEntity):
         device_data = (
             (self.coordinator.data or {}).get("devices", {}).get(self._serial, {})
         )
-        return (
-            device_data.get("type") == "inverter"
-            and is_offgrid_family(device_data)
-            and is_supported_control_model(device_data)
+        return device_data.get("type") == "inverter" and control_shown(
+            self.families, device_data
         )
 
     async def async_press(self) -> None:

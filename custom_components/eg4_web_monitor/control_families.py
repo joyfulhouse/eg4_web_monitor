@@ -425,6 +425,20 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
 }
 
 
+# One row per button that writes. EG4_OFFGRID has no master switch for AC charge and
+# AC first, so clearing the schedule is the only way to stop them (#563). Cloud
+# only, like the schedules themselves (#558, #570).
+BUTTON_FAMILIES: dict[str, ControlFamilies] = {
+    key: ControlFamilies(
+        shown=_families(OFFGRID),
+        local_write=_families(),
+        evidence="OFFGRID: 00:00-00:00 stops a schedule by report (#277, #295); "
+        "not tested here.",
+    )
+    for key in ("clear_ac_charge_schedule", "clear_ac_first_schedule")
+}
+
+
 def _known_family(device_data: dict[str, Any]) -> str | None:
     """Return the detected family, or None when it is not certain."""
     if not is_supported_control_model(device_data):

@@ -26,6 +26,12 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | The clear-schedule buttons are in the table of families
+
+Same change as for the schedules, numbers and switches, for the two buttons in `button.py`. Selects are
+the only inverter controls left without rows. [data-semantics.md](10-integration/data-semantics.md) and
+[architecture.md](10-integration/architecture.md) say so.
+
 ### ingest | The families of the inverter switches are in the same table
 
 `is_family_control_supported`, `supports_grid_sellback` and `_supports_eps_battery_backup` are gone; their
