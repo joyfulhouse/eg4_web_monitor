@@ -168,15 +168,33 @@ async def test_product_line(hass, freezer, device_id: str, mode: str) -> None:
     _check(device_id, mode, await _observe(hass, freezer, site, mode))
 
 
-@pytest.mark.parametrize("mode", MODES)
-async def test_parallel_system(hass, freezer, mode: str) -> None:
+def _parallel_system(*names: str) -> FakeSite:
     """Two inverters in one parallel group behind a GridBOSS."""
-    devices = [load_device(name) for name in ("FlexBOSS21", "FlexBOSS18", "GridBOSS")]
+    devices = [load_device(name) for name in names]
     for number, device in enumerate(devices[:2], start=1):
         # Input 113: role in bits 0-1, phase in bits 2-3, position from bit 8.
         device["input"][113] = number | number << 8
-    site = FakeSite(devices, group="A")
+    return FakeSite(devices, group="A")
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_parallel_system(hass, freezer, mode: str) -> None:
+    """All three devices on the same kind of connection."""
+    site = _parallel_system("FlexBOSS21", "FlexBOSS18", "GridBOSS")
     _check("system", mode, await _observe(hass, freezer, site, mode))
+
+
+async def test_parallel_system_with_mixed_connections(hass, freezer) -> None:
+    """Both inverters on Modbus TCP and the GridBOSS on a WiFi dongle."""
+    site = _parallel_system("18KPV", "FlexBOSS21", "GridBOSS")
+    kinds = ("modbus_tcp", "modbus_tcp", "wifi_dongle")
+    freezer.move_to(NOW)
+    with fake_wire(site):
+        entry = await build_entry(site, "hybrid", kinds=kinds)
+    stored = [item["transport_type"] for item in entry.data["local_transports"]]
+    assert stored == list(kinds)
+    observed = await _observe(hass, freezer, site, "hybrid", entry=entry)
+    _check("system-mixed", "hybrid", observed)
 
 
 # -- entries and devices that take another path ------------------------------
@@ -359,10 +377,21 @@ def test_gridboss_and_inverters_share_no_control(device_id: str) -> None:
     assert gridboss.keys() & inverter.keys() <= {"button|_refresh_data"}
 
 
-def test_parallel_system_writes_only_to_the_controlled_device() -> None:
-    for name in ("FlexBOSS21", "FlexBOSS18", "GridBOSS"):
+@pytest.mark.parametrize(
+    ("snapshot", "names"),
+    [
+        ("system", ("FlexBOSS21", "FlexBOSS18", "GridBOSS")),
+        ("system-mixed", ("18KPV", "FlexBOSS21", "GridBOSS")),
+    ],
+)
+def test_parallel_system_writes_only_to_the_controlled_device(
+    snapshot: str, names: tuple[str, ...]
+) -> None:
+    for name in names:
         serial = load_device(name)["serial"]
-        for key, outcomes in _controls("system", serial).items():
+        controls = _controls(snapshot, serial)
+        assert controls, name
+        for key, outcomes in controls.items():
             for outcome in outcomes:
                 if not outcome.startswith(("no write", "refused")):
                     targets = {part.split(" ")[0] for part in outcome.split("; ")}
