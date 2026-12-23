@@ -246,6 +246,7 @@ def _poll_coordinator(transport: Any) -> tuple[Any, Any]:
         _align_inverter_cache_ttls=lambda *args: None,
         _local_parameters_loaded=True,
         _firmware_cache={},
+        _two_pv_inputs={},
         _build_local_device_data=lambda **kwargs: {},
         _read_modbus_parameters=AsyncMock(return_value=({}, True)),
         _parameter_write_generation=0,

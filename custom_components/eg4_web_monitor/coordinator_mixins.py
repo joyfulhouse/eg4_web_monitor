@@ -102,6 +102,7 @@ from .coordinator_mappings import (
     smart_port_device_identifier,
 )
 from .utils import (
+    apply_pv_input_count,
     _resolve_chart_day_timezone,
     clean_battery_display_name,
     known_firmware_version,
@@ -1093,6 +1094,7 @@ if TYPE_CHECKING:
         _group_day_states: dict[str, GroupDayState]
         _mid_device_cache: dict[str, Any]
         _firmware_cache: dict[str, str]
+        _two_pv_inputs: dict[str, bool]
         _confirmed_type_codes: dict[str, tuple[int, str]]
         _type_codes_to_save: bool
         _type_code_doubts: set[str]
@@ -2983,6 +2985,9 @@ class DeviceProcessingMixin(_MixinBase):
         # Get model and firmware from properties
         model = getattr(inverter, "model", "Unknown")
         firmware_version = getattr(inverter, "firmware_version", "1.0.0")
+        apply_pv_input_count(
+            self._two_pv_inputs, inverter.serial_number, features, firmware_version
+        )
 
         # Check for firmware updates (pylxpweb 0.3.7+)
         firmware_update_info = await self._poll_firmware_update_info(inverter)

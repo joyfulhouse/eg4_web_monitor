@@ -26,6 +26,15 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | A 12000XP has two PV inputs (#821)
+
+`utils.py` → `has_two_pv_inputs` recognizes it by type code 54 or 2102 plus CEAA firmware, and the features
+then say `pv_string_count` 2 instead of pylxpweb's fallback of 3. The type code alone is not enough: 54 may
+cover other units. The 6000XP (CCAA) keeps PV3, because only its spec sheet says two. The coordinator
+remembers the answer for each serial, starting from the config entry, and only a type code and a firmware
+version that were both read replace it. While nothing is known PV3 stays, except before the first live read
+of a local entry, when it waits.
+
 ### ingest | Old local entries store the live type code
 
 A version 1 local entry never had a type code, so its first refresh after every start built the sensors of

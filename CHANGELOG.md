@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **You can change the grid type (phase) of a local inverter** that is already set up: Reconfigure > Change Grid Type (Phase). Before, it could only be chosen when adding an inverter. It decides which sensors are shown. Nothing is sent to the inverter.
 
+### Removed
+
+- **PV3 sensors of the EG4 12000XP** (#821). This inverter has only two PV inputs, so PV3 Voltage, PV3 Power, PV3 Current, PV3 Yield and PV3 Yield Lifetime always showed 0. They are removed from Home Assistant, and a notice under Repairs tells you so. Your recorded history isn't deleted, and PV1, PV2 and the PV totals don't change. If a dashboard or automation uses a PV3 sensor of a 12000XP, remove it there. We recognize a 12000XP by its device type code (54 or 2102) together with CEAA firmware. As long as neither has been read, the sensors stay as they were; on a cloud-only entry they can then show up for a short time after a start with a failed portal request, and on an old local entry (see the first item under Changed) once more at the first start with this version. The 6000XP and all other models keep their PV3 sensors.
+
 ### Changed
 
 - **Old local entries lose 24 to 44 sensors that don't fit the inverter.** This affects entries with a Modbus TCP or WiFi dongle connection that were first set up with an early version (config entry version 1) and whose inverter was not added again since. The other entries store the inverter's type code; these don't, so they started with every sensor that any model could have. The integration now reads the code twice and stores it, with the firmware version. **From the next restart or reload after that,** the sensors that don't fit are no longer provided. They are shown as unavailable, and their history stays. You can delete them once you don't need them.

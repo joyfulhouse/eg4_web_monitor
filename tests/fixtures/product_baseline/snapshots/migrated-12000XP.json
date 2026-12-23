@@ -308,16 +308,6 @@
    "modbus dongle": {"entity_id": "sensor.unknown_1000000005_pv2_yield", "name": "PV2 Yield", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "0.1"}},
   "sensor|1000000005_pv2_yield_lifetime": {
    "modbus dongle": {"entity_id": "sensor.unknown_1000000005_pv2_yield_lifetime", "name": "PV2 Yield Lifetime", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "6700.3"}},
-  "sensor|1000000005_pv3_current": {
-   "modbus dongle": {"entity_id": "sensor.unknown_1000000005_pv3_current", "name": "PV3 Current", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "1.17"}},
-  "sensor|1000000005_pv3_power": {
-   "modbus dongle": {"entity_id": "sensor.unknown_1000000005_pv3_power", "name": "PV3 Power", "device": "1000000005", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "302.0"}},
-  "sensor|1000000005_pv3_voltage": {
-   "modbus dongle": {"entity_id": "sensor.unknown_1000000005_pv3_voltage", "name": "PV3 Voltage", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "257.7"}},
-  "sensor|1000000005_pv3_yield": {
-   "modbus dongle": {"entity_id": "sensor.unknown_1000000005_pv3_yield", "name": "PV3 Yield", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "0.1"}},
-  "sensor|1000000005_pv3_yield_lifetime": {
-   "modbus dongle": {"entity_id": "sensor.unknown_1000000005_pv3_yield_lifetime", "name": "PV3 Yield Lifetime", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "6572.0"}},
   "sensor|1000000005_pv4_current": {
    "modbus dongle": {"entity_id": "sensor.unknown_1000000005_pv4_current", "name": "PV4 Current", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "unknown"}},
   "sensor|1000000005_pv4_power": {

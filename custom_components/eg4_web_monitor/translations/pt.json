@@ -1323,6 +1323,10 @@
       "title": "Sensores de potência aparente EPS removidos de {model} {serial}",
       "description": "Os sensores **Potência aparente EPS L1** e **Potência aparente EPS L2** foram removidos de **{serial}** ({model}).\n\nA análise do firmware comprova que os respetivos registos não medem potência aparente nos inversores híbridos EG4: o registo 132 é um contador de eventos persistente acionado por limiar e o registo 131 é um campo de potência direcional separado por sinal. Publicá-los como medições em VA corrompe as estatísticas de longo prazo.\n\nO sensor agregado **Potência aparente EPS** não é afetado. Os sensores por fase continuam disponíveis nos inversores EG4 off-grid, onde os mesmos registos são medições reais.\n\nAtualize as automações ou painéis que referenciavam as entidades removidas. Consulte a issue #548 para ver as provas do firmware."
     },
+    "pv3_sensors_removed": {
+      "title": "Sensores PV3 removidos de {model} {serial}",
+      "description": "Os cinco sensores **PV3** (tensão, potência, corrente, produção e produção total) foram removidos de **{serial}** ({model}).\n\nO 12000XP tem apenas duas entradas FV, por isso estes sensores mostravam sempre 0. PV1, PV2 e os totais FV não mudam, e o histórico registado não é eliminado.\n\nAtualize as automações ou painéis que referenciavam as entidades removidas. Consulte a issue #821."
+    },
     "dongle_validation_disabled": {
       "title": "Validação de dados recomendada para WiFi dongle",
       "description": "Um WiFi dongle está configurado, mas a **Validação de dados** está desativada. WiFi dongles compartilham um barramento Modbus, e leituras simultâneas podem causar dados de registro corrompidos (ex.: picos de energia).\n\nPara corrigir, vá em **Configurações > Dispositivos e serviços > EG4 Web Monitor > Configurar** e ative a **Validação de dados**."

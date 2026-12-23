@@ -160,6 +160,7 @@ from .ha_modbus import build_shared_unit_factory
 from .utils import (
     CCAA_START_MAX,
     CONTROL_CAPABLE_FAMILIES,
+    stored_pv_inputs,
     H68_TESTED_FIRMWARE_PREFIX,
     H68_TESTED_FIRMWARE_VERSION_WORDS,
     H68_TESTED_MODEL,
@@ -749,6 +750,10 @@ class EG4DataUpdateCoordinator(
         # Inverter lookup cache for O(1) access (rebuilt when station loads)
         self._inverter_cache: dict[str, BaseInverter] = {}
         self._firmware_cache: dict[str, str] = {}
+        # Which inverters have two PV inputs (#821); see apply_pv_input_count.
+        self._two_pv_inputs = stored_pv_inputs(
+            entry.data.get(CONF_LOCAL_TRANSPORTS, [])
+        )
         # Live type codes that a second read confirmed, and the entry data that
         # this coordinator saved with them; see _confirm_type_code.
         self._confirmed_type_codes: dict[str, tuple[int, str]] = {}

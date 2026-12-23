@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 from pylxpweb.constants import (
     DEVICE_TYPE_CODE_LXP_LB,
     DEVICE_TYPE_CODE_SNA,
+    DEVICE_TYPE_CODE_SNA_12000XP,
     DEVICE_TYPE_CODE_SNA_6000XP,
 )
 from pylxpweb.exceptions import LuxpowerError, WrongDeviceKindError
@@ -518,6 +519,59 @@ async def quick_charge_transaction(
         if identity() != before:
             raise HomeAssistantError("Quick Charge device changed while waiting")
         yield
+
+
+def has_two_pv_inputs(
+    features: Mapping[str, Any] | None, firmware: str | None
+) -> bool | None:
+    """Whether an inverter is a 12000XP, which has two PV inputs (#821).
+
+    Its CEAA firmware always reads 0 for the PV3 voltage, and its menu calls PV
+    input mode 3 "Same for 2 MPPTs". The type code alone is not enough: code 54
+    may cover other units. The 6000XP runs CCAA firmware and is not included.
+
+    Returns:
+        None while the type code, or the firmware that has to confirm it, is not
+        known (yet).
+    """
+    code = (features or {}).get("device_type_code")
+    if not code:
+        return None
+    if code not in (DEVICE_TYPE_CODE_SNA, DEVICE_TYPE_CODE_SNA_12000XP):
+        return False
+    version = known_firmware_version({"firmware_version": firmware})
+    return None if version is None else version.upper().startswith("CEAA-")
+
+
+def stored_pv_inputs(transports: Iterable[Mapping[str, Any]]) -> dict[str, bool]:
+    """Return the answers that the config entry already gives, by serial."""
+    answers = {
+        str(item.get("serial")): has_two_pv_inputs(item, item.get("firmware_version"))
+        for item in transports
+    }
+    return {serial: two for serial, two in answers.items() if two is not None}
+
+
+def apply_pv_input_count(
+    answers: dict[str, bool],
+    serial: str,
+    features: dict[str, Any],
+    firmware: str | None,
+) -> bool | None:
+    """Set the PV string count of a 12000XP; pylxpweb assumes three (#821).
+
+    ``answers`` holds the last answer for each serial. Only a type code and a
+    firmware version that are both known replace it, so a failed read of either
+    does not bring PV3 back.
+    """
+    two = has_two_pv_inputs(features, firmware)
+    if two is not None and known_firmware_version({"firmware_version": firmware}):
+        answers[serial] = two
+    two = answers.get(serial, two)
+    if two:
+        features["pv_string_count"] = 2
+        features["two_pv_inputs"] = True
+    return two
 
 
 def uses_h233_quick_charge(device_data: dict[str, Any]) -> bool:

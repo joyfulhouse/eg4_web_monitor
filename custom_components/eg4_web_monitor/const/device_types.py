@@ -324,6 +324,18 @@ OFFGRID_EXCLUDED_SWITCHES: frozenset[str] = frozenset(
     }
 )
 
+# Sensors of the third PV input, which a 12000XP does not have (#821). They are not
+# created because its pv_string_count is 2; this set removes existing ones.
+PV3_SENSORS: frozenset[str] = frozenset(
+    {
+        "pv3_voltage",
+        "pv3_power",
+        "pv3_current",
+        "pv3_yield",
+        "pv3_yield_lifetime",
+    }
+)
+
 # Sensors related to Volt-Watt curve (EG4_HYBRID, LXP only)
 VOLT_WATT_SENSORS: frozenset[str] = frozenset(
     {

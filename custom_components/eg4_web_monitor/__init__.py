@@ -1,7 +1,7 @@
 """EG4 Web Monitor integration for Home Assistant."""
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 import logging
 from time import monotonic
@@ -47,6 +47,7 @@ from .const import (
     DEFAULT_SENSOR_UPDATE_INTERVAL_HTTP,
     DOMAIN,
     HYBRID_EXCLUDED_SENSORS,
+    PV3_SENSORS,
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_UNKNOWN,
@@ -954,10 +955,22 @@ def _is_device_control_uid(unique_id: str, serial: str, keys: Iterable[str]) -> 
     return any(uid == f"{serial_prefix}{key}" for key in keys)
 
 
+def _is_resolved_family(family: str) -> Callable[[dict[str, Any]], bool]:
+    """Match inverters whose family was detected as ``family``."""
+    return lambda device: (
+        (device.get("features") or {}).get("inverter_family") == family
+    )
+
+
+def _is_12000xp(device: dict[str, Any]) -> bool:
+    """Match inverters that are known to have only two PV inputs (#821)."""
+    return bool((device.get("features") or {}).get("two_pv_inputs"))
+
+
 def _resolved_family_signature(
     coordinator: EG4DataUpdateCoordinator,
-) -> tuple[tuple[str, str], ...]:
-    """Return the (serial, family) set that drives the family-excluded purge.
+) -> tuple[tuple[str, str, bool], ...]:
+    """Return what drives the purge: serial, family and "is a 12000XP".
 
     Tracks ONLY what ``_async_cleanup_family_excluded_entities`` reads, so a
     runtime/energy value change never triggers a registry sweep: which
@@ -971,6 +984,7 @@ def _resolved_family_signature(
             (
                 str(serial),
                 str((device_data.get("features") or {}).get("inverter_family") or ""),
+                _is_12000xp(device_data),
             )
             for serial, device_data in devices.items()
             if device_data.get("type") == "inverter"
@@ -997,9 +1011,9 @@ def _async_cleanup_family_excluded_entities(
     entity_registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(entity_registry, entry.entry_id)
 
-    for family, domain, excluded_keys, issue_key, log_message in (
+    for applies, domain, excluded_keys, issue_key, log_message in (
         (
-            INVERTER_FAMILY_EG4_OFFGRID,
+            _is_resolved_family(INVERTER_FAMILY_EG4_OFFGRID),
             "sensor",
             OFFGRID_EXCLUDED_SENSORS,
             "offgrid_generator_sensors_removed",
@@ -1007,14 +1021,21 @@ def _async_cleanup_family_excluded_entities(
             "register (#544): %s",
         ),
         (
-            INVERTER_FAMILY_EG4_HYBRID,
+            _is_12000xp,
+            "sensor",
+            PV3_SENSORS,
+            "pv3_sensors_removed",
+            "Removed PV3 sensor of a 12000XP, which has two PV inputs (#821): %s",
+        ),
+        (
+            _is_resolved_family(INVERTER_FAMILY_EG4_HYBRID),
             "sensor",
             HYBRID_EXCLUDED_SENSORS,
             "hybrid_eps_apparent_power_sensors_removed",
             "Removed mislabelled EG4_HYBRID EPS apparent-power sensor (#548): %s",
         ),
         (
-            INVERTER_FAMILY_EG4_OFFGRID,
+            _is_resolved_family(INVERTER_FAMILY_EG4_OFFGRID),
             "switch",
             OFFGRID_EXCLUDED_SWITCHES,
             "offgrid_ac_charge_switch_removed",
@@ -1024,8 +1045,7 @@ def _async_cleanup_family_excluded_entities(
         family_models = {
             serial: str(device_data.get("model") or "Unknown")
             for serial, device_data in devices.items()
-            if device_data.get("type") == "inverter"
-            and (device_data.get("features") or {}).get("inverter_family") == family
+            if device_data.get("type") == "inverter" and applies(device_data)
         }
         removed_serials: set[str] = set()
         for entity in entities:
@@ -1493,7 +1513,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> bool
 
     # Conditional cleanup for entities excluded on a resolved inverter family
     # (#544 off-grid generator sensors, #548 hybrid EPS apparent-power sensors,
-    # #563 off-grid AC Charge switch).
+    # #563 off-grid AC Charge switch), and for the PV3 sensors of a 12000XP (#821).
     _async_cleanup_family_excluded_entities(hass, entry, coordinator)
 
     # The family can stay UNKNOWN at first refresh (a failed parameter fetch)
