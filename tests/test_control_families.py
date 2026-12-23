@@ -11,6 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.eg4_web_monitor.const import SCHEDULE_TIME_TYPES
 from custom_components.eg4_web_monitor.control_families import (
+    BUTTON_FAMILIES,
     NUMBER_FAMILIES,
     SCHEDULE_FAMILIES,
     SWITCH_FAMILIES,
@@ -51,8 +52,12 @@ def test_every_schedule_has_one_row_and_every_row_a_schedule() -> None:
 
 @pytest.mark.parametrize(
     ("platform", "table"),
-    [("number", NUMBER_FAMILIES), ("switch", SWITCH_FAMILIES)],
-    ids=["number", "switch"],
+    [
+        ("button", BUTTON_FAMILIES),
+        ("number", NUMBER_FAMILIES),
+        ("switch", SWITCH_FAMILIES),
+    ],
+    ids=["button", "number", "switch"],
 )
 def test_every_row_has_a_control(
     platform: str, table: dict[str, ControlFamilies]
@@ -71,7 +76,12 @@ def test_every_row_has_a_control(
     "row",
     [
         pytest.param(row, id=key)
-        for table in (SCHEDULE_FAMILIES, NUMBER_FAMILIES, SWITCH_FAMILIES)
+        for table in (
+            SCHEDULE_FAMILIES,
+            NUMBER_FAMILIES,
+            SWITCH_FAMILIES,
+            BUTTON_FAMILIES,
+        )
         for key, row in table.items()
     ],
 )
@@ -172,6 +182,13 @@ def test_switch_families() -> None:
                 "EG4_HYBRID LXP",
             ),
         ],
+    )
+
+
+def test_button_families() -> None:
+    _check_rows(
+        BUTTON_FAMILIES,
+        [("clear_ac_charge_schedule clear_ac_first_schedule", "EG4_OFFGRID", "")],
     )
 
 
