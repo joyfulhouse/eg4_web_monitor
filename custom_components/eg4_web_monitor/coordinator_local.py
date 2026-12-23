@@ -7,6 +7,7 @@ aggregation, and static entity creation.
 
 import asyncio
 from builtins import BaseExceptionGroup
+from collections.abc import Mapping
 import logging
 import time
 from datetime import datetime
@@ -20,6 +21,7 @@ from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_PRO_EU
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.exceptions import LuxpowerDeviceError
 from . import repair_registry as ir
+from ._config_flow.helpers import family_to_store, store_type_codes
 from .const import (
     CONF_GRID_TYPE,
     CONF_INCLUDE_AC_COUPLE_PV,
@@ -1622,6 +1624,9 @@ class LocalTransportMixin(_MixinBase):
                         fw = await read_fw() or "Unknown"
                     self._firmware_cache[serial] = fw
                 firmware_version = self._firmware_cache[serial]
+                await self._confirm_type_code(
+                    config, transport, features, firmware_version
+                )
 
                 runtime_data = inverter.transport_runtime
                 energy_data = inverter.transport_energy
@@ -2065,6 +2070,58 @@ class LocalTransportMixin(_MixinBase):
             translation_key="dongle_validation_disabled",
         )
 
+    async def _confirm_type_code(
+        self,
+        config: Mapping[str, Any],
+        transport: Any,
+        features: Mapping[str, Any],
+        firmware: str,
+    ) -> None:
+        """Read the type code again if it is not the one that the entry stores.
+
+        Entries from version 1 store none, so their first refresh does not know
+        the family. A single wrong read must not be stored: it would decide
+        which entities exist from the next start on.
+        """
+        serial = config.get("serial", "")
+        code = features.get("device_type_code")
+        if (
+            family_to_store(code) is None
+            or code == config.get("device_type_code")
+            or code == self._confirmed_type_codes.get(serial, (None,))[0]
+        ):
+            return
+        try:
+            again = await transport.read_device_type()
+        except Exception as err:
+            _LOGGER.debug("LOCAL: No second type code read for %s: %s", serial, err)
+            return
+        if again != code:
+            _LOGGER.warning(
+                "LOCAL: Type code of %s read as %s and then %s; not stored",
+                serial,
+                code,
+                again,
+            )
+            return
+        self._confirmed_type_codes[serial] = (again, firmware)
+        self._type_codes_to_save = True
+
+    def _save_confirmed_type_codes(self) -> None:
+        """Store them for the next start. The running entry is not reloaded."""
+        if not self._type_codes_to_save:
+            return
+        self._type_codes_to_save = False
+        self.saved_entry_data = store_type_codes(
+            self.entry.data, self._confirmed_type_codes
+        )
+        _LOGGER.info(
+            "LOCAL: Storing the live device type codes: %s", self._confirmed_type_codes
+        )
+        self.hass.config_entries.async_update_entry(
+            self.entry, data=self.saved_entry_data
+        )
+
     def _build_static_local_data(self) -> dict[str, Any]:
         """Build device data from config entry metadata without register reads.
 
@@ -2427,6 +2484,7 @@ class LocalTransportMixin(_MixinBase):
         # sync their Repairs issues.  Runs BEFORE the all-failed check so a
         # full-outage cycle still raises/clears the issues (eg4-57g).
         self._sync_transport_link_state(processed)
+        self._save_confirmed_type_codes()
 
         # A failed endpoint can retain the previous device dict while a
         # sibling succeeds. Its identity cannot support a display selection.
