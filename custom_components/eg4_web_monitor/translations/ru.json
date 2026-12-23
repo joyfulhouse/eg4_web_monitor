@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Удалить облачное соединение",
           "reconfigure_cloud_add": "Добавить облачные учётные данные",
           "reconfigure_address": "Изменить IP-адрес устройства",
+          "reconfigure_phase": "Изменить тип сети (фазы)",
           "reconfigure_devices": "Управление локальными устройствами"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "Устройство",
           "host": "Новый IP-адрес"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Изменить тип сети (фазы)",
+        "description": "Выберите инвертор.",
+        "data": {
+          "device": "Устройство"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Изменить тип сети (фазы)",
+        "description": "**{device}**\n\nЕсли ниже ничего не выбрано, тип сети ещё не задан. Он определяет только то, какие датчики показывает Home Assistant. На инвертор ничего не отправляется.",
+        "data": {
+          "grid_type": "Тип сети"
+        },
+        "data_description": {
+          "grid_type": "Split Phase для US 120В/240В (L1/L2), Однофазная для Бразилии 220В или EU 230В, Трехфазная для систем R/S/T"
         }
       },
       "reconfigure_devices": {

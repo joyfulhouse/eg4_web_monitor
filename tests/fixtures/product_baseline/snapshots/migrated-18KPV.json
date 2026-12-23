@@ -1,8 +1,8 @@
 {
  "config": {
   "1000000001": {
-   "modbus": {"transport_type": "modbus_tcp", "family": "EG4_HYBRID", "host": "192.0.2.1", "port": 502, "unit_id": 1},
-   "dongle": {"transport_type": "wifi_dongle", "family": "EG4_HYBRID", "host": "192.0.2.1", "port": 8000, "dongle_serial": "BASELINE01"}}
+   "modbus": {"transport_type": "modbus_tcp", "host": "192.0.2.1", "port": 502, "unit_id": 1, "device_type_code": 2092, "inverter_family": "EG4_HYBRID", "firmware_version": "FAAB-2727"},
+   "dongle": {"transport_type": "wifi_dongle", "host": "192.0.2.1", "port": 8000, "dongle_serial": "BASELINE01", "device_type_code": 2092, "inverter_family": "EG4_HYBRID", "firmware_version": "FAAB-2727"}}
  },
  "devices": {
   "1000000001": {

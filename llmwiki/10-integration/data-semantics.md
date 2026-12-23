@@ -382,6 +382,23 @@ reports correct runtime detection and stale registry metadata on beta.2
 `_refresh_6000xp_model` in `coordinator_local.py` target that exact old
 label and preserve user names (`verified-against-code`).
 
+**Entries without a stored code** come from the version 1 migration. They store
+no family either: the one picked by hand was often left at its default, and only
+an unused key ever held it. Their static first refresh therefore had the sensors
+of every phase and PV4-PV6, and Home Assistant kept them. On a local entry,
+`coordinator_local.py` → `_confirm_type_code` now compares the live H19 with the
+stored code. If they differ, or the entry has no firmware version, it reads H19 a
+second time and the serial number once. If the code matches and the serial number
+is the configured one, code, family and live firmware version are stored, so that
+the next start knows the inverter. Codes without a family in pylxpweb (0, 50,
+unknown ones) are never stored; 16390 is stored with `UNKNOWN`. The running entry
+isn't reloaded: `options_changed` in `__init__.py` recognizes this save
+(`saved_entry_data`). A HYBRID entry doesn't need it, because its first refresh
+already uses live data. `EG4ConfigFlow.async_step_reconfigure_phase` sets the
+phase of an existing inverter, which these entries never stored
+(`verified-against-code`, `tests/test_store_type_code.py`,
+`tests/test_reconfigure_phase.py`).
+
 ### 2.1.3 H19 = 0 and the session detection cache (#767)
 
 **A stored family is not an identification.** For a code pylxpweb does not
@@ -455,7 +472,7 @@ result without H19, and would require a published pylxpweb release.
 | `is_supported_control_model()` | family and provenance check in §2.1 | closed | `895cbe20` `utils.py` |
 | `is_offgrid_family()` | `family == EG4_OFFGRID` | **open** (False when unknown) — so family-based suppression never removes entities from unidentified hardware | `utils.py:340-348` |
 | `is_hybrid_family()` | `family == EG4_HYBRID` | **closed** (False when unknown) | `utils.py:351-359` |
-| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. So far it covers the schedules in `time.py`, the numbers in `number.py` and the inverter switches in `switch.py`. The EPS switch also follows pylxpweb's `supports_off_grid` flag of the unit | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
+| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. It covers every inverter control: `time.py`, `number.py`, `switch.py`, `select.py` and the clear-schedule buttons. For selects, `local_write` only records what their write paths do. The EPS switch also follows pylxpweb's `supports_off_grid` flag of the unit | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
 | `is_control_active()` | regime-gated (SOC vs Voltage) number entities | — | `const/device_types.py:369-382` |
 
 All rows: `verified-against-code`.
@@ -469,8 +486,8 @@ All rows: `verified-against-code`.
 > device whose family is missing or `UNKNOWN`, and `INVERTER_FAMILY_UNKNOWN` is a truthy string
 > (§2.3). That suits its use: it decides whether to explain a removed entity, and that needs a
 > certain family. It must never decide whether a register may be written. Inverter controls ask
-> `is_supported_control_model` and the row in `control_families.py`, which both fail closed. A few
-> controls have no row yet (selects and buttons), and GridBOSS controls never get one. Whether a given
+> `is_supported_control_model` and the row in `control_families.py`, which both fail closed. GridBOSS
+> controls have no row: they are chosen by device type. Whether a given
 > write is reachable is answered by the entity and its routing; see
 > [controls-and-writes.md §0](controls-and-writes.md#0-the-write-surface-is-not-reliably-enumerable-from-documentation).
 >

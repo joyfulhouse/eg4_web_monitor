@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Supprimer la connexion cloud",
           "reconfigure_cloud_add": "Ajouter les identifiants cloud",
           "reconfigure_address": "Modifier l’adresse IP de l’appareil",
+          "reconfigure_phase": "Modifier le type de réseau (phases)",
           "reconfigure_devices": "Gerer les appareils locaux"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "Appareil",
           "host": "Nouvelle adresse IP"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Modifier le type de réseau (phases)",
+        "description": "Choisissez l’onduleur.",
+        "data": {
+          "device": "Appareil"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Modifier le type de réseau (phases)",
+        "description": "**{device}**\n\nSi rien n’est sélectionné ci-dessous, aucun type de réseau n’a encore été défini. Il détermine seulement les capteurs affichés par Home Assistant. Rien n’est envoyé à l’onduleur.",
+        "data": {
+          "grid_type": "Type de reseau"
+        },
+        "data_description": {
+          "grid_type": "Split Phase pour US 120V/240V (L1/L2), Monophase pour Bresil 220V ou EU 230V, Triphase pour systemes R/S/T"
         }
       },
       "reconfigure_devices": {

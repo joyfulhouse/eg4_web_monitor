@@ -18,8 +18,7 @@ from pylxpweb.constants import (
     DEVICE_TYPE_CODE_SNA_12000XP,
     DEVICE_TYPE_CODE_SNA_6000XP,
 )
-from pylxpweb import exceptions as pylxpweb_exceptions
-from pylxpweb.exceptions import LuxpowerError
+from pylxpweb.exceptions import LuxpowerError, WrongDeviceKindError
 
 from . import repair_registry as ir
 
@@ -127,19 +126,15 @@ CONTROL_CAPABLE_FAMILIES: frozenset[str] = frozenset(
 )
 
 
-# pylxpweb raises this before it sends a named write that belongs to the other
-# kind of device (GridBOSS or inverter). Releases up to 0.10.0b25 don't have it;
-# isinstance() with an empty tuple is always False.
-PYLXPWEB_WRONG_DEVICE: type[Exception] | tuple[()] = getattr(
-    pylxpweb_exceptions, "WrongDeviceKindError", ()
-)
-
-
 def _wrong_device_cause(err: BaseException) -> Exception | None:
-    """Return pylxpweb's wrong-device error if it is what caused ``err``."""
+    """Return pylxpweb's wrong-device error if it is what caused ``err``.
+
+    pylxpweb raises it before it sends a named write that belongs to the other
+    kind of device (GridBOSS or inverter).
+    """
     cause: BaseException | None = err
     while cause is not None:
-        if isinstance(cause, PYLXPWEB_WRONG_DEVICE):
+        if isinstance(cause, WrongDeviceKindError):
             return cause
         cause = cause.__cause__
     return None
@@ -1008,10 +1003,13 @@ def known_firmware_version(device_data: Mapping[str, Any]) -> str | None:
     """Return the firmware version of a device, or None while it is not known.
 
     Until a read succeeds, the version is missing, empty (cloud) or "Unknown"
-    (local). None of these may replace a version on the device page.
+    (local), or NUL characters from empty registers. None of these may replace
+    a version on the device page or in the config entry.
     """
     version = str(device_data.get("firmware_version") or "").strip()
-    return None if version.lower() in ("", "unknown") else version
+    if version.lower() in ("", "unknown") or not version.isprintable():
+        return None
+    return version
 
 
 def create_device_info(serial: str, model: str) -> DeviceInfo:

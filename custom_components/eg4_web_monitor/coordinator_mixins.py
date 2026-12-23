@@ -1096,6 +1096,9 @@ if TYPE_CHECKING:
         _mid_device_cache: dict[str, Any]
         _firmware_cache: dict[str, str]
         _firmware_answers: dict[str, dict[str, bool]]
+        _confirmed_type_codes: dict[str, tuple[int, str]]
+        _type_codes_to_save: bool
+        saved_entry_data: dict[str, Any] | None
         _pv_string_lifetime_year_counts: dict[tuple[str, int], int]
         _pv_string_lifetime_floors: dict[tuple[str, int], float]
         _pv_string_lifetime_store: Store[dict[str, list[float | int]]]
