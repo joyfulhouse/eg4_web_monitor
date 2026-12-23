@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **PV Input Mode on the LXP-LB-BR now shows the mode instead of unknown** (#798, reported by ivanfmartinez), on a local connection with firmware EAAB-2A2B. There the register holds the mode plus a `0x02` whose meaning we don't know. The mode can still not be changed from Home Assistant on these inverters; use the EG4 or Luxpower portal. `raw_value` and `raw_value_hex` still show the whole value, and `raw_value_recognized` stays false. Other firmware versions and values still show unknown, and cloud-only entries don't change. This is based on one site with two inverters.
+- **PV Input Mode on the LXP-LB-BR now shows the mode instead of unknown** (#798, reported by ivanfmartinez), on a local connection with firmware EAAB-2A2B. There the register holds the mode plus a `0x02` whose meaning we don't know. The mode can still not be changed from Home Assistant over a local connection on these inverters; use the EG4 or Luxpower portal. `raw_value` and `raw_value_hex` still show the whole value, and `raw_value_recognized` stays false. Any other value outside 0-7, or such a value on other firmware, still shows unknown. Cloud-only entries don't change. If the local connection is lost and the portal reports another mode, the select shows unknown until the next local reading. After updating an inverter's firmware, reload the integration so that it sees the new version. This is based on one site with two inverters.
 
 ## [3.5.2-beta.10] - 2026-12-22
 

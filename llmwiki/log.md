@@ -32,13 +32,15 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 with firmware EAAB-2A2B, and for nothing else. It is for display only: every write check still uses
 `decode_pv_input_mode` on the whole word, so local writes stay refused, and cloud-only entries see
 the portal's plain value. The conditions are where this was seen, not a cause: one unit went through
-all eight modes and a second one at the site reads 0x0200.
+all eight modes and a second one at the site reads 0x0200. In hybrid mode the select keeps an
+unrecognized local word until a newer local read, so its mode is shown only while the cached value
+agrees; a mode changed in the portal gives unknown, not the old mode.
 
 Follow-up to the 2026-12-22 entry on this site's low byte, which said nothing about other firmware.
 The older diagnostics in #603 show the same two units on EAAB-2728 with a plain 0 in H20 and the
 same parallel and phase settings. So the firmware update is the likely source of the 0x02, not the
-wiring. That is not proven: battery sharing (on to off) and H180 (100 to 0) also changed on both
-units.
+wiring. That is not proven: battery sharing (on to off) and H180 (100 to 0) changed the same way on
+both units, and several charge and discharge settings changed too.
 
 ### lint | Two 3.5.2-beta.10 statements were too broad
 

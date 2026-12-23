@@ -1590,6 +1590,40 @@ class TestPVInputModeFailClosed:
         coordinator.write_pv_input_mode_verified.assert_not_awaited()
 
     @pytest.mark.asyncio
+    async def test_shown_mode_ends_when_the_portal_reports_another(self):
+        """HYBRID with the local link down: the kept word is no longer current.
+
+        It still blocks every write.
+        """
+        coordinator, select = self._lxp_lb_br(0x0204)
+        parameters = coordinator.data["parameters"][self.SERIAL]
+
+        def _read(source, generation, value):
+            parameters["HOLD_PV_INPUT_MODE"] = value
+            coordinator.parameter_freshness = MagicMock(
+                return_value=self._freshness(source, generation)
+            )
+
+        _read("local", 2, 0x0204)
+        assert select.current_option == "PV1 & PV2"
+        # The portal reports the same mode, then another, then nothing usable.
+        _read("cloud", 3, "4")
+        assert select.current_option == "PV1 & PV2"
+        for generation, value in ((4, "0"), (5, "9"), (6, None)):
+            _read("cloud", generation, value)
+            assert select.current_option is None
+            assert select.extra_state_attributes["raw_value"] == 0x0204
+
+        for option in ("NO PV", "PV1 & PV2"):
+            with pytest.raises(HomeAssistantError, match="0x0204"):
+                await select.async_select_option(option)
+        coordinator.write_pv_input_mode_verified.assert_not_awaited()
+        assert coordinator.client.mock_calls == []
+
+        _read("local", 7, 0x0200)
+        assert select.current_option == "NO PV"
+
+    @pytest.mark.asyncio
     async def test_newer_local_read_that_is_still_unknown_keeps_blocking(self):
         coordinator, select = self._select(4)
         coordinator.parameter_freshness = MagicMock(

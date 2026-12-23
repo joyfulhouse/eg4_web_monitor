@@ -488,7 +488,9 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         """Return the current PV input mode (None when unrecognized).
 
         A word that blocks writes can still have a known mode for display
-        (``displayed_pv_input_mode``).
+        (``displayed_pv_input_mode``). The word may be an older local read that
+        cloud reads don't clear, so its mode is shown only while the cached
+        value agrees: the mode can have been changed in the portal since.
 
         An unknown device value takes precedence over an optimistic option:
         the pre-write check saw a recognized value, so an unknown one now
@@ -497,7 +499,13 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         unknown, raw = self._unknown_raw()
         if unknown:
             shown = self._displayed_mode(raw)
-            return None if shown is None else PV_INPUT_VALUE_TO_MODE[shown]
+            cached = self._raw_mode_value()
+            cached_mode = decode_pv_input_mode(cached)
+            if cached_mode is None:
+                cached_mode = self._displayed_mode(cached)
+            if shown is None or shown != cached_mode:
+                return None
+            return PV_INPUT_VALUE_TO_MODE[shown]
         if self._optimistic_state is not None:
             return self._optimistic_state
         mode = decode_pv_input_mode(raw)
