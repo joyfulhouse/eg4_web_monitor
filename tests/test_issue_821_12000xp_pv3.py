@@ -1,6 +1,8 @@
 """A 12000XP has two PV inputs, so it gets no PV3 sensors (#821)."""
 
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from pylxpweb.exceptions import LuxpowerAPIError
+from pylxpweb.transports.exceptions import TransportReadError
 import pytest
 
 from custom_components.eg4_web_monitor import repair_registry
@@ -8,6 +10,7 @@ from custom_components.eg4_web_monitor.const import DOMAIN, PV3_SENSORS
 from custom_components.eg4_web_monitor.utils import (
     apply_pv_input_count,
     has_two_pv_inputs,
+    stored_pv_inputs,
 )
 from tests.product_baseline_harness import (
     BETWEEN_REFRESHES,
@@ -35,21 +38,114 @@ from tests.product_baseline_harness import (
         (54, "ccaa-1515", False),
         (16390, "chaa-0606", False),
         (2092, "fAAB-2727", False),
-        (0, "ceaa-0709", False),
-        (None, "ceaa-0709", False),
+        # Not read (yet).
+        (0, "ceaa-0709", None),
+        (None, "ceaa-0709", None),
     ],
 )
 def test_which_inverters_have_two_inputs(code, firmware, expected) -> None:
     assert has_two_pv_inputs({"device_type_code": code}, firmware) is expected
 
 
-def test_unreadable_firmware_keeps_the_last_answer() -> None:
-    known = {"features": {"device_type_code": 54}, "firmware_version": "ceaa-0709"}
-    never_read = {**known, "firmware_version": "Unknown"}
-    for previous, count in ((known, 2), (never_read, 3), (None, 3)):
-        features = {"device_type_code": 54, "pv_string_count": 3}
-        apply_pv_input_count(features, "Unknown", previous)
-        assert features["pv_string_count"] == count, previous
+def test_only_a_complete_reading_changes_the_answer() -> None:
+    answers = stored_pv_inputs(
+        [
+            {"serial": "A", "device_type_code": 54, "firmware_version": "ceaa-0709"},
+            {"serial": "B", "device_type_code": 54, "firmware_version": "Unknown"},
+            {"serial": "C", "firmware_version": "ceaa-0709"},
+        ]
+    )
+    assert answers == {"A": True}
+    for code, firmware, count in (
+        (54, "Unknown", 2),
+        (0, "ceaa-0709", 2),
+        (0, "Unknown", 2),
+        (38, "Unknown", 2),
+        (54, "ccaa-1515", 3),
+        (54, "Unknown", 3),
+        (54, "ceaa-0709", 2),
+    ):
+        features = {"device_type_code": code, "pv_string_count": 3}
+        apply_pv_input_count(answers, "A", features, firmware)
+        assert features["pv_string_count"] == count, (code, firmware)
+
+
+class _FailingSite(FakeSite):
+    """The first ``left`` requests that match ``fails`` get no answer."""
+
+    fails = staticmethod(lambda *request: False)
+    left = 0
+
+    def _fail(self, *request) -> bool:
+        if not self.left or not self.fails(*request):
+            return False
+        self.left -= 1
+        return True
+
+    def read(self, host, space, address, count):
+        if self._fail(space, address, count):
+            raise TransportReadError("No answer")
+        return super().read(host, space, address, count)
+
+    def request(self, endpoint, data):
+        if self._fail(endpoint):
+            raise LuxpowerAPIError("No answer")
+        return super().request(endpoint, data)
+
+
+def _firmware_read(*request) -> bool:
+    return request == ("holding", 7, 4)
+
+
+def _type_code_read(*request) -> bool:
+    return request[0] == "holding" and request[1] <= 19 < request[1] + request[2]
+
+
+def _portal_runtime(*request) -> bool:
+    return request[0].endswith("getInverterRuntime")
+
+
+@pytest.mark.parametrize("existing", [True, False])
+@pytest.mark.parametrize(
+    ("mode", "fails", "left"),
+    [
+        ("dongle", _firmware_read, 1),
+        ("modbus", _firmware_read, 20),
+        ("modbus", _type_code_read, 3),
+        ("hybrid", _portal_runtime, 2),
+        ("hybrid", _portal_runtime, 6),
+    ],
+)
+async def test_failed_reads_do_not_bring_pv3_back(
+    hass, freezer, mode, fails, left, existing
+) -> None:
+    """The entry knows the model, so no cycle after a failure may forget it."""
+    freezer.move_to(NOW)
+    site = _FailingSite([load_device("12000XP")])
+    serial = site.devices[0]["serial"]
+    with fake_wire(site):
+        entry = await build_entry(site, mode)
+        entry.add_to_hass(hass)
+        if existing:
+            for key in PV3_SENSORS:
+                er.async_get(hass).async_get_or_create(
+                    "sensor", DOMAIN, f"{serial}_{key}", config_entry=entry
+                )
+        site.fails, site.left = fails, left
+        await start(hass, site, entry, freezer, refreshes=0)
+        for cycle in range(5):
+            assert _pv3(hass, entry) == set(), cycle
+            notice = ir.async_get(hass).async_get_issue(
+                DOMAIN,
+                repair_registry.repair_issue_id(hass, f"pv3_sensors_removed_{serial}"),
+            )
+            assert (notice is not None) is existing, cycle
+            freezer.tick(BETWEEN_REFRESHES)
+            await entry.runtime_data.async_refresh()
+            await hass.async_block_till_done(wait_background_tasks=True)
+        assert site.left < left
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
 
 
 def _pv3(hass, entry) -> set[str]:

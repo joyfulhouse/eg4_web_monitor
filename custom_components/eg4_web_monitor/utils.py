@@ -659,34 +659,47 @@ def has_two_pv_inputs(
     may cover other units. The 6000XP runs CCAA firmware and is not included.
 
     Returns:
-        None if the type code fits but the firmware is not known (yet).
+        None while the type code, or the firmware that has to confirm it, is not
+        known (yet).
     """
-    if (features or {}).get("device_type_code") not in (
-        DEVICE_TYPE_CODE_SNA,
-        DEVICE_TYPE_CODE_SNA_12000XP,
-    ):
+    code = (features or {}).get("device_type_code")
+    if not code:
+        return None
+    if code not in (DEVICE_TYPE_CODE_SNA, DEVICE_TYPE_CODE_SNA_12000XP):
         return False
     version = known_firmware_version({"firmware_version": firmware})
     return None if version is None else version.upper().startswith("CEAA-")
 
 
+def stored_pv_inputs(transports: Iterable[Mapping[str, Any]]) -> dict[str, bool]:
+    """Return the answers that the config entry already gives, by serial."""
+    answers = {
+        str(item.get("serial")): has_two_pv_inputs(item, item.get("firmware_version"))
+        for item in transports
+    }
+    return {serial: two for serial, two in answers.items() if two is not None}
+
+
 def apply_pv_input_count(
+    answers: dict[str, bool],
+    serial: str,
     features: dict[str, Any],
     firmware: str | None,
-    previous: Mapping[str, Any] | None = None,
-) -> None:
+) -> bool | None:
     """Set the PV string count of a 12000XP; pylxpweb assumes three (#821).
 
-    ``previous`` is the device's data from the last cycle. It decides while the
-    firmware cannot be read, so that PV3 does not come back for one cycle.
+    ``answers`` holds the last answer for each serial. Only a type code and a
+    firmware version that are both known replace it, so a failed read of either
+    does not bring PV3 back.
     """
     two = has_two_pv_inputs(features, firmware)
-    if two is None and previous:
-        two = has_two_pv_inputs(
-            previous.get("features"), previous.get("firmware_version")
-        )
+    if two is not None and known_firmware_version({"firmware_version": firmware}):
+        answers[serial] = two
+    two = answers.get(serial, two)
     if two:
         features["pv_string_count"] = 2
+        features["two_pv_inputs"] = True
+    return two
 
 
 def uses_h233_quick_charge(device_data: dict[str, Any]) -> bool:

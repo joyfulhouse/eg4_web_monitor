@@ -160,6 +160,7 @@ from .ha_modbus import build_shared_unit_factory
 from .utils import (
     CCAA_START_MAX,
     CONTROL_CAPABLE_FAMILIES,
+    stored_pv_inputs,
     H68_TESTED_FIRMWARE_PREFIX,
     H68_TESTED_FIRMWARE_VERSION_WORDS,
     H68_TESTED_MODEL,
@@ -745,6 +746,10 @@ class EG4DataUpdateCoordinator(
         # Inverter lookup cache for O(1) access (rebuilt when station loads)
         self._inverter_cache: dict[str, BaseInverter] = {}
         self._firmware_cache: dict[str, str] = {}
+        # Which inverters have two PV inputs (#821); see apply_pv_input_count.
+        self._two_pv_inputs = stored_pv_inputs(
+            entry.data.get(CONF_LOCAL_TRANSPORTS, [])
+        )
 
         # Cloud per-string lifetime totals are reconstructed by summing yearly
         # chart rows. Persist their accepted response shape and floor so a

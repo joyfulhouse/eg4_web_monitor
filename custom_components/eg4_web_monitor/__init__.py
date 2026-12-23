@@ -94,7 +94,7 @@ from .services import (
 )
 
 from .gridboss_topology import is_registered_gridboss
-from .utils import has_two_pv_inputs, known_firmware_version
+from .utils import known_firmware_version
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -964,9 +964,7 @@ def _is_resolved_family(family: str) -> Callable[[dict[str, Any]], bool]:
 
 def _is_12000xp(device: dict[str, Any]) -> bool:
     """Match inverters that are known to have only two PV inputs (#821)."""
-    return bool(
-        has_two_pv_inputs(device.get("features"), device.get("firmware_version"))
-    )
+    return bool((device.get("features") or {}).get("two_pv_inputs"))
 
 
 def _resolved_family_signature(

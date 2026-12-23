@@ -1094,6 +1094,7 @@ if TYPE_CHECKING:
         _group_day_states: dict[str, GroupDayState]
         _mid_device_cache: dict[str, Any]
         _firmware_cache: dict[str, str]
+        _two_pv_inputs: dict[str, bool]
         _pv_string_lifetime_year_counts: dict[tuple[str, int], int]
         _pv_string_lifetime_floors: dict[tuple[str, int], float]
         _pv_string_lifetime_store: Store[dict[str, list[float | int]]]
@@ -2980,9 +2981,7 @@ class DeviceProcessingMixin(_MixinBase):
         model = getattr(inverter, "model", "Unknown")
         firmware_version = getattr(inverter, "firmware_version", "1.0.0")
         apply_pv_input_count(
-            features,
-            firmware_version,
-            (self.data or {}).get("devices", {}).get(inverter.serial_number),
+            self._two_pv_inputs, inverter.serial_number, features, firmware_version
         )
 
         # Check for firmware updates (pylxpweb 0.3.7+)
