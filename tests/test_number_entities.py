@@ -418,10 +418,9 @@ class TestNumberPlatformSetup:
     ):
         """#259: cloud "SNA-US 15K" (EG4_OFFGRID) gets its Configuration controls.
 
-        The model string matches no SUPPORTED_INVERTER_MODELS substring, so the
-        legacy gate created zero number entities (empty Configuration block).
-        The detected family backstops the gate; off-grid still omits the
-        grid-tied-only power controls.
+        A former gate on the model name created no number entities for it. The
+        detected family decides now; off-grid still omits the grid-tied-only
+        power controls.
         """
         coordinator = _mock_coordinator(model="SNA-US 15K")
         serial = "1234567890"

@@ -262,12 +262,10 @@ class TestIsSupportedControlModel:
             assert not is_supported_control_model({"model": model})
 
     def test_sna_15k_falls_back_to_family(self):
-        """#259: "SNA-US 15K" matches no substring but is EG4_OFFGRID family.
+        """#259: "SNA-US 15K" says nothing about its family, EG4_OFFGRID.
 
         device type code 54 (SNA12K-US) reports deviceTypeText "SNA-US 15K" in
-        cloud mode — "15k" is not in SUPPORTED_INVERTER_MODELS and there is no
-        "xp"/"sna" token, so the substring gate fails. The detected family
-        backstops it so control/config entities are still created.
+        cloud mode. Controls depend on the detected family, not on that name.
         """
         assert (
             is_supported_control_model(
