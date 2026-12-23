@@ -1293,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "Firmware update failed for {entity}",
-      "description": "The firmware update for {entity} failed. Check the update status in the EG4 portal before retrying."
+      "description": "The firmware update for {entity} failed. Check the update status in the EG4 or Luxpower portal before retrying."
     },
     "overlapping_entries": {
       "title": "Multiple EG4 entries claim the same device",

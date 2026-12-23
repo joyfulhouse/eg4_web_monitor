@@ -1293,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "{entity} 펌웨어 업데이트 실패",
-      "description": "{entity} 펌웨어 업데이트에 실패했습니다. 다시 시도하기 전에 EG4 포털에서 업데이트 상태를 확인하세요."
+      "description": "{entity} 펌웨어 업데이트에 실패했습니다. 다시 시도하기 전에 EG4 또는 Luxpower 포털에서 업데이트 상태를 확인하세요."
     },
     "overlapping_entries": {
       "title": "여러 EG4 항목에서 같은 기기를 사용합니다",

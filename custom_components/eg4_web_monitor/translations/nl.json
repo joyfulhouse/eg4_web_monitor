@@ -1293,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "Firmware-update van {entity} mislukt",
-      "description": "De firmware-update van {entity} is mislukt. Controleer de status van de update in het EG4-portaal voordat je het opnieuw probeert."
+      "description": "De firmware-update van {entity} is mislukt. Controleer de status van de update in het EG4- of Luxpower-portaal voordat je het opnieuw probeert."
     },
     "overlapping_entries": {
       "title": "Meerdere EG4-configuraties gebruiken hetzelfde apparaat",

@@ -30,6 +30,7 @@ from .utils import (
     PVInputModeObservation,
     async_write_with_cloud_fallback,
     PV_INPUT_MODE_OFFGRID_REFUSAL,
+    PORTAL,
     PV_INPUT_MODE_PORTAL_HINT,
     PV_INPUT_MODE_REGISTER,
     PV_INPUT_MODE_UNKNOWN_OUTCOME,
@@ -864,12 +865,12 @@ class EG4SmartPortModeSelect(EG4BaseSelect):
             enable_control = (
                 "the port device's Smart Load Enable switch"
                 if self.coordinator.has_configured_local_transport(self._serial)
-                else "the EG4 portal"
+                else "the same portal"
             )
             raise HomeAssistantError(
                 f"Cannot set smart port {self._port} to Unused: this can clear "
                 "the port's separate Smart Load Enable flag, which changing "
-                "back to Smart Load does not restore. Use the EG4 portal for "
+                f"back to Smart Load does not restore. Use the {PORTAL} for "
                 f"Unused configuration and {enable_control} to turn the load "
                 "on or off; the mode select is not a load pause/resume control."
             )

@@ -1293,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "{entity} のファームウェア更新に失敗しました",
-      "description": "{entity} のファームウェア更新に失敗しました。再試行する前に、EG4 ポータルで更新状況を確認してください。"
+      "description": "{entity} のファームウェア更新に失敗しました。再試行する前に、EG4 または Luxpower のポータルで更新状況を確認してください。"
     },
     "overlapping_entries": {
       "title": "複数の EG4 エントリが同じデバイスを使用しています",

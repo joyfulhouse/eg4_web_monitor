@@ -283,13 +283,16 @@ async def async_write_with_cloud_fallback(
     )
 
 
+#: How messages name the portal. Luxpower owners have their own.
+PORTAL = "EG4 or Luxpower portal"
+
 #: Holding register 20 (``HOLD_PV_INPUT_MODE``): the eight known PV input modes.
 PV_INPUT_MODE_REGISTER = 20
 PV_INPUT_MODE_MAX = 7
-PV_INPUT_MODE_PORTAL_HINT = "You can change it in the EG4 portal."
+PV_INPUT_MODE_PORTAL_HINT = f"You can change it in the {PORTAL}."
 PV_INPUT_MODE_UNKNOWN_OUTCOME = (
     "PV input mode may or may not have changed: the write was sent but not "
-    "confirmed, and it will not be repeated. Check the mode in the EG4 portal"
+    f"confirmed, and it will not be repeated. Check the mode in the {PORTAL}"
 )
 
 

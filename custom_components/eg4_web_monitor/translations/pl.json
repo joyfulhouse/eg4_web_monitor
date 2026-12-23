@@ -1293,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "Nie udało się zaktualizować oprogramowania urządzenia {entity}",
-      "description": "Aktualizacja oprogramowania układowego urządzenia {entity} nie powiodła się. Przed ponowną próbą sprawdź stan aktualizacji w portalu EG4."
+      "description": "Aktualizacja oprogramowania układowego urządzenia {entity} nie powiodła się. Przed ponowną próbą sprawdź stan aktualizacji w portalu EG4 lub Luxpower."
     },
     "overlapping_entries": {
       "title": "Kilka wpisów EG4 korzysta z tego samego urządzenia",

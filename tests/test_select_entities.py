@@ -376,7 +376,7 @@ class TestSmartPortModeSelect:
         ("local", "pointer"),
         [
             (True, "the port device's Smart Load Enable switch to turn"),
-            (False, "the EG4 portal to turn"),
+            (False, "the same portal to turn"),
         ],
     )
     async def test_unused_rejection_names_the_enable_control(self, local, pointer):
@@ -1045,7 +1045,7 @@ class TestPVInputModeOffGrid:
 
         if option in select.options:
             assert "off-grid" in str(err.value)
-            assert "EG4 portal" in str(err.value)
+            assert "EG4 or Luxpower portal" in str(err.value)
         else:
             assert isinstance(err.value, ServiceValidationError)
         coordinator.write_pv_input_mode_verified.assert_not_awaited()
@@ -1067,7 +1067,9 @@ class TestPVInputModeOffGrid:
 
         coordinator.client.api.control.read_parameters = AsyncMock(side_effect=_read)
 
-        with pytest.raises(HomeAssistantError, match="off-grid.*EG4 portal"):
+        with pytest.raises(
+            HomeAssistantError, match="off-grid.*EG4 or Luxpower portal"
+        ):
             await select.async_select_option("PV1")
 
         coordinator.client.api.control.write_parameter.assert_not_awaited()
@@ -1234,7 +1236,9 @@ class TestPVInputModeFailClosed:
         coordinator, select = self._lxp_lb_br(0x0200 + mode, cloud=cloud)
         assert select.current_option == PV_MODES[mode]
 
-        with pytest.raises(HomeAssistantError, match=f"0x020{mode}.*EG4 portal"):
+        with pytest.raises(
+            HomeAssistantError, match=f"0x020{mode}.*EG4 or Luxpower portal"
+        ):
             await select.async_handle_select_option(option)
 
         coordinator.write_pv_input_mode_verified.assert_not_awaited()
@@ -1392,7 +1396,7 @@ class TestPVInputModeFailClosed:
     @pytest.mark.asyncio
     async def test_refusal_points_to_the_portal(self):
         coordinator, select = self._select(512, cloud=False)
-        with pytest.raises(HomeAssistantError, match="EG4 portal"):
+        with pytest.raises(HomeAssistantError, match="EG4 or Luxpower portal"):
             await select.async_select_option("NO PV")
 
     @pytest.mark.asyncio

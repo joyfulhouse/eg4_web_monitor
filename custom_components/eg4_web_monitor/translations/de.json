@@ -1293,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "Firmware-Update für {entity} fehlgeschlagen",
-      "description": "Das Firmware-Update für {entity} ist fehlgeschlagen. Prüfen Sie den Update-Status im EG4-Portal, bevor Sie es erneut versuchen."
+      "description": "Das Firmware-Update für {entity} ist fehlgeschlagen. Prüfen Sie den Update-Status im EG4- oder Luxpower-Portal, bevor Sie es erneut versuchen."
     },
     "overlapping_entries": {
       "title": "Mehrere EG4-Einträge beanspruchen dasselbe Gerät",

@@ -20,7 +20,7 @@ from pylxpweb.transports.dongle import DongleTransport, compute_crc16
 
 from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
 from custom_components.eg4_web_monitor.endpoint_bus import EndpointBusRegistry
-from custom_components.eg4_web_monitor.utils import PVInputModeObservation
+from custom_components.eg4_web_monitor.utils import PORTAL, PVInputModeObservation
 
 SERIAL = "1234567890"
 
@@ -230,9 +230,10 @@ async def test_real_shell_refusal_is_translated_but_flagged():
     observation = PVInputModeObservation()
 
     with pytest.raises(
-        HomeAssistantError, match="Failed to write register 20.*512.*EG4 portal"
-    ):
+        HomeAssistantError, match=f"Failed to write register 20.*512.*{PORTAL}"
+    ) as raised:
         await _write(_real_shell_coordinator(transport), 0, observation)
+    assert str(raised.value).count(PORTAL) == 1
 
     assert transport.writes == []
     assert observation.refused is True
@@ -312,7 +313,7 @@ async def test_only_single_attempt_dongle_writes_are_allowed(transport_type):
     )
     observation = PVInputModeObservation()
 
-    with pytest.raises(HomeAssistantError, match="WiFi dongle.*EG4 portal"):
+    with pytest.raises(HomeAssistantError, match=f"WiFi dongle.*{PORTAL}"):
         await _write(coordinator, 0, observation)
 
     assert transport.writes == []
@@ -361,8 +362,10 @@ async def test_only_models_with_a_known_layout_are_written(
         assert await _write(coordinator, value, observation) is True
         assert observation.after == value
     else:
-        with pytest.raises(HomeAssistantError, match=f"{refusal}.*EG4 portal"):
+        with pytest.raises(HomeAssistantError, match=f"{refusal}.*{PORTAL}") as err:
             await _write(coordinator, value, observation)
+        # The refusal names the portal itself, so the hint is not added again.
+        assert str(err.value).count(PORTAL) == 1
         assert transport.writes == []
         assert observation.refused is True
         assert observation.before is None
@@ -385,7 +388,7 @@ async def test_a_word_shown_as_a_mode_is_never_written_over(raw, firmware):
         firmware_version="EAAB-2A2B",
     )
 
-    with pytest.raises(HomeAssistantError, match="EG4 portal"):
+    with pytest.raises(HomeAssistantError, match=PORTAL):
         await _write(coordinator, raw & 0xFF, PVInputModeObservation())
 
     assert transport.writes == []

@@ -1293,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "{entity} 的固件更新失败",
-      "description": "{entity} 的固件更新失败。请先在 EG4 门户网站上查看更新状态，再重试。"
+      "description": "{entity} 的固件更新失败。请先在 EG4 或 Luxpower 门户网站上查看更新状态，再重试。"
     },
     "overlapping_entries": {
       "title": "多个 EG4 配置条目使用同一设备",

@@ -1293,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "Aggiornamento del firmware di {entity} non riuscito",
-      "description": "L’aggiornamento del firmware di {entity} non è riuscito. Controlla lo stato dell’aggiornamento sul portale EG4 prima di riprovare."
+      "description": "L’aggiornamento del firmware di {entity} non è riuscito. Controlla lo stato dell’aggiornamento sul portale EG4 o Luxpower prima di riprovare."
     },
     "overlapping_entries": {
       "title": "Più voci EG4 usano lo stesso dispositivo",
