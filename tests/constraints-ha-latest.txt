@@ -12,3 +12,6 @@ serialx==1.15.1
 habluetooth==7.2.1
 # HA's USB integration imports Hass.io, which needs the version of this release.
 aiohasupervisor==0.11.0
+# HA's modbus integration needs the version HA pins: pymodbus 3.17.0 renamed ModbusPDU,
+# which that integration imports. The value comes from HA's package_constraints.txt.
+pymodbus==3.13.1

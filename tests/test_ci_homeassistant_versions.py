@@ -55,12 +55,13 @@ def test_ha_constraints_pin_core_plugin_and_usb_dependencies(target: str) -> Non
         assert re.fullmatch(r"2026\.12\.\d+", ha_version)
     assert json.loads((ROOT / "hacs.json").read_text())["homeassistant"] == "2026.11.0"
     assert pins[1] == pins[0].replace("homeassistant==", "pytest-homeassistant==")
-    assert len(pins) == 6
+    assert len(pins) == 7
     assert re.fullmatch(r"aiousbwatcher==\S+", pins[2])
     assert re.fullmatch(r"serialx==\S+", pins[3])
-    # Temporary habluetooth pin; see test_habluetooth_pin_matches_ha_constraints.
+    # Temporary habluetooth pin; see test_pin_matches_ha_constraints.
     assert re.fullmatch(r"habluetooth==\S+", pins[4])
     assert re.fullmatch(r"aiohasupervisor==\S+", pins[5])
+    assert re.fullmatch(r"pymodbus==\S+", pins[6])
 
 
 def test_requirements_leave_the_hassio_client_to_the_constraints() -> None:
@@ -132,14 +133,19 @@ def test_usb_constraints_match_installed_home_assistant(target: str) -> None:
     assert constraint_usb_pins == set(usb_requirements.values())
 
 
+@pytest.mark.parametrize("package", ["habluetooth", "pymodbus"])
 @pytest.mark.parametrize("target", ["minimum", "latest"])
-def test_habluetooth_pin_matches_ha_constraints(target: str) -> None:
-    """The temporary habluetooth pin is the one the pinned HA release requires.
+def test_pin_matches_ha_constraints(target: str, package: str) -> None:
+    """These pins are the ones the pinned HA release requires.
 
-    Without it CI resolved habluetooth 10.x, which breaks pytest-homeassistant's
-    bluetooth fixtures on every hass-fixture test. Home Assistant ships its own
-    package_constraints.txt, so the pin can be checked against the installed
-    release. Remove the pin and this test once HA supports habluetooth 10.x.
+    Home Assistant ships its own package_constraints.txt, so a pin can be checked
+    against the installed release.
+
+    - habluetooth (temporary): without the pin CI resolved 10.x, which breaks
+      pytest-homeassistant's bluetooth fixtures on every hass-fixture test. Remove
+      it here and in the constraints files once HA supports habluetooth 10.x.
+    - pymodbus: without the pin CI resolved 3.17.0, which renamed ModbusPDU. HA's
+      modbus integration imports that name.
     """
     pins = (ROOT / f"tests/constraints-ha-{target}.txt").read_text().splitlines()
     ha_pin = next(
@@ -156,11 +162,11 @@ def test_habluetooth_pin_matches_ha_constraints(target: str) -> None:
     required = {
         line.strip()
         for line in ha_constraints.splitlines()
-        if line.startswith("habluetooth==")
+        if line.startswith(f"{package}==")
     }
     assert len(required) == 1
-    assert {pin for pin in pins if pin.startswith("habluetooth==")} == required
-    assert version("habluetooth") == required.pop().removeprefix("habluetooth==")
+    assert {pin for pin in pins if pin.startswith(f"{package}==")} == required
+    assert version(package) == required.pop().removeprefix(f"{package}==")
 
 
 def test_auxiliary_ha_jobs_use_latest_environment() -> None:
