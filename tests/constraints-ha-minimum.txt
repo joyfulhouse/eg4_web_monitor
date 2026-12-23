@@ -10,3 +10,5 @@ serialx==1.15.1
 # attribute 'recover_adapter'" on every hass-fixture test. Remove this pin when the
 # HA pins move to a release that supports habluetooth 10.x.
 habluetooth==7.1.2
+# HA's USB integration imports Hass.io, which needs the version of this release.
+aiohasupervisor==0.8.1
