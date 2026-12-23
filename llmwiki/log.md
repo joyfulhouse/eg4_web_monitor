@@ -26,6 +26,16 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | The families of the inverter switches are in the same table
+
+`is_family_control_supported`, `supports_grid_sellback` and `_supports_eps_battery_backup` are gone; their
+rules and reasons are now rows in `control_families.py`. Two of them kept a control when the family was
+unknown, and one guessed from the model name, but no such device ever got that far: it gets no controls.
+[data-semantics.md](10-integration/data-semantics.md) and [README.md](README.md) still warned that an
+unidentified device gets every control, which has been wrong since `is_supported_control_model` fails
+closed. [controls-and-writes.md](10-integration/controls-and-writes.md) and
+[architecture.md](10-integration/architecture.md) name the new place. No switch or write changed.
+
 ### ingest | The families of the numbers are in the same table
 
 `number.py` no longer decides by itself which family gets a number or may write it locally; each number has

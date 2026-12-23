@@ -48,7 +48,7 @@ INVERTER_FAMILY_LXP = "LXP"  # Luxpower (LXP-EU, LXP-LB-BR, LXP-LV)
 # WITHOUT raising when the parameter fetch leaves ``parameters`` unavailable —
 # so this truthy string is the value the pipeline actually emits for a device
 # whose family could not be determined, not an absent key.  Never treat it as
-# "family known": ``is_offgrid_family`` and ``is_family_control_supported``
+# "family known": ``is_offgrid_family`` and ``is_supported_control_model``
 # both classify it as unresolved.
 INVERTER_FAMILY_UNKNOWN = "UNKNOWN"
 
@@ -297,7 +297,7 @@ HYBRID_EXCLUDED_SENSORS: frozenset[str] = frozenset(
 # and no master toggle, and the off-grid firmware RE session graded H21 b7
 # firmware-proven-inert (stored and readback-visible, never consumed by the
 # ARM→DSP mapper or charge logic), so the switch was a provable no-op. The
-# suppression itself lives in FAMILY_UNSUPPORTED_CONTROL_PARAMS (utils.py);
+# suppression itself lives in SWITCH_FAMILIES (control_families.py);
 # this set drives the one-shot registry purge + Repairs notice for users who
 # already had the switch registered.
 #

@@ -283,9 +283,9 @@ things make that harder than it looks, and each has already produced a wrong ans
 The first two traps hide real writes; the last two invent false ones. **A scan that lands on
 the right answer without applying all four is right by luck.**
 
-**Family gates do not narrow this set as much as they appear to.** `utils.py` →
-`is_family_control_supported` fails **open** by design: a device whose family is missing or
-`UNKNOWN` keeps every control. Never assume a family gate suppressed anything.
+**Not every family check narrows this set.** `utils.py` → `is_offgrid_family` fails **open** by
+design: it answers False for a device whose family is missing or `UNKNOWN`. `control_families.py`
+fails closed, but not every control has a row there yet. Check which of the two a write goes through.
 
 **What "local-first" means depends on the mode**, and the difference matters here —
 `verified-against-code` (`utils.py` → `async_write_with_cloud_fallback`, whose contract

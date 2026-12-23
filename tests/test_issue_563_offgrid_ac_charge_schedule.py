@@ -2,7 +2,7 @@
 
 Covers the four halves of the fix:
 - the AC Charge working-mode switch is suppressed on positively resolved
-  EG4_OFFGRID inverters (FAMILY_UNSUPPORTED_CONTROL_PARAMS);
+  EG4_OFFGRID inverters (SWITCH_FAMILIES);
 - already-registered AC Charge switch entities — both shipped unique-ID
   shapes, ``{serial}_ac_charge`` (v3.1.8+) and ``{serial}_func_ac_charge``
   (v1.4.0–pre-v3.1.8) — are purged from the registry (with a Repairs

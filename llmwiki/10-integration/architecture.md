@@ -125,7 +125,7 @@ and such counts rot on the next commit. Read the file.
 | File | Responsibility |
 |---|---|
 | `base_entity.py` | `EG4DeviceEntity`, `EG4BatteryEntity`, `EG4StationEntity`, `EG4BaseSensor`, `EG4BaseBatterySensor`, `EG4BatteryBankEntity`, `EG4OptimisticEntity`, `EG4BaseNumber`, `EG4BaseTime`, `EG4BaseSelect`, `EG4BaseSwitch`, `optimistic_value_context`, `_guard_total_increasing` |
-| `control_families.py` | Which inverter families get a control and which may write it locally, one row per control with its evidence. So far the schedules and the numbers |
+| `control_families.py` | Which inverter families get a control and which may write it locally, one row per control with its evidence. So far the schedules, the numbers and the switches |
 | `control_discovery.py` | `setup_control_entity_discovery()` — signature-driven late discovery for control platforms, plus model-prefix unique-ID migration |
 
 ### 2.4 Platforms
