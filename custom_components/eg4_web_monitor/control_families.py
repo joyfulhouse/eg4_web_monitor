@@ -160,8 +160,7 @@ NUMBER_FAMILIES: dict[str, ControlFamilies] = {
     },
     # Peak shaving and forced discharge blend grid import and export. EG4_OFFGRID
     # has no sell-back and never runs parallel to the grid, so they do nothing
-    # there (#197, PR #220). switch.py GRID_TIED_ONLY_WORKING_MODE_PARAMS follows
-    # the same decision.
+    # there (#197, PR #220). Their switches follow the same decision.
     **{
         key: ControlFamilies(
             shown=_GRID_TIED,
@@ -317,6 +316,156 @@ NUMBER_FAMILIES: dict[str, ControlFamilies] = {
         evidence="LXP: one unit reads -50 W and rejects every write (#272). HYBRID: "
         "none. H117 has no portal name, so there is no cloud write either.",
     ),
+}
+
+
+# One row per inverter switch, by the key at the end of its unique ID.
+#
+# A row leaves EG4_OFFGRID out only if a write was rejected there, or if the
+# firmware shows that the bit does nothing (PR #307). Absence from the portal is
+# not enough: type code 54 covers the SNA12K-US, 12000XP v1 and v2 and other
+# units, and no code or register value singles out an XP v2.
+#
+# Off-grid units write several of these bits locally without a recorded test,
+# unlike the numbers. That gap was left open on purpose in #570.
+SWITCH_FAMILIES: dict[str, ControlFamilies] = {
+    # H233 bit 0. `uses_h233_quick_charge` also looks at model and firmware. On
+    # EG4_OFFGRID it goes through the cloud (#296, #558), except on the 6000XP
+    # that switch.py checks live (#745).
+    "quick_charge": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: portal values match H233. LXP: starts a charge on an "
+        "LXP-LB (#251). OFFGRID: a 12000XP rejects H233 (#296); H234 alone starts "
+        "a charge on a 6000XP (#745).",
+    ),
+    "ac_couple": ControlFamilies(
+        shown=_EVERY,
+        local_write=_EVERY,
+        evidence="LXP: a user has switched H179 bit 11 with another integration "
+        "(#471), and this switch works on two LXPs (#472). OFFGRID: it works on a "
+        "12000XP v2 (#352). It was cloud only then. HYBRID: none. No before and after "
+        "read of the bit exists (#472).",
+    ),
+    # Cloud only: no register bit is known (#499).
+    "smart_load": ControlFamilies(
+        shown=_EVERY,
+        local_write=_families(),
+        evidence="OFFGRID: a write reached the portal on a 12000XP (#499). "
+        "HYBRID, LXP: none.",
+    ),
+    # Also on EG4_OFFGRID: a 12000XP v2 portal does not show it, but an SNA12K-US
+    # dump has it switched on, and nobody has reported a rejected write (#289,
+    # PR #307, #259).
+    "battery_backup": ControlFamilies(
+        shown=_EVERY,
+        local_write=_EVERY,
+        evidence="HYBRID, OFFGRID: H21 bit 0 reads as on in dumps of a 12KPV, a "
+        "12000XP v2 and an SNA12K-US (#289, PR #307). No write on record. LXP: none.",
+    ),
+    # Also on EG4_OFFGRID: the write is accepted there and the firmware takes it
+    # back within about 10 s. The switch then shows the true state (#289).
+    "off_grid_mode": ControlFamilies(
+        shown=_EVERY,
+        local_write=_EVERY,
+        evidence="HYBRID: H110 bit 14 toggled on an 18kPV (#476). LXP: none. "
+        "OFFGRID: accepted, then taken back (#289); it was cloud only then. The bit "
+        "is inferred there, with no local write test found (#476).",
+    ),
+    # Not on EG4_OFFGRID: AC charge follows its schedule there, and the portal has
+    # no master switch. The off-grid firmware stores H21 bit 7 but never uses it
+    # (#570), and switching it off left a 23:05-06:55 schedule running (#563).
+    "ac_charge": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="HYBRID, LXP: no test of H21 bit 7 on record. OFFGRID: proven "
+        "unused in firmware (#570).",
+    ),
+    # Also on EG4_OFFGRID: the bit stays set when written. That it seems to do
+    # nothing is not a rejection (#289).
+    "charge_last": ControlFamilies(
+        shown=_EVERY,
+        local_write=_EVERY,
+        evidence="OFFGRID: stays on when set on a 12000XP v2, without a visible "
+        "effect (#289). HYBRID, LXP: none. H110 bit 4 is inferred.",
+    ),
+    "forced_chg_en": ControlFamilies(
+        shown=_EVERY,
+        local_write=_EVERY,
+        evidence="None on any family; H21 bit 11 is inferred.",
+    ),
+    # Forced discharge and peak shaving blend grid import and export. EG4_OFFGRID
+    # has no sell-back and never runs parallel to the grid, so they do nothing
+    # there: both read as off in an SNA12K-US and a 6000XP dump (#222), and the
+    # platform sets battery or grid priority with its own parameters (#197,
+    # PR #220).
+    "forced_dischg_en": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="None on any family; H21 bit 10 is inferred.",
+    ),
+    "grid_peak_shaving": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: portal values match H179 bit 7. LXP: none.",
+    ),
+    # Not on EG4_OFFGRID: the cloud rejects it on a 12000XP v2 (ceaa-000709,
+    # "failed to enable working mode"), its portal page has no such switch, and
+    # an SNA12K-US dump has the bit switched off (#289).
+    "battery_backup_ctrl": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: portal values match H233 bit 1. LXP: none.",
+    ),
+    # EG4_OFFGRID has no sell-back, so nothing to export or to hold at zero (#135,
+    # #274).
+    "feed_in_grid_en": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: H21 bit 15, verified live (#135). LXP: the switch and "
+        "the portal follow each other on an LXP-LB (#274).",
+    ),
+    "pv_sell_to_grid_en": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: H179 bit 3 toggled on an 18kPV and a FlexBOSS21 (#135). "
+        "LXP: none.",
+    ),
+    "fast_zero_export": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: the portal name matches H110 bit 1. LXP: the switch and "
+        "the portal follow each other on an LXP-LB (#274).",
+    ),
+    # Sharing a battery belongs to parallel systems, not to grid export, so every
+    # family has it (#288).
+    "share_battery": ControlFamilies(
+        shown=_EVERY,
+        local_write=_EVERY,
+        evidence="LXP: the owner of two units found the portal name and H110 bit 3 "
+        "(#288); no write from here on record. HYBRID, OFFGRID: none.",
+    ),
+    "grid_always_on": ControlFamilies(
+        shown=_EVERY,
+        local_write=_EVERY,
+        evidence="HYBRID: H179 bit 15 toggled on a FlexBOSS21 (#559). OFFGRID: "
+        "the switch and the portal agree on a 12000XP (#484); it was cloud only "
+        "then. LXP: none.",
+    ),
+}
+
+
+# One row per button that writes. EG4_OFFGRID has no master switch for AC charge and
+# AC first, so clearing the schedule is the only way to stop them (#563). Cloud
+# only, like the schedules themselves (#558, #570).
+BUTTON_FAMILIES: dict[str, ControlFamilies] = {
+    key: ControlFamilies(
+        shown=_families(OFFGRID),
+        local_write=_families(),
+        evidence="OFFGRID: a 12000XP owner turned AC first off with 00:00-00:00 "
+        "(#277, #295). No report for AC charge, and no test of these buttons.",
+    )
+    for key in ("clear_ac_charge_schedule", "clear_ac_first_schedule")
 }
 
 

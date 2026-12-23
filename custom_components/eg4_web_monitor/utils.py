@@ -36,7 +36,6 @@ from .const import (
     INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_LXP,
     MANUFACTURER,
-    MODEL_NAME_FAMILY_FALLBACK,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -123,87 +122,6 @@ CONTROL_CAPABLE_FAMILIES: frozenset[str] = frozenset(
         INVERTER_FAMILY_LXP,
     }
 )
-
-
-# Per-family control capability map (GH #289): FUNC_ parameters whose
-# controls a family's firmware/cloud REJECTS ON WRITE — or provably cannot
-# honor (GH #563: firmware-proven-inert on the family). Entities for these
-# are not created — offering a switch the firmware refuses to honor is an
-# optimistic lie.
-#
-# Inclusion bar (Opus review on PR #307): a live rejected-write report, or
-# an equally direct firmware-level proof that the backing bit is inert on
-# the family.
-# Portal absence alone is NOT sufficient — the EG4_OFFGRID bucket (device
-# type code 54) spans SNA12K-US, 12000XP v1/v2 AND 6000XP, no
-# device_type_code isolates XP v2, and the FUNC_ bits are register-decoded
-# from the shared family-54 layout (regs 21/233 present on every unit, all
-# modes), so neither a narrower family gate nor a value-presence probe can
-# discriminate an XP-v2-only quirk.
-#
-# EG4_OFFGRID / FUNC_BATTERY_BACKUP_CTRL (reg 233 bit 1): enabling Battery
-# Backup Mode on a 12000XP v2 (serial SYNTH30005, fw ceaa-000709) is
-# rejected by the cloud ("failed to enable working mode"), and the EG4
-# maintenance Remote Set page for the unit exposes no working-mode toggle
-# (its Working Mode section is an AC Charge / AC First / Self Consumption
-# schedule). The SNA12K-US reference dump (pylxpweb
-# docs/inverters/SNA12KUS_52XXXXXX68.md) shows the bit present but
-# DISABLED, consistent with the function being unused family-wide.
-#
-# EG4_OFFGRID / FUNC_AC_CHARGE (reg 21 bit 7, GH #563): on this family the
-# portal models AC Charge as a SCHEDULE-DEFINED working mode — the SNA
-# working-mode page offers AC Charge time windows and no master enable
-# toggle, and the #563 reporter's captures show the schedule running with
-# the bit stored False. The bit's "AC Charge enable" semantics are
-# lineage-inferred lineage-wide with no off-grid override (pylxpweb
-# registers.py), and the off-grid firmware RE session
-# (``fw-verify-offgrid-writes``, codex session 8fc0480f63c548be90d7382d9bdcb7ee)
-# graded H21 b7 on the off-grid build firmware-proven-inert: stored and
-# readback-visible, but never consumed by the ARM→DSP parameter mapper or
-# the charge logic — so the switch is a provable no-op on this family, not
-# merely an unproven one. The reporter observed exactly that: toggling it
-# off left the 23:05–06:55 schedule running.
-#
-# Deliberately NOT listed (fail-open on ambiguity, same adjudication style
-# as the Forced Discharge gating in PR #220):
-# - FUNC_EPS_EN (EPS Battery Backup): #289's portal-absence evidence came
-#   from an XP v2, but the SNA12K-US reference dump shows FUNC_EPS_EN
-#   actively ENABLED (True) on live family-54 hardware — a family gate
-#   would remove a working EPS switch from SNA-US 12K/15K owners,
-#   partially reversing #259. No rejected-write report exists for it.
-# - FUNC_GREEN_EN (Off Grid Mode): the write is ACCEPTED and the firmware
-#   self-reverts the bit within ~10 s; the switch converges to the true
-#   state on the post-write parameter refresh, which is honest behavior.
-# - FUNC_CHARGE_LAST: the bit sticks when written; "appears inert" is not
-#   rejection evidence.
-FAMILY_UNSUPPORTED_CONTROL_PARAMS: dict[str, frozenset[str]] = {
-    INVERTER_FAMILY_EG4_OFFGRID: frozenset(
-        {
-            "FUNC_BATTERY_BACKUP_CTRL",  # Battery Backup Mode (reg 233 bit 1)
-            "FUNC_AC_CHARGE",  # AC Charge Mode (reg 21 bit 7), GH #563
-        }
-    ),
-}
-
-
-def is_family_control_supported(device_data: dict[str, Any], param: str) -> bool:
-    """Whether a FUNC_ control parameter is supported on the device's family.
-
-    Consults :data:`FAMILY_UNSUPPORTED_CONTROL_PARAMS`. Fails open: a device
-    whose family is missing or unknown keeps every control — suppression only
-    applies to positively identified families (mirrors ``is_offgrid_family``).
-
-    Args:
-        device_data: Device data dictionary with ``features``.
-        param: FUNC_ parameter name backing the control (e.g. ``FUNC_EPS_EN``).
-
-    Returns:
-        False only when the detected family explicitly rejects the control.
-    """
-    features = device_data.get("features") or {}
-    family = str(features.get("inverter_family") or "")
-    unsupported = FAMILY_UNSUPPORTED_CONTROL_PARAMS.get(family)
-    return unsupported is None or param not in unsupported
 
 
 def _wrong_device_cause(err: BaseException) -> Exception | None:
@@ -534,47 +452,6 @@ def is_supported_control_model(device_data: dict[str, Any]) -> bool:
         code = features["device_type_code"]
         return type(code) is int and DEVICE_TYPE_CODE_TO_FAMILY.get(code) == family
     return True
-
-
-# Off-grid XP series model detector: the series uses "<rating>XP" model
-# numbers (6000XP, 12000XP, 18000XP, "12000XP-US V2", "EG4-6000XP", ...) —
-# digits immediately before "XP".  Grid-tied LXP models ("LXP-EU 3650")
-# have a letter before "XP" and never match (codex HIGH on GH #135).
-_OFFGRID_XP_MODEL_RE = re.compile(r"\d+XP\b")
-
-
-def supports_grid_sellback(device_data: dict[str, Any]) -> bool:
-    """Check if the inverter family supports selling power back to the grid.
-
-    EG4_OFFGRID inverters (12000XP / 6000XP) have no grid sell-back, so the
-    Grid Sell Back / Export PV Only controls would be dead entities there.
-    Grid-tied families (EG4_HYBRID, LXP) support feed-in.
-
-    Family detection mirrors the issue #219 pattern: prefer detected
-    features; when the family is missing or UNKNOWN, fall back to the
-    model name — first the exact-name table, then the XP-series pattern
-    (catches variants like "12000XP-US V2" that the exact table misses);
-    default to allowing the controls (grid-tied hybrids dominate the
-    fleet, and a missing control on a grid-tied unit is a worse failure
-    than an inert one on an off-grid unit).
-
-    Args:
-        device_data: Device data dictionary with model and features
-
-    Returns:
-        True if the device family supports grid sell-back (GH #135)
-    """
-    features = device_data.get("features") or {}
-    family = features.get("inverter_family")
-    if family == INVERTER_FAMILY_EG4_OFFGRID:
-        return False
-    if family in (INVERTER_FAMILY_EG4_HYBRID, INVERTER_FAMILY_LXP):
-        return True
-    # Family missing or UNKNOWN — classify by model name instead
-    model = str(device_data.get("model", "")).strip().upper()
-    if MODEL_NAME_FAMILY_FALLBACK.get(model) == INVERTER_FAMILY_EG4_OFFGRID:
-        return False
-    return not _OFFGRID_XP_MODEL_RE.search(model)
 
 
 def is_offgrid_family(device_data: dict[str, Any]) -> bool:

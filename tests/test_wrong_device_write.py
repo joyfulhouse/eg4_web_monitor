@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from pylxpweb import exceptions
 from pylxpweb.exceptions import LuxpowerDeviceError, WrongDeviceKindError
 from pylxpweb.transports.dongle import DongleTransport
 from pylxpweb.transports.exceptions import TransportWriteError
@@ -24,6 +25,11 @@ from tests.product_baseline_harness import (
     load_device,
     start,
 )
+
+
+def test_the_installed_pylxpweb_has_the_error() -> None:
+    """Without it, a refused write would be sent through the cloud (#827)."""
+    assert issubclass(exceptions.WrongDeviceKindError, ValueError)
 
 
 REFUSED = WrongDeviceKindError("This belongs to the other kind of device.")

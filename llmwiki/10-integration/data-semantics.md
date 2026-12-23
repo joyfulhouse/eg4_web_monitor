@@ -455,10 +455,7 @@ result without H19, and would require a published pylxpweb release.
 | `is_supported_control_model()` | family and provenance check in §2.1 | closed | `895cbe20` `utils.py` |
 | `is_offgrid_family()` | `family == EG4_OFFGRID` | **open** (False when unknown) — so family-based suppression never removes entities from unidentified hardware | `utils.py:340-348` |
 | `is_hybrid_family()` | `family == EG4_HYBRID` | **closed** (False when unknown) | `utils.py:351-359` |
-| `is_family_control_supported()` | per-family `FUNC_` blocklist (`FAMILY_UNSUPPORTED_CONTROL_PARAMS`) | open | `utils.py:165-182`, map at `:156-162` |
-| `supports_grid_sellback()` | family → `MODEL_NAME_FAMILY_FALLBACK` → `\d+XP\b` regex; defaults True | open | `utils.py:306-337`, regex `:303` |
-| `_supports_eps_battery_backup()` | features → `supports_off_grid`; else model-string `"xp" not in model` | — | `switch.py:92-124` |
-| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. So far it covers the schedules in `time.py` and the numbers in `number.py` | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
+| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. So far it covers the schedules in `time.py`, the numbers in `number.py`, the inverter switches in `switch.py` and the clear-schedule buttons in `button.py`. The EPS switch also follows pylxpweb's `supports_off_grid` flag of the unit | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
 | `is_control_active()` | regime-gated (SOC vs Voltage) number entities | — | `const/device_types.py:369-382` |
 
 All rows: `verified-against-code`.
@@ -468,21 +465,17 @@ All rows: `verified-against-code`.
 > for that specific consumer — for suppression gates, not deleting a working entity. Do not
 > "unify" them.
 
-> **Fail-open has a safety cost, and it compounds with §2.3.** The control gates fail open by
-> design: `is_family_control_supported`'s own docstring says "a device whose family is missing or
-> unknown keeps every control". Combine that with `INVERTER_FAMILY_UNKNOWN` being a truthy string
-> (§2.3) and the consequence is that **the control surface is widest exactly where family
-> identification is weakest** — an unidentified device gets every control, including ones whose
-> register mapping was only ever proven on a different family.
->
-> That is the right trade for *entity deletion*, which is irreversible for the user. It is not a
-> safety property for *writes*. **Never reason "the family gate would have caught it"** — for an
-> unresolved family the gate catches nothing. Whether a given write is reachable is answered by
-> the entity and its routing, not by a family gate; see
+> **A gate that fails open is no safety check for writes.** `is_offgrid_family` answers False for a
+> device whose family is missing or `UNKNOWN`, and `INVERTER_FAMILY_UNKNOWN` is a truthy string
+> (§2.3). That suits its use: it decides whether to explain a removed entity, and that needs a
+> certain family. It must never decide whether a register may be written. Inverter controls ask
+> `is_supported_control_model` and the row in `control_families.py`, which both fail closed. A few
+> controls have no row yet (selects), and GridBOSS controls never get one. Whether a given
+> write is reachable is answered by the entity and its routing; see
 > [controls-and-writes.md §0](controls-and-writes.md#0-the-write-surface-is-not-reliably-enumerable-from-documentation).
 >
-> `verified-against-code` — `utils.py` → `is_family_control_supported`, `is_offgrid_family`, and
-> their docstrings; `const/device_types.py` → `INVERTER_FAMILY_UNKNOWN`.
+> `verified-against-code` — `utils.py` → `is_offgrid_family`, `is_supported_control_model`;
+> `control_families.py`; `const/device_types.py` → `INVERTER_FAMILY_UNKNOWN`.
 
 ### 2.3 `INVERTER_FAMILY_UNKNOWN` is a TRUTHY STRING
 

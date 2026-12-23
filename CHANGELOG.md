@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Seven settings can now show unknown instead of a wrong 0, off or 10 %** (#833), on cloud-only entries: the Battery Backup switch, AC Charge Power, PV Charge Power, Battery Charge Current, Battery Discharge Current, and the On-Grid and Off-Grid SOC Cut-Off. This happens when the portal's answer doesn't contain the setting. Before, you couldn't tell a missing value from a real 0. The Battery Backup switch keeps its last known state, if it has one. If an automation compares one of these with a number, make sure it can handle unknown.
+- **A setting that belongs to the other kind of device (inverter or GridBOSS) is no longer written over a local connection** (#827). Such a write is refused with an error, and isn't tried through the cloud after that. You can only meet this if an address in your configuration leads to another device than before.
+- Requires [pylxpweb 0.10.0b26](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b26).
 - **PV Input Mode on the LXP-LB-BR now shows the mode instead of unknown** (#798, reported by ivanfmartinez), on a local connection with firmware EAAB-2A2B. There the register holds the mode plus a `0x02` whose meaning we don't know. The mode can still not be changed from Home Assistant over a local connection on these inverters; use the EG4 or Luxpower portal. `raw_value` and `raw_value_hex` still show the whole value, and `raw_value_recognized` stays false. Any other value outside 0-7, or such a value on other firmware, still shows unknown. Cloud-only entries don't change. If the local connection is lost and the portal reports another mode, the select shows unknown until the next local reading. After updating an inverter's firmware, reload the integration so that it sees the new version. This is based on one site with two inverters.
 
 ### Fixed

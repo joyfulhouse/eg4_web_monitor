@@ -1924,6 +1924,13 @@ class EG4BaseSwitch(EG4OptimisticEntity, SwitchEntity):
             refresh_after_write=refresh_after_write,
         )
 
+    def _local_write_blocked_reason(self, action_name: str) -> str | None:
+        """Return why only the cloud may write, or None if a local write may go.
+
+        The text is the error if there is no cloud connection.
+        """
+        return None
+
     async def _execute_local_with_fallback(
         self,
         action_name: str,
@@ -2051,6 +2058,9 @@ class EG4BaseSwitch(EG4OptimisticEntity, SwitchEntity):
                 action_name,
                 local_write=local_write,
                 cloud_write=cloud_write if cloud_available else None,
+                local_write_blocked_reason=self._local_write_blocked_reason(
+                    action_name
+                ),
             )
         except HomeAssistantError:
             # A revoked cloud retry never enters the cloud write envelope.

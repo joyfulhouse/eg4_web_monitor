@@ -26,6 +26,29 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | pylxpweb 0.10.0b26 and settings that can be unknown (#827, #833)
+
+pylxpweb now reports a setting that is missing from the portal's answer as missing, not as 0, off or 10 %.
+`tests/test_missing_settings.py` covers the seven entities that can therefore show unknown. The library also
+refuses a named write for the wrong kind of device, and `utils.py` imports that error instead of looking it
+up; [controls-and-writes.md](10-integration/controls-and-writes.md) said the branch has no effect yet.
+
+### ingest | The clear-schedule buttons are in the table of families
+
+Same change as for the schedules, numbers and switches, for the two buttons in `button.py`. Selects are
+the only inverter controls left without rows. [data-semantics.md](10-integration/data-semantics.md) and
+[architecture.md](10-integration/architecture.md) say so.
+
+### ingest | The families of the inverter switches are in the same table
+
+`is_family_control_supported`, `supports_grid_sellback` and `_supports_eps_battery_backup` are gone; their
+rules and reasons are now rows in `control_families.py`. Two of them kept a control when the family was
+unknown, and one guessed from the model name, but no such device ever got that far: it gets no controls.
+[data-semantics.md](10-integration/data-semantics.md) and [README.md](README.md) still warned that an
+unidentified device gets every control, which has been wrong since `is_supported_control_model` fails
+closed. [controls-and-writes.md](10-integration/controls-and-writes.md) and
+[architecture.md](10-integration/architecture.md) name the new place. No switch or write changed.
+
 ### ingest | The families of the numbers are in the same table
 
 `number.py` no longer decides by itself which family gets a number or may write it locally; each number has

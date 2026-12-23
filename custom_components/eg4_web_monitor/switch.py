@@ -45,35 +45,22 @@ from .const import (
 )
 from .coordinator import EG4DataUpdateCoordinator
 from .control_discovery import setup_control_entity_discovery
+from .control_families import (
+    SWITCH_FAMILIES,
+    control_shown,
+    local_write_allowed,
+)
 from .smart_port_options import create_port_option_entities
 from .utils import (
     flag_offgrid_control_suppression,
-    is_family_control_supported,
     is_offgrid_family,
     is_supported_control_model,
     quick_charge_transaction,
     uses_h233_quick_charge,
-    supports_grid_sellback,
     uses_h234_quick_charge,
 )
 
 _LOGGER = logging.getLogger(__name__)
-
-# Working modes that act on grid-parallel export/import blending. The
-# EG4_OFFGRID (SNA) platform has no grid sellback and no grid-parallel
-# operation (bypass-or-invert topology), so these functions are inert there:
-# the registers exist on the shared Luxpower layout but always read disabled
-# (stock SNA12K-US cloud dump and the 6000XP capture in #222 both show
-# FUNC_GRID_PEAK_SHAVING=False / FUNC_FORCED_DISCHG_EN=False), and the SNA
-# platform manages battery-vs-grid priority through its own LSP_* /
-# discharge-control parameters instead. Suppressed for that family per the
-# PR #220 / issue #197 adjudication (eg4-juzg).
-GRID_TIED_ONLY_WORKING_MODE_PARAMS: frozenset[str] = frozenset(
-    {
-        "FUNC_GRID_PEAK_SHAVING",
-        "FUNC_FORCED_DISCHG_EN",
-    }
-)
 
 # Control keys of the suppressed working-mode switches (entity_key is the
 # param name lowercased without the "func_" prefix — see
@@ -85,48 +72,10 @@ _SUPPRESSED_OFFGRID_SWITCH_KEYS: tuple[str, ...] = (
     "forced_dischg_en",
 )
 
-# Battery backup control key suppressed on EG4_OFFGRID via the family
-# capability map (FAMILY_UNSUPPORTED_CONTROL_PARAMS, GH #289): the Battery
-# Backup Mode working switch (entity_key "battery_backup_ctrl",
-# FUNC_BATTERY_BACKUP_CTRL — the one with a live rejected-write report).
-# Same suffix-matched Repairs probe as above. The EPS Battery Backup
-# switch is deliberately NOT here — see the capability map's rationale.
+# The Battery Backup Mode switch, which EG4_OFFGRID rejects (#289). It has its own
+# Repairs text. The EPS Battery Backup switch stays on that family and is not
+# here; SWITCH_FAMILIES has the reasons for both.
 _SUPPRESSED_OFFGRID_BATTERY_BACKUP_KEYS: tuple[str, ...] = ("battery_backup_ctrl",)
-
-
-def _supports_eps_battery_backup(device_data: dict[str, Any]) -> bool:
-    """Check if device supports EPS battery backup parameter.
-
-    The EPS battery backup switch controls a specific inverter parameter.
-    Some devices (like XP series) don't support this parameter through the API,
-    even though they have off-grid capability in hardware.
-
-    NOT family-gated (#289 / PR #307 review): the SNA12K-US reference dump
-    (pylxpweb docs/inverters/SNA12KUS_52XXXXXX68.md) shows FUNC_EPS_EN live
-    and actively ENABLED on EG4_OFFGRID hardware, so the XP-v2
-    portal-absence evidence does not generalize to the family — a family
-    gate would strip a working switch from SNA-US owners. Feature-detected
-    devices keep the switch; only the legacy model-string fallback for
-    feature-less XP devices excludes it.
-
-    Args:
-        device_data: Device data dictionary with model and features
-
-    Returns:
-        True if the device supports the EPS battery backup parameter
-    """
-    features = device_data.get("features")
-
-    # If features are available, use feature-based detection
-    if features:
-        # All positively identified families keep the EPS parameter switch
-        return bool(features.get("supports_off_grid", True))
-
-    # Fallback to string matching for backward compatibility
-    # XP devices (12000XP, 6000XP) don't support the standard EPS parameter
-    model = device_data.get("model", "Unknown")
-    model_lower = model.lower()
-    return "xp" not in model_lower
 
 
 def _params_are_local_raw(coordinator: EG4DataUpdateCoordinator, serial: str) -> bool:
@@ -202,14 +151,28 @@ def _create_switch_entities(
                 (device_data.get("features") or {}).get("inverter_family"),
             )
             if is_supported_control_model(device_data):
-                # Add quick charge switch. Works over the cloud API or, for a
-                # supported model with a local transport, directly via holding
-                # registers 233/234 (HYBRID prefers local; pylxpweb routes it).
+
+                def add(
+                    key: str,
+                    control: Callable[..., EG4InverterSwitch],
+                    *args: Any,
+                    serial: str = serial,
+                    device_data: dict[str, Any] = device_data,
+                ) -> None:
+                    """Create a switch if its row names this family."""
+                    if control_shown(SWITCH_FAMILIES[key], device_data):
+                        entities.append(control(coordinator, serial, *args))
+                    else:
+                        _LOGGER.debug("Skipping %s for %s (family)", key, serial)
+
+                # Works over the cloud API or, for a supported model with a
+                # local transport, directly via holding registers 233/234
+                # (HYBRID prefers local; pylxpweb routes it).
                 if (
                     coordinator.has_http_api()
                     or coordinator.has_configured_local_transport(serial)
                 ):
-                    entities.append(EG4QuickChargeSwitch(coordinator, serial))
+                    add("quick_charge", EG4QuickChargeSwitch)
                 else:
                     _LOGGER.debug(
                         "Skipping Quick Charge switch for %s (no transport available)",
@@ -220,8 +183,8 @@ def _create_switch_entities(
                 # FUNC_AC_COUPLING_FUNCTION, readable and writable over the
                 # cloud in every mode and — since it was mapped to reg 179
                 # bit 11 — over local Modbus too. Created wherever EITHER
-                # route exists, so pure-LOCAL installs gain it; NOT
-                # family-gated. Devices that truly lack the param read None
+                # route exists, so pure-LOCAL installs gain it; for
+                # every family. Devices that truly lack the param read None
                 # from both routes and the switch goes unavailable instead.
                 # The local half needs the installed pylxpweb to decode the
                 # name from a register — 0.9.39b6 carries the bit-11 mapping
@@ -250,7 +213,7 @@ def _create_switch_entities(
                     coordinator.has_configured_local_transport(serial)
                     and _local_params_can_carry(PARAM_FUNC_AC_COUPLING_FUNCTION)
                 ):
-                    entities.append(EG4ACCoupleSwitch(coordinator, serial))
+                    add("ac_couple", EG4ACCoupleSwitch)
 
                 # Smart Load enable (GH #499). CLOUD-ONLY, and deliberately
                 # NOT sharing the local-first gate above: #472 pinned reg 179
@@ -262,32 +225,22 @@ def _create_switch_entities(
                 # smart_load store; a device without the param goes
                 # unavailable rather than showing a fake OFF.
                 if coordinator.has_http_api():
-                    entities.append(EG4SmartLoadSwitch(coordinator, serial))
+                    add("smart_load", EG4SmartLoadSwitch)
 
-                # Add battery backup switch (EPS) based on feature detection
-                eps_supported = _supports_eps_battery_backup(device_data)
-                _LOGGER.debug(
-                    "EPS support check for %s: supported=%s, features=%s",
-                    serial,
-                    eps_supported,
-                    device_data.get("features"),
-                )
-                if eps_supported:
-                    entities.append(EG4BatteryBackupSwitch(coordinator, serial))
+                # pylxpweb's flag for the unit, next to the family in the table.
+                if device_data["features"].get("supports_off_grid", True):
+                    add("battery_backup", EG4BatteryBackupSwitch)
                 else:
                     _LOGGER.debug(
                         "Skipping EPS Battery Backup switch for %s (not supported)",
                         serial,
                     )
 
-                # Add off-grid mode switch (Green Mode)
-                entities.append(EG4OffGridModeSwitch(coordinator, serial))
+                # Off-grid mode (Green Mode)
+                add("off_grid_mode", EG4OffGridModeSwitch)
 
-                # Add working mode switches
-                sellback_supported = supports_grid_sellback(device_data)
                 params_local_raw = _params_are_local_raw(coordinator, serial)
-                offgrid = is_offgrid_family(device_data)
-                if offgrid:
+                if is_offgrid_family(device_data):
                     # One-shot Repairs issue for users who already had the
                     # suppressed grid-tied controls registered (#219
                     # precedent: explain disappearing entities).
@@ -316,37 +269,6 @@ def _create_switch_entities(
                     )
                 for mode_config in WORKING_MODES.values():
                     param = mode_config.get("param", "")
-                    # Grid-tied-only controls are inert on EG4_OFFGRID
-                    # hardware — see GRID_TIED_ONLY_WORKING_MODE_PARAMS.
-                    if offgrid and param in GRID_TIED_ONLY_WORKING_MODE_PARAMS:
-                        _LOGGER.debug(
-                            "Skipping working mode %s for %s (grid-tied only; "
-                            "family=EG4_OFFGRID)",
-                            param,
-                            serial,
-                        )
-                        continue
-                    # Family capability map (#289): controls the family's
-                    # firmware rejects and the vendor portal never exposes
-                    # (e.g. Battery Backup Mode on EG4_OFFGRID) are not
-                    # created — the write path can only error.
-                    if not is_family_control_supported(device_data, param):
-                        _LOGGER.debug(
-                            "Skipping working mode %s for %s (unsupported "
-                            "on this inverter family, GH #289)",
-                            param,
-                            serial,
-                        )
-                        continue
-                    # Grid sell-back controls are meaningless on off-grid
-                    # families (GH #135)
-                    if mode_config.get("grid_tied_only") and not sellback_supported:
-                        _LOGGER.debug(
-                            "Skipping working mode %s for %s (no grid sell-back)",
-                            param,
-                            serial,
-                        )
-                        continue
                     # State keys the installed pylxpweb cannot decode from
                     # local registers never appear in a local-raw parameter
                     # cache — skip rather than show a lying OFF state.  This
@@ -373,12 +295,10 @@ def _create_switch_entities(
                         )
                         continue
 
-                    entities.append(
-                        EG4WorkingModeSwitch(
-                            coordinator=coordinator,
-                            serial=serial,
-                            mode_config=mode_config,
-                        )
+                    add(
+                        _working_mode_key(mode_config),
+                        EG4WorkingModeSwitch,
+                        mode_config,
                     )
 
     # Per-port smart port options (GridBOSS with a local transport only).
@@ -453,7 +373,39 @@ async def async_setup_entry(
 QUICK_CHARGE_OPTIMISTIC_TTL = 300.0
 
 
-class EG4QuickChargeSwitch(EG4BaseSwitch):
+def _working_mode_key(mode_config: dict[str, Any]) -> str:
+    """Return the unique-ID key of a working mode.
+
+    It is the parameter name without func_, or ``entity_key`` where that name
+    would mislead (FUNC_RUN_WITHOUT_GRID is Fast Zero Export).
+    """
+    default = mode_config["param"].lower().replace("func_", "")
+    return str(mode_config.get("entity_key", default))
+
+
+class EG4InverterSwitch(EG4BaseSwitch):
+    """Switch of an inverter, with a row in ``SWITCH_FAMILIES``."""
+
+    def __init__(
+        self,
+        coordinator: EG4DataUpdateCoordinator,
+        serial: str,
+        entity_key: str,
+        name: str,
+        **kwargs: Any,
+    ) -> None:
+        """Initialize the switch, and look up the families of this control."""
+        self._families = SWITCH_FAMILIES[entity_key]
+        super().__init__(coordinator, serial, entity_key, name, **kwargs)
+
+    def _local_write_blocked_reason(self, action_name: str) -> str | None:
+        """Write locally only on a family that the row allows to."""
+        if local_write_allowed(self._families, self._device_data):
+            return None
+        return f"Cannot set {action_name}: no local write for this inverter family"
+
+
+class EG4QuickChargeSwitch(EG4InverterSwitch):
     """Switch to control quick charge functionality."""
 
     def __init__(
@@ -698,7 +650,7 @@ class EG4QuickChargeSwitch(EG4BaseSwitch):
         self.async_write_ha_state()
 
 
-class EG4CloudStoreSwitch(EG4BaseSwitch):
+class EG4CloudStoreSwitch(EG4InverterSwitch):
     """Switch whose state lives in a cloud-only device-data store.
 
     CLOUD-ONLY controls: the portal writes a function param for which no local
@@ -1104,7 +1056,7 @@ class EG4SmartLoadSwitch(EG4CloudStoreSwitch):
         self.coordinator.note_smart_load_written(self._serial, "enabled", enabled)
 
 
-class EG4BatteryBackupSwitch(EG4BaseSwitch):
+class EG4BatteryBackupSwitch(EG4InverterSwitch):
     """Switch to control battery backup (EPS) functionality."""
 
     def __init__(
@@ -1200,7 +1152,7 @@ class EG4BatteryBackupSwitch(EG4BaseSwitch):
         )
 
 
-class EG4OffGridModeSwitch(EG4BaseSwitch):
+class EG4OffGridModeSwitch(EG4InverterSwitch):
     """Switch to control off-grid mode (Green Mode) functionality.
 
     Off-Grid Mode (called "Green Mode" in pylxpweb) controls the off-grid
@@ -1343,7 +1295,7 @@ _WORKING_MODE_PARAMETERS: dict[str, str | None] = {
 }
 
 
-class EG4WorkingModeSwitch(EG4BaseSwitch):
+class EG4WorkingModeSwitch(EG4InverterSwitch):
     """Switch for controlling EG4 working modes."""
 
     def __init__(
@@ -1355,15 +1307,10 @@ class EG4WorkingModeSwitch(EG4BaseSwitch):
         """Initialize the working mode switch."""
         self._mode_config = mode_config
 
-        # Clean parameter name for entity key (remove func_ prefix for cleaner
-        # IDs). Modes may override via "entity_key" when the param-derived
-        # default would mislead (e.g. FUNC_RUN_WITHOUT_GRID -> fast_zero_export).
-        param_clean = mode_config["param"].lower().replace("func_", "")
-
         super().__init__(
             coordinator=coordinator,
             serial=serial,
-            entity_key=mode_config.get("entity_key", param_clean),
+            entity_key=_working_mode_key(mode_config),
             name=mode_config["name"],
             icon=mode_config.get("icon", "mdi:toggle-switch"),
             entity_category=mode_config.get("entity_category"),
