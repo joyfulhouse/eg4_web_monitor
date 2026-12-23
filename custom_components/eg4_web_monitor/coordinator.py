@@ -167,6 +167,7 @@ from .utils import (
     PV_INPUT_MODE_REGISTER,
     PVInputModeObservation,
     ac_charge_start_1_local_allowed,
+    PORTAL,
     PV_INPUT_MODE_PORTAL_HINT,
     PV_INPUT_MODE_UNKNOWN_OUTCOME,
     decode_pv_input_mode,
@@ -2515,7 +2516,7 @@ class EG4DataUpdateCoordinator(
             failure_args=(PV_INPUT_MODE_REGISTER,),
             translated_error=lambda err: (
                 f"Failed to write register {PV_INPUT_MODE_REGISTER}: {err}"
-                + ("" if "EG4 portal" in str(err) else f". {PV_INPUT_MODE_PORTAL_HINT}")
+                + ("" if PORTAL in str(err) else f". {PV_INPUT_MODE_PORTAL_HINT}")
             ),
         )
 

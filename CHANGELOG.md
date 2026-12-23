@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **EPS Energy Today L1 and L2 and EPS Energy Total L1 and L2 have values on a local connection since 3.5.2-beta.8** (#852). From 3.5.1 to 3.5.2-beta.7 they stayed unknown. **Don't add L1 and L2 together:** on the three inverters we checked, both legs show the same value, and it is the inverter's whole EPS energy, not half of it. We don't know yet whether this is the same on every inverter. The sensors stay, and they are disabled by default. For the whole inverter, use EPS Energy and EPS Energy Lifetime.
+
+### Fixed
+
+- Messages that send you to the portal now say "EG4 or Luxpower portal" (#798, suggested by ivanfmartinez). Before, they named only the EG4 portal, also on Luxpower inverters. This affects PV Input Mode, the smart port mode of a GridBOSS, and the notice about a failed firmware update.
+
 ## [3.5.2-beta.11] - 2026-12-23
 
 Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b26](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b26). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.10 and restart Home Assistant. The sensors listed under Removed are then created again. The 24 to 44 sensors of an old local entry (first item under Changed) are not: the type code stays stored, so they stay or become unavailable. If you need some of them, set the grid type in this version **before** you roll back; beta.10 has no step for it. **Some sensors are removed or become unavailable,** because they never fit the inverter. Read the entries below if you have a 12000XP, an 18kPV that reports itself as a Luxpower inverter, or a local entry that you set up long ago. If that old entry belongs to a three-phase system, you must set the grid type once.

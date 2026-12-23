@@ -1293,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "{entity} 的韌體更新失敗",
-      "description": "{entity} 的韌體更新失敗。請先到 EG4 入口網站查看更新狀態，再重試。"
+      "description": "{entity} 的韌體更新失敗。請先到 EG4 或 Luxpower 入口網站查看更新狀態，再重試。"
     },
     "overlapping_entries": {
       "title": "多個 EG4 設定項目使用同一裝置",
