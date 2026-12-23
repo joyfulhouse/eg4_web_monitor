@@ -24,6 +24,16 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-23
+
+### ingest | 3.5.2-beta.11 ships the family clean-up on pylxpweb 0.10.0b26
+
+#845 had already moved the library pin, so the release change is the integration version, the changelog and
+this entry. Visible changes since beta.10: #847 (old local entries, phase step), #840 (PV3 of the 12000XP),
+#848 (type code 44 with FAAB-27), #849 (12000XP load energy), #845 (settings that can be unknown), #823 (PV
+input mode of the LXP-LB-BR), #826 (firmware version) and #831 (hourly read of local entries). The other
+changes leave every snapshot in `tests/fixtures/product_baseline` as it was. Nothing was tried on hardware.
+
 ## 2026-12-22
 
 ### ingest | Load Energy is not available locally on ceaa-0709 (#818)

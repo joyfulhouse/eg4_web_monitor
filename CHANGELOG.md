@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+## [3.5.2-beta.11] - 2026-12-23
 
-- **You can change the grid type (phase) of a local inverter** that is already set up: Reconfigure > Change Grid Type (Phase). Before, it could only be chosen when adding an inverter. It decides which sensors are shown. Nothing is sent to the inverter.
+Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0b26](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b26). Restart Home Assistant after installing. To roll back, reinstall v3.5.2-beta.10 and restart Home Assistant. The sensors listed under Removed are then created again. The 24 to 44 sensors of an old local entry (first item under Changed) are not: the type code stays stored, so they stay or become unavailable. If you need some of them, set the grid type in this version **before** you roll back; beta.10 has no step for it. **Some sensors are removed or become unavailable,** because they never fit the inverter. Read the entries below if you have a 12000XP, an 18kPV that reports itself as a Luxpower inverter, or a local entry that you set up long ago. If that old entry belongs to a three-phase system, you must set the grid type once.
 
 ### Removed
 
@@ -29,12 +29,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Load Energy and Load Energy Lifetime of the EG4 12000XP are unavailable on a local connection** (#818), with firmware ceaa-0709. This firmware doesn't have the two counters but answers with 0, so both sensors always showed 0.0 kWh. This also applies when the entry uses the cloud as well: switching to the portal's values there would have added the whole lifetime total to your statistics in a single hour. A newly added inverter with a local connection doesn't get the two sensors. An inverter without a local connection keeps them with the portal's values, on a cloud-only entry and next to a locally connected inverter. If you later remove the local connection, the sensors show the portal's values, and Home Assistant adds the portal's total to your statistics once. **Consumption** and **Consumption Lifetime** are calculated from other counters and don't change. Your recorded history isn't deleted; you can remove the unavailable sensors yourself.
 - **Seven settings can now show unknown instead of a wrong 0, off or 10 %** (#833): the Battery Backup switch, AC Charge Power, PV Charge Power, Battery Charge Current, Battery Discharge Current, and the On-Grid and Off-Grid SOC Cut-Off. This happens when the portal's answer doesn't contain the setting: on cloud-only entries, and on hybrid entries for an inverter that has no local connection or has lost it. It can also happen on a hybrid entry until the first complete local reading. Before, you couldn't tell a missing value from a real 0. On an inverter without a local connection, the Battery Backup switch keeps its last known state, if it has one. If an automation compares one of these with a number, make sure it can handle unknown.
 - **Some settings that belong to the other kind of device (inverter or GridBOSS), such as System Charge SOC Limit, are no longer written over a local connection** (#827). Such a write is refused with an error, and isn't tried through the cloud after that. PV Input Mode, the schedule times and some others are not checked yet. You can only meet this if an address in your configuration leads to another device than before.
-- Requires [pylxpweb 0.10.0b26](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0b26).
 - **PV Input Mode on the LXP-LB-BR now shows the mode instead of unknown** (#798, reported by ivanfmartinez), on a local connection with firmware EAAB-2A2B. There the register holds the mode plus a `0x02` whose meaning we don't know. The mode can still not be changed from Home Assistant over a local connection on these inverters; use the EG4 or Luxpower portal. `raw_value` and `raw_value_hex` still show the whole value, and `raw_value_recognized` stays false. Any other value outside 0-7, or such a value on other firmware, still shows unknown. Cloud-only entries don't change. If the local connection is lost and the portal reports another mode, the select shows unknown until the next local reading. After updating an inverter's firmware, reload the integration so that it sees the new version. This is based on one site with two inverters.
+- **The hourly reading of the settings is shorter on local entries** (Modbus or WiFi dongle, without the cloud). An inverter needs 19 to 21 requests for it instead of 34 to 39, because each settings register is now read once and not twice. Entries that use the cloud and a local connection together already did this; there nothing changes (#831).
+
+### Added
+
+- **You can change the grid type (phase) of a local inverter** that is already set up: Reconfigure > Change Grid Type (Phase). Before, it could only be chosen when adding an inverter. It decides which sensors are shown. Nothing is sent to the inverter.
 
 ### Fixed
 
 - The device page could show firmware version 1.0.0, "Unknown" or nothing in place of the real one. It now keeps the version that it already shows.
+
+### Not tested on hardware
+
+- Nothing in this release was tried on a real inverter or GridBOSS. The tests use recorded data of 13 inverters and a GridBOSS, partly filled in with made-up values, on every kind of connection. The cases for an 18kPV with type code 44 and for old entries are adapted from other recordings.
+- What is known from real units: the PV3 register of two 12000XPs reads 0 (#730, #659), and the PV Input Mode value of the LXP-LB-BR comes from one site (#798).
+
+### Maintenance
+
+- Tested with Home Assistant 2026.12.3 in addition to 2026.11.0 (#842).
+- No runtime effect: which inverter family gets which control is now decided in one table (#837, #838, #839, #841, #844), device type codes come from pylxpweb (#830), and unused names are gone (#828, #829). New tests record what every product line gets on every kind of connection (#822, #832, #843).
 
 ## [3.5.2-beta.10] - 2026-12-22
 
