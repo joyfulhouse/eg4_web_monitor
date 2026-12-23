@@ -227,9 +227,16 @@ after a cloud write while a local transport is attached:
 ```
 
 The `WrongDeviceKindError` branch is `verified-against-code` in the
-[#827](https://github.com/joyfulhouse/eg4_web_monitor/issues/827) change set. pylxpweb 0.10.0b25
-never raises that error, so the branch has no effect until a later pin. It does not protect writes
-that go straight to the cloud, such as the GridBOSS smart port mode in hybrid mode.
+[#827](https://github.com/joyfulhouse/eg4_web_monitor/issues/827) change set. pylxpweb raises the
+error since 0.10.0b26. The branch does not protect writes that go straight to the cloud, such as the
+GridBOSS smart port mode in hybrid mode, cloud-only controls and every write while the local link is
+known to be down.
+
+The guard itself checks only writes by name, and only registers that one kind of device has. It does not
+check writes by register address: PV Input Mode (H20), the schedule times, Start Charge Power Threshold
+(H117) and the smart port options in `coordinator.write_midbox_options`. Names outside the GridBOSS's own
+registers, such as Battery Backup (H21) and PV Start Voltage (H22), pass as well. When an address leads to
+the wrong device, those are still written ([#846](https://github.com/joyfulhouse/eg4_web_monitor/issues/846)).
 
 | Parameter | Meaning |
 |---|---|

@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from pylxpweb import exceptions as pylxpweb_exceptions
-from pylxpweb.exceptions import LuxpowerDeviceError
+from pylxpweb import exceptions
+from pylxpweb.exceptions import LuxpowerDeviceError, WrongDeviceKindError
 from pylxpweb.transports.dongle import DongleTransport
 from pylxpweb.transports.exceptions import TransportWriteError
 from pylxpweb.transports.modbus import ModbusTransport
@@ -27,14 +27,12 @@ from tests.product_baseline_harness import (
 )
 
 
-class _WrongDeviceKindError(ValueError):
-    """Stands in for pylxpweb's error, which 0.10.0b25 does not have."""
+def test_the_installed_pylxpweb_has_the_error() -> None:
+    """Without it, a refused write would be sent through the cloud (#827)."""
+    assert issubclass(exceptions.WrongDeviceKindError, ValueError)
 
 
-WRONG_DEVICE = getattr(
-    pylxpweb_exceptions, "WrongDeviceKindError", _WrongDeviceKindError
-)
-REFUSED = WRONG_DEVICE("This belongs to the other kind of device.")
+REFUSED = WrongDeviceKindError("This belongs to the other kind of device.")
 # No GridBOSS control: in hybrid mode those with a named write use only the cloud.
 CONTROLS = [
     ("18KPV", "switch", "_battery_backup", "turn_on", {}),
@@ -98,7 +96,6 @@ async def test_only_a_wrong_device_stops_the_cloud_write(
             platform, service, {"entity_id": found[0], **data}, blocking=True
         )
         with (
-            patch.object(utils, "PYLXPWEB_WRONG_DEVICE", WRONG_DEVICE, create=True),
             patch.object(ModbusTransport, "write_named_parameters", refuse),
             patch.object(DongleTransport, "write_named_parameters", refuse),
         ):
@@ -114,9 +111,8 @@ async def test_only_a_wrong_device_stops_the_cloud_write(
         await hass.async_block_till_done(wait_background_tasks=True)
 
 
-async def test_a_wrong_device_error_below_another_library_error(monkeypatch) -> None:
+async def test_a_wrong_device_error_below_another_library_error() -> None:
     """The inverter methods of pylxpweb wrap the error in their own."""
-    monkeypatch.setattr(utils, "PYLXPWEB_WRONG_DEVICE", WRONG_DEVICE)
     coordinator = MagicMock()
     coordinator.data = {
         "devices": {
@@ -140,3 +136,44 @@ async def test_a_wrong_device_error_below_another_library_error(monkeypatch) -> 
             coordinator, "INV1", "SOC", local_write=local_write, cloud_write=cloud_write
         )
     cloud_write.assert_not_awaited()
+
+
+@pytest.mark.parametrize("type_code", [50, None], ids=["GridBOSS", "same inverter"])
+@pytest.mark.parametrize("mode", ["hybrid", "hybrid-dongle"])
+async def test_pylxpweb_refuses_an_inverter_setting_on_a_gridboss(
+    hass, freezer, mode, type_code
+) -> None:
+    """The local connection of an inverter now leads to a GridBOSS.
+
+    H227 is the system charge SOC limit of an inverter only. Nothing is patched
+    here: pylxpweb itself reads the device type and refuses the write.
+    """
+    freezer.move_to(NOW)
+    site = FakeSite([load_device("18KPV")])
+    serial = site.devices[0]["serial"]
+    with fake_wire(site):
+        entry = await build_entry(site, mode)
+        await start(hass, site, entry, freezer)
+        entity_id = er.async_get(hass).async_get_entity_id(
+            "number", "eg4_web_monitor", f"{serial}_system_charge_soc_limit"
+        )
+        assert entity_id
+        transport = entry.runtime_data.get_inverter_object(serial).transport
+        if type_code is not None:
+            site.devices[0]["holding"][19] = type_code
+        # One reading that contradicts the known type could be a misread.
+        for _ in range(2):
+            await transport.read_device_type()
+        site.writes.clear()
+        call = hass.services.async_call(
+            "number", "set_value", {"entity_id": entity_id, "value": 90}, blocking=True
+        )
+        if type_code is None:
+            await call
+            assert site.writes == [f"{serial} H227=90"]
+        else:
+            with pytest.raises(HomeAssistantError, match="belongs to an inverter"):
+                await call
+            assert site.writes == []
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
