@@ -8,9 +8,9 @@ import pytest
 from custom_components.eg4_web_monitor import repair_registry
 from custom_components.eg4_web_monitor.const import DOMAIN, PV3_SENSORS
 from custom_components.eg4_web_monitor.utils import (
-    apply_pv_input_count,
+    apply_firmware_rules,
     has_two_pv_inputs,
-    stored_pv_inputs,
+    stored_firmware_answers,
 )
 from tests.product_baseline_harness import (
     BETWEEN_REFRESHES,
@@ -48,14 +48,18 @@ def test_which_inverters_have_two_inputs(code, firmware, expected) -> None:
 
 
 def test_only_a_complete_reading_changes_the_answer() -> None:
-    answers = stored_pv_inputs(
+    answers = stored_firmware_answers(
         [
             {"serial": "A", "device_type_code": 54, "firmware_version": "ceaa-0709"},
             {"serial": "B", "device_type_code": 54, "firmware_version": "Unknown"},
             {"serial": "C", "firmware_version": "ceaa-0709"},
         ]
     )
-    assert answers == {"A": True}
+    assert {
+        serial: known["two_pv_inputs"]
+        for serial, known in answers.items()
+        if "two_pv_inputs" in known
+    } == {"A": True}
     for code, firmware, count in (
         (54, "Unknown", 2),
         (0, "ceaa-0709", 2),
@@ -66,7 +70,7 @@ def test_only_a_complete_reading_changes_the_answer() -> None:
         (54, "ceaa-0709", 2),
     ):
         features = {"device_type_code": code, "pv_string_count": 3}
-        apply_pv_input_count(answers, "A", features, firmware)
+        apply_firmware_rules(answers, "A", features, firmware)
         assert features["pv_string_count"] == count, (code, firmware)
 
 

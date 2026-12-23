@@ -16,7 +16,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_PRO_EU
+from pylxpweb.constants import DEVICE_TYPE_CODE_LXP_LB, DEVICE_TYPE_CODE_SNA_PRO_EU
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.exceptions import LuxpowerDeviceError
 from . import repair_registry as ir
@@ -31,6 +31,7 @@ from .const import (
     DOMAIN,
     GRID_TYPE_SPLIT_PHASE,
     INVERTER_FAMILY_DEFAULT_MODELS,
+    INVERTER_FAMILY_LXP,
     MANUFACTURER,
 )
 from .coordinator_mixins import (
@@ -89,7 +90,7 @@ from .endpoint_bus import EndpointBusCapability, physical_endpoint_key
 from .parameter_settings import freshness_snapshot
 from .smart_port_devices import serials_awaiting_port_mode
 from .utils import (
-    apply_pv_input_count,
+    apply_firmware_rules,
     battery_row_is_absent,
     is_hybrid_family,
     is_offgrid_family,
@@ -1036,7 +1037,7 @@ class LocalTransportMixin(_MixinBase):
         grid_type_override = self._get_device_grid_type(serial)
         if features and grid_type_override:
             _apply_grid_type_override(features, grid_type_override)
-        apply_pv_input_count(self._two_pv_inputs, serial, features, firmware_version)
+        apply_firmware_rules(self._firmware_answers, serial, features, firmware_version)
         device_data: dict[str, Any] = {
             "type": "inverter",
             "model": model,
@@ -1624,8 +1625,8 @@ class LocalTransportMixin(_MixinBase):
                         fw = await read_fw() or "Unknown"
                     self._firmware_cache[serial] = fw
                 firmware_version = self._firmware_cache[serial]
-                apply_pv_input_count(
-                    self._two_pv_inputs, serial, features, firmware_version
+                apply_firmware_rules(
+                    self._firmware_answers, serial, features, firmware_version
                 )
 
                 runtime_data = inverter.transport_runtime
@@ -2126,8 +2127,17 @@ class LocalTransportMixin(_MixinBase):
                 if not is_gridboss
                 else {}
             )
-            two = apply_pv_input_count(self._two_pv_inputs, serial, features, firmware)
-            if two is None and dtc:
+            answers = apply_firmware_rules(
+                self._firmware_answers, serial, features, firmware
+            )
+            if dtc == DEVICE_TYPE_CODE_LXP_LB or (
+                not dtc and features.get("inverter_family") == INVERTER_FAMILY_LXP
+            ):
+                # The stored version may be older than the last firmware update.
+                # These sensors would then be created and removed at every start,
+                # so they wait for the first live read.
+                features["no_eps_apparent_power_per_leg"] = True
+            if answers["two_pv_inputs"] is None and dtc:
                 # Without a stored firmware version, PV3 waits for the first
                 # live read. Sensors created here would stay.
                 features["pv_string_count"] = 2
