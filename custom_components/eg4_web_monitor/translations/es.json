@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Eliminar Conexion de Nube",
           "reconfigure_cloud_add": "Agregar Credenciales de Nube",
           "reconfigure_address": "Cambiar la dirección IP del dispositivo",
+          "reconfigure_phase": "Cambiar el tipo de red (fases)",
           "reconfigure_devices": "Administrar Dispositivos Locales"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "Dispositivo",
           "host": "Nueva dirección IP"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Cambiar el tipo de red (fases)",
+        "description": "Elija el inversor.",
+        "data": {
+          "device": "Dispositivo"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Cambiar el tipo de red (fases)",
+        "description": "**{device}**\n\nSi abajo no hay nada seleccionado, todavía no se ha definido el tipo de red. Solo determina qué sensores muestra Home Assistant. No se envía nada al inversor.",
+        "data": {
+          "grid_type": "Tipo de Red"
+        },
+        "data_description": {
+          "grid_type": "Split Phase para US 120V/240V (L1/L2), Monofasico para Brasil 220V o EU 230V, Trifasico para sistemas R/S/T"
         }
       },
       "reconfigure_devices": {

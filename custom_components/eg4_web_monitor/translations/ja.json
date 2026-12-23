@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "クラウド接続を削除",
           "reconfigure_cloud_add": "クラウド認証情報を追加",
           "reconfigure_address": "デバイスのIPアドレスを変更",
+          "reconfigure_phase": "系統タイプ（相）を変更",
           "reconfigure_devices": "ローカルデバイスを管理"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "デバイス",
           "host": "新しいIPアドレス"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "系統タイプ（相）を変更",
+        "description": "インバーターを選択してください。",
+        "data": {
+          "device": "デバイス"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "系統タイプ（相）を変更",
+        "description": "**{device}**\n\n下で何も選択されていない場合、系統タイプはまだ設定されていません。この設定は、Home Assistantに表示されるセンサーだけを決めます。インバーターには何も送信されません。",
+        "data": {
+          "grid_type": "系統タイプ"
+        },
+        "data_description": {
+          "grid_type": "スプリットフェーズ（US 120V/240V L1/L2）、単相（ブラジル220VまたはEU 230V）、三相（R/S/Tシステム）"
         }
       },
       "reconfigure_devices": {

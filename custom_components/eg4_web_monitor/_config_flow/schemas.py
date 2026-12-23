@@ -326,7 +326,7 @@ def build_serial_manual_entry_schema(
 
 
 def build_grid_type_schema(
-    default_grid_type: str = GRID_TYPE_SPLIT_PHASE,
+    default_grid_type: str | None = GRID_TYPE_SPLIT_PHASE,
 ) -> probatio.Schema:
     """Build schema for grid type selection during device confirmation.
 
@@ -334,7 +334,7 @@ def build_grid_type_schema(
     Single Phase (Brazil/EU), and Three Phase (R/S/T systems).
 
     Args:
-        default_grid_type: Pre-selected grid type from auto-detection.
+        default_grid_type: Pre-selected grid type, or None to select none.
 
     Returns:
         Voluptuous schema for grid type selection step.
@@ -342,7 +342,7 @@ def build_grid_type_schema(
     return probatio.Schema(
         {
             probatio.Required(
-                CONF_GRID_TYPE, default=default_grid_type
+                CONF_GRID_TYPE, default=default_grid_type or probatio.UNDEFINED
             ): SelectSelector(
                 SelectSelectorConfig(
                     options=[

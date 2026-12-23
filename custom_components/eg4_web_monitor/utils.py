@@ -873,10 +873,13 @@ def known_firmware_version(device_data: Mapping[str, Any]) -> str | None:
     """Return the firmware version of a device, or None while it is not known.
 
     Until a read succeeds, the version is missing, empty (cloud) or "Unknown"
-    (local). None of these may replace a version on the device page.
+    (local), or NUL characters from empty registers. None of these may replace
+    a version on the device page or in the config entry.
     """
     version = str(device_data.get("firmware_version") or "").strip()
-    return None if version.lower() in ("", "unknown") else version
+    if version.lower() in ("", "unknown") or not version.isprintable():
+        return None
+    return version
 
 
 def create_device_info(serial: str, model: str) -> DeviceInfo:

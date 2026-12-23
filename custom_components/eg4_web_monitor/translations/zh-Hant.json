@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "移除雲端連線",
           "reconfigure_cloud_add": "新增雲端憑證",
           "reconfigure_address": "變更裝置 IP 位址",
+          "reconfigure_phase": "變更電網類型（相位）",
           "reconfigure_devices": "管理本機裝置"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "裝置",
           "host": "新 IP 位址"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "變更電網類型（相位）",
+        "description": "選擇逆變器。",
+        "data": {
+          "device": "裝置"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "變更電網類型（相位）",
+        "description": "**{device}**\n\n如果下方未選擇任何項目，則尚未設定電網類型。它只決定 Home Assistant 顯示哪些感測器，不會向逆變器傳送任何內容。",
+        "data": {
+          "grid_type": "電網類型"
+        },
+        "data_description": {
+          "grid_type": "分相用於美國120V/240V (L1/L2)，單相用於巴西220V或歐盟230V，三相用於R/S/T系統"
         }
       },
       "reconfigure_devices": {

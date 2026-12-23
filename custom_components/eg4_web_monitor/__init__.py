@@ -1611,8 +1611,18 @@ async def _async_setup_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> bool
     previous_labels = entry.options.get(MODEL_LABELS)
 
     async def options_changed(hass: HomeAssistant, updated: EG4ConfigEntry) -> None:
-        nonlocal previous_labels
+        nonlocal original_data, previous_labels
         labels = updated.options.get(MODEL_LABELS)
+        if updated.data != original_data and (
+            updated.data == coordinator.saved_entry_data
+        ):
+            # The coordinator stored a type code for the next start.
+            original_data = updated.data
+            if (
+                previous_labels == labels
+                and with_selections(updated, {}) == original_options
+            ):
+                return
         if (
             previous_labels != labels
             and updated.data == original_data

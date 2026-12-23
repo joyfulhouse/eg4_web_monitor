@@ -26,6 +26,14 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | Old local entries store the live type code
+
+A version 1 local entry never had a type code, so its first refresh after every start built the sensors of
+every model. `coordinator_local.py` → `_confirm_type_code` now stores the code after a second matching read,
+with its family and the firmware version. [data-semantics.md](10-integration/data-semantics.md) §2.1.2 said
+that such entries are left alone. They have no phase setting either, and the phase of an existing inverter
+could not be changed: Reconfigure has a step for it now.
+
 ### ingest | pylxpweb 0.10.0b26 and settings that can be unknown (#827, #833)
 
 pylxpweb now reports a setting that is missing from the portal's answer as missing, not as 0, off or 10 %.

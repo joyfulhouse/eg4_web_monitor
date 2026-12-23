@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "移除云连接",
           "reconfigure_cloud_add": "添加云凭据",
           "reconfigure_address": "更改设备 IP 地址",
+          "reconfigure_phase": "更改电网类型（相位）",
           "reconfigure_devices": "管理本地设备"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "设备",
           "host": "新 IP 地址"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "更改电网类型（相位）",
+        "description": "选择逆变器。",
+        "data": {
+          "device": "设备"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "更改电网类型（相位）",
+        "description": "**{device}**\n\n如果下面未选择任何项，则尚未设置电网类型。它只决定 Home Assistant 显示哪些传感器，不会向逆变器发送任何内容。",
+        "data": {
+          "grid_type": "电网类型"
+        },
+        "data_description": {
+          "grid_type": "分相用于美国120V/240V (L1/L2)，单相用于巴西220V或欧盟230V，三相用于R/S/T系统"
         }
       },
       "reconfigure_devices": {

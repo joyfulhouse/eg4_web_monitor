@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Cloudverbinding verwijderen",
           "reconfigure_cloud_add": "Cloudinloggegevens toevoegen",
           "reconfigure_address": "IP-adres van apparaat wijzigen",
+          "reconfigure_phase": "Nettype (fasen) wijzigen",
           "reconfigure_devices": "Lokale apparaten beheren"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "Apparaat",
           "host": "Nieuw IP-adres"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Nettype (fasen) wijzigen",
+        "description": "Kies de omvormer.",
+        "data": {
+          "device": "Apparaat"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Nettype (fasen) wijzigen",
+        "description": "**{device}**\n\nAls hieronder niets is geselecteerd, is er nog geen nettype ingesteld. Het bepaalt alleen welke sensoren Home Assistant toont. Er wordt niets naar de omvormer gestuurd.",
+        "data": {
+          "grid_type": "Nettype"
+        },
+        "data_description": {
+          "grid_type": "Split Phase voor US 120V/240V (L1/L2), Enkelfasig voor Brazilie 220V of EU 230V, Driefasig voor R/S/T-systemen"
         }
       },
       "reconfigure_devices": {

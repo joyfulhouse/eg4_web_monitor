@@ -749,6 +749,15 @@ class EG4DataUpdateCoordinator(
         # Inverter lookup cache for O(1) access (rebuilt when station loads)
         self._inverter_cache: dict[str, BaseInverter] = {}
         self._firmware_cache: dict[str, str] = {}
+        # Live type codes that a second read confirmed, and the entry data that
+        # this coordinator saved with them; see _confirm_type_code.
+        self._confirmed_type_codes: dict[str, tuple[int, str]] = {}
+        self._type_codes_to_save = False
+        # Serials whose second read or serial number did not match; the second
+        # kind is not checked again before the next start or reload.
+        self._type_code_doubts: set[str] = set()
+        self._type_code_refused: set[str] = set()
+        self.saved_entry_data: dict[str, Any] | None = None
 
         # Cloud per-string lifetime totals are reconstructed by summing yearly
         # chart rows. Persist their accepted response shape and floor so a
