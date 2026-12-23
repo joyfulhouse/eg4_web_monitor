@@ -96,8 +96,8 @@ SCHEDULE_FAMILIES: dict[str, ControlFamilies] = {
     "gen_charge": ControlFamilies(
         shown=_families(HYBRID, OFFGRID),
         local_write=_families(HYBRID),
-        evidence="HYBRID: read back on a FlexBOSS21. OFFGRID: names only, in a "
-        "portal dump; cloud only.",
+        evidence="HYBRID: read back on a FlexBOSS21 (#312); no local write test "
+        "found. OFFGRID: names only, in a portal dump; cloud only.",
     ),
     # EG4_HYBRID only: seen on a FlexBOSS21, never verified on another family. Writes
     # were not tried, because they can take a live home off the grid.

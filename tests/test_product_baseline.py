@@ -274,6 +274,52 @@ async def test_gridboss_with_ports_in_use(
 
 
 @pytest.mark.parametrize("mode", LOCAL_MODES)
+async def test_gridboss_ports_with_voltage_control(hass, freezer, mode: str) -> None:
+    """The port voltages replace the port SOC settings when these options say so."""
+    site = FakeSite(
+        [_gridboss_with_ports(SMART_LOAD, AC_COUPLE, SMART_LOAD, AC_COUPLE)]
+    )
+    freezer.move_to(NOW)
+    with fake_wire(site):
+        options = {
+            "charge_control_mode": "voltage",
+            "discharge_control_mode": "voltage",
+        }
+        entry = await build_entry(site, mode, options)
+    observed = await _observe(hass, freezer, site, mode, entry=entry)
+    _check("GridBOSS-ports-voltage", mode, observed)
+
+
+@pytest.mark.parametrize("mode", LOCAL_MODES)
+@pytest.mark.parametrize(
+    ("name", "device_id", "charging"),
+    [
+        ("6000XP-ccaa-1515", "6000XP", {}),
+        ("6000XP-ccaa-1515-charging", "6000XP", {234: 30}),
+        ("18KPV-charging", "18KPV", {233: 1, 234: 30}),
+        ("LXP-EU-12K-charging", "LXP-EU-12K", {233: 1, 234: 30}),
+    ],
+)
+async def test_quick_charge(
+    hass, freezer, name: str, device_id: str, charging: dict[int, int], mode: str
+) -> None:
+    """Local quick charge: the one 6000XP firmware that has it, and while it runs."""
+    device = load_device(device_id)
+    device["holding"].update(charging)
+    device["api"]["runtime"]["hasUnclosedQuickChargeTask"] = bool(charging)
+    if device_id == "6000XP":
+        # Synthetic: the 6000XP of #745 has firmware ccaa-1515.
+        device["holding"].update({9: 0x1500, 10: 0x0A15})
+        device["api"]["runtime"]["fwCode"] = "ccaa-1E1515"
+    observed = await _observe(hass, freezer, FakeSite([device]), mode)
+    for section in ("entities", "controls"):
+        observed[section] = {
+            key: value for key, value in observed[section].items() if "quick" in key
+        }
+    _check(f"quick-charge-{name}", mode, observed)
+
+
+@pytest.mark.parametrize("mode", LOCAL_MODES)
 @pytest.mark.parametrize("device_id", ["18KPV", "12000XP", "LXP-EU-12K", "GridBOSS"])
 async def test_controls_while_local_writes_fail(
     hass, freezer, device_id: str, mode: str

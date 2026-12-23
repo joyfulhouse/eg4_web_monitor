@@ -104,6 +104,7 @@ from .coordinator_mappings import (
 from .utils import (
     _resolve_chart_day_timezone,
     clean_battery_display_name,
+    known_firmware_version,
     uses_h233_quick_charge,
     normalize_event_row,
     uses_h234_quick_charge,
@@ -4628,10 +4629,9 @@ class DeviceInfoMixin(_MixinBase):
 
         if device_type != "parallel_group":
             device_info["serial_number"] = serial
-            sw_version = "1.0.0"
-            if device_type in ["gridboss", "inverter"]:
-                sw_version = device_data.get("firmware_version", "1.0.0")
-            device_info["sw_version"] = sw_version
+            # Without the key, the device page keeps the version it has.
+            if version := known_firmware_version(device_data):
+                device_info["sw_version"] = version
 
         linked = True
         if device_type in ["inverter", "gridboss"]:
