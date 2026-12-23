@@ -333,10 +333,9 @@ class TestSwitchPlatformSetup:
 
     @pytest.mark.asyncio
     async def test_setup_unknown_model_and_family_creates_no_controls(self, hass):
-        """No substring match and no known family -> no inverter switches.
+        """No known family -> no inverter switches.
 
-        Guards the family backstop from over-firing: a genuinely unrecognized
-        device must still be skipped (only the station DST switch may remain).
+        An unrecognized device must be skipped (only the station DST switch may remain).
         """
         coordinator = _mock_coordinator(
             has_http=True,

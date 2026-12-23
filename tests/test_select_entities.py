@@ -146,7 +146,7 @@ class TestSelectPlatformSetup:
         """#259: cloud "SNA-US 15K" (EG4_OFFGRID) gets the operating-mode select.
 
         This is the "set mode" action the issue explicitly asked for; the
-        model string matches no substring, so the family backstops the gate.
+        family decides, not the model string.
         """
         coordinator = _mock_coordinator(model="SNA-US 15K")
         coordinator.data["devices"]["1234567890"]["features"] = {

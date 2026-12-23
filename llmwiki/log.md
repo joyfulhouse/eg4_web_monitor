@@ -50,6 +50,11 @@ hardware. The reporter of #798 did use an earlier version of it on a real LXP-LB
 betas up to beta.9 allowed off-grid changes without the limits beta.9 already had: only over a WiFi
 dongle or on a cloud-only entry. The changelog is corrected.
 
+### ingest | Constants that nothing used are gone from the module table
+
+[architecture.md](10-integration/architecture.md) listed `ENTITY_PREFIX` as something `const/brand.py`
+provides. No code read it: Home Assistant builds the entity IDs. It was removed, with other unused names.
+
 ### ingest | The model families share register addresses, not limits, units or names (pylxpweb #468, #454)
 
 The pages said "all" or "supported" for several registers whose evidence came from EG4 hybrids only,
