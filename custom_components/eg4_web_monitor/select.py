@@ -31,7 +31,9 @@ from .utils import (
     PV_INPUT_MODE_PORTAL_HINT,
     PV_INPUT_MODE_REGISTER,
     PV_INPUT_MODE_UNKNOWN_OUTCOME,
+    control_target,
     decode_pv_input_mode,
+    displayed_pv_input_mode,
     create_device_info,
     generate_unique_id,
     is_supported_control_model,
@@ -121,9 +123,7 @@ def _create_select_entities(
                 (device_data.get("features") or {}).get("inverter_family"),
             )
 
-            # Matches by model-name substring or, for cloud deviceTypeText
-            # variants the substrings miss (e.g. "SNA-US 15K", #259), by the
-            # detected inverter family.
+            # By detected family and type code, never by model name (#259).
             if is_supported_control_model(device_data):
                 # Add operating mode select
                 entities.append(
@@ -475,9 +475,22 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         raw = self._raw_mode_value()
         return decode_pv_input_mode(raw) is None, raw
 
+    def _displayed_mode(self, raw: Any) -> int | None:
+        """The mode to show for an unrecognized word, or None."""
+        return displayed_pv_input_mode(
+            raw,
+            control_target(self.coordinator, self._serial),
+            self._device().get("firmware_version"),
+        )
+
     @property
     def current_option(self) -> str | None:
         """Return the current PV input mode (None when unrecognized).
+
+        A word that blocks writes can still have a known mode for display
+        (``displayed_pv_input_mode``). The word may be an older local read that
+        cloud reads don't clear, so its mode is shown only while the cached
+        value agrees: the mode can have been changed in the portal since.
 
         An unknown device value takes precedence over an optimistic option:
         the pre-write check saw a recognized value, so an unknown one now
@@ -485,7 +498,14 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         """
         unknown, raw = self._unknown_raw()
         if unknown:
-            return None
+            shown = self._displayed_mode(raw)
+            cached = self._raw_mode_value()
+            cached_mode = decode_pv_input_mode(cached)
+            if cached_mode is None:
+                cached_mode = self._displayed_mode(cached)
+            if shown is None or shown != cached_mode:
+                return None
+            return PV_INPUT_VALUE_TO_MODE[shown]
         if self._optimistic_state is not None:
             return self._optimistic_state
         mode = decode_pv_input_mode(raw)
@@ -494,6 +514,9 @@ class EG4PVInputModeSelect(EG4BaseSelect):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Expose the raw word so an unknown state is diagnosable.
+
+        ``raw_value_recognized`` is about the whole word, so it stays False
+        for one whose mode is known but whose other bits are not.
 
         None when nothing has been read. ``raw_value_source`` says whether
         the word is the cached parameter or a write's own same-lease read.
@@ -522,6 +545,11 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         """Log and build the fail-closed refusal for an unknown current value."""
         if raw is None:
             reason = "its current value has not been read yet"
+        elif self._displayed_mode(raw) is not None:
+            reason = (
+                f"register 20 holds {raw} (0x{raw:04X}), the mode plus a value "
+                "whose meaning is not known"
+            )
         else:
             reason = (
                 f"register 20 holds unrecognized raw value {raw!r} "

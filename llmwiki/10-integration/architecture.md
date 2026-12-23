@@ -169,8 +169,8 @@ re-export shim that exists only to satisfy hassfest. The per-file table is owned
 | `const/limits.py` | Number min/max/step |
 | `const/config_keys.py` | `CONF_*`, connection types, all interval defaults and bounds |
 | `const/operating_state.py` | Operating-state decode |
-| `const/diagnostics.py` | Diagnostic key sets, `SUPPORTED_INVERTER_MODELS` |
-| `const/brand.py` | `BrandConfig` → `DOMAIN`, `ENTITY_PREFIX`, `MANUFACTURER` |
+| `const/diagnostics.py` | Diagnostic key sets |
+| `const/brand.py` | `BrandConfig` → `DOMAIN`, `MANUFACTURER` |
 | `const/sensors/mappings.py` | Field mappings and scaling sets |
 | `const/sensors/station.py` | `STATION_SENSOR_TYPES` |
 | `const/sensors/types.py` | `SensorConfig` TypedDict |
