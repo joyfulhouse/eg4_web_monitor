@@ -370,6 +370,28 @@ async def test_only_models_with_a_known_layout_are_written(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("firmware", ["EAAB-2A2B", "fAAB-2727"])
+@pytest.mark.parametrize("raw", range(0x0200, 0x0208))
+async def test_a_word_shown_as_a_mode_is_never_written_over(raw, firmware):
+    """The select shows 0x0200-0x0207 as a mode on EAAB-2A2B (#798).
+
+    Two checks stop the write on their own: the firmware, and the live word.
+    """
+    transport = _FakeTransport([raw])
+    transport.read_firmware_version = AsyncMock(return_value=firmware)
+    coordinator = _real_shell_coordinator(transport)
+    coordinator.data["devices"][SERIAL].update(
+        features={"inverter_family": "LXP", "device_type_code": 44},
+        firmware_version="EAAB-2A2B",
+    )
+
+    with pytest.raises(HomeAssistantError, match="EG4 portal"):
+        await _write(coordinator, raw & 0xFF, PVInputModeObservation())
+
+    assert transport.writes == []
+
+
+@pytest.mark.asyncio
 async def test_known_firmware_does_not_excuse_an_unknown_word():
     transport = _FakeTransport([512])
     transport.read_firmware_version = AsyncMock(return_value="fAAB-2727")

@@ -620,7 +620,7 @@ Input registers I21, I22, I123-I125, I131 and I132 are reused for other quantiti
 | LXP-LB-BR, EAAB-2A2B, two units | On one unit the portal set all eight modes, and the low byte followed. The other was only seen at `0x0200`. | The portal lists the eight hybrid names | `portal-correlated` ([#798](https://github.com/joyfulhouse/eg4_web_monitor/issues/798)) |
 
 - All addresses are from [`FIRMWARE.md`](https://github.com/joyfulhouse/pylxpweb/blob/f634bdfde672148efedb9ddfd77592e66db04430/docs/registers/live/FIRMWARE.md#h20-location-encoding-and-meaning).
-- **The high byte reads 0** on the hybrid and XP images. On the two LXP-LB-BR units it reads `0x02`. The same two units read a plain 0 on the older EAAB-2728 ([#603](https://github.com/joyfulhouse/eg4_web_monitor/issues/603)), so it came with the update or a setting changed since. What it means is unknown. Do not mask it or build a write on it.
+- **The high byte reads 0** on the hybrid and XP images. On the two LXP-LB-BR units it reads `0x02`. The same two units read a plain 0 on the older EAAB-2728 ([#603](https://github.com/joyfulhouse/eg4_web_monitor/issues/603)), so it came with the update or a setting changed since. What it means is unknown. Do not build a write on it. The select masks it for display only, on this firmware.
 - **Unknown:** what each mode does to the PV inputs on an XP. No XP was tested live.
 - What the integration allows: [controls](../10-integration/controls-and-writes.md).
 
