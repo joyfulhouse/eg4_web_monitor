@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "클라우드 연결 제거",
           "reconfigure_cloud_add": "클라우드 자격 증명 추가",
           "reconfigure_address": "기기 IP 주소 변경",
+          "reconfigure_phase": "계통 유형(상) 변경",
           "reconfigure_devices": "로컬 장치 관리"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "장치",
           "host": "새 IP 주소"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "계통 유형(상) 변경",
+        "description": "인버터를 선택하세요.",
+        "data": {
+          "device": "장치"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "계통 유형(상) 변경",
+        "description": "**{device}**\n\n아래에 선택된 항목이 없으면 계통 유형이 아직 설정되지 않은 것입니다. 이 설정은 Home Assistant에 표시되는 센서만 결정합니다. 인버터에는 아무것도 전송되지 않습니다.",
+        "data": {
+          "grid_type": "계통 유형"
+        },
+        "data_description": {
+          "grid_type": "US 120V/240V (L1/L2)용 스플릿 페이즈, 브라질 220V 또는 EU 230V용 단상, R/S/T 시스템용 삼상"
         }
       },
       "reconfigure_devices": {

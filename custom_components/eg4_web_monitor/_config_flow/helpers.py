@@ -300,24 +300,25 @@ def store_type_codes(
 ) -> dict[str, Any]:
     """Return entry data with these live type codes and their families.
 
-    Each comes with the live firmware version, which only fills a gap: some rules
-    need both, and entries from version 1 store neither.
+    Each comes with the live firmware version, because some rules need both. An
+    older version stays only if the live one is unknown and the code is the same.
     """
     transports = []
     for transport in data.get(CONF_LOCAL_TRANSPORTS, []):
         code, firmware = type_codes.get(str(transport.get("serial", "")), (None, ""))
         family = family_to_store(code)
         if family is not None and not transport.get("is_gridboss"):
+            other_device = transport.get("device_type_code") not in (None, 0, code)
             transport = {
                 **transport,
                 "device_type_code": code,
                 CONF_INVERTER_FAMILY: family,
             }
             transport.pop("family", None)  # an unused key of older migrations
-            if known_firmware_version({"firmware_version": firmware}) and not (
-                known_firmware_version(transport)
-            ):
+            if known_firmware_version({"firmware_version": firmware}):
                 transport["firmware_version"] = firmware
+            elif other_device:
+                transport.pop("firmware_version", None)
         transports.append(transport)
     return {**data, CONF_LOCAL_TRANSPORTS: transports}
 

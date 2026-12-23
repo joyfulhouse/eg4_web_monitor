@@ -387,13 +387,17 @@ no family either: the one picked by hand was often left at its default, and only
 an unused key ever held it. Their static first refresh therefore had the sensors
 of every phase and PV4-PV6, and Home Assistant kept them. On a local entry,
 `coordinator_local.py` → `_confirm_type_code` now compares the live H19 with the
-stored code. If they differ, or the entry has no firmware
-version, it reads H19 a second time and stores code, family and the missing version, so that the next start knows the inverter. Codes
-without a family in pylxpweb (0, 50, unknown ones) are never stored; 16390 is
-stored with `UNKNOWN`. The running entry isn't reloaded: `options_changed` in
-`__init__.py` recognizes this save (`saved_entry_data`). A HYBRID entry doesn't
-need it, because its first refresh already uses live data
-(`verified-against-code`, `tests/test_store_type_code.py`).
+stored code. If they differ, or the entry has no firmware version, it reads H19 a
+second time and the serial number once. If the code matches and the serial number
+is the configured one, code, family and live firmware version are stored, so that
+the next start knows the inverter. Codes without a family in pylxpweb (0, 50,
+unknown ones) are never stored; 16390 is stored with `UNKNOWN`. The running entry
+isn't reloaded: `options_changed` in `__init__.py` recognizes this save
+(`saved_entry_data`). A HYBRID entry doesn't need it, because its first refresh
+already uses live data. `EG4ConfigFlow.async_step_reconfigure_phase` sets the
+phase of an existing inverter, which these entries never stored
+(`verified-against-code`, `tests/test_store_type_code.py`,
+`tests/test_reconfigure_phase.py`).
 
 ### 2.1.3 H19 = 0 and the session detection cache (#767)
 

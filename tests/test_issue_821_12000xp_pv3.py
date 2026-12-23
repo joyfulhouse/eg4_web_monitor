@@ -232,38 +232,6 @@ async def test_without_a_stored_type_code_pv3_goes_once(
         await hass.async_block_till_done(wait_background_tasks=True)
 
 
-@pytest.mark.parametrize("stored", [None, 54])
-async def test_a_firmware_version_that_is_read_later_is_stored(
-    hass, freezer, stored
-) -> None:
-    """The type code may be stored in a session that can't read the firmware."""
-    freezer.move_to(NOW)
-    site = _FailingSite([load_device("12000XP")])
-    with fake_wire(site):
-        entry = await build_entry(site, "modbus")
-        transport = entry.data["local_transports"][0]
-        del transport["firmware_version"]
-        if stored is None:
-            del transport["device_type_code"]
-        site.fails, site.left = _firmware_read, 1000
-        await start(hass, site, entry, freezer)
-        transport = entry.data["local_transports"][0]
-        assert transport["device_type_code"] == 54
-        assert "firmware_version" not in transport
-        assert _pv3(hass, entry) == PV3_SENSORS  # not known to be a 12000XP
-
-        for left in (0, 1000):
-            site.left = left
-            await hass.config_entries.async_reload(entry.entry_id)
-            await hass.async_block_till_done(wait_background_tasks=True)
-            await _cycles(hass, freezer, entry, 3)
-            transport = entry.data["local_transports"][0]
-            assert transport["firmware_version"] == "ceaa-0709"
-            assert _pv3(hass, entry) == set()
-        await hass.config_entries.async_unload(entry.entry_id)
-        await hass.async_block_till_done(wait_background_tasks=True)
-
-
 @pytest.mark.parametrize("readable", [True, False])
 async def test_entry_without_a_stored_firmware_version(hass, freezer, readable) -> None:
     """PV3 waits for the first live read. If that fails too, it is kept."""

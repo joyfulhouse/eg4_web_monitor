@@ -2095,7 +2095,8 @@ class LocalTransportMixin(_MixinBase):
 
         Entries from version 1 store none, so their first refresh does not know
         the family. A single wrong read must not be stored: it would decide
-        which entities exist from the next start on.
+        which entities exist from the next start on. The serial number shows that
+        the address still leads to the configured inverter.
         """
         serial = config.get("serial", "")
         code = features.get("device_type_code")
@@ -2111,6 +2112,7 @@ class LocalTransportMixin(_MixinBase):
             return
         try:
             again = await transport.read_device_type()
+            found = await transport.read_serial_number()
         except Exception as err:
             _LOGGER.debug("LOCAL: No second type code read for %s: %s", serial, err)
             return
@@ -2120,6 +2122,13 @@ class LocalTransportMixin(_MixinBase):
                 serial,
                 code,
                 again,
+            )
+            return
+        if found != serial:
+            _LOGGER.warning(
+                "LOCAL: The address of %s leads to %s; its type code is not stored",
+                serial,
+                found or "a device without a serial number",
             )
             return
         self._confirmed_type_codes[serial] = (again, firmware)

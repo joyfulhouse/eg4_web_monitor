@@ -73,6 +73,7 @@ async def test_start_without_a_read_keeps_the_version(
         ({"firmware_version": "Unknown"}, None),
         ({"firmware_version": ""}, None),
         ({"firmware_version": None}, None),
+        ({"firmware_version": "\0\0\0\0-0000"}, None),  # empty registers
         ({"type": "unknown", "error": "No answer"}, None),
     ],
 )
