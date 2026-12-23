@@ -27,8 +27,6 @@ from .config_keys import CONTROL_MODE_SOC, CONTROL_MODE_VOLTAGE
 
 DEVICE_TYPE_INVERTER = "inverter"
 DEVICE_TYPE_GRIDBOSS = "gridboss"
-DEVICE_TYPE_BATTERY = "battery"
-DEVICE_TYPE_STATION = "station"
 
 # =============================================================================
 # Inverter Family Constants

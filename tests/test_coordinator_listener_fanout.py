@@ -17,6 +17,7 @@ from custom_components.eg4_web_monitor.coordinator import (
     EG4DataUpdateCoordinator,
     _listener_contexts_for_data_change,
     device_listener_context,
+    listener_changed_device_items,
 )
 from custom_components.eg4_web_monitor.update import EG4FirmwareUpdateEntity
 
@@ -260,7 +261,7 @@ def test_changed_device_iteration_is_limited_during_discovery_dispatch() -> None
     seen: list[str] = []
 
     def discovery_callback() -> None:
-        seen.extend(serial for serial, _ in coordinator.iter_listener_changed_devices())
+        seen.extend(serial for serial, _ in listener_changed_device_items(coordinator))
 
     coordinator._listeners = {1: (discovery_callback, DISCOVERY_LISTENER_CONTEXT)}
     coordinator._pending_listener_contexts = {

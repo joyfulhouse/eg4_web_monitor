@@ -29,7 +29,6 @@ from .brand import (
     DEFAULT_BASE_URL,
     DEFAULT_VERIFY_SSL,
     DOMAIN,
-    ENTITY_PREFIX,
     MANUFACTURER,
 )
 
@@ -197,10 +196,8 @@ from .modbus import (
 from .device_types import (
     CHARGE_SOC_CONTROLS,
     CHARGE_VOLTAGE_CONTROLS,
-    DEVICE_TYPE_BATTERY,
     DEVICE_TYPE_GRIDBOSS,
     DEVICE_TYPE_INVERTER,
-    DEVICE_TYPE_STATION,
     DISCHARGE_RECOVERY_SENSORS,
     DISCHARGE_SOC_CONTROLS,
     DISCHARGE_VOLTAGE_CONTROLS,
@@ -349,9 +346,6 @@ from .diagnostics import (
     # Diagnostic keys
     DIAGNOSTIC_BATTERY_SENSOR_KEYS,
     DIAGNOSTIC_DEVICE_SENSOR_KEYS,
-    # Supported models
-    # Task cleanup
-    BACKGROUND_TASK_CLEANUP_TIMEOUT,
 )
 
 # Sensor types - extracted to sensors/ subpackage
@@ -379,7 +373,6 @@ __all__ = [
     "DEFAULT_BASE_URL",
     "DEFAULT_VERIFY_SSL",
     "DOMAIN",
-    "ENTITY_PREFIX",
     "MANUFACTURER",
     # Configuration keys
     "CONF_BASE_URL",
@@ -505,10 +498,8 @@ __all__ = [
     "PARAM_SNA_QUICK_CHARGE_MINUTE",
     "REG_PTOUSER_START_CHARGE",
     # Device types
-    "DEVICE_TYPE_BATTERY",
     "DEVICE_TYPE_GRIDBOSS",
     "DEVICE_TYPE_INVERTER",
-    "DEVICE_TYPE_STATION",
     # Inverter families
     "INVERTER_FAMILY_DEFAULT_MODELS",
     "INVERTER_FAMILY_EG4_HYBRID",
@@ -690,7 +681,4 @@ __all__ = [
     # Diagnostic keys
     "DIAGNOSTIC_BATTERY_SENSOR_KEYS",
     "DIAGNOSTIC_DEVICE_SENSOR_KEYS",
-    # Supported models
-    # Task cleanup
-    "BACKGROUND_TASK_CLEANUP_TIMEOUT",
 ]

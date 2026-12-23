@@ -290,7 +290,7 @@ class TestIsSupportedControlModel:
         )
 
     def test_unknown_model_and_family_not_supported(self):
-        """No substring match and no known family → not supported (fails closed)."""
+        """No known family → not supported (fails closed)."""
         assert (
             is_supported_control_model(
                 {"model": "SNA-US 15K", "features": {"inverter_family": "UNKNOWN"}}

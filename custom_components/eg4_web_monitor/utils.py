@@ -13,6 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
 from pylxpweb.constants import (
+    DEVICE_TYPE_CODE_LXP_LB,
     DEVICE_TYPE_CODE_SNA,
     DEVICE_TYPE_CODE_SNA_6000XP,
 )
@@ -356,7 +357,8 @@ def decode_pv_input_mode(raw: Any) -> int | None:
     Fail-closed decode (#798). Only the two wire forms are accepted: a local
     register ``int`` and the portal's decimal ``str`` (e.g. ``"4"``). Only an
     exact 0-7 is a known mode. Anything else is unrecognized: an
-    out-of-range word such as the 512 (0x0200) that LXP-LB-BR units read, a
+    out-of-range word such as the 512 (0x0200) that LXP-LB-BR units read (only
+    :func:`displayed_pv_input_mode` interprets it, and only for display), a
     bool, a float or Decimal, a non-decimal string. Register 20's per-model
     layout is ungraded, so a value outside 0-7 may carry bits this
     integration does not understand; it is never masked or guessed.
@@ -373,6 +375,30 @@ def decode_pv_input_mode(raw: Any) -> int | None:
     else:
         return None
     return value if 0 <= value <= PV_INPUT_MODE_MAX else None
+
+
+def displayed_pv_input_mode(
+    raw: Any, target: tuple[str, int | None] | None, firmware: Any
+) -> int | None:
+    """The mode to SHOW for a raw word :func:`decode_pv_input_mode` rejects.
+
+    Never use this to allow a write. ``target`` is :func:`control_target`'s.
+
+    The conditions are where this was seen, not a known cause. In #798 an
+    LXP-LB-BR (type code 44, firmware EAAB-2A2B) read 0x0200-0x0207 for the
+    portal's modes 0-7, so the low byte is the mode there. A second unit at the
+    site also reads 0x0200. Both read plain 0 on EAAB-2728 (#603). What the 0x02
+    means is unknown. Other type codes, firmware and high bytes stay unknown.
+    """
+    if (
+        type(raw) is not int
+        or target != (INVERTER_FAMILY_LXP, DEVICE_TYPE_CODE_LXP_LB)
+        or not isinstance(firmware, str)
+        or firmware.upper() != "EAAB-2A2B"
+        or raw >> 8 != 0x02
+    ):
+        return None
+    return decode_pv_input_mode(raw & 0xFF)
 
 
 #: Why no off-grid inverter's mode is changed from Home Assistant, on any route.
@@ -402,8 +428,9 @@ def pv_input_mode_local_refusal(
       firmware (the first two digits). Code
       analysis of such an image shows register 20 is exactly 0-7 there and
       refuses anything else (pylxpweb #454). Some 18kPVs run it while
-      reporting LXP type code 44. Other LXP units are refused: LXP-LB-BR units
-      read 512, whose meaning is unknown (#798), and three published lists
+      reporting LXP type code 44. Other LXP units are refused: the LXP-LB-BR
+      units in #798 keep 0x02 above the mode, whose meaning is unknown (see
+      :func:`displayed_pv_input_mode`), and three published lists
       give the values different meanings, with nothing tying a list to a type
       code (pylxpweb docs/registers/REGISTERS.md, H20). US units can't be told
       from BR ones: the portal calls a BR unit "LXP-LB-US 10K" too, and no
