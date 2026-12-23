@@ -1,0 +1,685 @@
+{
+ "config": {
+  "1000000014": {
+   "modbus hybrid": {"transport_type": "modbus_tcp", "model": "GridBOSS", "inverter_family": "MID_DEVICE", "device_type_code": 50, "firmware_version": "IAAB-1600", "is_gridboss": true, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "host": "192.0.2.1", "port": 502, "unit_id": 1},
+   "dongle hybrid-dongle": {"transport_type": "wifi_dongle", "model": "GridBOSS", "inverter_family": "MID_DEVICE", "device_type_code": 50, "firmware_version": "IAAB-1600", "is_gridboss": true, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "host": "192.0.2.1", "port": 8000, "dongle_serial": "BASELINE01"}}
+ },
+ "devices": {
+  "1000000014": {
+   "modbus dongle": {"name": "GridBOSS 1000000014", "model": "GridBOSS", "manufacturer": "EG4 Electronics", "sw_version": "IAAB-1600", "via": null},
+   "hybrid hybrid-dongle": {"name": "Grid Boss 1000000014", "model": "Grid Boss", "manufacturer": "EG4 Electronics", "sw_version": "IAAB-1600", "via": null}},
+  "1000000014_smart_port_1": {
+   "modbus dongle": {"name": "Smart Port 1 1000000014", "model": "GridBOSS Smart Port", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000014"},
+   "hybrid hybrid-dongle": {"name": "Smart Port 1 1000000014", "model": "Grid Boss Smart Port", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000014"}},
+  "1000000014_smart_port_2": {
+   "modbus dongle": {"name": "Smart Port 2 1000000014", "model": "GridBOSS Smart Port", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000014"},
+   "hybrid hybrid-dongle": {"name": "Smart Port 2 1000000014", "model": "Grid Boss Smart Port", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000014"}},
+  "1000000014_smart_port_3": {
+   "modbus dongle": {"name": "Smart Port 3 1000000014", "model": "GridBOSS Smart Port", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000014"},
+   "hybrid hybrid-dongle": {"name": "Smart Port 3 1000000014", "model": "Grid Boss Smart Port", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000014"}},
+  "1000000014_smart_port_4": {
+   "modbus dongle": {"name": "Smart Port 4 1000000014", "model": "GridBOSS Smart Port", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000014"},
+   "hybrid hybrid-dongle": {"name": "Smart Port 4 1000000014", "model": "Grid Boss Smart Port", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000014"}},
+  "station_10001": {
+   "hybrid hybrid-dongle": {"name": "Station Baseline", "model": "Station", "manufacturer": "EG4 Electronics", "sw_version": null, "via": null}}
+ },
+ "entities": {
+  "button|1000000014_refresh_data": {
+   "modbus dongle": {"entity_id": "button.gridboss_1000000014_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:refresh", "state": "unknown"},
+   "hybrid hybrid-dongle": {"entity_id": "button.grid_boss_1000000014_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:refresh", "state": "unknown"}},
+  "button|station_10001_refresh_data": {
+   "hybrid hybrid-dongle": {"entity_id": "button.station_baseline_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "icon": "mdi:refresh", "state": "unknown"}},
+  "number|1000000014_smart_port1_ac_couple_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_ac_couple_end_soc", "name": "AC Couple End SOC", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port1_ac_couple_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_ac_couple_end_voltage", "name": "AC Couple End Voltage", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port1_ac_couple_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_ac_couple_start_soc", "name": "AC Couple Start SOC", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port1_ac_couple_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_ac_couple_start_voltage", "name": "AC Couple Start Voltage", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port1_shedding_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_shedding_end_soc", "name": "Shedding End SOC", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port1_shedding_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_shedding_end_voltage", "name": "Shedding End Voltage", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "48.0"}},
+  "number|1000000014_smart_port1_shedding_start_pv_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_shedding_start_pv_power", "name": "Shedding Start PV Power", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "unit": "kW", "device_class": "power", "min": 0.0, "max": 100.0, "step": 0.1, "state": "0.0"}},
+  "number|1000000014_smart_port1_shedding_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_shedding_start_soc", "name": "Shedding Start SOC", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port1_shedding_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_shedding_start_voltage", "name": "Shedding Start Voltage", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "54.0"}},
+  "number|1000000014_smart_port1_smart_load_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_smart_load_end_soc", "name": "Smart Load End SOC", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port1_smart_load_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_smart_load_end_voltage", "name": "Smart Load End Voltage", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "48.0"}},
+  "number|1000000014_smart_port1_smart_load_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_smart_load_start_soc", "name": "Smart Load Start SOC", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port1_smart_load_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_1_1000000014_smart_load_start_voltage", "name": "Smart Load Start Voltage", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "54.0"}},
+  "number|1000000014_smart_port2_ac_couple_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_ac_couple_end_soc", "name": "AC Couple End SOC", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port2_ac_couple_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_ac_couple_end_voltage", "name": "AC Couple End Voltage", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "54.0"}},
+  "number|1000000014_smart_port2_ac_couple_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_ac_couple_start_soc", "name": "AC Couple Start SOC", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port2_ac_couple_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_ac_couple_start_voltage", "name": "AC Couple Start Voltage", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "50.0"}},
+  "number|1000000014_smart_port2_shedding_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_shedding_end_soc", "name": "Shedding End SOC", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port2_shedding_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_shedding_end_voltage", "name": "Shedding End Voltage", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port2_shedding_start_pv_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_shedding_start_pv_power", "name": "Shedding Start PV Power", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port2_shedding_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_shedding_start_soc", "name": "Shedding Start SOC", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port2_shedding_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_shedding_start_voltage", "name": "Shedding Start Voltage", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port2_smart_load_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_smart_load_end_soc", "name": "Smart Load End SOC", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port2_smart_load_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_smart_load_end_voltage", "name": "Smart Load End Voltage", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port2_smart_load_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_smart_load_start_soc", "name": "Smart Load Start SOC", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port2_smart_load_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_2_1000000014_smart_load_start_voltage", "name": "Smart Load Start Voltage", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port3_ac_couple_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_ac_couple_end_soc", "name": "AC Couple End SOC", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port3_ac_couple_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_ac_couple_end_voltage", "name": "AC Couple End Voltage", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port3_ac_couple_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_ac_couple_start_soc", "name": "AC Couple Start SOC", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port3_ac_couple_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_ac_couple_start_voltage", "name": "AC Couple Start Voltage", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port3_shedding_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_shedding_end_soc", "name": "Shedding End SOC", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port3_shedding_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_shedding_end_voltage", "name": "Shedding End Voltage", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "48.0"}},
+  "number|1000000014_smart_port3_shedding_start_pv_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_shedding_start_pv_power", "name": "Shedding Start PV Power", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "unit": "kW", "device_class": "power", "min": 0.0, "max": 100.0, "step": 0.1, "state": "0.0"}},
+  "number|1000000014_smart_port3_shedding_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_shedding_start_soc", "name": "Shedding Start SOC", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port3_shedding_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_shedding_start_voltage", "name": "Shedding Start Voltage", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "54.0"}},
+  "number|1000000014_smart_port3_smart_load_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_smart_load_end_soc", "name": "Smart Load End SOC", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port3_smart_load_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_smart_load_end_voltage", "name": "Smart Load End Voltage", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "48.0"}},
+  "number|1000000014_smart_port3_smart_load_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_smart_load_start_soc", "name": "Smart Load Start SOC", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port3_smart_load_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_3_1000000014_smart_load_start_voltage", "name": "Smart Load Start Voltage", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "54.0"}},
+  "number|1000000014_smart_port4_ac_couple_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_ac_couple_end_soc", "name": "AC Couple End SOC", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port4_ac_couple_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_ac_couple_end_voltage", "name": "AC Couple End Voltage", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "54.0"}},
+  "number|1000000014_smart_port4_ac_couple_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_ac_couple_start_soc", "name": "AC Couple Start SOC", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port4_ac_couple_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_ac_couple_start_voltage", "name": "AC Couple Start Voltage", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "available": true, "unit": "V", "device_class": "voltage", "min": 0.0, "max": 100.0, "step": 0.1, "state": "50.0"}},
+  "number|1000000014_smart_port4_shedding_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_shedding_end_soc", "name": "Shedding End SOC", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port4_shedding_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_shedding_end_voltage", "name": "Shedding End Voltage", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port4_shedding_start_pv_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_shedding_start_pv_power", "name": "Shedding Start PV Power", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port4_shedding_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_shedding_start_soc", "name": "Shedding Start SOC", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port4_shedding_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_shedding_start_voltage", "name": "Shedding Start Voltage", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port4_smart_load_end_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_smart_load_end_soc", "name": "Smart Load End SOC", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port4_smart_load_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_smart_load_end_voltage", "name": "Smart Load End Voltage", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port4_smart_load_start_soc": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_smart_load_start_soc", "name": "Smart Load Start SOC", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "number|1000000014_smart_port4_smart_load_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.smart_port_4_1000000014_smart_load_start_voltage", "name": "Smart Load Start Voltage", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "select|1000000014_smart_port1_based_on": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "select.smart_port_1_1000000014_based_on", "name": "Based On", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "options": ["Time", "SOC/Volt"], "icon": "mdi:tune-variant", "state": "Time"}},
+  "select|1000000014_smart_port1_mode": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "select.smart_port_1_1000000014_mode", "name": "Mode", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "options": ["Unused", "Smart Load", "AC Couple"], "icon": "mdi:electric-switch", "state": "Smart Load"}},
+  "select|1000000014_smart_port2_based_on": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "select.smart_port_2_1000000014_based_on", "name": "Based On", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "select|1000000014_smart_port2_mode": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "select.smart_port_2_1000000014_mode", "name": "Mode", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "available": true, "options": ["Unused", "Smart Load", "AC Couple"], "icon": "mdi:electric-switch", "state": "AC Couple"}},
+  "select|1000000014_smart_port3_based_on": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "select.smart_port_3_1000000014_based_on", "name": "Based On", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "options": ["Time", "SOC/Volt"], "icon": "mdi:tune-variant", "state": "Time"}},
+  "select|1000000014_smart_port3_mode": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "select.smart_port_3_1000000014_mode", "name": "Mode", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "options": ["Unused", "Smart Load", "AC Couple"], "icon": "mdi:electric-switch", "state": "Smart Load"}},
+  "select|1000000014_smart_port4_based_on": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "select.smart_port_4_1000000014_based_on", "name": "Based On", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "select|1000000014_smart_port4_mode": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "select.smart_port_4_1000000014_mode", "name": "Mode", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "available": true, "options": ["Unused", "Smart Load", "AC Couple"], "icon": "mdi:electric-switch", "state": "AC Couple"}},
+  "sensor|1000000014_ac_couple_power": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_ac_couple_power", "name": "AC Couple Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_ac_couple_power", "name": "AC Couple Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.0"}},
+  "sensor|1000000014_connection_transport": {
+   "modbus": {"entity_id": "sensor.gridboss_1000000014_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:connection", "state": "Modbus"},
+   "dongle": {"entity_id": "sensor.gridboss_1000000014_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:connection", "state": "Dongle"},
+   "hybrid": {"entity_id": "sensor.grid_boss_1000000014_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:connection", "state": "Hybrid (Modbus_tcp)"},
+   "hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:connection", "state": "Hybrid (Wifi_dongle)"}},
+  "sensor|1000000014_consumption_power": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_consumption_power", "name": "Consumption Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_consumption_power", "name": "Consumption Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.0"}},
+  "sensor|1000000014_firmware_version": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:chip", "state": "IAAB-1600"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:chip", "state": "IAAB-1600"}},
+  "sensor|1000000014_frequency": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_frequency", "name": "Frequency", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "icon": "mdi:sine-wave", "state": "59.98"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_frequency", "name": "Frequency", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "icon": "mdi:sine-wave", "state": "59.98"}},
+  "sensor|1000000014_generator_current_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_current_l1", "name": "Generator Current L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:engine", "state": "0.5"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_current_l1", "name": "Generator Current L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:engine", "state": "0.5"}},
+  "sensor|1000000014_generator_current_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_current_l2", "name": "Generator Current L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:engine", "state": "0.3"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_current_l2", "name": "Generator Current L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:engine", "state": "0.3"}},
+  "sensor|1000000014_generator_frequency": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_frequency", "name": "Generator Frequency", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_frequency", "name": "Generator Frequency", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"}},
+  "sensor|1000000014_generator_power": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_power", "name": "Generator Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_power", "name": "Generator Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"}},
+  "sensor|1000000014_generator_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_power_l1", "name": "Generator Power L1", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_power_l1", "name": "Generator Power L1", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"}},
+  "sensor|1000000014_generator_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_power_l2", "name": "Generator Power L2", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_power_l2", "name": "Generator Power L2", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"}},
+  "sensor|1000000014_generator_voltage": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_voltage", "name": "Generator Voltage", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:engine", "state": "1.3"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_voltage", "name": "Generator Voltage", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:engine", "state": "1.3"}},
+  "sensor|1000000014_generator_voltage_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_voltage_l1", "name": "Generator Voltage L1", "device": "1000000014", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:engine", "state": "0.7"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_voltage_l1", "name": "Generator Voltage L1", "device": "1000000014", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:engine", "state": "0.7"}},
+  "sensor|1000000014_generator_voltage_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_voltage_l2", "name": "Generator Voltage L2", "device": "1000000014", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:engine", "state": "1.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_voltage_l2", "name": "Generator Voltage L2", "device": "1000000014", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:engine", "state": "1.0"}},
+  "sensor|1000000014_grid_current_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_current_l1", "name": "Grid Current L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "4.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_current_l1", "name": "Grid Current L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "4.0"}},
+  "sensor|1000000014_grid_current_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_current_l2", "name": "Grid Current L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "3.1"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_current_l2", "name": "Grid Current L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "3.1"}},
+  "sensor|1000000014_grid_export_today": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_export_today", "name": "Grid Export Today", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-export", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_export_today", "name": "Grid Export Today", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-export", "state": "0.0"}},
+  "sensor|1000000014_grid_export_total": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_export_total", "name": "Grid Export Total", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-export", "state": "0.9"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_export_total", "name": "Grid Export Total", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-export", "state": "0.9"}},
+  "sensor|1000000014_grid_import_today": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_import_today", "name": "Grid Import Today", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-import", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_import_today", "name": "Grid Import Today", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-import", "state": "0.0"}},
+  "sensor|1000000014_grid_import_total": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_import_total", "name": "Grid Import Total", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-import", "state": "289.1"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_import_total", "name": "Grid Import Total", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-import", "state": "289.1"}},
+  "sensor|1000000014_grid_power": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_power", "name": "Grid Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "-80.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_power", "name": "Grid Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "-80.0"}},
+  "sensor|1000000014_grid_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_power_l1", "name": "Grid Power L1", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_power_l1", "name": "Grid Power L1", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "0.0"}},
+  "sensor|1000000014_grid_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_power_l2", "name": "Grid Power L2", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "-80.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_power_l2", "name": "Grid Power L2", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "-80.0"}},
+  "sensor|1000000014_grid_voltage": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_voltage", "name": "Grid Voltage", "device": "1000000014", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "245.2"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_voltage", "name": "Grid Voltage", "device": "1000000014", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "245.2"}},
+  "sensor|1000000014_grid_voltage_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_voltage_l1", "name": "Grid Voltage L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "122.1"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_voltage_l1", "name": "Grid Voltage L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "122.1"}},
+  "sensor|1000000014_grid_voltage_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_grid_voltage_l2", "name": "Grid Voltage L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "122.7"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_grid_voltage_l2", "name": "Grid Voltage L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "122.7"}},
+  "sensor|1000000014_hybrid_power": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_hybrid_power", "name": "Hybrid Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power-variant-outline", "state": "1031.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_hybrid_power", "name": "Hybrid Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power-variant-outline", "state": "1031.0"}},
+  "sensor|1000000014_last_event": {
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_last_event", "name": "Last Event", "translation_key": "last_event", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:message-alert-outline", "state": "unknown"}},
+  "sensor|1000000014_load_current_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_load_current_l1", "name": "Load Current L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.4"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_load_current_l1", "name": "Load Current L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.4"}},
+  "sensor|1000000014_load_current_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_load_current_l2", "name": "Load Current L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.7"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_load_current_l2", "name": "Load Current L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.7"}},
+  "sensor|1000000014_load_power": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_load_power", "name": "Load Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_load_power", "name": "Load Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.0"}},
+  "sensor|1000000014_load_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_load_power_l1", "name": "Load Power L1", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_load_power_l1", "name": "Load Power L1", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.0"}},
+  "sensor|1000000014_load_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_load_power_l2", "name": "Load Power L2", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_load_power_l2", "name": "Load Power L2", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "0.0"}},
+  "sensor|1000000014_load_today": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_load_energy_today", "name": "Load Energy Today", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_load_energy_today", "name": "Load Energy Today", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt", "state": "0.0"}},
+  "sensor|1000000014_load_total": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_load_energy_total", "name": "Load Energy Total", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_load_energy_total", "name": "Load Energy Total", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt", "state": "0.0"}},
+  "sensor|1000000014_load_voltage_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_load_voltage_l1", "name": "Load Voltage L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "121.6"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_load_voltage_l1", "name": "Load Voltage L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "121.6"}},
+  "sensor|1000000014_load_voltage_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_load_voltage_l2", "name": "Load Voltage L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "122.1"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_load_voltage_l2", "name": "Load Voltage L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "122.1"}},
+  "sensor|1000000014_midbox_hold_gen_cool_down_time_raw": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_cool_down_time_raw_unverified", "name": "Generator Cool-Down Time (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "120"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_cool_down_time_raw_unverified", "name": "Generator Cool-Down Time (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "120"}},
+  "sensor|1000000014_midbox_hold_gen_remote_ctrl_raw": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_remote_control_raw_unverified", "name": "Generator Remote Control (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_remote_control_raw_unverified", "name": "Generator Remote Control (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "0"}},
+  "sensor|1000000014_midbox_hold_gen_remote_turn_off_time_raw": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_remote_auto_turn_off_time_raw_unverified", "name": "Generator Remote Auto Turn-Off Time (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "20"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_remote_auto_turn_off_time_raw_unverified", "name": "Generator Remote Auto Turn-Off Time (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "20"}},
+  "sensor|1000000014_midbox_hold_gen_volt_soc_enable_raw": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_soc_vbat_enable_raw_unverified", "name": "Generator SOC/Vbat Enable (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_soc_vbat_enable_raw_unverified", "name": "Generator SOC/Vbat Enable (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "0"}},
+  "sensor|1000000014_midbox_hold_gen_warn_up_time_raw": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_warm_up_time_raw_unverified", "name": "Generator Warm-Up Time (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "120"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_warm_up_time_raw_unverified", "name": "Generator Warm-Up Time (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "120"}},
+  "sensor|1000000014_midbox_last_polled": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "device_class": "timestamp", "icon": "mdi:clock-check", "state": "<volatile>"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "device_class": "timestamp", "icon": "mdi:clock-check", "state": "<volatile>"}},
+  "sensor|1000000014_off_grid": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_off_grid", "name": "Off Grid", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower-off", "state": "False"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_off_grid", "name": "Off Grid", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower-off", "state": "False"}},
+  "sensor|1000000014_off_grid_hold_gen_chg_end_soc_raw": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_charge_end_soc_raw_unverified", "name": "Generator Charge End SOC (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "100"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_charge_end_soc_raw_unverified", "name": "Generator Charge End SOC (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "100"}},
+  "sensor|1000000014_off_grid_hold_gen_chg_end_volt_raw": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_charge_end_voltage_raw_unverified", "name": "Generator Charge End Voltage (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "560"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_charge_end_voltage_raw_unverified", "name": "Generator Charge End Voltage (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "560"}},
+  "sensor|1000000014_off_grid_hold_gen_chg_start_soc_raw": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_charge_start_soc_raw_unverified", "name": "Generator Charge Start SOC (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "10"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_charge_start_soc_raw_unverified", "name": "Generator Charge Start SOC (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "10"}},
+  "sensor|1000000014_off_grid_hold_gen_chg_start_volt_raw": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_charge_start_voltage_raw_unverified", "name": "Generator Charge Start Voltage (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "400"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_charge_start_voltage_raw_unverified", "name": "Generator Charge Start Voltage (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "400"}},
+  "sensor|1000000014_off_grid_hold_max_gen_chg_bat_curr_raw": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_generator_battery_charge_current_limit_raw_unverified", "name": "Generator Battery Charge Current Limit (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "60"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_generator_battery_charge_current_limit_raw_unverified", "name": "Generator Battery Charge Current Limit (raw, unverified)", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:engine", "state": "60"}},
+  "sensor|1000000014_phase_lock_frequency": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_phase_lock_frequency", "name": "Phase Lock Frequency", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "icon": "mdi:sine-wave", "state": "60.02"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_phase_lock_frequency", "name": "Phase Lock Frequency", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "icon": "mdi:sine-wave", "state": "60.02"}},
+  "sensor|1000000014_smart_load_power": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_smart_load_power", "name": "Smart Load Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_smart_load_power", "name": "Smart Load Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port1_ac_couple_today": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_1_1000000014_ac_couple_energy_today", "name": "AC Couple Energy Today", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration", "precision": 2}},
+  "sensor|1000000014_smart_port1_ac_couple_total": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_1_1000000014_ac_couple_energy_total", "name": "AC Couple Energy Total", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration", "precision": 2}},
+  "sensor|1000000014_smart_port1_current_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_1_1000000014_current_l1", "name": "Current L1", "device": "1000000014_smart_port_1", "enabled_by_default": false, "precision": 1, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "2.2"}},
+  "sensor|1000000014_smart_port1_current_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_1_1000000014_current_l2", "name": "Current L2", "device": "1000000014_smart_port_1", "enabled_by_default": false, "precision": 1, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.4"}},
+  "sensor|1000000014_smart_port1_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_1_1000000014_power", "name": "Power", "device": "1000000014_smart_port_1", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port1_power_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_1_1000000014_power_l1", "name": "Power L1", "device": "1000000014_smart_port_1", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port1_power_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_1_1000000014_power_l2", "name": "Power L2", "device": "1000000014_smart_port_1", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port1_smart_load_today": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_1_1000000014_smart_load_energy_today", "name": "Smart Load Energy Today", "device": "1000000014_smart_port_1", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port1_smart_load_total": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_1_1000000014_smart_load_energy_total", "name": "Smart Load Energy Total", "device": "1000000014_smart_port_1", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port1_status": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_smart_port_1_status", "name": "Smart Port 1 Status", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["unused", "smart_load", "ac_couple"], "icon": "mdi:electric-switch", "state": "smart_load"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_smart_port_1_status", "name": "Smart Port 1 Status", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["unused", "smart_load", "ac_couple"], "icon": "mdi:electric-switch", "state": "smart_load"}},
+  "sensor|1000000014_smart_port2_ac_couple_today": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_2_1000000014_ac_couple_energy_today", "name": "AC Couple Energy Today", "device": "1000000014_smart_port_2", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "0.0"}},
+  "sensor|1000000014_smart_port2_ac_couple_total": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_2_1000000014_ac_couple_energy_total", "name": "AC Couple Energy Total", "device": "1000000014_smart_port_2", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "0.0"}},
+  "sensor|1000000014_smart_port2_current_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_2_1000000014_current_l1", "name": "Current L1", "device": "1000000014_smart_port_2", "enabled_by_default": false, "precision": 1, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.3"}},
+  "sensor|1000000014_smart_port2_current_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_2_1000000014_current_l2", "name": "Current L2", "device": "1000000014_smart_port_2", "enabled_by_default": false, "precision": 1, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.2"}},
+  "sensor|1000000014_smart_port2_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_2_1000000014_power", "name": "Power", "device": "1000000014_smart_port_2", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.0"}},
+  "sensor|1000000014_smart_port2_power_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_2_1000000014_power_l1", "name": "Power L1", "device": "1000000014_smart_port_2", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.0"}},
+  "sensor|1000000014_smart_port2_power_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_2_1000000014_power_l2", "name": "Power L2", "device": "1000000014_smart_port_2", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.0"}},
+  "sensor|1000000014_smart_port2_smart_load_today": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_2_1000000014_smart_load_energy_today", "name": "Smart Load Energy Today", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration", "precision": 2}},
+  "sensor|1000000014_smart_port2_smart_load_total": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_2_1000000014_smart_load_energy_total", "name": "Smart Load Energy Total", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration", "precision": 2}},
+  "sensor|1000000014_smart_port2_status": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_smart_port_2_status", "name": "Smart Port 2 Status", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["unused", "smart_load", "ac_couple"], "icon": "mdi:electric-switch", "state": "ac_couple"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_smart_port_2_status", "name": "Smart Port 2 Status", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["unused", "smart_load", "ac_couple"], "icon": "mdi:electric-switch", "state": "ac_couple"}},
+  "sensor|1000000014_smart_port3_ac_couple_today": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_3_1000000014_ac_couple_energy_today", "name": "AC Couple Energy Today", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration", "precision": 2}},
+  "sensor|1000000014_smart_port3_ac_couple_total": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_3_1000000014_ac_couple_energy_total", "name": "AC Couple Energy Total", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration", "precision": 2}},
+  "sensor|1000000014_smart_port3_current_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_3_1000000014_current_l1", "name": "Current L1", "device": "1000000014_smart_port_3", "enabled_by_default": false, "precision": 1, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.3"}},
+  "sensor|1000000014_smart_port3_current_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_3_1000000014_current_l2", "name": "Current L2", "device": "1000000014_smart_port_3", "enabled_by_default": false, "precision": 1, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.2"}},
+  "sensor|1000000014_smart_port3_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_3_1000000014_power", "name": "Power", "device": "1000000014_smart_port_3", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port3_power_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_3_1000000014_power_l1", "name": "Power L1", "device": "1000000014_smart_port_3", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port3_power_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_3_1000000014_power_l2", "name": "Power L2", "device": "1000000014_smart_port_3", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port3_smart_load_today": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_3_1000000014_smart_load_energy_today", "name": "Smart Load Energy Today", "device": "1000000014_smart_port_3", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port3_smart_load_total": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_3_1000000014_smart_load_energy_total", "name": "Smart Load Energy Total", "device": "1000000014_smart_port_3", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:electric-switch", "state": "0.0"}},
+  "sensor|1000000014_smart_port3_status": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_smart_port_3_status", "name": "Smart Port 3 Status", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["unused", "smart_load", "ac_couple"], "icon": "mdi:electric-switch", "state": "smart_load"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_smart_port_3_status", "name": "Smart Port 3 Status", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["unused", "smart_load", "ac_couple"], "icon": "mdi:electric-switch", "state": "smart_load"}},
+  "sensor|1000000014_smart_port4_ac_couple_today": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_4_1000000014_ac_couple_energy_today", "name": "AC Couple Energy Today", "device": "1000000014_smart_port_4", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "0.0"}},
+  "sensor|1000000014_smart_port4_ac_couple_total": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_4_1000000014_ac_couple_energy_total", "name": "AC Couple Energy Total", "device": "1000000014_smart_port_4", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "0.0"}},
+  "sensor|1000000014_smart_port4_current_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_4_1000000014_current_l1", "name": "Current L1", "device": "1000000014_smart_port_4", "enabled_by_default": false, "precision": 1, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.2"}},
+  "sensor|1000000014_smart_port4_current_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_4_1000000014_current_l2", "name": "Current L2", "device": "1000000014_smart_port_4", "enabled_by_default": false, "precision": 1, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.3"}},
+  "sensor|1000000014_smart_port4_power": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_4_1000000014_power", "name": "Power", "device": "1000000014_smart_port_4", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.0"}},
+  "sensor|1000000014_smart_port4_power_l1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_4_1000000014_power_l1", "name": "Power L1", "device": "1000000014_smart_port_4", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.0"}},
+  "sensor|1000000014_smart_port4_power_l2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_4_1000000014_power_l2", "name": "Power L2", "device": "1000000014_smart_port_4", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power-variant", "state": "0.0"}},
+  "sensor|1000000014_smart_port4_smart_load_today": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_4_1000000014_smart_load_energy_today", "name": "Smart Load Energy Today", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration", "precision": 2}},
+  "sensor|1000000014_smart_port4_smart_load_total": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.smart_port_4_1000000014_smart_load_energy_total", "name": "Smart Load Energy Total", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration", "precision": 2}},
+  "sensor|1000000014_smart_port4_status": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_smart_port_4_status", "name": "Smart Port 4 Status", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["unused", "smart_load", "ac_couple"], "icon": "mdi:electric-switch", "state": "ac_couple"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_smart_port_4_status", "name": "Smart Port 4 Status", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["unused", "smart_load", "ac_couple"], "icon": "mdi:electric-switch", "state": "ac_couple"}},
+  "sensor|1000000014_transport_host": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_transport_address", "name": "Transport Address", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:connection", "state": "192.0.2.1"}},
+  "sensor|1000000014_ups_current_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_ups_current_l1", "name": "UPS Current L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "5.9"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_ups_current_l1", "name": "UPS Current L1", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "5.9"}},
+  "sensor|1000000014_ups_current_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_ups_current_l2", "name": "UPS Current L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "5.3"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_ups_current_l2", "name": "UPS Current L2", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "5.3"}},
+  "sensor|1000000014_ups_power": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_ups_power", "name": "UPS Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "951.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_ups_power", "name": "UPS Power", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "951.0"}},
+  "sensor|1000000014_ups_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_ups_power_l1", "name": "UPS Power L1", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "531.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_ups_power_l1", "name": "UPS Power L1", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "531.0"}},
+  "sensor|1000000014_ups_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_ups_power_l2", "name": "UPS Power L2", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "420.0"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_ups_power_l2", "name": "UPS Power L2", "device": "1000000014", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "420.0"}},
+  "sensor|1000000014_ups_today": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_ups_energy_today", "name": "UPS Energy Today", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:battery-charging-100", "state": "14.9"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_ups_energy_today", "name": "UPS Energy Today", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:battery-charging-100", "state": "14.9"}},
+  "sensor|1000000014_ups_total": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_ups_energy_total", "name": "UPS Energy Total", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:battery-charging-100", "state": "871.8"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_ups_energy_total", "name": "UPS Energy Total", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:battery-charging-100", "state": "871.8"}},
+  "sensor|1000000014_ups_voltage": {
+   "modbus dongle": {"entity_id": "sensor.gridboss_1000000014_ups_voltage", "name": "UPS Voltage", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "243.9"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.grid_boss_1000000014_ups_voltage", "name": "UPS Voltage", "device": "1000000014", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "243.9"}},
+  "sensor|station_10001_api_peak_request_rate": {
+   "hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_api_peak_request_rate", "name": "API Peak Request Rate", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "unit": "req/min", "state_class": "measurement", "icon": "mdi:chart-bell-curve-cumulative", "state": "<volatile>"}},
+  "sensor|station_10001_api_request_rate": {
+   "hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_api_request_rate", "name": "API Request Rate", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "unit": "req/hr", "state_class": "measurement", "icon": "mdi:api", "state": "<volatile>"}},
+  "sensor|station_10001_api_requests_today": {
+   "hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_api_requests_today", "name": "API Requests Today", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "unit": "requests", "state_class": "total", "icon": "mdi:counter", "state": "<volatile>"}},
+  "sensor|station_10001_station_address": {
+   "hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_address", "name": "Address", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "icon": "mdi:map-marker-outline", "state": "unknown"}},
+  "sensor|station_10001_station_country": {
+   "hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_country", "name": "Country", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "icon": "mdi:map-marker", "state": "United States of America"}},
+  "sensor|station_10001_station_create_date": {
+   "hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_created", "name": "Created", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "icon": "mdi:calendar", "state": "2025-05-05T00:00:00"}},
+  "sensor|station_10001_station_last_polled": {
+   "hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "device_class": "timestamp", "icon": "mdi:clock-check", "state": "<volatile>"}},
+  "sensor|station_10001_station_name": {
+   "hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_station_name", "name": "Station Name", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "icon": "mdi:home-lightning-bolt-outline", "state": "Baseline"}},
+  "sensor|station_10001_station_timezone": {
+   "hybrid hybrid-dongle": {"entity_id": "sensor.station_baseline_timezone", "name": "Timezone", "category": "diagnostic", "device": "station_10001", "enabled_by_default": false, "available": true, "icon": "mdi:clock-outline", "state": "GMT 0"}},
+  "switch|1000000014_smart_port1_ac_couple_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_1_1000000014_ac_couple_enable", "name": "AC Couple Enable", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "switch|1000000014_smart_port1_grid_always_on": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_1_1000000014_grid_always_on", "name": "Grid Always On", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower", "state": "on"}},
+  "switch|1000000014_smart_port1_power_shedding": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_1_1000000014_power_shedding", "name": "Power Shedding", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower-off", "state": "on"}},
+  "switch|1000000014_smart_port1_smart_load_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_1_1000000014_smart_load_enable", "name": "Smart Load Enable", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "icon": "mdi:power-plug-outline", "state": "on"}},
+  "switch|1000000014_smart_port2_ac_couple_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_2_1000000014_ac_couple_enable", "name": "AC Couple Enable", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "available": true, "icon": "mdi:solar-power-variant", "state": "on"}},
+  "switch|1000000014_smart_port2_grid_always_on": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_2_1000000014_grid_always_on", "name": "Grid Always On", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "switch|1000000014_smart_port2_power_shedding": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_2_1000000014_power_shedding", "name": "Power Shedding", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "switch|1000000014_smart_port2_smart_load_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_2_1000000014_smart_load_enable", "name": "Smart Load Enable", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "switch|1000000014_smart_port3_ac_couple_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_3_1000000014_ac_couple_enable", "name": "AC Couple Enable", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "switch|1000000014_smart_port3_grid_always_on": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_3_1000000014_grid_always_on", "name": "Grid Always On", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower", "state": "on"}},
+  "switch|1000000014_smart_port3_power_shedding": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_3_1000000014_power_shedding", "name": "Power Shedding", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower-off", "state": "on"}},
+  "switch|1000000014_smart_port3_smart_load_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_3_1000000014_smart_load_enable", "name": "Smart Load Enable", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "icon": "mdi:power-plug-outline", "state": "on"}},
+  "switch|1000000014_smart_port4_ac_couple_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_4_1000000014_ac_couple_enable", "name": "AC Couple Enable", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "available": true, "icon": "mdi:solar-power-variant", "state": "on"}},
+  "switch|1000000014_smart_port4_grid_always_on": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_4_1000000014_grid_always_on", "name": "Grid Always On", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "switch|1000000014_smart_port4_power_shedding": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_4_1000000014_power_shedding", "name": "Power Shedding", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "switch|1000000014_smart_port4_smart_load_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.smart_port_4_1000000014_smart_load_enable", "name": "Smart Load Enable", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "switch|station_10001_dst": {
+   "hybrid hybrid-dongle": {"entity_id": "switch.station_baseline_daylight_saving_time", "name": "Daylight Saving Time", "category": "config", "device": "station_10001", "enabled_by_default": false, "available": true, "icon": "mdi:clock-time-four", "state": "off"}},
+  "time|1000000014_smart_port1_ac_couple_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_ac_couple_end_time_1", "name": "AC Couple End Time 1", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port1_ac_couple_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_ac_couple_end_time_2", "name": "AC Couple End Time 2", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port1_ac_couple_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_ac_couple_end_time_3", "name": "AC Couple End Time 3", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port1_ac_couple_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_ac_couple_start_time_1", "name": "AC Couple Start Time 1", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port1_ac_couple_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_ac_couple_start_time_2", "name": "AC Couple Start Time 2", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port1_ac_couple_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_ac_couple_start_time_3", "name": "AC Couple Start Time 3", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port1_smart_load_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_smart_load_end_time_1", "name": "Smart Load End Time 1", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port1_smart_load_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_smart_load_end_time_2", "name": "Smart Load End Time 2", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port1_smart_load_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_smart_load_end_time_3", "name": "Smart Load End Time 3", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port1_smart_load_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_smart_load_start_time_1", "name": "Smart Load Start Time 1", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port1_smart_load_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_smart_load_start_time_2", "name": "Smart Load Start Time 2", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port1_smart_load_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_1_1000000014_smart_load_start_time_3", "name": "Smart Load Start Time 3", "category": "config", "device": "1000000014_smart_port_1", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port2_ac_couple_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_ac_couple_end_time_1", "name": "AC Couple End Time 1", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port2_ac_couple_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_ac_couple_end_time_2", "name": "AC Couple End Time 2", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port2_ac_couple_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_ac_couple_end_time_3", "name": "AC Couple End Time 3", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port2_ac_couple_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_ac_couple_start_time_1", "name": "AC Couple Start Time 1", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port2_ac_couple_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_ac_couple_start_time_2", "name": "AC Couple Start Time 2", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port2_ac_couple_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_ac_couple_start_time_3", "name": "AC Couple Start Time 3", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port2_smart_load_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_smart_load_end_time_1", "name": "Smart Load End Time 1", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port2_smart_load_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_smart_load_end_time_2", "name": "Smart Load End Time 2", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port2_smart_load_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_smart_load_end_time_3", "name": "Smart Load End Time 3", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port2_smart_load_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_smart_load_start_time_1", "name": "Smart Load Start Time 1", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port2_smart_load_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_smart_load_start_time_2", "name": "Smart Load Start Time 2", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port2_smart_load_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_2_1000000014_smart_load_start_time_3", "name": "Smart Load Start Time 3", "category": "config", "device": "1000000014_smart_port_2", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port3_ac_couple_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_ac_couple_end_time_1", "name": "AC Couple End Time 1", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port3_ac_couple_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_ac_couple_end_time_2", "name": "AC Couple End Time 2", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port3_ac_couple_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_ac_couple_end_time_3", "name": "AC Couple End Time 3", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port3_ac_couple_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_ac_couple_start_time_1", "name": "AC Couple Start Time 1", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port3_ac_couple_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_ac_couple_start_time_2", "name": "AC Couple Start Time 2", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port3_ac_couple_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_ac_couple_start_time_3", "name": "AC Couple Start Time 3", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port3_smart_load_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_smart_load_end_time_1", "name": "Smart Load End Time 1", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port3_smart_load_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_smart_load_end_time_2", "name": "Smart Load End Time 2", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port3_smart_load_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_smart_load_end_time_3", "name": "Smart Load End Time 3", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port3_smart_load_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_smart_load_start_time_1", "name": "Smart Load Start Time 1", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port3_smart_load_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_smart_load_start_time_2", "name": "Smart Load Start Time 2", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port3_smart_load_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_3_1000000014_smart_load_start_time_3", "name": "Smart Load Start Time 3", "category": "config", "device": "1000000014_smart_port_3", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port4_ac_couple_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_ac_couple_end_time_1", "name": "AC Couple End Time 1", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port4_ac_couple_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_ac_couple_end_time_2", "name": "AC Couple End Time 2", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port4_ac_couple_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_ac_couple_end_time_3", "name": "AC Couple End Time 3", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port4_ac_couple_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_ac_couple_start_time_1", "name": "AC Couple Start Time 1", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port4_ac_couple_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_ac_couple_start_time_2", "name": "AC Couple Start Time 2", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port4_ac_couple_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_ac_couple_start_time_3", "name": "AC Couple Start Time 3", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "available": true, "state": "00:00:00"}},
+  "time|1000000014_smart_port4_smart_load_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_smart_load_end_time_1", "name": "Smart Load End Time 1", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port4_smart_load_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_smart_load_end_time_2", "name": "Smart Load End Time 2", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port4_smart_load_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_smart_load_end_time_3", "name": "Smart Load End Time 3", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port4_smart_load_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_smart_load_start_time_1", "name": "Smart Load Start Time 1", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port4_smart_load_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_smart_load_start_time_2", "name": "Smart Load Start Time 2", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "time|1000000014_smart_port4_smart_load_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_smart_load_start_time_3", "name": "Smart Load Start Time 3", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
+  "update|1000000014_firmware_update": {
+   "modbus dongle": {"entity_id": "update.gridboss_1000000014_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"},
+   "hybrid hybrid-dongle": {"entity_id": "update.grid_boss_1000000014_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"}}
+ },
+ "controls": {
+  "button|1000000014_refresh_data": {
+   "modbus dongle": {"press": "no write; asked for: coordinator refresh"},
+   "hybrid hybrid-dongle": {"press": "no write; asked for: coordinator refresh, 1000000014 checkUpdates, station info"}},
+  "button|station_10001_refresh_data": {
+   "hybrid hybrid-dongle": {"press": "no write; asked for: coordinator refresh, 1000000014 checkUpdates, station info"}},
+  "number|1000000014_smart_port1_shedding_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H263=0", "0.1": "1000000014 H263=1", "50": "1000000014 H263=500", "100": "1000000014 H263=1000"}},
+  "number|1000000014_smart_port1_shedding_start_pv_power": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "no write", "0.1": "1000000014 H254=1", "50": "1000000014 H254=500", "100": "1000000014 H254=1000"}},
+  "number|1000000014_smart_port1_shedding_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H262=0", "0.1": "1000000014 H262=1", "50": "1000000014 H262=500", "100": "1000000014 H262=1000"}},
+  "number|1000000014_smart_port1_smart_load_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H235=0", "0.1": "1000000014 H235=1", "50": "1000000014 H235=500", "100": "1000000014 H235=1000"}},
+  "number|1000000014_smart_port1_smart_load_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H234=0", "0.1": "1000000014 H234=1", "50": "1000000014 H234=500", "100": "1000000014 H234=1000"}},
+  "number|1000000014_smart_port2_ac_couple_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H249=0", "0.1": "1000000014 H249=1", "50": "1000000014 H249=500", "100": "1000000014 H249=1000"}},
+  "number|1000000014_smart_port2_ac_couple_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H248=0", "0.1": "1000000014 H248=1", "50": "no write", "100": "1000000014 H248=1000"}},
+  "number|1000000014_smart_port3_shedding_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H267=0", "0.1": "1000000014 H267=1", "50": "1000000014 H267=500", "100": "1000000014 H267=1000"}},
+  "number|1000000014_smart_port3_shedding_start_pv_power": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "no write", "0.1": "1000000014 H256=1", "50": "1000000014 H256=500", "100": "1000000014 H256=1000"}},
+  "number|1000000014_smart_port3_shedding_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H266=0", "0.1": "1000000014 H266=1", "50": "1000000014 H266=500", "100": "1000000014 H266=1000"}},
+  "number|1000000014_smart_port3_smart_load_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H239=0", "0.1": "1000000014 H239=1", "50": "1000000014 H239=500", "100": "1000000014 H239=1000"}},
+  "number|1000000014_smart_port3_smart_load_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H238=0", "0.1": "1000000014 H238=1", "50": "1000000014 H238=500", "100": "1000000014 H238=1000"}},
+  "number|1000000014_smart_port4_ac_couple_end_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H253=0", "0.1": "1000000014 H253=1", "50": "1000000014 H253=500", "100": "1000000014 H253=1000"}},
+  "number|1000000014_smart_port4_ac_couple_start_voltage": {
+   "modbus dongle hybrid hybrid-dongle": {"0": "1000000014 H252=0", "0.1": "1000000014 H252=1", "50": "no write", "100": "1000000014 H252=1000"}},
+  "select|1000000014_smart_port1_based_on": {
+   "modbus dongle hybrid hybrid-dongle": {"Time": "no write", "SOC/Volt": "1000000014 H2101=2"}},
+  "select|1000000014_smart_port1_mode": {
+   "modbus dongle": {"Unused": "refused: HomeAssistantError Cannot set smart port 1 to Unused: this can clear the port's separate Smart Load Enable flag, which changing back to Smart Load does not restore. Use the EG4 portal for Unused configuration and the port device's Smart Load Enable switch to turn the load on or off; the mode select is not a load pause/resume control.", "Smart Load": "1000000014 H20=153", "AC Couple": "1000000014 H20=154"},
+   "hybrid hybrid-dongle": {"Unused": "refused: HomeAssistantError Cannot set smart port 1 to Unused: this can clear the port's separate Smart Load Enable flag, which changing back to Smart Load does not restore. Use the EG4 portal for Unused configuration and the port device's Smart Load Enable switch to turn the load on or off; the mode select is not a load pause/resume control.", "Smart Load": "1000000014 bitParamControl bitParam=BIT_MIDBOX_SP_MODE_1 value=1", "AC Couple": "1000000014 bitParamControl bitParam=BIT_MIDBOX_SP_MODE_1 value=2"}},
+  "select|1000000014_smart_port2_mode": {
+   "modbus dongle": {"Unused": "refused: HomeAssistantError Cannot set smart port 2 to Unused: this can clear the port's separate Smart Load Enable flag, which changing back to Smart Load does not restore. Use the EG4 portal for Unused configuration and the port device's Smart Load Enable switch to turn the load on or off; the mode select is not a load pause/resume control.", "Smart Load": "1000000014 H20=149", "AC Couple": "1000000014 H20=153"},
+   "hybrid hybrid-dongle": {"Unused": "refused: HomeAssistantError Cannot set smart port 2 to Unused: this can clear the port's separate Smart Load Enable flag, which changing back to Smart Load does not restore. Use the EG4 portal for Unused configuration and the port device's Smart Load Enable switch to turn the load on or off; the mode select is not a load pause/resume control.", "Smart Load": "1000000014 bitParamControl bitParam=BIT_MIDBOX_SP_MODE_2 value=1", "AC Couple": "1000000014 bitParamControl bitParam=BIT_MIDBOX_SP_MODE_2 value=2"}},
+  "select|1000000014_smart_port3_based_on": {
+   "modbus dongle hybrid hybrid-dongle": {"Time": "no write", "SOC/Volt": "1000000014 H2101=8"}},
+  "select|1000000014_smart_port3_mode": {
+   "modbus dongle": {"Unused": "refused: HomeAssistantError Cannot set smart port 3 to Unused: this can clear the port's separate Smart Load Enable flag, which changing back to Smart Load does not restore. Use the EG4 portal for Unused configuration and the port device's Smart Load Enable switch to turn the load on or off; the mode select is not a load pause/resume control.", "Smart Load": "1000000014 H20=153", "AC Couple": "1000000014 H20=169"},
+   "hybrid hybrid-dongle": {"Unused": "refused: HomeAssistantError Cannot set smart port 3 to Unused: this can clear the port's separate Smart Load Enable flag, which changing back to Smart Load does not restore. Use the EG4 portal for Unused configuration and the port device's Smart Load Enable switch to turn the load on or off; the mode select is not a load pause/resume control.", "Smart Load": "1000000014 bitParamControl bitParam=BIT_MIDBOX_SP_MODE_3 value=1", "AC Couple": "1000000014 bitParamControl bitParam=BIT_MIDBOX_SP_MODE_3 value=2"}},
+  "select|1000000014_smart_port4_mode": {
+   "modbus dongle": {"Unused": "refused: HomeAssistantError Cannot set smart port 4 to Unused: this can clear the port's separate Smart Load Enable flag, which changing back to Smart Load does not restore. Use the EG4 portal for Unused configuration and the port device's Smart Load Enable switch to turn the load on or off; the mode select is not a load pause/resume control.", "Smart Load": "1000000014 H20=89", "AC Couple": "1000000014 H20=153"},
+   "hybrid hybrid-dongle": {"Unused": "refused: HomeAssistantError Cannot set smart port 4 to Unused: this can clear the port's separate Smart Load Enable flag, which changing back to Smart Load does not restore. Use the EG4 portal for Unused configuration and the port device's Smart Load Enable switch to turn the load on or off; the mode select is not a load pause/resume control.", "Smart Load": "1000000014 bitParamControl bitParam=BIT_MIDBOX_SP_MODE_4 value=1", "AC Couple": "1000000014 bitParamControl bitParam=BIT_MIDBOX_SP_MODE_4 value=2"}},
+  "switch|1000000014_smart_port1_grid_always_on": {
+   "modbus dongle hybrid hybrid-dongle": {"on": "no write", "off": "1000000014 H229=65519"}},
+  "switch|1000000014_smart_port1_power_shedding": {
+   "modbus dongle hybrid hybrid-dongle": {"on": "no write", "off": "1000000014 H229=61439"}},
+  "switch|1000000014_smart_port1_smart_load_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"on": "no write", "off": "1000000014 H229=65534"}},
+  "switch|1000000014_smart_port2_ac_couple_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"on": "no write", "off": "1000000014 H229=65023"}},
+  "switch|1000000014_smart_port3_grid_always_on": {
+   "modbus dongle hybrid hybrid-dongle": {"on": "no write", "off": "1000000014 H229=65471"}},
+  "switch|1000000014_smart_port3_power_shedding": {
+   "modbus dongle hybrid hybrid-dongle": {"on": "no write", "off": "1000000014 H229=49151"}},
+  "switch|1000000014_smart_port3_smart_load_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"on": "no write", "off": "1000000014 H229=65531"}},
+  "switch|1000000014_smart_port4_ac_couple_enable": {
+   "modbus dongle hybrid hybrid-dongle": {"on": "no write", "off": "1000000014 H229=63487"}},
+  "switch|station_10001_dst": {
+   "hybrid hybrid-dongle": {"on": "station edit continent=NORTH_AMERICA country=UNITED_STATES_OF_AMERICA createDate=2025-05-05 daylightSavingTime=True name=Baseline plantId=10001 region=NORTH_AMERICA timezone=ZERO", "off": "station edit continent=NORTH_AMERICA country=UNITED_STATES_OF_AMERICA createDate=2025-05-05 daylightSavingTime=False name=Baseline plantId=10001 region=NORTH_AMERICA timezone=ZERO"}},
+  "time|1000000014_smart_port1_smart_load_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H271=7686"}},
+  "time|1000000014_smart_port1_smart_load_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H273=7686"}},
+  "time|1000000014_smart_port1_smart_load_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H275=7686"}},
+  "time|1000000014_smart_port1_smart_load_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H270=7686"}},
+  "time|1000000014_smart_port1_smart_load_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H272=7686"}},
+  "time|1000000014_smart_port1_smart_load_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H274=7686"}},
+  "time|1000000014_smart_port2_ac_couple_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H301=7686"}},
+  "time|1000000014_smart_port2_ac_couple_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H303=7686"}},
+  "time|1000000014_smart_port2_ac_couple_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H305=7686"}},
+  "time|1000000014_smart_port2_ac_couple_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H300=7686"}},
+  "time|1000000014_smart_port2_ac_couple_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H302=7686"}},
+  "time|1000000014_smart_port2_ac_couple_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H304=7686"}},
+  "time|1000000014_smart_port3_smart_load_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H283=7686"}},
+  "time|1000000014_smart_port3_smart_load_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H285=7686"}},
+  "time|1000000014_smart_port3_smart_load_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H287=7686"}},
+  "time|1000000014_smart_port3_smart_load_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H282=7686"}},
+  "time|1000000014_smart_port3_smart_load_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H284=7686"}},
+  "time|1000000014_smart_port3_smart_load_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H286=7686"}},
+  "time|1000000014_smart_port4_ac_couple_end_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H313=7686"}},
+  "time|1000000014_smart_port4_ac_couple_end_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H315=7686"}},
+  "time|1000000014_smart_port4_ac_couple_end_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H317=7686"}},
+  "time|1000000014_smart_port4_ac_couple_start_time_1": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H312=7686"}},
+  "time|1000000014_smart_port4_ac_couple_start_time_2": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H314=7686"}},
+  "time|1000000014_smart_port4_ac_couple_start_time_3": {
+   "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000014 H316=7686"}}
+ }
+}

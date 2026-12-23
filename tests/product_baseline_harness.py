@@ -241,7 +241,14 @@ class FakeSite:
                 **self.portal_parameters(serial, start, count),
             }
         if path == "web/config/quickCharge/getStatusInfo":
-            return {"success": True, "hasUnclosedQuickChargeTask": False}
+            charging = self.by_serial(serial)["api"]["runtime"].get(
+                "hasUnclosedQuickChargeTask", False
+            )
+            return {
+                "success": True,
+                "hasUnclosedQuickChargeTask": charging,
+                "remainTimeBeforeQuickChargeStop": 1800 if charging else 0,
+            }
         if path.startswith(
             ("web/maintain/remoteSet/", "web/config/quick", "web/config/plant/edit")
         ):
@@ -383,7 +390,9 @@ async def discover(device: dict[str, Any], number: int, kind: str) -> dict[str, 
     )
 
 
-async def build_entry(site: FakeSite, mode: str) -> MockConfigEntry:
+async def build_entry(
+    site: FakeSite, mode: str, options: dict[str, Any] | None = None
+) -> MockConfigEntry:
     """Return the config entry a user of ``mode`` has for ``site``."""
     data: dict[str, Any] = {
         "connection_type": _CONNECTION.get(mode, "local"),
@@ -403,7 +412,9 @@ async def build_entry(site: FakeSite, mode: str) -> MockConfigEntry:
             await discover(device, index, _LOCAL[mode])
             for index, device in enumerate(site.devices, start=1)
         ]
-    return MockConfigEntry(domain=DOMAIN, data=data, title="Baseline", version=3)
+    return MockConfigEntry(
+        domain=DOMAIN, data=data, options=options or {}, title="Baseline", version=3
+    )
 
 
 @dataclass
@@ -553,7 +564,6 @@ def describe_entities(running: Running) -> dict[str, dict[str, Any]]:
 def describe_devices(running: Running) -> dict[str, dict[str, Any]]:
     """Describe the device registry entries of the entry."""
     devices = dr.async_get(running.hass)
-    data = running.coordinator.data["devices"]
     result = {}
     for device in dr.async_entries_for_config_entry(devices, running.entry.entry_id):
         parent = device.via_device_id and devices.async_get(device.via_device_id)
@@ -562,11 +572,7 @@ def describe_devices(running: Running) -> dict[str, dict[str, Any]]:
             "name": device.name,
             "model": device.model,
             "manufacturer": device.manufacturer,
-            # Not device.sw_version: the selects register their device with
-            # "1.0.0" and the other platforms with the firmware, and which of
-            # them comes last differs between runs.
-            "sw_version": data.get(serial, {}).get("firmware_version")
-            or device.sw_version,
+            "sw_version": device.sw_version,
             "via": sorted(i[1] for i in parent.identifiers)[0] if parent else None,
         }
     return result
@@ -662,6 +668,8 @@ async def describe_controls(running: Running) -> dict[str, dict[str, str]]:
         for label, service, data in _probes(platform, entity):
             running.site.restore()
             coordinator.data = deepcopy(clean)
+            # The duration number stores its value here for the next start.
+            coordinator._quick_charge_minutes.clear()
             if platform == "button":
                 # A press shortly after another one would only be postponed.
                 coordinator._debounced_refresh.async_cancel()

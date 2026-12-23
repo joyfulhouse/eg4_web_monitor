@@ -93,6 +93,7 @@ from .services import (
 )
 
 from .gridboss_topology import is_registered_gridboss
+from .utils import known_firmware_version
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -643,7 +644,7 @@ async def _async_update_device_registry(
             continue
 
         # Get firmware version from device data
-        firmware_version = device_data.get("firmware_version")
+        firmware_version = known_firmware_version(device_data)
         if not firmware_version:
             continue
 

@@ -38,6 +38,7 @@ from custom_components.eg4_web_monitor import (
 from custom_components.eg4_web_monitor._config_flow.discovery import (
     _read_device_info_from_transport,
     build_device_config,
+    detect_grid_type,
 )
 from custom_components.eg4_web_monitor.const import (
     CONF_CONNECTION_TYPE,
@@ -150,6 +151,31 @@ async def test_discovery_family_matches_pylxpweb_for_every_mapped_code(
 
     assert device.family == family
     assert device.model != "Unknown"
+
+
+@pytest.mark.parametrize(
+    ("code", "model", "grid_type"),
+    [
+        (0, "Unknown", "split_phase"),
+        (12, "LXP-EU 12K", "three_phase"),
+        (20, "LXP", "split_phase"),
+        (38, "6000XP", "split_phase"),
+        (44, "LXP-LB-BR 10K", "split_phase"),
+        (50, "GridBOSS", "split_phase"),
+        (54, "12000XP", "split_phase"),
+        (2092, "18kPV", "split_phase"),
+        (2102, "12000XP", "split_phase"),
+        (10284, "FlexBOSS21", "split_phase"),
+        (16390, "SNA PRO-EU", "single_phase"),
+        (9999, "Unknown", "split_phase"),
+    ],
+)
+async def test_discovery_defaults_per_type_code(
+    code: int, model: str, grid_type: str
+) -> None:
+    """The model before HOLD_MODEL refines it, and the suggested grid type."""
+    device = await _read_device_info_from_transport(_transport(code), PRIMARY)
+    assert (device.model, detect_grid_type(device)) == (model, grid_type)
 
 
 async def test_discovery_keeps_default_for_codes_pylxpweb_does_not_map() -> None:

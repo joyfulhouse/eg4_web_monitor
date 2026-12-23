@@ -12,7 +12,7 @@ from enum import StrEnum
 import logging
 import time
 from typing import Any, Protocol, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pylxpweb.transports import (
     RegisterObservation,
@@ -199,6 +199,9 @@ _POLL_OPERATIONS = frozenset(
 )
 
 _WRITE_OPERATIONS = frozenset({"write_parameters", "write_named_parameters"})
+# How long a write without an answer may still reach the inverter. A gateway can
+# deliver a frame late (pylxpweb #453); this is a generous limit, not a measured one.
+LATE_WRITE_SECONDS = 60
 
 _CONTROL_ADMISSION: ContextVar[bool] = ContextVar(
     "eg4_control_admission", default=False
@@ -432,6 +435,8 @@ class _EndpointBusOwner:
         self._next_token = 0
         self._wire_tasks: dict[asyncio.Task[Any], int] = {}
         self._epoch = uuid4()
+        self._writes_admitted = 0
+        self._write_failed_at: float | None = None
         self._snapshot_states: dict[int, _UnitSnapshotState] = {}
         # Generation is allocated owner-globally once per successful
         # publication so (owner_epoch, generation) never repeats within this
@@ -863,6 +868,24 @@ class _EndpointBusOwner:
             raise EndpointOwnerClosingError("Endpoint owner is closing")
         return record
 
+    @property
+    def write_mark(self) -> tuple[UUID, int] | None:
+        """This owner's epoch and how many writes it has admitted.
+
+        None for a while after a failed write, which may still arrive.
+        """
+        if (
+            self._write_failed_at is not None
+            and time.monotonic() - self._write_failed_at < LATE_WRITE_SECONDS
+        ):
+            return None
+        return self._epoch, self._writes_admitted
+
+    def _note_failed_write(self, wire_task: asyncio.Task[Any]) -> None:
+        """Remember when a write ended without an answer."""
+        if wire_task.cancelled() or wire_task.exception() is not None:
+            self._write_failed_at = time.monotonic()
+
     async def invoke(
         self,
         token: int,
@@ -876,6 +899,8 @@ class _EndpointBusOwner:
         await self._gate.acquire(priority=priority, poll=poll and not priority)
         try:
             record = self._open_record(token)
+            if method in _WRITE_OPERATIONS:
+                self._writes_admitted += 1
             operation = cast(
                 Callable[..., Coroutine[Any, Any, Any]], getattr(record.raw, method)
             )
@@ -903,6 +928,8 @@ class _EndpointBusOwner:
                     _SNAPSHOT_READ_CONTEXT.reset(read_context_token)
             self._wire_tasks[wire_task] = token
             wire_task.add_done_callback(self._wire_tasks.pop)
+            if method in _WRITE_OPERATIONS:
+                wire_task.add_done_callback(self._note_failed_write)
             self._gate.hold_for_wire_task(wire_task)
             result = await asyncio.shield(wire_task)
             if read_context_token is not None and attempt is not None:
@@ -1152,6 +1179,16 @@ class EndpointBusCapability:
     @property
     def is_midbox_device(self) -> bool:
         return bool(self._owner.get_property(self._token, "is_midbox_device"))
+
+    @property
+    def write_mark(self) -> tuple[UUID, int] | None:
+        """Mark that changes with every write this endpoint lets onto the wire.
+
+        Reads and writes take turns, so while the mark stays the same, no value
+        read here has been overwritten through this endpoint. None means that a
+        failed write may still arrive, so nothing can be said.
+        """
+        return self._owner.write_mark
 
     def transaction(self) -> Any:
         """Return an async context for an indivisible nested operation."""
