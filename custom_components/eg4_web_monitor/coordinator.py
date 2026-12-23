@@ -457,6 +457,10 @@ class EG4DataUpdateCoordinator(
     - FirmwareUpdateMixin: Firmware update information extraction
     """
 
+    # Home Assistant sets this without an annotation, and mypy cannot infer it
+    # from the 2026.12 source.
+    config_entry: ConfigEntry | None
+
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize the coordinator."""
         self.entry = entry

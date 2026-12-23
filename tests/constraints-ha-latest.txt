@@ -1,12 +1,14 @@
-# Latest stable HA verified against PyPI on 2026-11-11; update both pins together.
-homeassistant==2026.11.1
-pytest-homeassistant==2026.11.1
+# Latest stable HA verified against PyPI on 2026-12-22; update both pins together.
+homeassistant==2026.12.3
+pytest-homeassistant==2026.12.3
 # Keep USB requirements aligned with this HA release.
 aiousbwatcher==1.1.2
 serialx==1.15.1
-# TEMPORARY: HA's package_constraints.txt pins habluetooth==7.1.2 for this release,
-# but it is not in this file, so CI resolved habluetooth 10.0.1. The bluetooth
-# fixtures in pytest-homeassistant then fail with "habluetooth.util has no
+# TEMPORARY: HA's package_constraints.txt pins habluetooth==7.2.1 for this release.
+# Without a pin in this file CI resolved habluetooth 10.0.1, and the bluetooth
+# fixtures in pytest-homeassistant then failed with "habluetooth.util has no
 # attribute 'recover_adapter'" on every hass-fixture test. Remove this pin when the
 # HA pins move to a release that supports habluetooth 10.x.
-habluetooth==7.1.2
+habluetooth==7.2.1
+# HA's USB integration imports Hass.io, which needs the version of this release.
+aiohasupervisor==0.11.0
