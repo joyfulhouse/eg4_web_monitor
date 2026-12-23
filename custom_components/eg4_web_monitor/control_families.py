@@ -493,8 +493,8 @@ BUTTON_FAMILIES: dict[str, ControlFamilies] = {
     key: ControlFamilies(
         shown=_families(OFFGRID),
         local_write=_families(),
-        evidence="OFFGRID: 00:00-00:00 stops a schedule by report (#277, #295); "
-        "not tested here.",
+        evidence="OFFGRID: a 12000XP owner turned AC first off with 00:00-00:00 "
+        "(#277, #295). No report for AC charge, and no test of these buttons.",
     )
     for key in ("clear_ac_charge_schedule", "clear_ac_first_schedule")
 }
