@@ -335,8 +335,8 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "ac_couple": ControlFamilies(
         shown=_EVERY,
         local_write=_EVERY,
-        evidence="The portal name is known (#471, #472). H179 bit 11 is inferred "
-        "on every family.",
+        evidence="LXP: a user has switched H179 bit 11 with another integration "
+        "(#471). HYBRID, OFFGRID: the bit is inferred (#472).",
     ),
     # Cloud only: no register bit is known (#499).
     "smart_load": ControlFamilies(
