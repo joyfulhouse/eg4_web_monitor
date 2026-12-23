@@ -226,9 +226,11 @@ charge/discharge currents, grid sell-back, and schedule windows. Cloud mode send
 commands through the EG4 or Luxpower cloud API; local modes write registers directly; hybrid
 writes locally and falls back to the cloud when the local link is down.
 
-**Is it secure?** Yes — encrypted HTTPS to the EG4 or Luxpower server, credentials stored in
-Home Assistant's encrypted storage, cloud communication only with the
-server in your base URL, and SSL certificate verification by default.
+**Is it secure?** With an `https://` base URL (the default), the connection to the EG4 or
+Luxpower server is encrypted, and its certificate is checked unless you turn that off. The
+only cloud server the integration is set up to contact is the one in your base URL. Home
+Assistant stores your username and password in its own configuration folder without encrypting
+them, so anyone who can read that folder or an unencrypted backup can read them.
 
 **What if my EG4 or Luxpower password changes?** Home Assistant detects the auth failure and
 prompts you to re-enter credentials through the UI — no need to delete and re-add
