@@ -89,6 +89,8 @@ from .endpoint_bus import EndpointBusCapability, physical_endpoint_key
 from .parameter_settings import freshness_snapshot
 from .smart_port_devices import serials_awaiting_port_mode
 from .utils import (
+    apply_pv_input_count,
+    has_two_pv_inputs,
     battery_row_is_absent,
     is_hybrid_family,
     is_offgrid_family,
@@ -1035,6 +1037,7 @@ class LocalTransportMixin(_MixinBase):
         grid_type_override = self._get_device_grid_type(serial)
         if features and grid_type_override:
             _apply_grid_type_override(features, grid_type_override)
+        apply_pv_input_count(features, firmware_version)
         device_data: dict[str, Any] = {
             "type": "inverter",
             "model": model,
@@ -1622,6 +1625,11 @@ class LocalTransportMixin(_MixinBase):
                         fw = await read_fw() or "Unknown"
                     self._firmware_cache[serial] = fw
                 firmware_version = self._firmware_cache[serial]
+                apply_pv_input_count(
+                    features,
+                    firmware_version,
+                    (self.data or {}).get("devices", {}).get(serial),
+                )
 
                 runtime_data = inverter.transport_runtime
                 energy_data = inverter.transport_energy
@@ -2121,6 +2129,10 @@ class LocalTransportMixin(_MixinBase):
                 if not is_gridboss
                 else {}
             )
+            if has_two_pv_inputs(features, firmware) is not False:
+                # Without a stored firmware version, PV3 waits for the first
+                # live read. Sensors created here would stay.
+                features["pv_string_count"] = 2
 
             if features.get("family_source") == "model_fallback":
                 # Behavior change for legacy UNKNOWN-family entries: the static

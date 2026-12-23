@@ -1305,6 +1305,10 @@
       "title": "EPS-schijnvermogenssensoren verwijderd van {model} {serial}",
       "description": "De sensoren **EPS-schijnvermogen L1** en **EPS-schijnvermogen L2** zijn verwijderd van **{serial}** ({model}).\n\nFirmwareanalyse bewijst dat de onderliggende registers op EG4-hybride omvormers geen schijnvermogen meten: register 132 is een blijvende, drempelgestuurde gebeurtenisteller en register 131 is een op teken gesplitst directioneel vermogensveld. Publicatie als VA-meting vervuilt de langetermijnstatistieken.\n\nDe samengevoegde sensor **EPS-schijnvermogen** blijft ongewijzigd. Op EG4-off-gridomvormers blijven de sensoren per fase beschikbaar, omdat dezelfde registers daar echte metingen zijn.\n\nWerk automatiseringen of dashboards bij die de verwijderde entiteiten gebruikten. Zie issue #548 voor het firmwarebewijs."
     },
+    "pv3_sensors_removed": {
+      "title": "PV3-sensoren verwijderd van {model} {serial}",
+      "description": "De vijf **PV3**-sensoren (spanning, vermogen, stroom, opbrengst en totale opbrengst) zijn verwijderd van **{serial}** ({model}).\n\nDe 12000XP heeft maar twee PV-ingangen, dus deze sensoren toonden altijd 0. PV1, PV2 en de PV-totalen veranderen niet en de opgeslagen geschiedenis wordt niet verwijderd.\n\nWerk automatiseringen of dashboards bij die de verwijderde entiteiten gebruikten. Zie issue #821."
+    },
     "dongle_validation_disabled": {
       "title": "Datavalidatie aanbevolen voor WiFi dongle",
       "description": "Een WiFi dongle is geconfigureerd maar **Datavalidatie** is uitgeschakeld. WiFi dongles delen een Modbus-bus, en gelijktijdig lezen kan corrupte registerdata veroorzaken (bijv. energiepieken).\n\nGa naar **Instellingen > Apparaten & diensten > EG4 Web Monitor > Configureren** en schakel **Datavalidatie** in."

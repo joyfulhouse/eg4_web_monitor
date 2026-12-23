@@ -1305,6 +1305,10 @@
       "title": "EPS-Scheinleistungssensoren von {model} {serial} entfernt",
       "description": "Die Sensoren **EPS-Scheinleistung L1** und **EPS-Scheinleistung L2** wurden von **{serial}** ({model}) entfernt.\n\nEine Firmwareanalyse belegt, dass die zugrunde liegenden Register bei EG4-Hybridwechselrichtern keine Scheinleistungsmessungen sind: Register 132 ist ein dauerhafter, schwellenwertgesteuerter Ereigniszähler und Register 131 ein nach Vorzeichen geteiltes gerichtetes Leistungsfeld. Eine Ausgabe als VA-Messwert verfälscht die Langzeitstatistik.\n\nDer aggregierte Sensor **EPS-Scheinleistung** ist nicht betroffen. Bei EG4-Off-Grid-Wechselrichtern bleiben die Sensoren pro Phase verfügbar, da dieselben Register dort echte Messwerte liefern.\n\nAktualisieren Sie Automatisierungen oder Dashboards, die die entfernten Entitäten referenziert haben. Die Firmware-Nachweise finden Sie in Issue #548."
     },
+    "pv3_sensors_removed": {
+      "title": "PV3-Sensoren von {model} {serial} entfernt",
+      "description": "Die fünf **PV3**-Sensoren (Spannung, Leistung, Strom, Ertrag und Gesamtertrag) wurden von **{serial}** ({model}) entfernt.\n\nDer 12000XP hat nur zwei PV-Eingänge, daher zeigten diese Sensoren immer 0 an. PV1, PV2 und die PV-Summen ändern sich nicht, und der aufgezeichnete Verlauf wird nicht gelöscht.\n\nAktualisieren Sie Automatisierungen oder Dashboards, die die entfernten Entitäten referenziert haben. Siehe Issue #821."
+    },
     "dongle_validation_disabled": {
       "title": "Datenvalidierung empfohlen für WiFi dongle",
       "description": "Ein WiFi dongle ist konfiguriert, aber die **Datenvalidierung** ist deaktiviert. WiFi dongles teilen sich einen Modbus-Bus, und gleichzeitige Lesevorgänge können fehlerhafte Registerdaten verursachen (z.B. Energiespitzen).\n\nZur Behebung gehen Sie zu **Einstellungen > Geräte & Dienste > EG4 Web Monitor > Konfigurieren** und aktivieren Sie die **Datenvalidierung**."

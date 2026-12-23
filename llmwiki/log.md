@@ -24,6 +24,15 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-23
+
+### ingest | A 12000XP has two PV inputs (#821)
+
+`utils.py` → `has_two_pv_inputs` recognizes it by type code 54 or 2102 plus CEAA firmware, and the features
+then say `pv_string_count` 2 instead of pylxpweb's fallback of 3. The type code alone is not enough: 54 may
+cover other units. The 6000XP (CCAA) keeps PV3, because only its spec sheet says two. Unknown firmware keeps
+PV3 as well, except before the first live read of a local entry, when PV3 waits.
+
 ## 2026-12-22
 
 ### ingest | The families of the numbers are in the same table

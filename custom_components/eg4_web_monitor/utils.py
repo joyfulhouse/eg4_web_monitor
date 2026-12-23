@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 from pylxpweb.constants import (
     DEVICE_TYPE_CODE_LXP_LB,
     DEVICE_TYPE_CODE_SNA,
+    DEVICE_TYPE_CODE_SNA_12000XP,
     DEVICE_TYPE_CODE_SNA_6000XP,
 )
 from pylxpweb import exceptions as pylxpweb_exceptions
@@ -646,6 +647,46 @@ async def quick_charge_transaction(
         if identity() != before:
             raise HomeAssistantError("Quick Charge device changed while waiting")
         yield
+
+
+def has_two_pv_inputs(
+    features: Mapping[str, Any] | None, firmware: str | None
+) -> bool | None:
+    """Whether an inverter is a 12000XP, which has two PV inputs (#821).
+
+    Its CEAA firmware always reads 0 for the PV3 voltage, and its menu calls PV
+    input mode 3 "Same for 2 MPPTs". The type code alone is not enough: code 54
+    may cover other units. The 6000XP runs CCAA firmware and is not included.
+
+    Returns:
+        None if the type code fits but the firmware is not known (yet).
+    """
+    if (features or {}).get("device_type_code") not in (
+        DEVICE_TYPE_CODE_SNA,
+        DEVICE_TYPE_CODE_SNA_12000XP,
+    ):
+        return False
+    version = known_firmware_version({"firmware_version": firmware})
+    return None if version is None else version.upper().startswith("CEAA-")
+
+
+def apply_pv_input_count(
+    features: dict[str, Any],
+    firmware: str | None,
+    previous: Mapping[str, Any] | None = None,
+) -> None:
+    """Set the PV string count of a 12000XP; pylxpweb assumes three (#821).
+
+    ``previous`` is the device's data from the last cycle. It decides while the
+    firmware cannot be read, so that PV3 does not come back for one cycle.
+    """
+    two = has_two_pv_inputs(features, firmware)
+    if two is None and previous:
+        two = has_two_pv_inputs(
+            previous.get("features"), previous.get("firmware_version")
+        )
+    if two:
+        features["pv_string_count"] = 2
 
 
 def uses_h233_quick_charge(device_data: dict[str, Any]) -> bool:

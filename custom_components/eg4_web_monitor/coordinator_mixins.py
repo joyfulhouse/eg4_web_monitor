@@ -102,6 +102,7 @@ from .coordinator_mappings import (
     smart_port_device_identifier,
 )
 from .utils import (
+    apply_pv_input_count,
     _resolve_chart_day_timezone,
     clean_battery_display_name,
     known_firmware_version,
@@ -2978,6 +2979,11 @@ class DeviceProcessingMixin(_MixinBase):
         # Get model and firmware from properties
         model = getattr(inverter, "model", "Unknown")
         firmware_version = getattr(inverter, "firmware_version", "1.0.0")
+        apply_pv_input_count(
+            features,
+            firmware_version,
+            (self.data or {}).get("devices", {}).get(inverter.serial_number),
+        )
 
         # Check for firmware updates (pylxpweb 0.3.7+)
         firmware_update_info = await self._poll_firmware_update_info(inverter)

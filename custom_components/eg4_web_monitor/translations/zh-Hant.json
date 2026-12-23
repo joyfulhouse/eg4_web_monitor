@@ -1305,6 +1305,10 @@
       "title": "已從 {model} {serial} 移除 EPS 視在功率感測器",
       "description": "已從 **{serial}** ({model}) 移除 **EPS 視在功率 L1** 與 **EPS 視在功率 L2** 感測器。\n\n韌體分析證明，在 EG4 混合型逆變器上，底層暫存器並非視在功率測量值：暫存器 132 是由閾值觸發的持久事件計數器，暫存器 131 是依正負號分割的有向功率欄位。將它們發布為 VA 測量值會污染長期統計資料。\n\n彙總的 **EPS 視在功率** 感測器不受影響。在 EG4 離網逆變器上，這些分相感測器仍可使用，因為相同暫存器在該系列上是真實測量值。\n\n請更新參照已移除實體的自動化或儀表板。韌體證據請參閱 issue #548。"
     },
+    "pv3_sensors_removed": {
+      "title": "已從 {model} {serial} 移除 PV3 感測器",
+      "description": "已從 **{serial}** ({model}) 移除五個 **PV3** 感測器（電壓、功率、電流、發電量和累計發電量）。\n\n12000XP 只有兩路 PV 輸入，因此這些感測器一直顯示 0。PV1、PV2 和 PV 總計不變，已記錄的歷史不會被刪除。\n\n請更新參照已移除實體的自動化或儀表板。請參閱 issue #821。"
+    },
     "dongle_validation_disabled": {
       "title": "建議為 WiFi dongle 啟用資料驗證",
       "description": "已設定 WiFi dongle，但**資料驗證**已停用。WiFi dongle 共用 Modbus 匯流排，同時讀取可能導致暫存器資料損壞（例如能量尖峰）。\n\n若要修正，請前往**設定 > 裝置與服務 > EG4 Web Monitor > 設定**，然後啟用**資料驗證**。"

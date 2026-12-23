@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **PV3 sensors of the EG4 12000XP** (#821). This inverter has only two PV inputs, so PV3 Voltage, PV3 Power, PV3 Current, PV3 Yield and PV3 Yield Lifetime always showed 0. They are removed from Home Assistant, and a notice under Repairs tells you so. Your recorded history isn't deleted, and PV1, PV2 and the PV totals don't change. If a dashboard or automation uses a PV3 sensor of a 12000XP, remove it there. We recognize a 12000XP by its device type code (54 or 2102) together with CEAA firmware. If the firmware version can't be read, the sensors stay as they were. The 6000XP and all other models keep their PV3 sensors.
+
 ### Changed
 
 - **PV Input Mode on the LXP-LB-BR now shows the mode instead of unknown** (#798, reported by ivanfmartinez), on a local connection with firmware EAAB-2A2B. There the register holds the mode plus a `0x02` whose meaning we don't know. The mode can still not be changed from Home Assistant over a local connection on these inverters; use the EG4 or Luxpower portal. `raw_value` and `raw_value_hex` still show the whole value, and `raw_value_recognized` stays false. Any other value outside 0-7, or such a value on other firmware, still shows unknown. Cloud-only entries don't change. If the local connection is lost and the portal reports another mode, the select shows unknown until the next local reading. After updating an inverter's firmware, reload the integration so that it sees the new version. This is based on one site with two inverters.
