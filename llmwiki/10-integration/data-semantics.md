@@ -455,7 +455,7 @@ result without H19, and would require a published pylxpweb release.
 | `is_supported_control_model()` | family and provenance check in §2.1 | closed | `895cbe20` `utils.py` |
 | `is_offgrid_family()` | `family == EG4_OFFGRID` | **open** (False when unknown) — so family-based suppression never removes entities from unidentified hardware | `utils.py:340-348` |
 | `is_hybrid_family()` | `family == EG4_HYBRID` | **closed** (False when unknown) | `utils.py:351-359` |
-| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. So far it covers the schedules in `time.py`, the numbers in `number.py` and the inverter switches in `switch.py`. The EPS switch also follows pylxpweb's `supports_off_grid` flag of the unit | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
+| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. It covers every inverter control: `time.py`, `number.py`, `switch.py`, `select.py` and the clear-schedule buttons. For selects, `local_write` only records what their write paths do. The EPS switch also follows pylxpweb's `supports_off_grid` flag of the unit | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
 | `is_control_active()` | regime-gated (SOC vs Voltage) number entities | — | `const/device_types.py:369-382` |
 
 All rows: `verified-against-code`.
@@ -469,8 +469,8 @@ All rows: `verified-against-code`.
 > device whose family is missing or `UNKNOWN`, and `INVERTER_FAMILY_UNKNOWN` is a truthy string
 > (§2.3). That suits its use: it decides whether to explain a removed entity, and that needs a
 > certain family. It must never decide whether a register may be written. Inverter controls ask
-> `is_supported_control_model` and the row in `control_families.py`, which both fail closed. A few
-> controls have no row yet (selects and buttons), and GridBOSS controls never get one. Whether a given
+> `is_supported_control_model` and the row in `control_families.py`, which both fail closed. GridBOSS
+> controls have no row: they are chosen by device type. Whether a given
 > write is reachable is answered by the entity and its routing; see
 > [controls-and-writes.md §0](controls-and-writes.md#0-the-write-surface-is-not-reliably-enumerable-from-documentation).
 >

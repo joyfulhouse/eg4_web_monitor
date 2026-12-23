@@ -455,6 +455,53 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
 }
 
 
+# One row per inverter select. ``local_write`` records what the write paths do;
+# they don't read it. pylxpweb picks the route of the operating mode, the
+# coordinator writes the battery modes, and `pv_input_mode_local_refusal` decides
+# about PV Input Mode. A row that takes a family out needs a check there first.
+SELECT_FAMILIES: dict[str, ControlFamilies] = {
+    "operating_mode": ControlFamilies(
+        shown=_EVERY,
+        local_write=_EVERY,
+        evidence="No test of H21 bit 9 on record, for any family.",
+    ),
+    # Shown on EG4_OFFGRID, but never written there, by no route: the values mean
+    # other things (#815). Which firmware may be written is decided live (#798,
+    # #812, #816).
+    "pv_input_mode": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: the vendor documents H20 values 0-7. LXP: proven in "
+        "FAAB-27xx firmware only. OFFGRID: other or unconfirmed meanings.",
+    ),
+    **{
+        key: ControlFamilies(
+            shown=_EVERY,
+            local_write=_EVERY,
+            evidence=f"Portal values match H179 bit {bit}; the family was not "
+            "recorded.",
+        )
+        for key, bit in (
+            ("battery_charge_control", 9),
+            ("battery_discharge_control", 10),
+        )
+    },
+}
+
+# One row per button that writes. EG4_OFFGRID has no master switch for AC charge and
+# AC first, so clearing the schedule is the only way to stop them (#563). Cloud
+# only, like the schedules themselves (#558, #570).
+BUTTON_FAMILIES: dict[str, ControlFamilies] = {
+    key: ControlFamilies(
+        shown=_families(OFFGRID),
+        local_write=_families(),
+        evidence="OFFGRID: a 12000XP owner turned AC first off with 00:00-00:00 "
+        "(#277, #295). No report for AC charge, and no test of these buttons.",
+    )
+    for key in ("clear_ac_charge_schedule", "clear_ac_first_schedule")
+}
+
+
 def _known_family(device_data: dict[str, Any]) -> str | None:
     """Return the detected family, or None when it is not certain."""
     if not is_supported_control_model(device_data):

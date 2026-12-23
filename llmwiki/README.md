@@ -285,7 +285,8 @@ the right answer without applying all four is right by luck.**
 
 **Not every family check narrows this set.** `utils.py` → `is_offgrid_family` fails **open** by
 design: it answers False for a device whose family is missing or `UNKNOWN`. `control_families.py`
-fails closed, but not every control has a row there yet. Check which of the two a write goes through.
+fails closed, but selects and GridBOSS controls don't ask it before a write. Check which of the two a
+write goes through.
 
 **What "local-first" means depends on the mode**, and the difference matters here —
 `verified-against-code` (`utils.py` → `async_write_with_cloud_fallback`, whose contract
