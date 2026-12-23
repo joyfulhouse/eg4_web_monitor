@@ -102,6 +102,203 @@ SCHEDULE_FAMILIES: dict[str, ControlFamilies] = {
 }
 
 
+_EVERY = _families(HYBRID, LXP, OFFGRID)
+_GRID_TIED = _families(HYBRID, LXP)
+
+# One row per number, by the key at the end of its unique ID. No row allows a
+# local off-grid write: no register here has a local test on that family (#558,
+# #570). number.py `_offgrid_cloud_only_reason` has the details.
+NUMBER_FAMILIES: dict[str, ControlFamilies] = {
+    # H233 and H234. `uses_h233_quick_charge` also looks at model and firmware.
+    # On EG4_OFFGRID the number is only stored for the next start (#570).
+    "quick_charge_duration": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: portal values match H233, H234. LXP: the same registers "
+        "on an LXP-LB. OFFGRID: H234 alone starts a charge on a 6000XP (#745).",
+    ),
+    # Cloud only: no local register is known. Not limited by family: the values
+    # answer on an off-grid 12000XP v2 and on grid-tied hardware (factory pairs
+    # END=255/START=100 in 12KPV and FlexBOSS18/21 dumps; an on-grid LXP runs
+    # live thresholds of 90 and 95, #352).
+    **{
+        key: ControlFamilies(
+            shown=_EVERY,
+            local_write=_families(),
+            evidence="HYBRID, LXP, OFFGRID: used through the portal (#352).",
+        )
+        for key in ("ac_couple_start_soc", "ac_couple_end_soc")
+    },
+    # Cloud only, the same as AC couple. Not limited by family: the values answer
+    # on an 18kPV and a FlexBOSS21, and the reporter uses them on a 12000XP.
+    **{
+        key: ControlFamilies(
+            shown=_EVERY,
+            local_write=_families(),
+            evidence="HYBRID, OFFGRID: used through the portal (#499). LXP: none.",
+        )
+        for key in (
+            "smart_load_start_soc",
+            "smart_load_end_soc",
+            "smart_load_start_pv_power",
+            "smart_load_start_volt",
+            "smart_load_end_volt",
+        )
+    },
+    # Peak shaving and forced discharge blend grid import and export. EG4_OFFGRID
+    # has no sell-back and never runs parallel to the grid, so they do nothing
+    # there (#197, PR #220). switch.py GRID_TIED_ONLY_WORKING_MODE_PARAMS follows
+    # the same decision.
+    **{
+        key: ControlFamilies(
+            shown=_GRID_TIED,
+            local_write=_GRID_TIED,
+            evidence=f"HYBRID: portal values match {register} (#592). LXP: none.",
+        )
+        for key, register in (
+            ("grid_peak_shaving_power", "H206"),
+            ("grid_peak_shaving_power_2", "H232"),
+            ("grid_peak_shaving_soc", "H207"),
+            ("grid_peak_shaving_soc_2", "H218"),
+            ("grid_peak_shaving_volt", "H208"),
+            ("grid_peak_shaving_volt_2", "H219"),
+        )
+    },
+    "forced_discharge_power": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="HYBRID, LXP: portal values match H82.",
+    ),
+    "forced_discharge_soc_limit": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="HYBRID, LXP: portal values match H83.",
+    ),
+    # Not on EG4_OFFGRID: a 12000XP v2 rejects it (REMOTE_SET_ERROR), it reads 0
+    # in the reference dump, and the off-grid portal page does not have it
+    # (#331). That family uses H160 and H161 instead.
+    "ac_charge_soc_limit": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="HYBRID, LXP: portal values match H67. One LXP refused the value 4.",
+    ),
+    # Also on EG4_HYBRID: a FlexBOSS21 (FAAB-2727) starts AC charging whenever the
+    # SOC is below H160, in or out of the AC charge windows and with any H120
+    # charge type. The portal shows it as "Start AC Charge SOC(%)". Without this
+    # control it silently overrides a schedule: its factory value 90 kept a
+    # battery full around the clock. Not on LXP until it is verified there.
+    "ac_charge_start_battery_soc": ControlFamilies(
+        shown=_families(HYBRID, OFFGRID),
+        local_write=_families(HYBRID),
+        evidence="HYBRID: a cloud write changed H160 on a FlexBOSS21 and an 18kPV "
+        "(#570). OFFGRID: portal (#331); limits proven in firmware.",
+    ),
+    # Not on EG4_HYBRID: the stop there is H67 (pylxpweb set_ac_charge_soc_limits
+    # pairs it with H160), and H161 is noted as read-only on grid-tied hardware
+    # (#332).
+    "ac_charge_end_battery_soc": ControlFamilies(
+        shown=_families(OFFGRID),
+        local_write=_families(),
+        evidence="OFFGRID: portal (#331); limits proven in firmware.",
+    ),
+    "ac_charge_power": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="HYBRID, LXP: portal values match H66, no write on record. "
+        "OFFGRID: the unit of H66 is open (#817).",
+    ),
+    "pv_charge_power": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="HYBRID, LXP: portal values match H74. OFFGRID: none.",
+    ),
+    "battery_charge_current": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="None on any family; the address H101 is inferred.",
+    ),
+    "battery_discharge_current": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="None on any family; the address H102 is inferred.",
+    ),
+    "system_charge_soc_limit": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: H227 toggled on an 18kPV. LXP, OFFGRID: none.",
+    ),
+    "on_grid_soc_cutoff": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="HYBRID, LXP: portal values stored in H105 on a FlexBOSS21 (#713) "
+        "and an LXP-LB (#603). OFFGRID: none.",
+    ),
+    "off_grid_soc_cutoff": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="None on any family; the address H125 is inferred.",
+    ),
+    "system_charge_volt_limit": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="Portal values match H228; the family was not recorded.",
+    ),
+    "on_grid_cutoff_voltage": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="None on any family; the address H169 is inferred.",
+    ),
+    "off_grid_cutoff_voltage": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="None on any family; the address H100 is inferred.",
+    ),
+    "ac_charge_start_voltage": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: a cloud write changed H158 on a FlexBOSS21 and an 18kPV "
+        "(#570). LXP: none. OFFGRID: address and limits proven in firmware.",
+    ),
+    "ac_charge_end_voltage": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="HYBRID: a cloud write changed H159 on a FlexBOSS21 and an 18kPV "
+        "(#570). LXP: none. OFFGRID: address and limits proven in firmware.",
+    ),
+    "pv_start_voltage": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="HYBRID, LXP: portal values match H22. OFFGRID: the XP firmware "
+        "has no code that writes it.",
+    ),
+    "stop_discharge_voltage": ControlFamilies(
+        shown=_EVERY,
+        local_write=_GRID_TIED,
+        evidence="Portal values match H202; the family was not recorded. "
+        "OFFGRID: none.",
+    ),
+    # EG4_OFFGRID has no sell-back (#135).
+    "grid_sell_back_power": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="HYBRID, LXP: portal values match H103.",
+    ),
+    # H116 and H117 steer grid import by the CT, which needs a grid connection in
+    # parallel. EG4_OFFGRID has none (#272).
+    "start_discharge_power_threshold": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="Portal values match H116 (#272, #628).",
+    ),
+    "start_charge_power_threshold": ControlFamilies(
+        shown=_GRID_TIED,
+        local_write=_GRID_TIED,
+        evidence="None on any family. H117 has no portal name, so there is no "
+        "cloud write either.",
+    ),
+}
+
+
 def _known_family(device_data: dict[str, Any]) -> str | None:
     """Return the detected family, or None when it is not certain."""
     if not is_supported_control_model(device_data):

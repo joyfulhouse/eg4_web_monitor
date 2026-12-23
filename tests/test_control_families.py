@@ -2,18 +2,24 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
 
 from custom_components.eg4_web_monitor.const import SCHEDULE_TIME_TYPES
 from custom_components.eg4_web_monitor.control_families import (
+    NUMBER_FAMILIES,
     SCHEDULE_FAMILIES,
     ControlFamilies,
     control_shown,
     local_write_allowed,
 )
-from custom_components.eg4_web_monitor.utils import CONTROL_CAPABLE_FAMILIES
+from custom_components.eg4_web_monitor.utils import (
+    CONTROL_CAPABLE_FAMILIES,
+    uses_h233_quick_charge,
+)
+from tests.product_baseline_harness import FIXTURES
 
 TYPE_CODES = {"EG4_HYBRID": 2092, "LXP": 44, "EG4_OFFGRID": 54}
 EVERYWHERE = ControlFamilies(
@@ -38,34 +44,109 @@ def test_every_schedule_has_one_row_and_every_row_a_schedule() -> None:
     assert [spec.key for spec in SCHEDULE_TIME_TYPES] == list(SCHEDULE_FAMILIES)
 
 
-@pytest.mark.parametrize("key", SCHEDULE_FAMILIES)
-def test_rows_name_known_families_and_their_evidence(key: str) -> None:
-    row = SCHEDULE_FAMILIES[key]
+def test_every_number_row_has_a_number() -> None:
+    """The other way round, a number without a row fails when it is created."""
+    found = set()
+    for path in (FIXTURES / "snapshots").glob("*.json"):
+        for name in json.loads(path.read_text())["entities"]:
+            platform, _, unique_id = name.partition("|")
+            if platform == "number":
+                found.add(unique_id.partition("_")[2])
+    assert NUMBER_FAMILIES.keys() <= found
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        pytest.param(row, id=key)
+        for table in (SCHEDULE_FAMILIES, NUMBER_FAMILIES)
+        for key, row in table.items()
+    ],
+)
+def test_rows_name_known_families_and_their_evidence(row: ControlFamilies) -> None:
     assert row.shown
     assert row.shown <= CONTROL_CAPABLE_FAMILIES
     assert row.local_write <= row.shown
     assert row.evidence
 
 
-@pytest.mark.parametrize(
-    ("key", "shown", "local"),
-    [
-        ("ac_charge", "EG4_HYBRID LXP EG4_OFFGRID", "EG4_HYBRID LXP"),
-        ("ac_first", "EG4_OFFGRID", ""),
-        ("forced_charge", "EG4_HYBRID LXP", "EG4_HYBRID LXP"),
-        ("forced_discharge", "EG4_HYBRID LXP", "EG4_HYBRID LXP"),
-        ("peak_shaving", "EG4_HYBRID", "EG4_HYBRID"),
-        ("gen_charge", "EG4_HYBRID EG4_OFFGRID", "EG4_HYBRID"),
-        ("off_grid", "EG4_HYBRID", "EG4_HYBRID"),
-    ],
-)
-def test_schedule_families(key: str, shown: str, local: str) -> None:
-    """Written out again, so a changed row needs a changed expectation."""
-    row = SCHEDULE_FAMILIES[key]
-    for family in TYPE_CODES:
-        device = _device(family)
-        assert control_shown(row, device) is (family in shown.split())
-        assert local_write_allowed(row, device) is (family in local.split())
+def _check_rows(
+    table: dict[str, ControlFamilies], expected: list[tuple[str, str, str]]
+) -> None:
+    """Every row must be expected, so a new or changed one needs a change here."""
+    actual = {
+        key: (
+            [f for f in TYPE_CODES if control_shown(row, _device(f))],
+            [f for f in TYPE_CODES if local_write_allowed(row, _device(f))],
+        )
+        for key, row in table.items()
+    }
+    assert actual == {
+        key: (
+            [f for f in TYPE_CODES if f in shown.split()],
+            [f for f in TYPE_CODES if f in local.split()],
+        )
+        for keys, shown, local in expected
+        for key in keys.split()
+    }
+
+
+def test_schedule_families() -> None:
+    _check_rows(
+        SCHEDULE_FAMILIES,
+        [
+            ("ac_charge", "EG4_HYBRID LXP EG4_OFFGRID", "EG4_HYBRID LXP"),
+            ("ac_first", "EG4_OFFGRID", ""),
+            ("forced_charge forced_discharge", "EG4_HYBRID LXP", "EG4_HYBRID LXP"),
+            ("peak_shaving off_grid", "EG4_HYBRID", "EG4_HYBRID"),
+            ("gen_charge", "EG4_HYBRID EG4_OFFGRID", "EG4_HYBRID"),
+        ],
+    )
+
+
+def test_number_families() -> None:
+    _check_rows(
+        NUMBER_FAMILIES,
+        [
+            (
+                "quick_charge_duration ac_charge_power pv_charge_power "
+                "battery_charge_current battery_discharge_current "
+                "system_charge_soc_limit on_grid_soc_cutoff off_grid_soc_cutoff "
+                "system_charge_volt_limit on_grid_cutoff_voltage "
+                "off_grid_cutoff_voltage ac_charge_start_voltage "
+                "ac_charge_end_voltage pv_start_voltage stop_discharge_voltage",
+                "EG4_HYBRID LXP EG4_OFFGRID",
+                "EG4_HYBRID LXP",
+            ),
+            (
+                "ac_couple_start_soc ac_couple_end_soc smart_load_start_soc "
+                "smart_load_end_soc smart_load_start_pv_power "
+                "smart_load_start_volt smart_load_end_volt",
+                "EG4_HYBRID LXP EG4_OFFGRID",
+                "",
+            ),
+            (
+                "grid_peak_shaving_power grid_peak_shaving_power_2 "
+                "grid_peak_shaving_soc grid_peak_shaving_soc_2 "
+                "grid_peak_shaving_volt grid_peak_shaving_volt_2 "
+                "forced_discharge_power forced_discharge_soc_limit "
+                "ac_charge_soc_limit grid_sell_back_power "
+                "start_discharge_power_threshold start_charge_power_threshold",
+                "EG4_HYBRID LXP",
+                "EG4_HYBRID LXP",
+            ),
+            ("ac_charge_start_battery_soc", "EG4_HYBRID EG4_OFFGRID", "EG4_HYBRID"),
+            ("ac_charge_end_battery_soc", "EG4_OFFGRID", ""),
+        ],
+    )
+
+
+@pytest.mark.parametrize("family", [*TYPE_CODES, "UNKNOWN"])
+def test_live_quick_charge_minutes_follow_their_row(family: str) -> None:
+    """Its own check decides, because it also looks at model and firmware."""
+    row = NUMBER_FAMILIES["quick_charge_duration"]
+    device = _device(family)
+    assert uses_h233_quick_charge(device) is local_write_allowed(row, device)
 
 
 @pytest.mark.parametrize(

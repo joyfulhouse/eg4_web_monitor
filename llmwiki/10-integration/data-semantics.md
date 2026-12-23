@@ -458,7 +458,7 @@ result without H19, and would require a published pylxpweb release.
 | `is_family_control_supported()` | per-family `FUNC_` blocklist (`FAMILY_UNSUPPORTED_CONTROL_PARAMS`) | open | `utils.py:165-182`, map at `:156-162` |
 | `supports_grid_sellback()` | family → `MODEL_NAME_FAMILY_FALLBACK` → `\d+XP\b` regex; defaults True | open | `utils.py:306-337`, regex `:303` |
 | `_supports_eps_battery_backup()` | features → `supports_off_grid`; else model-string `"xp" not in model` | — | `switch.py:92-124` |
-| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. So far it covers the schedules in `time.py` | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
+| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. So far it covers the schedules in `time.py` and the numbers in `number.py` | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
 | `is_control_active()` | regime-gated (SOC vs Voltage) number entities | — | `const/device_types.py:369-382` |
 
 All rows: `verified-against-code`.
@@ -591,13 +591,13 @@ Grades for the **left** column — that these gates, purges and routings exist i
 > | Step | Site |
 > |---|---|
 > | `ACChargeEndBatterySOCNumber` passes `local_write_blocked_reason` from `_offgrid_cloud_only_reason` | `number.py` → `ACChargeEndBatterySOCNumber.async_set_native_value` |
-> | The gate FAILS CLOSED: EG4_OFFGRID, a missing family, and UNKNOWN all block the local path; only a positively resolved non-off-grid family keeps local-first | `number.py` → `_offgrid_cloud_only_reason`, `utils.py` → `is_positively_non_offgrid_family` |
+> | The gate FAILS CLOSED: EG4_OFFGRID, a missing family, and UNKNOWN all block the local path; only a positively resolved non-off-grid family keeps local-first | `number.py` → `_offgrid_cloud_only_reason`, `control_families.py` → `NUMBER_FAMILIES` |
 > | With the reason set, the router never attempts the local write; it goes cloud, or raises a clear error on a pure-LOCAL install | `utils.py` → `async_write_with_cloud_fallback` |
 > | The #570 sweep extended the same gate to **every** scalar register the number platform can write on a possibly-off-grid unit: the off-grid-created set (74, 101, 102, 105, 125, 202, 227, 228, 169, 100, 22 — alongside the original 66, 158–161) plus, after review round 5, the fail-open-created grid-tied scalars reachable before family resolution (67, 82, 83, 103, 116; the RAW 117 write is refused outright — no cloud path exists) and the schedule time entities' packed `write_register` path in `time.py`, which has one H68 exception for a single tested unit ([#766](https://github.com/joyfulhouse/eg4_web_monitor/issues/766); [controls](controls-and-writes.md) owns it) | `number.py` — derivation recorded in `_offgrid_cloud_only_reason`'s docstring |
 >
-> **Limits of the gate — do not read more into it than it is.** (1) It is a curated per-entity
-> list; a new entity gets no protection automatically, and no lint compares the list against the
-> ledger. (2) Bit-level switch/select writes (H110/H179 bits, H179 b9/b10 regime selects, H20)
+> **Limits of the gate — do not read more into it than it is.** (1) The table is
+> curated by hand: a number without a row fails when it is created, but no lint compares the rows
+> against the ledger. (2) Bit-level switch/select writes (H110/H179 bits, H179 b9/b10 regime selects, H20)
 > and direct `inverter.<method>()` calls remain outside it — their per-bit risk stays recorded
 > in the keeper and [C7](../60-history/open-contradictions.md) — with one exception: the grid
 > peak-shaving direct call (H206) is family-gated at its entity since round 6, because
