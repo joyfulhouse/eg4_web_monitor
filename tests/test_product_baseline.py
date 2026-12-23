@@ -292,21 +292,25 @@ async def test_gridboss_ports_with_voltage_control(hass, freezer, mode: str) -> 
 
 @pytest.mark.parametrize("mode", LOCAL_MODES)
 @pytest.mark.parametrize(
-    ("name", "device_id", "words"),
+    ("name", "device_id", "charging"),
     [
-        # Synthetic: the 6000XP of #745 has firmware ccaa-1515.
-        ("6000XP-ccaa-1515", "6000XP", {9: 0x1500, 10: 0x0A15}),
-        ("6000XP-ccaa-1515-charging", "6000XP", {9: 0x1500, 10: 0x0A15, 234: 30}),
+        ("6000XP-ccaa-1515", "6000XP", {}),
+        ("6000XP-ccaa-1515-charging", "6000XP", {234: 30}),
         ("18KPV-charging", "18KPV", {233: 1, 234: 30}),
         ("LXP-EU-12K-charging", "LXP-EU-12K", {233: 1, 234: 30}),
     ],
 )
 async def test_quick_charge(
-    hass, freezer, name: str, device_id: str, words: dict[int, int], mode: str
+    hass, freezer, name: str, device_id: str, charging: dict[int, int], mode: str
 ) -> None:
     """Local quick charge: the one 6000XP firmware that has it, and while it runs."""
     device = load_device(device_id)
-    device["holding"].update(words)
+    device["holding"].update(charging)
+    device["api"]["runtime"]["hasUnclosedQuickChargeTask"] = bool(charging)
+    if device_id == "6000XP":
+        # Synthetic: the 6000XP of #745 has firmware ccaa-1515.
+        device["holding"].update({9: 0x1500, 10: 0x0A15})
+        device["api"]["runtime"]["fwCode"] = "ccaa-1E1515"
     observed = await _observe(hass, freezer, FakeSite([device]), mode)
     for section in ("entities", "controls"):
         observed[section] = {

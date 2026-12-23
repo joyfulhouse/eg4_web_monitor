@@ -241,7 +241,14 @@ class FakeSite:
                 **self.portal_parameters(serial, start, count),
             }
         if path == "web/config/quickCharge/getStatusInfo":
-            return {"success": True, "hasUnclosedQuickChargeTask": False}
+            charging = self.by_serial(serial)["api"]["runtime"].get(
+                "hasUnclosedQuickChargeTask", False
+            )
+            return {
+                "success": True,
+                "hasUnclosedQuickChargeTask": charging,
+                "remainTimeBeforeQuickChargeStop": 1800 if charging else 0,
+            }
         if path.startswith(
             ("web/maintain/remoteSet/", "web/config/quick", "web/config/plant/edit")
         ):

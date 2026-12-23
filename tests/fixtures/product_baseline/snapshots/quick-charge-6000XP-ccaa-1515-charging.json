@@ -7,7 +7,7 @@
  "devices": {
   "1000000007": {
    "modbus dongle": {"name": "EG4-6KXP 1000000007", "model": "EG4-6KXP", "manufacturer": "EG4 Electronics", "sw_version": "ccaa-1515", "via": null},
-   "hybrid hybrid-dongle": {"name": "6000XP 1000000007", "model": "6000XP", "manufacturer": "EG4 Electronics", "sw_version": "ccaa-140A0A", "via": null}},
+   "hybrid hybrid-dongle": {"name": "6000XP 1000000007", "model": "6000XP", "manufacturer": "EG4 Electronics", "sw_version": "ccaa-1E1515", "via": null}},
   "1000000007-01": {
    "hybrid hybrid-dongle": {"name": "Battery 1000000007-01", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000007_battery_bank"}},
   "1000000007-02": {
@@ -24,11 +24,11 @@
    "hybrid hybrid-dongle": {"entity_id": "number.6000xp_1000000007_quick_charge_duration", "name": "Quick Charge Duration", "category": "config", "device": "1000000007", "enabled_by_default": false, "available": true, "unit": "min", "min": 1, "max": 1440, "step": 1, "icon": "mdi:timer", "state": "60"}},
   "sensor|1000000007_quick_charge_remaining": {
    "modbus dongle": {"entity_id": "sensor.eg4_6kxp_1000000007_quick_charge_remaining", "name": "Quick Charge Remaining", "device": "1000000007", "enabled_by_default": false, "precision": 2, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "icon": "mdi:timer-sand", "state": "1800"},
-   "hybrid hybrid-dongle": {"entity_id": "sensor.6000xp_1000000007_quick_charge_remaining", "name": "Quick Charge Remaining", "device": "1000000007", "enabled_by_default": false, "precision": 2, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "icon": "mdi:timer-sand", "state": "0"}},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.6000xp_1000000007_quick_charge_remaining", "name": "Quick Charge Remaining", "device": "1000000007", "enabled_by_default": false, "precision": 2, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "icon": "mdi:timer-sand", "state": "1800"}},
   "switch|1000000007_quick_charge": {
    "modbus": {"entity_id": "switch.eg4_6kxp_1000000007_quick_charge", "name": "Quick Charge", "device": "1000000007", "enabled_by_default": false, "available": false, "icon": "mdi:battery-charging", "state": "unavailable"},
    "dongle": {"entity_id": "switch.eg4_6kxp_1000000007_quick_charge", "name": "Quick Charge", "device": "1000000007", "enabled_by_default": false, "available": true, "icon": "mdi:battery-charging", "state": "on"},
-   "hybrid hybrid-dongle": {"entity_id": "switch.6000xp_1000000007_quick_charge", "name": "Quick Charge", "device": "1000000007", "enabled_by_default": false, "available": true, "icon": "mdi:battery-charging", "state": "off"}}
+   "hybrid hybrid-dongle": {"entity_id": "switch.6000xp_1000000007_quick_charge", "name": "Quick Charge", "device": "1000000007", "enabled_by_default": false, "available": true, "icon": "mdi:battery-charging", "state": "on"}}
  },
  "controls": {
   "number|1000000007_quick_charge_duration": {

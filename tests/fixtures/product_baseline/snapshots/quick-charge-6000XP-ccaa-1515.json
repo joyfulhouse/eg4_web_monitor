@@ -7,7 +7,7 @@
  "devices": {
   "1000000007": {
    "modbus dongle": {"name": "EG4-6KXP 1000000007", "model": "EG4-6KXP", "manufacturer": "EG4 Electronics", "sw_version": "ccaa-1515", "via": null},
-   "hybrid hybrid-dongle": {"name": "6000XP 1000000007", "model": "6000XP", "manufacturer": "EG4 Electronics", "sw_version": "ccaa-140A0A", "via": null}},
+   "hybrid hybrid-dongle": {"name": "6000XP 1000000007", "model": "6000XP", "manufacturer": "EG4 Electronics", "sw_version": "ccaa-1E1515", "via": null}},
   "1000000007-01": {
    "hybrid hybrid-dongle": {"name": "Battery 1000000007-01", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000007_battery_bank"}},
   "1000000007-02": {
