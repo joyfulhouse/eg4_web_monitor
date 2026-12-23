@@ -1,0 +1,247 @@
+"""Old local entries learn the type code of their inverter for the next start."""
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers import entity_registry as er
+import pytest
+from pylxpweb.transports.exceptions import TransportReadError
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.eg4_web_monitor.const import DOMAIN
+from tests.product_baseline_harness import (
+    BETWEEN_REFRESHES,
+    NOW,
+    FakeSite,
+    build_entry,
+    fake_wire,
+    load_device,
+    start,
+)
+from tests.test_product_baseline import _legacy_entry
+
+PV4_TO_6 = {
+    f"pv{number}_{key}"
+    for number in (4, 5, 6)
+    for key in ("voltage", "power", "current", "yield", "yield_lifetime")
+}
+THREE_PHASE = {
+    *(f"{kind}_voltage_{phase}" for kind in ("grid", "eps") for phase in "rst"),
+    *(f"grid_current_l{number}" for number in (1, 2, 3)),
+}
+
+
+class _Site(FakeSite):
+    """Answers the single-register reads of H19 from a list, if there is one."""
+
+    second_reads: list = []
+
+    def read(self, host, space, address, count):
+        if self.second_reads and (space, address, count) == ("holding", 19, 1):
+            if self.second_reads[0] is None:  # also for the library's own retries
+                raise TransportReadError("No answer")
+            return [self.second_reads.pop(0)]
+        return super().read(host, space, address, count)
+
+
+def _loaded(hass, entry) -> set[str]:
+    """Return the sensor keys that have an entity behind them."""
+    return {
+        item.unique_id.split("_", 1)[1]
+        for item in er.async_entries_for_config_entry(
+            er.async_get(hass), entry.entry_id
+        )
+        if item.domain == "sensor"
+        and (state := hass.states.get(item.entity_id))
+        and not state.attributes.get("restored")
+    }
+
+
+def _registered(hass, entry) -> set[str]:
+    return {
+        item.entity_id
+        for item in er.async_entries_for_config_entry(
+            er.async_get(hass), entry.entry_id
+        )
+    }
+
+
+async def _cycle(hass, freezer, entry, count: int = 1) -> None:
+    for _ in range(count):
+        freezer.tick(BETWEEN_REFRESHES)
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def _stop(hass, entry) -> None:
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+def _stored(entry, index: int = 0) -> tuple:
+    item = entry.data["local_transports"][index]
+    return (
+        item.get("device_type_code"),
+        item.get("inverter_family"),
+        item.get("firmware_version"),
+    )
+
+
+@pytest.mark.parametrize("mode", ["modbus", "dongle"])
+@pytest.mark.parametrize(
+    ("device_id", "expected", "gone"),
+    [
+        ("18KPV", (2092, "EG4_HYBRID", "FAAB-2727"), PV4_TO_6 | THREE_PHASE),
+        ("12000XP", (54, "EG4_OFFGRID", "ceaa-0709"), PV4_TO_6 | THREE_PHASE),
+        ("LXP-EU-12K", (12, "LXP", "FAAB-2525"), None),
+    ],
+)
+async def test_the_second_start_knows_the_inverter(
+    hass, freezer, mode, device_id, expected, gone
+) -> None:
+    freezer.move_to(NOW)
+    site = _Site([load_device(device_id)])
+    entry = _legacy_entry(mode, site.devices[0]["serial"])
+    with fake_wire(site):
+        await start(hass, site, entry, freezer, refreshes=0)
+        coordinator = entry.runtime_data
+        await _cycle(hass, freezer, entry, 3)
+        assert _stored(entry) == expected
+        assert "family" not in entry.data["local_transports"][0]
+        assert entry.runtime_data is coordinator, "saving reloaded the entry"
+        before, registered = _loaded(hass, entry), _registered(hass, entry)
+
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        at_start = _loaded(hass, entry)
+        coordinator, data = entry.runtime_data, entry.data
+        await _cycle(hass, freezer, entry, 3)
+        after = _loaded(hass, entry)
+        assert entry.runtime_data is coordinator and entry.data is data
+        assert _registered(hass, entry) >= registered, "a registry entry is gone"
+        await _stop(hass, entry)
+    if gone is None:
+        assert len(before - after) == 37
+        assert PV4_TO_6 | {"grid_voltage", "eps_voltage"} <= before - after
+        assert {"grid_voltage_r", "grid_voltage_s", "grid_voltage_t"} <= after
+    else:
+        assert before - after == gone
+    assert after - before == set()
+    assert not gone or not at_start & gone
+
+
+@pytest.mark.parametrize("answer", [None, 0, 2092, 9999])
+async def test_a_code_is_stored_only_after_a_matching_second_read(
+    hass, freezer, answer
+) -> None:
+    freezer.move_to(NOW)
+    site = _Site([load_device("12000XP")])
+    entry = _legacy_entry("modbus", site.devices[0]["serial"])
+    # The first single read of H19 belongs to the creation of the inverter.
+    site.second_reads = [54, answer]
+    with fake_wire(site):
+        await start(hass, site, entry, freezer, refreshes=0)
+        await _cycle(hass, freezer, entry)
+        assert site.second_reads == ([None] if answer is None else [])
+        assert _stored(entry) == (None, None, None)
+        site.second_reads = []
+        await _cycle(hass, freezer, entry)
+        assert _stored(entry)[:2] == (54, "EG4_OFFGRID")
+        await _stop(hass, entry)
+
+
+async def test_a_restart_before_the_second_read_changes_nothing(hass, freezer) -> None:
+    freezer.move_to(NOW)
+    site = _Site([load_device("12000XP")])
+    entry = _legacy_entry("modbus", site.devices[0]["serial"])
+    with fake_wire(site):
+        await start(hass, site, entry, freezer, refreshes=0)
+        assert _stored(entry) == (None, None, None)
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        await _cycle(hass, freezer, entry, 2)
+        assert _stored(entry) == (54, "EG4_OFFGRID", "ceaa-0709")
+        assert PV4_TO_6 | THREE_PHASE <= _loaded(hass, entry)
+        await _stop(hass, entry)
+
+
+@pytest.mark.parametrize("live", [0, 9999, 50])
+@pytest.mark.parametrize("stored", [None, 54])
+async def test_a_code_without_a_family_is_never_stored(
+    hass, freezer, stored, live
+) -> None:
+    """Zero, unknown, and a GridBOSS."""
+    freezer.move_to(NOW)
+    site = _Site([load_device("12000XP")])
+    serial = site.devices[0]["serial"]
+    with fake_wire(site):
+        if stored:
+            entry = await build_entry(site, "modbus")
+        else:
+            entry = _legacy_entry("modbus", serial)
+        site.devices[0]["holding"][19] = live
+        await start(hass, site, entry, freezer, refreshes=0)
+        before = entry.data
+        await _cycle(hass, freezer, entry, 4)
+        assert entry.data is before
+        assert _stored(entry)[0] == stored
+        await _stop(hass, entry)
+
+
+async def test_a_wrong_stored_code_is_corrected(hass, freezer) -> None:
+    """The firmware version that the entry has stays: only a gap is filled."""
+    freezer.move_to(NOW)
+    site = _Site([load_device("12000XP")])
+    with fake_wire(site):
+        entry = await build_entry(site, "modbus")
+        entry.data["local_transports"][0].update(
+            device_type_code=2092, inverter_family="EG4_HYBRID", firmware_version="old"
+        )
+        await start(hass, site, entry, freezer)
+        assert _stored(entry) == (54, "EG4_OFFGRID", "old")
+        await _stop(hass, entry)
+
+
+async def test_several_inverters_and_a_later_change(hass, freezer) -> None:
+    """One save for all, no reload; a real change still reloads the entry."""
+    freezer.move_to(NOW)
+    site = _Site([load_device(name) for name in ("18KPV", "FlexBOSS21", "GridBOSS")])
+    with fake_wire(site):
+        built = await build_entry(site, "modbus")
+        transports = [dict(item) for item in built.data["local_transports"]]
+        for item in transports[:2]:
+            del item["device_type_code"]
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data={**built.data, "local_transports": transports},
+            version=3,
+        )
+        saves = []
+        entry.add_to_hass(hass)
+        update = hass.config_entries.async_update_entry
+
+        def count(changed, **kwargs):
+            if "data" in kwargs:
+                saves.append(kwargs["data"])
+            return update(changed, **kwargs)
+
+        hass.config_entries.async_update_entry = count
+        await start(hass, site, entry, freezer, refreshes=0)
+        coordinator = entry.runtime_data
+        await _cycle(hass, freezer, entry, 3)
+        assert [_stored(entry, index)[0] for index in range(3)] == [2092, 10284, 50]
+        assert entry.data["local_transports"][2] == transports[2]
+        assert len(saves) == 1
+        assert entry.runtime_data is coordinator
+
+        changed = [dict(item) for item in entry.data["local_transports"]]
+        changed[0]["grid_type"] = "three_phase"
+        update(entry, data={**entry.data, "local_transports": changed})
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert entry.runtime_data is not coordinator
+        assert entry.state is ConfigEntryState.LOADED
+        await _cycle(hass, freezer, entry, 3)
+        serial = site.devices[0]["serial"]
+        entity_id = er.async_get(hass).async_get_entity_id(
+            "sensor", DOMAIN, f"{serial}_grid_voltage_r"
+        )
+        assert not hass.states.get(entity_id).attributes.get("restored")
+        await _stop(hass, entry)

@@ -44,6 +44,34 @@ remembers the answer for each serial, starting from the config entry, and only a
 version that were both read replace it. While nothing is known PV3 stays, except before the first live read
 of a local entry, when it waits.
 
+### ingest | Old local entries store the live type code
+
+A version 1 local entry never had a type code, so its first refresh after every start built the sensors of
+every model. `coordinator_local.py` → `_confirm_type_code` now stores the code after a second matching read,
+with its family. [data-semantics.md](10-integration/data-semantics.md) §2.1.2 said that such entries are left
+alone.
+
+### ingest | pylxpweb 0.10.0b26 and settings that can be unknown (#827, #833)
+
+pylxpweb now reports a setting that is missing from the portal's answer as missing, not as 0, off or 10 %.
+`tests/test_missing_settings.py` covers the seven entities that can therefore show unknown. The library also
+refuses a named write for the wrong kind of device, and `utils.py` imports that error instead of looking it
+up; [controls-and-writes.md](10-integration/controls-and-writes.md) said the branch has no effect yet. It now
+also lists what the guard does not check: writes by register address.
+
+### ingest | Every inverter control is in the table of families
+
+The four selects were the last ones. Their rows decide who gets them; their write paths keep their own
+checks, and tests compare the two. [data-semantics.md](10-integration/data-semantics.md),
+[architecture.md](10-integration/architecture.md) and [README.md](README.md) no longer speak of controls
+without a row, except for GridBOSS.
+
+### ingest | The clear-schedule buttons are in the table of families
+
+Same change as for the schedules, numbers and switches, for the two buttons in `button.py`. Selects are
+the only inverter controls left without rows. [data-semantics.md](10-integration/data-semantics.md) and
+[architecture.md](10-integration/architecture.md) say so.
+
 ### ingest | The families of the inverter switches are in the same table
 
 `is_family_control_supported`, `supports_grid_sellback` and `_supports_eps_battery_backup` are gone; their

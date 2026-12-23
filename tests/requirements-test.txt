@@ -10,8 +10,8 @@ dpkt>=1.9.8  # offline-only PCAP sanitizer tests (#576)
 # Home Assistant core for testing
 homeassistant>=2026.11.0
 aiousbwatcher
-# HA's USB integration imports Hass.io.
-aiohasupervisor==0.8.1
+# HA's USB integration imports Hass.io. The constraints files pin the version of each release.
+aiohasupervisor
 
 # Integration dependencies
 aiohttp>=3.10.0
@@ -19,10 +19,10 @@ aiohttp>=3.10.0
 pycares>=4.9.0,<6
 # Schema validation is supplied by Home Assistant's probatio dependency.
 # Exact public prerelease required for the caller-owned transport factory seam (#581).
-pylxpweb==0.10.0b25  # keep in sync with manifest.json
+pylxpweb==0.10.0b26  # keep in sync with manifest.json
 # Test-only: Home Assistant ships these through its modbus integration (2026.11.0 pins 4.12.7)
 # (not a manifest requirement), so the shared-unit / esphome:// path is tested.
-modbus-connection[tmodbus]>=4.12.7  # pylxpweb 0.10.0b25 extra floor (unchanged since 0.10.0b23)
+modbus-connection[tmodbus]>=4.12.7  # pylxpweb 0.10.0b26 extra floor (unchanged since 0.10.0b23)
 tmodbus>=1.1.0
 
 # Code quality
