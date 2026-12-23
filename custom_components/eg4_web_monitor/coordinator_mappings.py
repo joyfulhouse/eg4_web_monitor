@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from homeassistant.util import dt as dt_util
 
-from .const.device_types import DEVICE_TYPE_CODE_SNA_PRO_EU
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_PRO_EU
+
 from .const import (
     BLOCK_SIZE_CONSERVATIVE,
     BLOCK_SIZE_PRESET_REGISTERS,

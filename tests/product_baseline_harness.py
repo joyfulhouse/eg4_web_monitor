@@ -564,7 +564,6 @@ def describe_entities(running: Running) -> dict[str, dict[str, Any]]:
 def describe_devices(running: Running) -> dict[str, dict[str, Any]]:
     """Describe the device registry entries of the entry."""
     devices = dr.async_get(running.hass)
-    data = running.coordinator.data["devices"]
     result = {}
     for device in dr.async_entries_for_config_entry(devices, running.entry.entry_id):
         parent = device.via_device_id and devices.async_get(device.via_device_id)
@@ -573,11 +572,7 @@ def describe_devices(running: Running) -> dict[str, dict[str, Any]]:
             "name": device.name,
             "model": device.model,
             "manufacturer": device.manufacturer,
-            # Not device.sw_version: the selects register their device with
-            # "1.0.0" and the other platforms with the firmware, and which of
-            # them comes last differs between runs.
-            "sw_version": data.get(serial, {}).get("firmware_version")
-            or device.sw_version,
+            "sw_version": device.sw_version,
             "via": sorted(i[1] for i in parent.identifiers)[0] if parent else None,
         }
     return result
