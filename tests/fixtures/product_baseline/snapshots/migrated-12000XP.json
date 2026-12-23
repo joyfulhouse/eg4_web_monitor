@@ -271,9 +271,9 @@
   "sensor|1000000005_last_polled": {
    "modbus dongle": {"entity_id": "sensor.unknown_1000000005_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000005", "enabled_by_default": false, "available": true, "device_class": "timestamp", "icon": "mdi:clock-check", "state": "<volatile>"}},
   "sensor|1000000005_load_energy": {
-   "modbus dongle": {"entity_id": "sensor.unknown_1000000005_load_energy", "name": "Load Energy", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt-outline", "state": "13.9"}},
+   "modbus dongle": {"entity_id": "sensor.unknown_1000000005_load_energy", "name": "Load Energy", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt-outline", "state": "unknown"}},
   "sensor|1000000005_load_energy_lifetime": {
-   "modbus dongle": {"entity_id": "sensor.unknown_1000000005_load_energy_lifetime", "name": "Load Energy (Lifetime)", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt-outline", "state": "23232.3"}},
+   "modbus dongle": {"entity_id": "sensor.unknown_1000000005_load_energy_lifetime", "name": "Load Energy (Lifetime)", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt-outline", "state": "unknown"}},
   "sensor|1000000005_load_power": {
    "modbus dongle": {"entity_id": "sensor.18kpv_1000000005_load_power", "name": "Load Power", "device": "1000000005", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "2129.0"}},
   "sensor|1000000005_operating_state": {

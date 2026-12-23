@@ -288,6 +288,9 @@ HYBRID_EXCLUDED_SENSORS: frozenset[str] = frozenset(
     }
 )
 
+# Input registers 171-173. The 12000XP firmware ceaa-0709 does not have them (#818).
+LOAD_ENERGY_SENSORS: frozenset[str] = frozenset({"load_energy", "load_energy_lifetime"})
+
 # Control (switch) unique-ID keys excluded on EG4_OFFGRID — the switch-domain
 # counterpart of the sensor sets above, consumed by the family-excluded
 # registry cleanup in __init__.py.

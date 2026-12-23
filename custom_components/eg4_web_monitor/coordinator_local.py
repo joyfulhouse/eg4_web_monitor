@@ -94,6 +94,7 @@ from .parameter_settings import freshness_snapshot
 from .smart_port_devices import serials_awaiting_port_mode
 from .utils import (
     apply_firmware_rules,
+    drop_missing_load_energy,
     battery_row_is_absent,
     is_hybrid_family,
     is_offgrid_family,
@@ -1057,6 +1058,7 @@ class LocalTransportMixin(_MixinBase):
         if energy_data := inverter.transport_energy:
             device_data["consumption_evidence"] = consumption_evidence(energy_data)
             energy_sensors = _build_energy_sensor_mapping(energy_data)
+            drop_missing_load_energy(energy_sensors, features)
             device_data["sensors"].update(energy_sensors)
             device_data["energy_sample_times"] = local_daily_sample_times(
                 energy_sensors, energy_data
@@ -1702,6 +1704,7 @@ class LocalTransportMixin(_MixinBase):
                         energy_data
                     )
                     energy_sensors = _build_energy_sensor_mapping(energy_data)
+                    drop_missing_load_energy(energy_sensors, features)
                     device_data["sensors"].update(energy_sensors)
                     device_data["energy_sample_times"] = local_daily_sample_times(
                         energy_sensors, energy_data

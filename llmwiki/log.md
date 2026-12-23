@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | Load Energy is not available locally on ceaa-0709 (#818)
+
+I171-I173 are missing in that firmware, but the inverter answers 0, and the integration showed it. The rule
+is in `utils.py` → `FIRMWARE_RULES`, and it covers HYBRID too. A test with a real recorder shows why the
+portal's total is not used there: after a recorded 0.0, Home Assistant adds all of it to the statistics, even
+after a gap. [registers.md](40-hardware/registers.md) said that Load Energy shows 0.0 kWh; corrected.
+
 ### ingest | Type code 44 with FAAB-27 has no EPS apparent power per leg (#728)
 
 Some 18kPVs report code 44, so their family is `LXP`, but their FAAB-27 image fills I131 and I132 like every

@@ -103,6 +103,7 @@ from .coordinator_mappings import (
 )
 from .utils import (
     apply_firmware_rules,
+    drop_missing_load_energy,
     _resolve_chart_day_timezone,
     clean_battery_display_name,
     known_firmware_version,
@@ -1215,6 +1216,8 @@ if TYPE_CHECKING:
         def _expected_bus_config(
             self, serial: str | None
         ) -> TransportConfig | None: ...
+
+        def has_configured_local_transport(self, serial: str) -> bool: ...
 
         # ── DeviceProcessingMixin methods ──
         @staticmethod
@@ -2988,6 +2991,9 @@ class DeviceProcessingMixin(_MixinBase):
         apply_firmware_rules(
             self._firmware_answers, inverter.serial_number, features, firmware_version
         )
+        if not self.has_configured_local_transport(inverter.serial_number):
+            # The portal does have these counters.
+            features.pop("no_local_load_energy", None)
 
         # Check for firmware updates (pylxpweb 0.3.7+)
         firmware_update_info = await self._poll_firmware_update_info(inverter)
@@ -3106,6 +3112,9 @@ class DeviceProcessingMixin(_MixinBase):
         processed["sensors"]["load_energy_lifetime"] = getattr(
             inverter, "energy_lifetime_usage", None
         )
+        # Not even the portal's values: they would add the whole total to the
+        # statistics of an entity that recorded 0 (#818).
+        drop_missing_load_energy(processed["sensors"], features)
 
         # Override `consumption` with the energy balance when transport data is
         # present.  The property map above set `consumption` from

@@ -36,6 +36,7 @@ from .const import (
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_LXP,
+    LOAD_ENERGY_SENSORS,
     MANUFACTURER,
 )
 
@@ -570,6 +571,30 @@ def is_type_44_with_faab_27(
     return None if version is None else bool(_FAAB_27.fullmatch(version))
 
 
+_CEAA_0709 = re.compile(r"CEAA-(?:[0-9A-F]{2})?0709", re.IGNORECASE)
+
+
+def lacks_load_energy_registers(
+    features: Mapping[str, Any] | None, firmware: str | None
+) -> bool | None:
+    """Whether I171-I173 (served load energy) are missing locally (#818).
+
+    The 12000XP firmware ceaa-0709 has no such registers, but answers 0 instead
+    of an error. Other off-grid firmware was not checked.
+    """
+    version = known_firmware_version({"firmware_version": firmware})
+    return None if version is None else bool(_CEAA_0709.fullmatch(version))
+
+
+def drop_missing_load_energy(
+    sensors: dict[str, Any], features: Mapping[str, Any]
+) -> None:
+    """Take out the 0 that stands for a missing register."""
+    if features.get("no_local_load_energy"):
+        for key in LOAD_ENERGY_SENSORS:
+            sensors[key] = None
+
+
 # What the family does not tell, but the type code and the firmware together do.
 # The name of each rule is also the feature that apply_firmware_rules sets.
 FIRMWARE_RULES: dict[
@@ -577,6 +602,7 @@ FIRMWARE_RULES: dict[
 ] = {
     "two_pv_inputs": has_two_pv_inputs,
     "no_eps_apparent_power_per_leg": is_type_44_with_faab_27,
+    "no_local_load_energy": lacks_load_energy_registers,
 }
 
 
