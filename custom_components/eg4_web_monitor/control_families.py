@@ -343,8 +343,9 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
         shown=_EVERY,
         local_write=_EVERY,
         evidence="LXP: a user has switched H179 bit 11 with another integration "
-        "(#471). OFFGRID: the switch works on a 12000XP v2 (#352); it was cloud only "
-        "then. HYBRID: none. No before and after read of the bit exists (#472).",
+        "(#471), and this switch works on two LXPs (#472). OFFGRID: it works on a "
+        "12000XP v2 (#352). It was cloud only then. HYBRID: none. No before and after "
+        "read of the bit exists (#472).",
     ),
     # Cloud only: no register bit is known (#499).
     "smart_load": ControlFamilies(
@@ -359,8 +360,8 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "battery_backup": ControlFamilies(
         shown=_EVERY,
         local_write=_EVERY,
-        evidence="OFFGRID: H21 bit 0 reads as on in an SNA12K-US dump (#289), no "
-        "write on record. HYBRID, LXP: none.",
+        evidence="HYBRID, OFFGRID: H21 bit 0 reads as on in dumps of a 12KPV, a "
+        "12000XP v2 and an SNA12K-US (#289, PR #307). No write on record. LXP: none.",
     ),
     # Also on EG4_OFFGRID: the write is accepted there and the firmware takes it
     # back within about 10 s. The switch then shows the true state (#289).
@@ -368,16 +369,17 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
         shown=_EVERY,
         local_write=_EVERY,
         evidence="HYBRID: H110 bit 14 toggled on an 18kPV (#476). LXP: none. "
-        "OFFGRID: accepted, then taken back (#289).",
+        "OFFGRID: accepted, then taken back (#289); it was cloud only then. The bit "
+        "is inferred there, with no local write test found (#476).",
     ),
     # Not on EG4_OFFGRID: AC charge follows its schedule there, and the portal has
-    # no master switch. The off-grid firmware stores H21 bit 7 but never uses it,
-    # and switching it off left a 23:05-06:55 schedule running (#563).
+    # no master switch. The off-grid firmware stores H21 bit 7 but never uses it
+    # (#570), and switching it off left a 23:05-06:55 schedule running (#563).
     "ac_charge": ControlFamilies(
         shown=_GRID_TIED,
         local_write=_GRID_TIED,
         evidence="HYBRID, LXP: no test of H21 bit 7 on record. OFFGRID: proven "
-        "unused in firmware (#563).",
+        "unused in firmware (#570).",
     ),
     # Also on EG4_OFFGRID: the bit stays set when written. That it seems to do
     # nothing is not a rejection (#289).
@@ -400,7 +402,7 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "forced_dischg_en": ControlFamilies(
         shown=_GRID_TIED,
         local_write=_GRID_TIED,
-        evidence="HYBRID: portal values match H21 bit 10. LXP: none.",
+        evidence="None on any family; H21 bit 10 is inferred.",
     ),
     "grid_peak_shaving": ControlFamilies(
         shown=_GRID_TIED,
