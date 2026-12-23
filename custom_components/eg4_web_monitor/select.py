@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.const import EntityCategory
@@ -20,6 +21,7 @@ from .const import (
     PARAM_HOLD_PV_INPUT_MODE,
 )
 from .control_discovery import setup_control_entity_discovery
+from .control_families import SELECT_FAMILIES, control_shown
 from .coordinator import EG4DataUpdateCoordinator
 from .base_entity import EG4BaseSelect, _get_model_from_coordinator
 from .smart_port_devices import PORT_MODE_SELECT_NAME, note_port_mode_written
@@ -36,7 +38,6 @@ from .utils import (
     displayed_pv_input_mode,
     create_device_info,
     generate_unique_id,
-    is_supported_control_model,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -123,33 +124,11 @@ def _create_select_entities(
                 (device_data.get("features") or {}).get("inverter_family"),
             )
 
-            # By detected family and type code, never by model name (#259).
-            if is_supported_control_model(device_data):
-                # Add operating mode select
-                entities.append(
-                    EG4OperatingModeSelect(coordinator, serial, device_data)
-                )
-                # Add PV input mode select
-                entities.append(EG4PVInputModeSelect(coordinator, serial, device_data))
-                # Add battery charge/discharge control mode selects (SOC vs Voltage)
-                entities.append(
-                    EG4BatteryChargeControlSelect(coordinator, serial, device_data)
-                )
-                entities.append(
-                    EG4BatteryDischargeControlSelect(coordinator, serial, device_data)
-                )
-                _LOGGER.debug(
-                    "Added operating mode, PV input mode, and battery control "
-                    "selects for device %s (%s)",
-                    serial,
-                    model,
-                )
-            else:
-                _LOGGER.debug(
-                    "Skipping select for device %s (%s) - unsupported model",
-                    serial,
-                    model,
-                )
+            entities.extend(
+                control(coordinator, serial, device_data)
+                for key, control in _INVERTER_SELECTS.items()
+                if control_shown(SELECT_FAMILIES[key], device_data)
+            )
         elif device_type == DEVICE_TYPE_GRIDBOSS:
             for port in range(1, 5):
                 entities.append(
@@ -1113,3 +1092,14 @@ class EG4BatteryDischargeControlSelect(EG4BatteryControlModeSelect):
     _param_key = PARAM_FUNC_BAT_DISCHARGE_CONTROL
     _control_name = "Battery Discharge Control"
     _id_suffix = "battery_discharge_control"
+
+
+# By the key at the end of the unique ID, in the order in which they are created.
+_INVERTER_SELECTS: dict[
+    str, Callable[[EG4DataUpdateCoordinator, str, dict[str, Any]], EG4BaseSelect]
+] = {
+    "operating_mode": EG4OperatingModeSelect,
+    "pv_input_mode": EG4PVInputModeSelect,
+    "battery_charge_control": EG4BatteryChargeControlSelect,
+    "battery_discharge_control": EG4BatteryDischargeControlSelect,
+}
