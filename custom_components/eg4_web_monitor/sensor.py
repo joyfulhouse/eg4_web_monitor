@@ -33,6 +33,7 @@ from .const import (
     DISCHARGE_RECOVERY_SENSORS,
     DOMAIN,
     HYBRID_EXCLUDED_SENSORS,
+    LOAD_ENERGY_SENSORS,
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_UNKNOWN,
@@ -185,6 +186,9 @@ def _should_create_sensor(
     # If no features detected, create all sensors (conservative fallback)
     if not features:
         return True
+
+    if sensor_key in LOAD_ENERGY_SENSORS and features.get("no_local_load_energy"):
+        return False
 
     # Per-string PV sensors are created based on the model's pv_string_count
     # (0..n).  A 3-string model (18kPV, FlexBOSS21) creates pv1-3 only; a

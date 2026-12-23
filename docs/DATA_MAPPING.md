@@ -452,6 +452,11 @@ Energy the inverter delivered to its own load output, read **verbatim** from the
 - In a **parallel group** a master can read **0** while importing tens of kWh — it
   passes grid power through the parallel bus and serves no backup load directly. This
   is correct, not a bug.
+- The 12000XP firmware **ceaa-0709** does not have these registers and answers 0 (#818).
+  Entries with a local connection to such an inverter, HYBRID included, do not get the
+  two sensors, and existing ones are unavailable. The portal's values are not used
+  instead: Home Assistant would add the whole lifetime total to the statistics of an
+  entity that recorded 0, and the portal does not say which day its counter belongs to.
 - pylxpweb's `energy_today_usage`/`energy_lifetime_usage` return the transport register
   (LOCAL or locally attached HYBRID) or the cloud value (cloud-only).
 
