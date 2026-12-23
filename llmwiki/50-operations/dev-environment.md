@@ -16,8 +16,8 @@ sources:
   - resource: memory/dev-container-pylxpweb-pin-bump-gotcha.md
   - resource: memory/dev-container-deletes-pylxpweb-src.md
 verified-against: 9f6d6e2
-# Python setup paragraph re-verified at 7b0a237; other sections retain this pin.
-last-verified: 2026-09-29
+# Python setup paragraph re-verified at 46a573e; other sections retain this pin.
+last-verified: 2026-12-23
 ---
 
 # Dev environment
@@ -26,12 +26,12 @@ How an agent develops against this two-repo stack: **eg4_web_monitor** (this rep
 
 ## Python tooling (`uv`)
 
-The historical setup procedure is `asserted-unverified` —
-`docs/DEVELOPMENT.md:11-19`. Current CI environment selection is owned by
+CI environment selection is owned by
 [quality-gates.md](quality-gates.md#python-and-home-assistant-version-matrix).
-To reproduce its latest-HA dependency selection, use the current Python and
-paired constraints below (`verified-against-code` at `7b0a237` —
+The commands below reproduce its latest-HA dependency selection: the same Python
+and constraints file (`verified-against-code` at `46a573e` —
 `.github/workflows/quality-validation.yml` -> `gold-test-coverage` matrix).
+`docs/DEVELOPMENT.md` "Setup" gives the same commands.
 
 ```bash
 git clone https://github.com/joyfulhouse/eg4_web_monitor.git

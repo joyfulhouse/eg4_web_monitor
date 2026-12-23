@@ -24,11 +24,12 @@ sources:
 verified-against:
   # Python/HA matrix and workflow inventory re-verified against this PR's base `5bceb57` (PR #711 squash merge); other sections retain this pin.
   # HACS digest and USB drift-guard additions re-verified at 17668da.
+  # Constraints pins paragraph re-verified at 46a573e.
   # #704 floor, plugin migration and Hassfest statements re-verified for issue #704 on this branch; other claims retain their pins.
   eg4_web_monitor: 9f6d6e2
   hacs-action: d556e736
   hacs-integration: 0704ffc6
-last-verified: 2026-11-11
+last-verified: 2026-12-23
 ---
 
 # Quality gates
@@ -151,10 +152,14 @@ without explicit paired constraints can silently test an older HA. Both matrix
 environments must pass; `fail-fast: false` lets both report failures. Mypy infers
 the active interpreter's Python version instead of forcing dependency parsing
 to Python 3.13. HA's aiodns pin selects the compatible pycares major version.
-The constraints also carry `aiousbwatcher` and `serialx` from the HA USB
-integration manifest; `test_usb_constraints_match_installed_home_assistant`
+The constraints also pin packages that HA itself pins: `aiousbwatcher` and `serialx` from its
+USB integration manifest, `aiohasupervisor` from its Hass.io integration manifest, and
+`habluetooth` and `pymodbus` from its `package_constraints.txt`. The comments in the two files say
+why. `test_pin_matches_ha_constraints` checks the last two against the installed HA
+(`verified-against-code` at `46a573e`, `tests/test_ci_homeassistant_versions.py` ->
+`test_pin_matches_ha_constraints`). For the other three, `test_usb_constraints_match_installed_home_assistant`
 checks the matching installed-HA leg offline and skips the other leg with its
-version mismatch in the reason (`verified-against-code` at `a44fceb`,
+version mismatch in the reason (`verified-against-code` at `46a573e`,
 `tests/test_ci_homeassistant_versions.py` ->
 `test_usb_constraints_match_installed_home_assistant`).
 The guard also asserts that the installed HA matches one constraints leg, so the
