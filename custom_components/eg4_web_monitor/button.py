@@ -211,8 +211,8 @@ def _new_clear_schedule_buttons(
     """Build clear-schedule buttons for off-grid inverters not in ``known``.
 
     ``time.offgrid_schedule_devices`` (shared with the schedule-state
-    sensors) lists the devices, and ``BUTTON_FAMILIES`` decides who gets a
-    button. The button platform ALONE additionally gates on a cloud
+    sensors) lists the off-grid devices, and ``BUTTON_FAMILIES`` has to allow
+    the family too. The button platform ALONE additionally gates on a cloud
     client: the clear is cloud-routed only — local off-grid schedule writes
     remain evidence-gated (#558/#570), so a LOCAL-only install gets no
     button rather than an unsanctioned write path (the read-only sensors

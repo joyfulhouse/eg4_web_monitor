@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | Every inverter control is in the table of families
+
+The four selects were the last ones. Their rows decide who gets them; their write paths keep their own
+checks, and tests compare the two. [data-semantics.md](10-integration/data-semantics.md),
+[architecture.md](10-integration/architecture.md) and [README.md](README.md) no longer speak of controls
+without a row, except for GridBOSS.
+
 ### ingest | The clear-schedule buttons are in the table of families
 
 Same change as for the schedules, numbers and switches, for the two buttons in `button.py`. Selects are

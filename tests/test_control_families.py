@@ -14,6 +14,7 @@ from custom_components.eg4_web_monitor.control_families import (
     BUTTON_FAMILIES,
     NUMBER_FAMILIES,
     SCHEDULE_FAMILIES,
+    SELECT_FAMILIES,
     SWITCH_FAMILIES,
     ControlFamilies,
     control_shown,
@@ -22,6 +23,7 @@ from custom_components.eg4_web_monitor.control_families import (
 from custom_components.eg4_web_monitor.switch import EG4OffGridModeSwitch
 from custom_components.eg4_web_monitor.utils import (
     CONTROL_CAPABLE_FAMILIES,
+    pv_input_mode_local_refusal,
     uses_h233_quick_charge,
 )
 from tests.product_baseline_harness import FIXTURES
@@ -55,9 +57,10 @@ def test_every_schedule_has_one_row_and_every_row_a_schedule() -> None:
     [
         ("button", BUTTON_FAMILIES),
         ("number", NUMBER_FAMILIES),
+        ("select", SELECT_FAMILIES),
         ("switch", SWITCH_FAMILIES),
     ],
-    ids=["button", "number", "switch"],
+    ids=["button", "number", "select", "switch"],
 )
 def test_every_row_has_a_control(
     platform: str, table: dict[str, ControlFamilies]
@@ -81,6 +84,7 @@ def test_every_row_has_a_control(
             NUMBER_FAMILIES,
             SWITCH_FAMILIES,
             BUTTON_FAMILIES,
+            SELECT_FAMILIES,
         )
         for key, row in table.items()
     ],
@@ -183,6 +187,29 @@ def test_switch_families() -> None:
             ),
         ],
     )
+
+
+def test_select_families() -> None:
+    """The write paths of the first line check the family, but not their row."""
+    _check_rows(
+        SELECT_FAMILIES,
+        [
+            (
+                "operating_mode battery_charge_control battery_discharge_control",
+                "EG4_HYBRID LXP EG4_OFFGRID",
+                "EG4_HYBRID LXP EG4_OFFGRID",
+            ),
+            ("pv_input_mode", "EG4_HYBRID LXP EG4_OFFGRID", "EG4_HYBRID LXP"),
+        ],
+    )
+
+
+@pytest.mark.parametrize("family", TYPE_CODES)
+def test_local_pv_input_mode_writes_follow_their_row(family: str) -> None:
+    """Its own check decides, because LXP also depends on the firmware."""
+    refusal = pv_input_mode_local_refusal((family, TYPE_CODES[family]), "FAAB-2727")
+    allowed = local_write_allowed(SELECT_FAMILIES["pv_input_mode"], _device(family))
+    assert (refusal is None) is allowed
 
 
 def test_button_families() -> None:
