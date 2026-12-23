@@ -767,30 +767,12 @@ def _create_number_entities(
         if device_type == "inverter":
             model = device_data.get("model", "Unknown")
 
-<<<<<<< HEAD
             def add(
                 key: str, control: Callable[..., EG4BaseNumberEntity], *spec: Any
             ) -> None:
                 """Create the control if this device's family has it."""
                 if control_shown(NUMBER_FAMILIES[key], device_data):
                     entities.append(control(coordinator, serial, *spec))
-=======
-            # By detected family and type code, never by model name (#259).
-            if is_supported_control_model(device_data):
-                # Quick Charge Duration — created under the same transport
-                # gate as the Quick Charge switch (switch.py). Cloud-only: a
-                # UI preference for the `minute` start parameter. LOCAL/
-                # HYBRID on a positively resolved non-off-grid family: also
-                # written to holding register 234 (the live duration
-                # setpoint). Off-grid/
-                # unresolved units never write reg 234 locally — they store
-                # the start preference (#570).
-                if (
-                    coordinator.has_http_api()
-                    or coordinator.has_configured_local_transport(serial)
-                ):
-                    entities.append(QuickChargeDurationNumber(coordinator, serial))
->>>>>>> refactor/control-families-time
 
             # The same transport condition as the Quick Charge switch
             # (switch.py).
