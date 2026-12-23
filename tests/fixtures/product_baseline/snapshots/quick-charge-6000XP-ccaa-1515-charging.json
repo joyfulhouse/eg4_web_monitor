@@ -1,0 +1,42 @@
+{
+ "config": {
+  "1000000007": {
+   "modbus hybrid": {"transport_type": "modbus_tcp", "model": "EG4-6KXP", "inverter_family": "EG4_OFFGRID", "device_type_code": 38, "firmware_version": "ccaa-1515", "is_gridboss": false, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "grid_type": "split_phase", "host": "192.0.2.1", "port": 502, "unit_id": 1},
+   "dongle hybrid-dongle": {"transport_type": "wifi_dongle", "model": "EG4-6KXP", "inverter_family": "EG4_OFFGRID", "device_type_code": 38, "firmware_version": "ccaa-1515", "is_gridboss": false, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "grid_type": "split_phase", "host": "192.0.2.1", "port": 8000, "dongle_serial": "BASELINE01"}}
+ },
+ "devices": {
+  "1000000007": {
+   "modbus dongle": {"name": "EG4-6KXP 1000000007", "model": "EG4-6KXP", "manufacturer": "EG4 Electronics", "sw_version": "ccaa-1515", "via": null},
+   "hybrid hybrid-dongle": {"name": "6000XP 1000000007", "model": "6000XP", "manufacturer": "EG4 Electronics", "sw_version": "ccaa-1E1515", "via": null}},
+  "1000000007-01": {
+   "hybrid hybrid-dongle": {"name": "Battery 1000000007-01", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000007_battery_bank"}},
+  "1000000007-02": {
+   "hybrid hybrid-dongle": {"name": "Battery 1000000007-02", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000007_battery_bank"}},
+  "1000000007_battery_bank": {
+   "modbus dongle": {"name": "Battery Bank (1000000007)", "model": "Battery Bank", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000007"},
+   "hybrid hybrid-dongle": {"name": "Battery Bank 1000000007", "model": "6000XP Battery Bank", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000007"}},
+  "station_10001": {
+   "hybrid hybrid-dongle": {"name": "Station Baseline", "model": "Station", "manufacturer": "EG4 Electronics", "sw_version": null, "via": null}}
+ },
+ "entities": {
+  "number|1000000007_quick_charge_duration": {
+   "modbus dongle": {"entity_id": "number.eg4_6kxp_1000000007_quick_charge_duration", "name": "Quick Charge Duration", "category": "config", "device": "1000000007", "enabled_by_default": false, "available": true, "unit": "min", "min": 1, "max": 60, "step": 1, "icon": "mdi:timer", "state": "60"},
+   "hybrid hybrid-dongle": {"entity_id": "number.6000xp_1000000007_quick_charge_duration", "name": "Quick Charge Duration", "category": "config", "device": "1000000007", "enabled_by_default": false, "available": true, "unit": "min", "min": 1, "max": 1440, "step": 1, "icon": "mdi:timer", "state": "60"}},
+  "sensor|1000000007_quick_charge_remaining": {
+   "modbus dongle": {"entity_id": "sensor.eg4_6kxp_1000000007_quick_charge_remaining", "name": "Quick Charge Remaining", "device": "1000000007", "enabled_by_default": false, "precision": 2, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "icon": "mdi:timer-sand", "state": "1800"},
+   "hybrid hybrid-dongle": {"entity_id": "sensor.6000xp_1000000007_quick_charge_remaining", "name": "Quick Charge Remaining", "device": "1000000007", "enabled_by_default": false, "precision": 2, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "icon": "mdi:timer-sand", "state": "1800"}},
+  "switch|1000000007_quick_charge": {
+   "modbus": {"entity_id": "switch.eg4_6kxp_1000000007_quick_charge", "name": "Quick Charge", "device": "1000000007", "enabled_by_default": false, "available": false, "icon": "mdi:battery-charging", "state": "unavailable"},
+   "dongle": {"entity_id": "switch.eg4_6kxp_1000000007_quick_charge", "name": "Quick Charge", "device": "1000000007", "enabled_by_default": false, "available": true, "icon": "mdi:battery-charging", "state": "on"},
+   "hybrid hybrid-dongle": {"entity_id": "switch.6000xp_1000000007_quick_charge", "name": "Quick Charge", "device": "1000000007", "enabled_by_default": false, "available": true, "icon": "mdi:battery-charging", "state": "on"}}
+ },
+ "controls": {
+  "number|1000000007_quick_charge_duration": {
+   "modbus dongle": {"1": "no write", "2": "no write", "31": "no write", "60": "no write"},
+   "hybrid hybrid-dongle": {"1": "no write", "2": "no write", "721": "no write", "1440": "no write"}},
+  "switch|1000000007_quick_charge": {
+   "modbus": {"unavailable on": "refused: HomeAssistantError Cannot control quick charge on 1000000007: there is no proven safe local quick-charge route for this inverter family (#296) and no cloud connection is configured; add cloud credentials to this integration entry to use it (issue #558)", "unavailable off": "refused: HomeAssistantError Cannot control quick charge on 1000000007: there is no proven safe local quick-charge route for this inverter family (#296) and no cloud connection is configured; add cloud credentials to this integration entry to use it (issue #558)"},
+   "dongle": {"on": "1000000007 H234=60", "off": "1000000007 H234=0"},
+   "hybrid hybrid-dongle": {"on": "1000000007 start minute=60", "off": "1000000007 stop "}}
+ }
+}
