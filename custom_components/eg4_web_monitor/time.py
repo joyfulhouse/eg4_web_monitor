@@ -220,7 +220,7 @@ def offgrid_schedule_devices(
     """Yield ``(serial, spec)`` for each schedule-defined off-grid working mode.
 
     Gated on a POSITIVELY resolved EG4_OFFGRID family (fails closed on
-    UNKNOWN/missing, like the time platform's ``offgrid`` gate): the
+    UNKNOWN/missing): the
     schedule-state entities exist because the family has no AC Charge enable
     toggle, so creating them on grid-tied hardware — where the real switch
     exists — would be noise. Shared by the binary_sensor and button

@@ -338,8 +338,8 @@ class TestTimePlatformSetup:
         created; forced discharge is suppressed (#197/#220 adjudication);
         forced charge is suppressed too (cloud REMOTE_SET_ERROR on a
         12000XP v2 + zero HOLD_FORCED_CHARGE params on the SNA portal page,
-        #295 live report); Generator charge is created (hybrid_or_offgrid
-        gate — regs 256-259 carry gen params on the SNA12K-US probe); Peak
+        #295 live report); Generator charge is created (regs
+        256-259 carry gen params on the SNA12K-US probe); Peak
         Shaving/Off-Grid are EG4_HYBRID-only, so absent."""
         coordinator = _mock_coordinator(model="SNA-US 15K")
         coordinator.data["devices"]["1234567890"]["features"] = {
