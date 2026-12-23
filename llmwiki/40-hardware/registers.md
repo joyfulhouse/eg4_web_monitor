@@ -629,7 +629,7 @@ Input registers I21, I22, I123-I125, I131 and I132 are reused for other quantiti
 | Claim | Evidence | Basis |
 |---|---|---|
 | The CEAA-05 and CCAA-xx15 images have no write handler for H16, H22, H67, H115-H118 and H134-H136. H16 and H22 can still be read. | `firmware-proven` | [`FIRMWARE.md`](https://github.com/joyfulhouse/pylxpweb/blob/f634bdfde672148efedb9ddfd77592e66db04430/docs/registers/live/FIRMWARE.md#main-blocks) |
-| The 12000XP image ceaa-0709 has no I30, I44-I45 or I171-I173. For I171-I173 the unit answers 0, not an error, while the portal shows a real total. Load Energy is therefore not available on an entry with a local connection. | `firmware-proven` for the missing cases; `portal-correlated` for the totals | [`OFFGRID_GENERATOR_REGISTERS.md`](../../docs/reference/firmware/OFFGRID_GENERATOR_REGISTERS.md) dispatcher cases; [#818](https://github.com/joyfulhouse/eg4_web_monitor/issues/818) |
+| The 12000XP image ceaa-0709 has no I30, I44-I45 or I171-I173. For I171-I173 the unit answers 0, not an error, while the portal shows a real total. Load Energy is therefore not available for an inverter with a local connection. | `firmware-proven` for the missing cases; `portal-correlated` for the totals | [`OFFGRID_GENERATOR_REGISTERS.md`](../../docs/reference/firmware/OFFGRID_GENERATOR_REGISTERS.md) dispatcher cases; [#818](https://github.com/joyfulhouse/eg4_web_monitor/issues/818) |
 | I14 on a 12000XP is not a grid voltage: two units read 2355.3 and 614.5 at the library's scale. Its meaning is unknown. | `asserted-unverified` | [#730](https://github.com/joyfulhouse/eg4_web_monitor/issues/730) diagnostics |
 
 ## Source hierarchy
