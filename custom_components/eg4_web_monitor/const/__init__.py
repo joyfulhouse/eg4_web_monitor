@@ -346,9 +346,6 @@ from .diagnostics import (
     # Diagnostic keys
     DIAGNOSTIC_BATTERY_SENSOR_KEYS,
     DIAGNOSTIC_DEVICE_SENSOR_KEYS,
-    # Supported models
-    SUPPORTED_INVERTER_MODELS,
-    # Task cleanup
 )
 
 # Sensor types - extracted to sensors/ subpackage
@@ -684,7 +681,4 @@ __all__ = [
     # Diagnostic keys
     "DIAGNOSTIC_BATTERY_SENSOR_KEYS",
     "DIAGNOSTIC_DEVICE_SENSOR_KEYS",
-    # Supported models
-    "SUPPORTED_INVERTER_MODELS",
-    # Task cleanup
 ]

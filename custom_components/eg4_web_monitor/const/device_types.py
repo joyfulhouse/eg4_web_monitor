@@ -113,12 +113,12 @@ MODEL_NAME_FAMILY_FALLBACK: dict[str, str] = {
     "12KPV": INVERTER_FAMILY_EG4_HYBRID,
 }
 
-# Mapping from inverter family to default model for entity compatibility checks
-# Used when inverter_model is not provided in config entry (Modbus/Dongle modes)
+# Model name shown when neither the config entry nor the device gives one.
+# Controls depend on the detected family, never on this name.
 INVERTER_FAMILY_DEFAULT_MODELS: dict[str, str] = {
-    "EG4_HYBRID": "18kPV",  # Matches "18kpv" in SUPPORTED_INVERTER_MODELS
-    "EG4_OFFGRID": "12000XP",  # Matches "xp" in SUPPORTED_INVERTER_MODELS
-    "LXP": "LXP",  # Luxpower models - matches "lxp" in SUPPORTED_INVERTER_MODELS
+    "EG4_HYBRID": "18kPV",
+    "EG4_OFFGRID": "12000XP",
+    "LXP": "LXP",
     # Legacy keys for backwards compatibility
     "PV_SERIES": "18kPV",
     "SNA": "12000XP",
