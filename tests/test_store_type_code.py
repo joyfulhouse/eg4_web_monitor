@@ -6,6 +6,7 @@ import pytest
 from pylxpweb.transports.exceptions import TransportReadError
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.eg4_web_monitor._config_flow.helpers import store_type_codes
 from custom_components.eg4_web_monitor.const import DOMAIN
 from tests.product_baseline_harness import (
     BETWEEN_REFRESHES,
@@ -187,16 +188,83 @@ async def test_a_code_without_a_family_is_never_stored(
 
 
 async def test_a_wrong_stored_code_is_corrected(hass, freezer) -> None:
-    """The firmware version that the entry has stays: only a gap is filled."""
+    """With the firmware version, which belongs to the other inverter too."""
     freezer.move_to(NOW)
     site = _Site([load_device("12000XP")])
     with fake_wire(site):
         entry = await build_entry(site, "modbus")
         entry.data["local_transports"][0].update(
-            device_type_code=2092, inverter_family="EG4_HYBRID", firmware_version="old"
+            device_type_code=2092,
+            inverter_family="EG4_HYBRID",
+            firmware_version="FAAB-2727",
         )
         await start(hass, site, entry, freezer)
-        assert _stored(entry) == (54, "EG4_OFFGRID", "old")
+        assert _stored(entry) == (54, "EG4_OFFGRID", "ceaa-0709")
+        await _stop(hass, entry)
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (None, (54, "EG4_OFFGRID", "old")),
+        (0, (54, "EG4_OFFGRID", "old")),
+        (54, (54, "EG4_OFFGRID", "old")),
+        (2092, (54, "EG4_OFFGRID", None)),
+    ],
+)
+def test_an_old_version_does_not_stay_with_a_new_code(code, expected) -> None:
+    """While the live version is unknown, only the same inverter keeps its own."""
+    transport = {"serial": "A", "device_type_code": code, "firmware_version": "old"}
+    data = store_type_codes({"local_transports": [transport]}, {"A": (54, "Unknown")})
+    item = data["local_transports"][0]
+    assert (
+        item["device_type_code"],
+        item["inverter_family"],
+        item.get("firmware_version"),
+    ) == expected
+
+
+@pytest.mark.parametrize("stored", [None, 54])
+async def test_a_firmware_version_that_is_read_later_is_stored(
+    hass, freezer, stored
+) -> None:
+    """The code may be stored in a session that can't read the firmware."""
+    freezer.move_to(NOW)
+    site = _Site([load_device("12000XP")])
+    registers = site.devices[0]["holding"]
+    version = {address: registers[address] for address in range(7, 11)}
+    with fake_wire(site):
+        entry = await build_entry(site, "modbus")
+        transport = entry.data["local_transports"][0]
+        del transport["firmware_version"]
+        if stored is None:
+            del transport["device_type_code"]
+        registers.update(dict.fromkeys(version, 0))
+        await start(hass, site, entry, freezer)
+        assert _stored(entry) == (54, "EG4_OFFGRID", None)
+        registers.update(version)
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        await _cycle(hass, freezer, entry, 2)
+        assert _stored(entry) == (54, "EG4_OFFGRID", "ceaa-0709")
+        await _stop(hass, entry)
+
+
+@pytest.mark.parametrize("stored", [None, 54])
+async def test_an_address_that_leads_to_another_inverter(hass, freezer, stored) -> None:
+    """Its code is not stored, although two readings of it match."""
+    freezer.move_to(NOW)
+    site = _Site([load_device("12000XP")])
+    with fake_wire(site):
+        entry = await build_entry(site, "modbus")
+        if stored is None:
+            del entry.data["local_transports"][0]["device_type_code"]
+        await start(hass, site, entry, freezer, refreshes=0)
+        other = load_device("18KPV")
+        site.devices[0]["holding"] = other["holding"]
+        site.devices[0]["input"] = other["input"]
+        await _cycle(hass, freezer, entry, 3)
+        assert _stored(entry)[0] == stored
         await _stop(hass, entry)
 
 

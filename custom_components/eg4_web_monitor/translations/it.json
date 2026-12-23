@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Rimuovi Connessione Cloud",
           "reconfigure_cloud_add": "Aggiungi Credenziali Cloud",
           "reconfigure_address": "Modifica indirizzo IP del dispositivo",
+          "reconfigure_phase": "Modifica tipo di rete (fasi)",
           "reconfigure_devices": "Gestisci Dispositivi Locali"
         }
       },
@@ -255,6 +256,23 @@
         "data": {
           "device": "Dispositivo",
           "host": "Nuovo indirizzo IP"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Modifica tipo di rete (fasi)",
+        "description": "Scegli l’inverter.",
+        "data": {
+          "device": "Dispositivo"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Modifica tipo di rete (fasi)",
+        "description": "**{device}**\n\nSe qui sotto non è selezionato nulla, il tipo di rete non è ancora stato impostato. Determina solo quali sensori mostra Home Assistant. Non viene inviato nulla all’inverter.",
+        "data": {
+          "grid_type": "Tipo di rete"
+        },
+        "data_description": {
+          "grid_type": "Split Phase per US 120V/240V (L1/L2), Monofase per Brasile 220V o EU 230V, Trifase per sistemi R/S/T"
         }
       },
       "reconfigure_devices": {

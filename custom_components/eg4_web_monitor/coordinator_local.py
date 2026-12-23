@@ -94,6 +94,7 @@ from .utils import (
     battery_row_is_absent,
     is_hybrid_family,
     is_offgrid_family,
+    known_firmware_version,
     local_battery_key,
 )
 
@@ -2084,23 +2085,28 @@ class LocalTransportMixin(_MixinBase):
         features: Mapping[str, Any],
         firmware: str,
     ) -> None:
-        """Read the type code again if it is not the one that the entry stores.
+        """Read the type code again if the entry stores another one, or no firmware.
 
         Entries from version 1 store none, so their first refresh does not know
         the family. A single wrong read must not be stored: it would decide
-        which entities exist from the next start on.
+        which entities exist from the next start on. The serial number shows that
+        the address still leads to the configured inverter.
         """
         serial = config.get("serial", "")
         code = features.get("device_type_code")
+        needs_firmware = bool(
+            known_firmware_version({"firmware_version": firmware})
+        ) and not known_firmware_version(config)
         if (
             transport is None
             or family_to_store(code) is None
-            or code == config.get("device_type_code")
-            or code == self._confirmed_type_codes.get(serial, (None,))[0]
+            or (code == config.get("device_type_code") and not needs_firmware)
+            or self._confirmed_type_codes.get(serial) == (code, firmware)
         ):
             return
         try:
             again = await transport.read_device_type()
+            found = await transport.read_serial_number()
         except Exception as err:
             _LOGGER.debug("LOCAL: No second type code read for %s: %s", serial, err)
             return
@@ -2110,6 +2116,13 @@ class LocalTransportMixin(_MixinBase):
                 serial,
                 code,
                 again,
+            )
+            return
+        if found != serial:
+            _LOGGER.warning(
+                "LOCAL: The address of %s leads to %s; its type code is not stored",
+                serial,
+                found or "a device without a serial number",
             )
             return
         self._confirmed_type_codes[serial] = (again, firmware)

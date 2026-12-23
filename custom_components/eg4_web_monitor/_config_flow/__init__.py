@@ -167,6 +167,7 @@ class EG4ConfigFlow(
 
         # Local device state
         self._local_transports: list[dict[str, Any]] = []
+        self._phase_serial = ""
         self._pending_device: DiscoveredDevice | None = None
         self._pending_transport_type: str | None = None
         self._pending_host: str | None = None
@@ -1039,6 +1040,8 @@ class EG4ConfigFlow(
         menu_options.append("reconfigure_devices")
         if self._address_options():
             menu_options.append("reconfigure_address")
+        if self._phase_devices():
+            menu_options.append("reconfigure_phase")
 
         return self.async_show_menu(
             step_id="reconfigure_menu",
@@ -1240,6 +1243,71 @@ class EG4ConfigFlow(
         updated = [
             {**item, "host": host} if item is device else item
             for item in self._local_transports
+        ]
+        self.hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_LOCAL_TRANSPORTS: updated}
+        )
+        return self.async_abort(
+            reason="reconfigure_successful",
+            description_placeholders={"brand_name": BRAND_NAME},
+        )
+
+    def _phase_devices(self) -> dict[str, dict[str, Any]]:
+        """Return the local inverters by serial. A GridBOSS has no phase setting."""
+        return {
+            device["serial"]: device
+            for device in self._local_transports
+            if device.get("serial") and not device.get("is_gridboss")
+        }
+
+    async def async_step_reconfigure_phase(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the inverter whose phase setting changes."""
+        devices = self._phase_devices()
+        if user_input is None and len(devices) > 1:
+            options = {
+                serial: f"{device.get('model') or 'Inverter'} ({serial})"
+                for serial, device in devices.items()
+            }
+            return self.async_show_form(
+                step_id="reconfigure_phase",
+                data_schema=probatio.Schema(
+                    {probatio.Required("device"): probatio.In(options)}
+                ),
+            )
+        self._phase_serial = user_input["device"] if user_input else next(iter(devices))
+        return await self.async_step_reconfigure_phase_type()
+
+    async def async_step_reconfigure_phase_type(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change only the phase setting of that inverter. Nothing is sent to it."""
+        serial = self._phase_serial
+        if user_input is None:
+            device = self._phase_devices()[serial]
+            return self.async_show_form(
+                step_id="reconfigure_phase_type",
+                data_schema=build_grid_type_schema(device.get(CONF_GRID_TYPE)),
+                description_placeholders={
+                    "device": f"{device.get('model') or 'Inverter'} ({serial})"
+                },
+            )
+        entry = self.hass.config_entries.async_get_entry(
+            self.context.get("entry_id", "")
+        )
+        if entry is None:
+            return self.async_abort(reason="entry_not_found")
+        # The current entry, not the copy from the start of this flow: the
+        # coordinator may have stored a type code in the meantime.
+        transports = entry.data.get(CONF_LOCAL_TRANSPORTS, [])
+        if not any(item.get("serial") == serial for item in transports):
+            return await self.async_step_reconfigure()
+        updated = [
+            {**item, CONF_GRID_TYPE: user_input[CONF_GRID_TYPE]}
+            if item.get("serial") == serial
+            else item
+            for item in transports
         ]
         self.hass.config_entries.async_update_entry(
             entry, data={**entry.data, CONF_LOCAL_TRANSPORTS: updated}
