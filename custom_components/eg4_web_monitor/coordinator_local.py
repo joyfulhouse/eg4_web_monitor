@@ -2099,6 +2099,7 @@ class LocalTransportMixin(_MixinBase):
         ) and not known_firmware_version(config)
         if (
             transport is None
+            or serial in self._type_code_refused
             or family_to_store(code) is None
             or (code == config.get("device_type_code") and not needs_firmware)
             or self._confirmed_type_codes.get(serial) == (code, firmware)
@@ -2111,14 +2112,18 @@ class LocalTransportMixin(_MixinBase):
             _LOGGER.debug("LOCAL: No second type code read for %s: %s", serial, err)
             return
         if again != code:
-            _LOGGER.warning(
+            _LOGGER.log(
+                logging.DEBUG if serial in self._type_code_doubts else logging.WARNING,
                 "LOCAL: Type code of %s read as %s and then %s; not stored",
                 serial,
                 code,
                 again,
             )
+            self._type_code_doubts.add(serial)
             return
-        if found != serial:
+        # Version 1 entries hold a serial that was typed by hand.
+        if found.strip().upper() != serial.strip().upper():
+            self._type_code_refused.add(serial)
             _LOGGER.warning(
                 "LOCAL: The address of %s leads to %s; its type code is not stored",
                 serial,
