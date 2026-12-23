@@ -335,14 +335,16 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "quick_charge": ControlFamilies(
         shown=_EVERY,
         local_write=_GRID_TIED,
-        evidence="HYBRID: portal values match H233. LXP: seen on an LXP-LB. "
-        "OFFGRID: 12000XP firmware rejects H233.",
+        evidence="HYBRID: portal values match H233. LXP: starts a charge on an "
+        "LXP-LB (#251). OFFGRID: a 12000XP rejects H233 (#296); H234 alone starts "
+        "a charge on a 6000XP (#745).",
     ),
     "ac_couple": ControlFamilies(
         shown=_EVERY,
         local_write=_EVERY,
         evidence="LXP: a user has switched H179 bit 11 with another integration "
-        "(#471). HYBRID, OFFGRID: the bit is inferred (#472).",
+        "(#471). OFFGRID: the switch works on a 12000XP v2 (#352); it was cloud only "
+        "then. HYBRID: none. No before and after read of the bit exists (#472).",
     ),
     # Cloud only: no register bit is known (#499).
     "smart_load": ControlFamilies(
@@ -382,7 +384,8 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "charge_last": ControlFamilies(
         shown=_EVERY,
         local_write=_EVERY,
-        evidence="None on any family; H110 bit 4 is inferred.",
+        evidence="OFFGRID: stays on when set on a 12000XP v2, without a visible "
+        "effect (#289). HYBRID, LXP: none. H110 bit 4 is inferred.",
     ),
     "forced_chg_en": ControlFamilies(
         shown=_EVERY,
@@ -417,7 +420,8 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "feed_in_grid_en": ControlFamilies(
         shown=_GRID_TIED,
         local_write=_GRID_TIED,
-        evidence="HYBRID: H21 bit 15, verified live (#135). LXP: none.",
+        evidence="HYBRID: H21 bit 15, verified live (#135). LXP: the switch and "
+        "the portal follow each other on an LXP-LB (#274).",
     ),
     "pv_sell_to_grid_en": ControlFamilies(
         shown=_GRID_TIED,
@@ -428,20 +432,23 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "fast_zero_export": ControlFamilies(
         shown=_GRID_TIED,
         local_write=_GRID_TIED,
-        evidence="HYBRID, LXP: the portal name matches H110 bit 1 (#135, #274).",
+        evidence="HYBRID: the portal name matches H110 bit 1. LXP: the switch and "
+        "the portal follow each other on an LXP-LB (#274).",
     ),
     # Sharing a battery belongs to parallel systems, not to grid export, so every
     # family has it (#288).
     "share_battery": ControlFamilies(
         shown=_EVERY,
         local_write=_EVERY,
-        evidence="None on any family; H110 bit 3 is inferred.",
+        evidence="LXP: the owner of two units found the portal name and H110 bit 3 "
+        "(#288); no write from here on record. HYBRID, OFFGRID: none.",
     ),
     "grid_always_on": ControlFamilies(
         shown=_EVERY,
         local_write=_EVERY,
         evidence="HYBRID: H179 bit 15 toggled on a FlexBOSS21 (#559). OFFGRID: "
-        "seen in the portal of a 12000XP (#484). LXP: none.",
+        "the switch and the portal agree on a 12000XP (#484); it was cloud only "
+        "then. LXP: none.",
     ),
 }
 
