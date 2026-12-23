@@ -118,6 +118,31 @@ async def test_values_before_and_after(hass, freezer, monkeypatch, mode) -> None
     assert float(new["consumption_lifetime"]) > 0
 
 
+async def test_only_the_inverter_with_a_local_connection_loses_them(
+    hass, freezer
+) -> None:
+    """The other one in the same entry never recorded a false 0."""
+    freezer.move_to(NOW)
+    site = _site()
+    local = site.devices[0]["serial"]
+    cloud = "1000000099"
+    site.devices.append(_site().devices[0] | {"serial": cloud})
+    with fake_wire(site):
+        entry = await build_entry(site, "hybrid")
+        del entry.data["local_transports"][1]
+        await start(hass, site, entry, freezer)
+        for fails in (False, True):
+            site.portal_fails = fails
+            await _refresh(hass, freezer, entry)
+            states = _states(hass, local)
+            assert {states[key] for key in LOAD_ENERGY_SENSORS} == {None}
+            states = _states(hass, cloud)
+            assert states["load_energy"] == "24.7"
+            assert states["load_energy_lifetime"] == "32225.8"
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
 async def test_a_new_entry_does_not_get_them(hass, freezer) -> None:
     site = _site()
     freezer.move_to(NOW)
