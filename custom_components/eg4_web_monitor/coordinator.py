@@ -1197,10 +1197,6 @@ class EG4DataUpdateCoordinator(
         )
         super().async_set_updated_data(data)
 
-    def iter_listener_changed_devices(self) -> list[tuple[str, dict[str, Any]]]:
-        """Return device records relevant to the current discovery callback."""
-        return listener_changed_device_items(self)
-
     async def _route_update_by_connection_type(self) -> dict[str, Any]:
         """Route to the appropriate update method based on connection type."""
         if self.connection_type == CONNECTION_TYPE_MODBUS:

@@ -57,9 +57,3 @@ DIAGNOSTIC_BATTERY_SENSOR_KEYS = frozenset(
         "battery_discharge_capacity",
     }
 )
-
-# =============================================================================
-# Task Management Constants
-# =============================================================================
-
-BACKGROUND_TASK_CLEANUP_TIMEOUT = 5  # Seconds to wait for background task cancellation

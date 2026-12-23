@@ -190,11 +190,6 @@ CLOUD_PARAM_STORE_FETCH_TIMEOUT = 30.0
 # refresh makes with _PARAMETER_RETRY_INTERVAL (#282), and the same value.
 CLOUD_PARAM_STORE_RETRY_FLOOR = 120.0
 
-# Historical names, kept because they are the ones the AC-couple tests and
-# earlier review threads refer to.
-AC_COUPLE_SOC_FETCH_INTERVAL = CLOUD_PARAM_STORE_FETCH_INTERVAL
-AC_COUPLE_SOC_FETCH_TIMEOUT = CLOUD_PARAM_STORE_FETCH_TIMEOUT
-
 # ── Shared connectivity breaker for supplemental cloud side-fetches (#511) ──
 # Every guarded side-fetch (quick-charge status, per-string PV energy, event
 # log, cloud param stores, voltage limits) bounds its cloud call with its own
