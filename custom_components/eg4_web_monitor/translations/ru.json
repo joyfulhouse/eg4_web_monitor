@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Настройка EG4 Web Monitor",
-        "description": "Подключите облачный аккаунт EG4 для полного доступа ко всем функциям, включая GridBOSS, быструю зарядку и обновления прошивки. Вы можете добавить локальные устройства позже для более быстрого опроса.",
+        "description": "Подключите облачный аккаунт EG4 или Luxpower для полного доступа ко всем функциям, включая GridBOSS, быструю зарядку и обновления прошивки. Вы можете добавить локальные устройства позже для более быстрого опроса.",
         "menu_options": {
           "cloud_credentials": "Подключить облачный аккаунт",
           "local_device_type": "Пропустить — только локально",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Имя пользователя вашего аккаунта {brand_name} Web Monitor",
           "password": "Пароль вашего аккаунта {brand_name} Web Monitor",
-          "base_url": "Базовый URL для API {brand_name} Web Monitor",
+          "base_url": "Базовый URL для API {brand_name} Web Monitor. Для аккаунтов Luxpower: замените monitor.eg4electronics.com на свой сервер, например us.luxpowertek.com или eu.luxpowertek.com.",
           "verify_ssl": "Включить проверку SSL-сертификата для безопасного соединения",
           "dst_sync": "Автоматически синхронизировать настройки летнего времени с инвертором на основе часового пояса Home Assistant"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "Имя пользователя вашего аккаунта {brand_name} Web Monitor",
           "password": "Пароль вашего аккаунта {brand_name} Web Monitor",
-          "base_url": "Базовый URL для API {brand_name} Web Monitor",
+          "base_url": "Базовый URL для API {brand_name} Web Monitor. Для аккаунтов Luxpower: замените monitor.eg4electronics.com на свой сервер, например us.luxpowertek.com или eu.luxpowertek.com.",
           "verify_ssl": "Включить проверку SSL-сертификата для безопасного соединения",
           "dst_sync": "Автоматически синхронизировать настройки летнего времени"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "Имя пользователя вашего аккаунта {brand_name} Web Monitor",
           "password": "Пароль вашего аккаунта {brand_name} Web Monitor",
-          "base_url": "Базовый URL для API {brand_name} Web Monitor",
+          "base_url": "Базовый URL для API {brand_name} Web Monitor. Для аккаунтов Luxpower: замените monitor.eg4electronics.com на свой сервер, например us.luxpowertek.com или eu.luxpowertek.com.",
           "verify_ssl": "Включить проверку SSL-сертификата для безопасного соединения",
           "dst_sync": "Автоматически синхронизировать настройки летнего времени"
         }
@@ -1123,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "Обновить данные",
-      "description": "Принудительно обновить данные устройства из API EG4, минуя обычный интервал опроса.",
+      "description": "Принудительно обновить данные устройства из API EG4 или Luxpower, минуя обычный интервал опроса.",
       "fields": {
         "entry_id": {
           "name": "ID записи конфигурации",
@@ -1133,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "Сверка истории энергии",
-      "description": "Заполнение пропущенных статистик энергии из облачного API EG4. Этот сервис получает исторические данные об энергии и импортирует их в базу данных статистики Home Assistant для любых пробелов в истории ваших датчиков энергии. Требуются облачные учётные данные (режим подключения HTTP или гибридный).",
+      "description": "Заполнение пропущенных статистик энергии из облачного API EG4 или Luxpower. Этот сервис получает исторические данные об энергии и импортирует их в базу данных статистики Home Assistant для любых пробелов в истории ваших датчиков энергии. Требуются облачные учётные данные (режим подключения HTTP или гибридный).",
       "fields": {
         "lookback_hours": {
           "name": "Часы ретроспективы",
@@ -1155,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "Импорт исторических данных",
-      "description": "Импортирует ежедневную историю энергии на уровне электростанции (выработка PV, потребление, импорт/экспорт сети, заряд/разряд батареи) из облака EG4 в долгосрочную статистику Home Assistant. Данные записываются как отдельная внешняя статистика, доступная для выбора на панели «Энергия»; существующая история сенсоров никогда не изменяется. Повторный запуск тех же или пересекающихся диапазонов безопасен.",
+      "description": "Импортирует ежедневную историю энергии на уровне электростанции (выработка PV, потребление, импорт/экспорт сети, заряд/разряд батареи) из облака EG4 или Luxpower в долгосрочную статистику Home Assistant. Данные записываются как отдельная внешняя статистика, доступная для выбора на панели «Энергия»; существующая история сенсоров никогда не изменяется. Повторный запуск тех же или пересекающихся диапазонов безопасен.",
       "fields": {
         "config_entry": {
           "name": "Запись конфигурации",
@@ -1349,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "Переключатель зарядки от сети удалён с {model} {serial}",

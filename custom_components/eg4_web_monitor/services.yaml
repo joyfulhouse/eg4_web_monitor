@@ -1,6 +1,6 @@
 refresh_data:
   name: Refresh EG4 Data
-  description: Force refresh of all EG4 inverter data from the API
+  description: Force refresh of all inverter data from the EG4 or Luxpower API
   fields:
     entry_id:
       name: Config Entry ID
@@ -12,7 +12,7 @@ refresh_data:
 reconcile_history:
   name: Reconcile Energy History
   description: >-
-    Backfill missing energy statistics from the EG4 cloud API.
+    Backfill missing energy statistics from the EG4 or Luxpower cloud API.
     This service fetches historical energy data and imports it into Home Assistant's
     statistics database for any gaps in your energy sensor history.
     Requires cloud credentials (HTTP or Hybrid connection mode).
@@ -54,7 +54,7 @@ import_historical_data:
   name: Import Historical Data
   description: >-
     Import plant-level daily energy history (PV yield, consumption, grid
-    import/export, battery charge/discharge) from the EG4 cloud into
+    import/export, battery charge/discharge) from the EG4 or Luxpower cloud into
     Home Assistant long-term statistics. Data is written as separate
     external statistics (eg4_web_monitor:plant_..._...) that can be selected
     in the Energy dashboard; existing sensor history is never modified.

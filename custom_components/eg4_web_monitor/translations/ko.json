@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "EG4 웹 모니터 설정",
-        "description": "GridBOSS, 빠른 충전, 펌웨어 업데이트 등 모든 기능을 사용하려면 EG4 클라우드 계정에 연결하세요. 나중에 더 빠른 폴링을 위해 로컬 장치를 추가할 수 있습니다.",
+        "description": "GridBOSS, 빠른 충전, 펌웨어 업데이트 등 모든 기능을 사용하려면 EG4 또는 Luxpower 클라우드 계정에 연결하세요. 나중에 더 빠른 폴링을 위해 로컬 장치를 추가할 수 있습니다.",
         "menu_options": {
           "cloud_credentials": "클라우드 계정 연결",
           "local_device_type": "건너뛰기 — 로컬 전용",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "{brand_name} 웹 모니터 계정 사용자 이름",
           "password": "{brand_name} 웹 모니터 계정 비밀번호",
-          "base_url": "{brand_name} 웹 모니터 API의 기본 URL",
+          "base_url": "{brand_name} 웹 모니터 API의 기본 URL. Luxpower 사용자는 monitor.eg4electronics.com을 본인의 서버(예: us.luxpowertek.com 또는 eu.luxpowertek.com)로 바꾸세요.",
           "verify_ssl": "보안 연결을 위한 SSL 인증서 확인 활성화",
           "dst_sync": "Home Assistant 시간대에 따라 인버터에 일광 절약 시간 설정을 자동으로 동기화"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "{brand_name} 웹 모니터 계정 사용자 이름",
           "password": "{brand_name} 웹 모니터 계정 비밀번호",
-          "base_url": "{brand_name} 웹 모니터 API의 기본 URL",
+          "base_url": "{brand_name} 웹 모니터 API의 기본 URL. Luxpower 사용자는 monitor.eg4electronics.com을 본인의 서버(예: us.luxpowertek.com 또는 eu.luxpowertek.com)로 바꾸세요.",
           "verify_ssl": "보안 연결을 위한 SSL 인증서 확인 활성화",
           "dst_sync": "일광 절약 시간 설정 자동 동기화"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "{brand_name} 웹 모니터 계정 사용자 이름",
           "password": "{brand_name} 웹 모니터 계정 비밀번호",
-          "base_url": "{brand_name} 웹 모니터 API의 기본 URL",
+          "base_url": "{brand_name} 웹 모니터 API의 기본 URL. Luxpower 사용자는 monitor.eg4electronics.com을 본인의 서버(예: us.luxpowertek.com 또는 eu.luxpowertek.com)로 바꾸세요.",
           "verify_ssl": "보안 연결을 위한 SSL 인증서 확인 활성화",
           "dst_sync": "일광 절약 시간 설정 자동 동기화"
         }
@@ -1123,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "데이터 새로 고침",
-      "description": "일반 폴링 간격을 무시하고 EG4 API에서 장치 데이터를 즉시 새로 고칩니다.",
+      "description": "일반 폴링 간격을 무시하고 EG4 또는 Luxpower API에서 장치 데이터를 즉시 새로 고칩니다.",
       "fields": {
         "entry_id": {
           "name": "구성 항목 ID",
@@ -1133,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "에너지 이력 조정",
-      "description": "EG4 클라우드 API에서 누락된 에너지 통계를 보충합니다. 이 서비스는 과거 에너지 데이터를 가져와 에너지 센서 이력의 공백에 대해 Home Assistant의 통계 데이터베이스로 가져옵니다. 클라우드 자격 증명이 필요합니다 (HTTP 또는 하이브리드 연결 모드).",
+      "description": "EG4 또는 Luxpower 클라우드 API에서 누락된 에너지 통계를 보충합니다. 이 서비스는 과거 에너지 데이터를 가져와 에너지 센서 이력의 공백에 대해 Home Assistant의 통계 데이터베이스로 가져옵니다. 클라우드 자격 증명이 필요합니다 (HTTP 또는 하이브리드 연결 모드).",
       "fields": {
         "lookback_hours": {
           "name": "조회 시간",
@@ -1155,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "과거 데이터 가져오기",
-      "description": "플랜트 수준의 일별 에너지 기록(PV 발전량, 소비량, 그리드 수입/수출, 배터리 충전/방전)을 EG4 클라우드에서 Home Assistant 장기 통계로 가져옵니다. 데이터는 에너지 대시보드에서 선택할 수 있는 별도의 외부 통계로 기록되며, 기존 센서 기록은 절대 수정되지 않습니다. 동일하거나 겹치는 기간을 다시 실행해도 안전합니다.",
+      "description": "플랜트 수준의 일별 에너지 기록(PV 발전량, 소비량, 그리드 수입/수출, 배터리 충전/방전)을 EG4 또는 Luxpower 클라우드에서 Home Assistant 장기 통계로 가져옵니다. 데이터는 에너지 대시보드에서 선택할 수 있는 별도의 외부 통계로 기록되며, 기존 센서 기록은 절대 수정되지 않습니다. 동일하거나 겹치는 기간을 다시 실행해도 안전합니다.",
       "fields": {
         "config_entry": {
           "name": "구성 항목",
@@ -1349,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "AC 충전 스위치가 {model} {serial}에서 제거됨",

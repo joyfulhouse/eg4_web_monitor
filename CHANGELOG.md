@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Messages that send you to the portal now say "EG4 or Luxpower portal" (#798, suggested by ivanfmartinez). Before, they named only the EG4 portal, also on Luxpower inverters. This affects PV Input Mode, the smart port mode of a GridBOSS, and the notice about a failed firmware update.
+- Other texts now name the Luxpower cloud next to the EG4 cloud: the first setup screen, the notice about a duplicate cloud entry, the descriptions of the services that refresh data or import history, and the messages that some number and time settings show when they need the cloud. The help for the base URL now tells Luxpower owners to enter their own server. It is prefilled with the EG4 server. The README and the guides for installation, configuration and troubleshooting are changed in the same way (#798).
 
 ## [3.5.2-beta.11] - 2026-12-23
 

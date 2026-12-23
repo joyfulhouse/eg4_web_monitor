@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Konfiguracja EG4 Web Monitor",
-        "description": "Podlacz swoje konto EG4 w chmurze, aby uzyskac pelny dostep do wszystkich funkcji, w tym GridBOSS, szybkiego ladowania i aktualizacji oprogramowania. Urzadzenia lokalne mozesz dodac pozniej dla szybszego odpytywania.",
+        "description": "Podlacz swoje konto EG4 lub Luxpower w chmurze, aby uzyskac pelny dostep do wszystkich funkcji, w tym GridBOSS, szybkiego ladowania i aktualizacji oprogramowania. Urzadzenia lokalne mozesz dodac pozniej dla szybszego odpytywania.",
         "menu_options": {
           "cloud_credentials": "Polacz konto w chmurze",
           "local_device_type": "Pomin - tylko lokalnie",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Nazwa uzytkownika konta {brand_name} Web Monitor",
           "password": "Haslo do konta {brand_name} Web Monitor",
-          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor",
+          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor. W przypadku konta Luxpower: zastąp monitor.eg4electronics.com adresem swojego serwera, na przykład us.luxpowertek.com lub eu.luxpowertek.com.",
           "verify_ssl": "Wlacz weryfikacje certyfikatu SSL dla bezpiecznych polaczen",
           "dst_sync": "Automatycznie synchronizuj ustawienia czasu letniego z falownikiem na podstawie strefy czasowej Home Assistant"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "Nazwa uzytkownika konta {brand_name} Web Monitor",
           "password": "Haslo do konta {brand_name} Web Monitor",
-          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor",
+          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor. W przypadku konta Luxpower: zastąp monitor.eg4electronics.com adresem swojego serwera, na przykład us.luxpowertek.com lub eu.luxpowertek.com.",
           "verify_ssl": "Wlacz weryfikacje certyfikatu SSL dla bezpiecznych polaczen",
           "dst_sync": "Automatycznie synchronizuj ustawienia czasu letniego"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "Nazwa uzytkownika konta {brand_name} Web Monitor",
           "password": "Haslo do konta {brand_name} Web Monitor",
-          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor",
+          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor. W przypadku konta Luxpower: zastąp monitor.eg4electronics.com adresem swojego serwera, na przykład us.luxpowertek.com lub eu.luxpowertek.com.",
           "verify_ssl": "Wlacz weryfikacje certyfikatu SSL dla bezpiecznych polaczen",
           "dst_sync": "Automatycznie synchronizuj ustawienia czasu letniego"
         }
@@ -1123,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "Odswiez dane",
-      "description": "Wymus natychmiastowe odswiezenie danych urzadzenia z API EG4, pomijajac normalny interwal odpytywania.",
+      "description": "Wymus natychmiastowe odswiezenie danych urzadzenia z API EG4 lub Luxpower, pomijajac normalny interwal odpytywania.",
       "fields": {
         "entry_id": {
           "name": "ID wpisu konfiguracji",
@@ -1133,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "Uzgodnij historię energii",
-      "description": "Uzupełnij brakujące statystyki energii z API chmury EG4. Ta usługa pobiera historyczne dane energetyczne i importuje je do bazy danych statystyk Home Assistant dla wszelkich luk w historii czujników energii. Wymaga poświadczeń chmury (tryb połączenia HTTP lub hybrydowy).",
+      "description": "Uzupełnij brakujące statystyki energii z API chmury EG4 lub Luxpower. Ta usługa pobiera historyczne dane energetyczne i importuje je do bazy danych statystyk Home Assistant dla wszelkich luk w historii czujników energii. Wymaga poświadczeń chmury (tryb połączenia HTTP lub hybrydowy).",
       "fields": {
         "lookback_hours": {
           "name": "Godziny wstecz",
@@ -1155,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "Importuj dane historyczne",
-      "description": "Importuje dzienną historię energii na poziomie instalacji (produkcja PV, zużycie, import/eksport z sieci, ładowanie/rozładowanie baterii) z chmury EG4 do statystyk długoterminowych Home Assistant. Dane są zapisywane jako osobne statystyki zewnętrzne, które można wybrać na pulpicie Energia; istniejąca historia czujników nigdy nie jest modyfikowana. Ponowne uruchamianie tych samych lub nakładających się zakresów jest bezpieczne.",
+      "description": "Importuje dzienną historię energii na poziomie instalacji (produkcja PV, zużycie, import/eksport z sieci, ładowanie/rozładowanie baterii) z chmury EG4 lub Luxpower do statystyk długoterminowych Home Assistant. Dane są zapisywane jako osobne statystyki zewnętrzne, które można wybrać na pulpicie Energia; istniejąca historia czujników nigdy nie jest modyfikowana. Ponowne uruchamianie tych samych lub nakładających się zakresów jest bezpieczne.",
       "fields": {
         "config_entry": {
           "name": "Wpis konfiguracji",
@@ -1349,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "Przełącznik ładowania AC usunięty z {model} {serial}",

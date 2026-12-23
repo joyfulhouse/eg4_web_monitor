@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configuracion de EG4 Web Monitor",
-        "description": "Conecte su cuenta en la nube de EG4 para acceso completo a todas las funciones, incluyendo GridBOSS, Carga Rapida y actualizaciones de firmware. Puede agregar dispositivos locales despues para un sondeo mas rapido.",
+        "description": "Conecte su cuenta en la nube de EG4 o Luxpower para acceso completo a todas las funciones, incluyendo GridBOSS, Carga Rapida y actualizaciones de firmware. Puede agregar dispositivos locales despues para un sondeo mas rapido.",
         "menu_options": {
           "cloud_credentials": "Conectar Cuenta en la Nube",
           "local_device_type": "Omitir - Solo Local",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Su nombre de usuario de la cuenta {brand_name} Web Monitor",
           "password": "Su contrasena de la cuenta {brand_name} Web Monitor",
-          "base_url": "La URL base para la API de {brand_name} Web Monitor",
+          "base_url": "La URL base para la API de {brand_name} Web Monitor. Para cuentas de Luxpower: sustituya monitor.eg4electronics.com por su propio servidor, por ejemplo us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificacion de certificado SSL para conexiones seguras",
           "dst_sync": "Sincronizar automaticamente la configuracion de horario de verano con su inversor segun la zona horaria de Home Assistant"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "Su nombre de usuario de la cuenta {brand_name} Web Monitor",
           "password": "Su contrasena de la cuenta {brand_name} Web Monitor",
-          "base_url": "La URL base para la API de {brand_name} Web Monitor",
+          "base_url": "La URL base para la API de {brand_name} Web Monitor. Para cuentas de Luxpower: sustituya monitor.eg4electronics.com por su propio servidor, por ejemplo us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificacion de certificado SSL para conexiones seguras",
           "dst_sync": "Sincronizar automaticamente la configuracion de horario de verano"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "Su nombre de usuario de la cuenta {brand_name} Web Monitor",
           "password": "Su contrasena de la cuenta {brand_name} Web Monitor",
-          "base_url": "La URL base para la API de {brand_name} Web Monitor",
+          "base_url": "La URL base para la API de {brand_name} Web Monitor. Para cuentas de Luxpower: sustituya monitor.eg4electronics.com por su propio servidor, por ejemplo us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificacion de certificado SSL para conexiones seguras",
           "dst_sync": "Sincronizar automaticamente la configuracion de horario de verano"
         }
@@ -1123,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "Actualizar Datos",
-      "description": "Forzar una actualizacion inmediata de los datos del dispositivo desde la API de EG4, omitiendo el intervalo de sondeo normal.",
+      "description": "Forzar una actualizacion inmediata de los datos del dispositivo desde la API de EG4 o Luxpower, omitiendo el intervalo de sondeo normal.",
       "fields": {
         "entry_id": {
           "name": "ID de Entrada de Configuracion",
@@ -1133,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "Conciliar historial de energía",
-      "description": "Rellenar estadísticas de energía faltantes desde la API en la nube de EG4. Este servicio obtiene datos históricos de energía y los importa en la base de datos de estadísticas de Home Assistant para cualquier brecha en el historial de sus sensores de energía. Requiere credenciales de la nube (modo de conexión HTTP o híbrido).",
+      "description": "Rellenar estadísticas de energía faltantes desde la API en la nube de EG4 o Luxpower. Este servicio obtiene datos históricos de energía y los importa en la base de datos de estadísticas de Home Assistant para cualquier brecha en el historial de sus sensores de energía. Requiere credenciales de la nube (modo de conexión HTTP o híbrido).",
       "fields": {
         "lookback_hours": {
           "name": "Horas de retrospectiva",
@@ -1155,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "Importar datos históricos",
-      "description": "Importa el historial diario de energía a nivel de planta (producción FV, consumo, importación/exportación de red, carga/descarga de batería) desde la nube de EG4 a las estadísticas a largo plazo de Home Assistant. Los datos se escriben como estadísticas externas separadas que pueden seleccionarse en el panel de Energía; el historial de sensores existente nunca se modifica. Repetir rangos iguales o solapados es seguro.",
+      "description": "Importa el historial diario de energía a nivel de planta (producción FV, consumo, importación/exportación de red, carga/descarga de batería) desde la nube de EG4 o Luxpower a las estadísticas a largo plazo de Home Assistant. Los datos se escriben como estadísticas externas separadas que pueden seleccionarse en el panel de Energía; el historial de sensores existente nunca se modifica. Repetir rangos iguales o solapados es seguro.",
       "fields": {
         "config_entry": {
           "name": "Entrada de configuración",
@@ -1349,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "Interruptor de carga AC eliminado de {model} {serial}",

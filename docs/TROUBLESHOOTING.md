@@ -95,46 +95,48 @@ warning remains dismissed. Resolve all conflicts to clear it.
 
 ### "Cannot connect to EG4 Web Monitor"
 
-**Possible causes:** internet down, EG4 servers temporarily unavailable, or a
-firewall blocking `monitor.eg4electronics.com`.
+**Possible causes:** internet down, the EG4 or Luxpower server temporarily
+unavailable, a wrong base URL, or a firewall blocking the server. EG4 owners use
+`monitor.eg4electronics.com`. Luxpower owners use their own server, for example
+`us.luxpowertek.com` or `eu.luxpowertek.com`.
 
 **Fixes:**
 
 1. Check your internet connection.
-2. Try opening [monitor.eg4electronics.com](https://monitor.eg4electronics.com)
-   in a browser.
-3. Confirm your firewall allows HTTPS to EG4's servers.
+2. Try opening your server in a browser.
+3. Confirm your firewall allows HTTPS to that server.
 4. Wait a few minutes — the integration retries automatically.
 
 ### "Invalid username or password"
 
-1. Verify your credentials in the EG4 Monitor app or website.
-2. Log out and back in to the EG4 Monitor app.
+1. Verify your credentials in the EG4 or Luxpower app or website. Luxpower
+   owners: also check that the base URL is your own server.
+2. Log out and back in to the app.
 3. Check for extra spaces in your username or password.
 4. If you recently changed your password, use **Reconfigure** to update it.
 
 ### "No solar stations/plants found"
 
 **Possible causes:** the account has no stations configured yet, or stations have
-not finished syncing to the EG4 cloud.
+not finished syncing to the cloud.
 
 **Fixes:**
 
-1. Confirm the station is visible in the EG4 Monitor app.
+1. Confirm the station is visible in the EG4 or Luxpower app.
 2. Make sure your inverter is online and uploading data.
 3. Wait 5–10 minutes for new stations to sync.
-4. Contact EG4 support if stations never appear in the app.
+4. Contact EG4 or Luxpower support if stations never appear in the app.
 
 ### "Entities show as unavailable"
 
-**Possible causes:** internet lost, EG4 API session expired, or the inverter is
+**Possible causes:** internet lost, cloud session expired, or the inverter is
 offline.
 
 **Fixes:**
 
 1. Check Home Assistant's internet connection.
 2. Wait 2–5 minutes — the integration reconnects automatically.
-3. Confirm the inverter is online in the EG4 Monitor app.
+3. Confirm the inverter is online in the EG4 or Luxpower app.
 4. Use the **Refresh Data** button to force a reconnection.
 5. If the problem persists, reload the integration.
 
@@ -147,7 +149,7 @@ generator. GridBOSS smart-port sensors exist for all four ports, but are disable
 while they don't serve the port's mode (see
 [GridBOSS smart port devices](CONFIGURATION.md#gridboss-smart-port-devices)).
 
-To verify, check which sensors appear in the EG4 Monitor app, confirm the
+To verify, check which sensors appear in the EG4 or Luxpower app, confirm the
 feature physically exists, and enable debug logging to inspect the data the API
 returns.
 
@@ -221,14 +223,14 @@ dongle: yes. Hybrid: sensor and battery data work locally, but cloud features
 **Does it control my inverter?** Yes, for supported features: quick charge,
 battery backup (EPS), operating mode, SOC and voltage limits, AC/PV charge power,
 charge/discharge currents, grid sell-back, and schedule windows. Cloud mode sends
-commands through EG4's cloud API; local modes write registers directly; hybrid
+commands through the EG4 or Luxpower cloud API; local modes write registers directly; hybrid
 writes locally and falls back to the cloud when the local link is down.
 
-**Is it secure?** Yes — encrypted HTTPS to EG4's servers, credentials stored in
-Home Assistant's encrypted storage, communication only with official EG4
-endpoints, and SSL certificate verification by default.
+**Is it secure?** Yes — encrypted HTTPS to the EG4 or Luxpower server, credentials stored in
+Home Assistant's encrypted storage, cloud communication only with the
+server in your base URL, and SSL certificate verification by default.
 
-**What if my EG4 password changes?** Home Assistant detects the auth failure and
+**What if my EG4 or Luxpower password changes?** Home Assistant detects the auth failure and
 prompts you to re-enter credentials through the UI — no need to delete and re-add
 the integration.
 

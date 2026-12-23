@@ -5638,7 +5638,7 @@ class ParameterManagementMixin(_MixinBase):
         blocked.add(serial)
         if first:
             _LOGGER.warning(
-                "The EG4 cloud refused parameter reads for plant %s "
+                "The EG4 or Luxpower cloud refused parameter reads for plant %s "
                 "(apiBlocked, inverter %s). Parameter-based controls stay "
                 "unavailable; retrying with backoff up to every %d minutes. "
                 "If this persists, check that the cloud account used here "

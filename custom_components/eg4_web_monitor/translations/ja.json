@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "EG4 Web Monitor セットアップ",
-        "description": "EG4クラウドアカウントに接続すると、GridBOSS、クイックチャージ、ファームウェア更新など、すべての機能にアクセスできます。後からローカルデバイスを追加して、より高速なポーリングも可能です。",
+        "description": "EG4 または Luxpower のクラウドアカウントに接続すると、GridBOSS、クイックチャージ、ファームウェア更新など、すべての機能にアクセスできます。後からローカルデバイスを追加して、より高速なポーリングも可能です。",
         "menu_options": {
           "cloud_credentials": "クラウドアカウントに接続",
           "local_device_type": "スキップ — ローカルのみ",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "{brand_name} Web Monitorアカウントのユーザー名",
           "password": "{brand_name} Web Monitorアカウントのパスワード",
-          "base_url": "{brand_name} Web Monitor APIのベースURL",
+          "base_url": "{brand_name} Web Monitor APIのベースURL。Luxpower をお使いの場合は、monitor.eg4electronics.com をご自分のサーバー（例：us.luxpowertek.com または eu.luxpowertek.com）に置き換えてください。",
           "verify_ssl": "安全な接続のためSSL証明書の検証を有効にする",
           "dst_sync": "Home Assistantのタイムゾーンに基づいて、インバーターの夏時間設定を自動的に同期する"
         }
@@ -213,7 +213,7 @@
         "data_description": {
           "username": "{brand_name} Web Monitorアカウントのユーザー名",
           "password": "{brand_name} Web Monitorアカウントのパスワード",
-          "base_url": "{brand_name} Web Monitor APIのベースURL",
+          "base_url": "{brand_name} Web Monitor APIのベースURL。Luxpower をお使いの場合は、monitor.eg4electronics.com をご自分のサーバー（例：us.luxpowertek.com または eu.luxpowertek.com）に置き換えてください。",
           "verify_ssl": "安全な接続のためSSL証明書の検証を有効にする",
           "dst_sync": "夏時間設定を自動的に同期"
         }
@@ -231,7 +231,7 @@
         "data_description": {
           "username": "{brand_name} Web Monitorアカウントのユーザー名",
           "password": "{brand_name} Web Monitorアカウントのパスワード",
-          "base_url": "{brand_name} Web Monitor APIのベースURL",
+          "base_url": "{brand_name} Web Monitor APIのベースURL。Luxpower をお使いの場合は、monitor.eg4electronics.com をご自分のサーバー（例：us.luxpowertek.com または eu.luxpowertek.com）に置き換えてください。",
           "verify_ssl": "安全な接続のためSSL証明書の検証を有効にする",
           "dst_sync": "夏時間設定を自動的に同期"
         }
@@ -1123,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "データ更新",
-      "description": "通常のポーリング間隔をバイパスして、EG4 APIからデバイスデータの即時更新を強制します。",
+      "description": "通常のポーリング間隔をバイパスして、EG4 または Luxpower の API からデバイスデータの即時更新を強制します。",
       "fields": {
         "entry_id": {
           "name": "設定エントリID",
@@ -1133,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "エネルギー履歴の照合",
-      "description": "EG4クラウドAPIから欠落しているエネルギー統計を補完します。このサービスは過去のエネルギーデータを取得し、エネルギーセンサー履歴のギャップに対してHome Assistantの統計データベースにインポートします。クラウド認証情報が必要です（HTTPまたはハイブリッド接続モード）。",
+      "description": "EG4 または Luxpower のクラウド API から欠落しているエネルギー統計を補完します。このサービスは過去のエネルギーデータを取得し、エネルギーセンサー履歴のギャップに対してHome Assistantの統計データベースにインポートします。クラウド認証情報が必要です（HTTPまたはハイブリッド接続モード）。",
       "fields": {
         "lookback_hours": {
           "name": "遡及時間数",
@@ -1155,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "履歴データのインポート",
-      "description": "プラント単位の日次エネルギー履歴（PV 発電量、消費量、系統の買電/売電、バッテリーの充電/放電）を EG4 クラウドから Home Assistant の長期統計にインポートします。データはエネルギーダッシュボードで選択できる独立した外部統計として書き込まれ、既存のセンサー履歴は一切変更されません。同じ期間や重複する期間の再実行も安全です。",
+      "description": "プラント単位の日次エネルギー履歴（PV 発電量、消費量、系統の買電/売電、バッテリーの充電/放電）を EG4 または Luxpower のクラウドから Home Assistant の長期統計にインポートします。データはエネルギーダッシュボードで選択できる独立した外部統計として書き込まれ、既存のセンサー履歴は一切変更されません。同じ期間や重複する期間の再実行も安全です。",
       "fields": {
         "config_entry": {
           "name": "構成エントリ",
@@ -1349,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "AC充電スイッチが {model} {serial} から削除されました",
