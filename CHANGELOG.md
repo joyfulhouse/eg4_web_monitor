@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **EPS Energy Today L1 and L2 and EPS Energy Total L1 and L2 have values on a local connection since 3.5.2-beta.8** (#852). From 3.5.1 to 3.5.2-beta.7 they stayed unknown. **Don't add L1 and L2 together:** on the three inverters we checked, both legs show the same value, and it is the inverter's whole EPS energy, not half of it. We don't know yet whether this is the same on every inverter. The sensors stay, and they are disabled by default. For the whole inverter, use EPS Energy and EPS Energy Lifetime.
+- **EPS Energy Today L1 and L2 and EPS Energy Total L1 and L2 have values again on a local connection since 3.5.2-beta.8** (#852), as in 3.5.0. From 3.5.1 to 3.5.2-beta.7 they stayed unknown. **Don't add L1 and L2 together:** on the three inverters we checked, both legs show the same value as the sensor for the whole inverter (EPS Energy, EPS Energy Lifetime). We don't know yet why, or whether this is the same on every inverter. The sensors stay, and they are disabled by default.
 
 ### Fixed
 
