@@ -215,6 +215,8 @@ local transport attached?  (coordinator.has_local_transport(serial))
 │      → await local_write()
 │           on HomeAssistantError → cloud_write()  [only if a cloud client exists]
 │           no cloud client       → the local error propagates UNCHANGED
+│           pylxpweb's WrongDeviceKindError in the cause chain
+│                                 → raise, never the cloud (#827)
 ├── yes, but coordinator.is_transport_link_down(serial)
 │      → skip local entirely, log WARNING, go straight to cloud
 └── no
@@ -223,6 +225,11 @@ local transport attached?  (coordinator.has_local_transport(serial))
 after a cloud write while a local transport is attached:
     coordinator.note_parameters_written(serial, local_values)   # local-raw seed
 ```
+
+The `WrongDeviceKindError` branch is `verified-against-code` in the
+[#827](https://github.com/joyfulhouse/eg4_web_monitor/issues/827) change set. pylxpweb 0.10.0b25
+never raises that error, so the branch has no effect until a later pin. It does not protect writes
+that go straight to the cloud, such as the GridBOSS smart port mode in hybrid mode.
 
 | Parameter | Meaning |
 |---|---|

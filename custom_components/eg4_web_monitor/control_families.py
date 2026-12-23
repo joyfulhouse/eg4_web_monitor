@@ -6,7 +6,8 @@ those checks stay where the write happens.
 
 A device with an unknown family has no controls and no local writes, and so
 does every family that a row does not name. ``is_supported_control_model``
-decides whether a family counts as known.
+decides whether a family counts as known. The family comes from detection and the
+type code, never from the model name at the control (#259).
 
 GridBOSS controls are chosen by device type, not by family, and are not here.
 """
@@ -96,8 +97,8 @@ SCHEDULE_FAMILIES: dict[str, ControlFamilies] = {
     "gen_charge": ControlFamilies(
         shown=_families(HYBRID, OFFGRID),
         local_write=_families(HYBRID),
-        evidence="HYBRID: read back on a FlexBOSS21. OFFGRID: names only, in a "
-        "portal dump; cloud only.",
+        evidence="HYBRID: read back on a FlexBOSS21 (#312); no local write test "
+        "found. OFFGRID: names only, in a portal dump; cloud only.",
     ),
     # EG4_HYBRID only: seen on a FlexBOSS21, never verified on another family. Writes
     # were not tried, because they can take a live home off the grid.
@@ -113,16 +114,18 @@ _EVERY = _families(HYBRID, LXP, OFFGRID)
 _GRID_TIED = _families(HYBRID, LXP)
 
 # One row per number, by the key at the end of its unique ID. No row allows a
-# local off-grid write: no register here has a local test on that family (#558,
-# #570). number.py `_offgrid_cloud_only_reason` has the details.
+# local off-grid write. For every register but H234, no local test on that family
+# is on record (#558, #570). H234 was tested on a 6000XP (#745), and that is why it
+# stays blocked here: writing it while idle starts a charge. number.py
+# `_offgrid_cloud_only_reason` has the details.
 NUMBER_FAMILIES: dict[str, ControlFamilies] = {
     # H233 and H234. `uses_h233_quick_charge` also looks at model and firmware.
     # On EG4_OFFGRID the number is only stored for the next start (#570).
     "quick_charge_duration": ControlFamilies(
         shown=_EVERY,
         local_write=_GRID_TIED,
-        evidence="HYBRID: portal values match H233, H234. LXP: the same registers "
-        "on an LXP-LB. OFFGRID: H234 alone starts a charge on a 6000XP (#745).",
+        evidence="HYBRID: portal values match H233, H234. LXP: H234 works on "
+        "an LXP-LB (#251). OFFGRID: H234 alone starts a charge on a 6000XP (#745).",
     ),
     # Cloud only: no local register is known. Not limited by family: the values
     # answer on an off-grid 12000XP v2 and on grid-tied hardware (factory pairs
@@ -132,17 +135,20 @@ NUMBER_FAMILIES: dict[str, ControlFamilies] = {
         key: ControlFamilies(
             shown=_EVERY,
             local_write=_families(),
-            evidence="HYBRID, LXP, OFFGRID: used through the portal (#352).",
+            evidence="LXP, OFFGRID: used through the portal (#352). HYBRID: only "
+            "factory values seen.",
         )
         for key in ("ac_couple_start_soc", "ac_couple_end_soc")
     },
     # Cloud only, the same as AC couple. Not limited by family: the values answer
-    # on an 18kPV and a FlexBOSS21, and the reporter uses them on a 12000XP.
+    # on an 18kPV and a FlexBOSS21, and the request came from a 12000XP owner.
     **{
         key: ControlFamilies(
             shown=_EVERY,
             local_write=_families(),
-            evidence="HYBRID, OFFGRID: used through the portal (#499). LXP: none.",
+            evidence="HYBRID: values read through the portal (#499). OFFGRID: "
+            "requested for a 12000XP, where only the switch was confirmed (#499). "
+            "LXP: none. No write test of these numbers found.",
         )
         for key in (
             "smart_load_start_soc",
@@ -171,10 +177,10 @@ NUMBER_FAMILIES: dict[str, ControlFamilies] = {
                 "grid_peak_shaving_power_2",
                 "local writes of H232 were kept on two 18kPVs (#328)",
             ),
-            ("grid_peak_shaving_soc", "portal values match H207 (#592)"),
-            ("grid_peak_shaving_soc_2", "portal values match H218 (#592)"),
-            ("grid_peak_shaving_volt", "portal values match H208 (#592)"),
-            ("grid_peak_shaving_volt_2", "portal values match H219 (#592)"),
+            ("grid_peak_shaving_soc", "portal values match H207"),
+            ("grid_peak_shaving_soc_2", "portal values match H218"),
+            ("grid_peak_shaving_volt", "portal values match H208"),
+            ("grid_peak_shaving_volt_2", "portal values match H219"),
         )
     },
     "forced_discharge_power": ControlFamilies(
@@ -329,14 +335,16 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "quick_charge": ControlFamilies(
         shown=_EVERY,
         local_write=_GRID_TIED,
-        evidence="HYBRID: portal values match H233. LXP: seen on an LXP-LB. "
-        "OFFGRID: 12000XP firmware rejects H233.",
+        evidence="HYBRID: portal values match H233. LXP: starts a charge on an "
+        "LXP-LB (#251). OFFGRID: a 12000XP rejects H233 (#296); H234 alone starts "
+        "a charge on a 6000XP (#745).",
     ),
     "ac_couple": ControlFamilies(
         shown=_EVERY,
         local_write=_EVERY,
         evidence="LXP: a user has switched H179 bit 11 with another integration "
-        "(#471). HYBRID, OFFGRID: the bit is inferred (#472).",
+        "(#471). OFFGRID: the switch works on a 12000XP v2 (#352); it was cloud only "
+        "then. HYBRID: none. No before and after read of the bit exists (#472).",
     ),
     # Cloud only: no register bit is known (#499).
     "smart_load": ControlFamilies(
@@ -376,7 +384,8 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "charge_last": ControlFamilies(
         shown=_EVERY,
         local_write=_EVERY,
-        evidence="None on any family; H110 bit 4 is inferred.",
+        evidence="OFFGRID: stays on when set on a 12000XP v2, without a visible "
+        "effect (#289). HYBRID, LXP: none. H110 bit 4 is inferred.",
     ),
     "forced_chg_en": ControlFamilies(
         shown=_EVERY,
@@ -411,7 +420,8 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "feed_in_grid_en": ControlFamilies(
         shown=_GRID_TIED,
         local_write=_GRID_TIED,
-        evidence="HYBRID: H21 bit 15, verified live (#135). LXP: none.",
+        evidence="HYBRID: H21 bit 15, verified live (#135). LXP: the switch and "
+        "the portal follow each other on an LXP-LB (#274).",
     ),
     "pv_sell_to_grid_en": ControlFamilies(
         shown=_GRID_TIED,
@@ -422,20 +432,23 @@ SWITCH_FAMILIES: dict[str, ControlFamilies] = {
     "fast_zero_export": ControlFamilies(
         shown=_GRID_TIED,
         local_write=_GRID_TIED,
-        evidence="HYBRID, LXP: the portal name matches H110 bit 1 (#135, #274).",
+        evidence="HYBRID: the portal name matches H110 bit 1. LXP: the switch and "
+        "the portal follow each other on an LXP-LB (#274).",
     ),
     # Sharing a battery belongs to parallel systems, not to grid export, so every
     # family has it (#288).
     "share_battery": ControlFamilies(
         shown=_EVERY,
         local_write=_EVERY,
-        evidence="None on any family; H110 bit 3 is inferred.",
+        evidence="LXP: the owner of two units found the portal name and H110 bit 3 "
+        "(#288); no write from here on record. HYBRID, OFFGRID: none.",
     ),
     "grid_always_on": ControlFamilies(
         shown=_EVERY,
         local_write=_EVERY,
         evidence="HYBRID: H179 bit 15 toggled on a FlexBOSS21 (#559). OFFGRID: "
-        "seen in the portal of a 12000XP (#484). LXP: none.",
+        "the switch and the portal agree on a 12000XP (#484); it was cloud only "
+        "then. LXP: none.",
     ),
 }
 

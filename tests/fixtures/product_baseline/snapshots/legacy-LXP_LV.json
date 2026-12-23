@@ -559,7 +559,7 @@
   "switch|1000000010_pv_sell_to_grid_en": {
    "modbus dongle": {"on": "1000000010 H179=18504", "off": "1000000010 H179=18496"}},
   "switch|1000000010_quick_charge": {
-   "modbus dongle": {"on": "1000000010 H233=1,1440", "off": "1000000010 H233=0"}},
+   "modbus dongle": {"on": "1000000010 H233=1,60", "off": "1000000010 H233=0"}},
   "switch|1000000010_share_battery": {
    "modbus dongle": {"on": "1000000010 H110=1032", "off": "1000000010 H110=1024"}},
   "time|1000000010_ac_charge_end_time_1": {
