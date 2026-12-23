@@ -177,6 +177,10 @@ def _should_create_sensor(
             return False
         if family == excluded_family:
             return False
+        if sensor_key in HYBRID_EXCLUDED_SENSORS and (features or {}).get(
+            "no_eps_apparent_power_per_leg"
+        ):
+            return False
 
     # If no features detected, create all sensors (conservative fallback)
     if not features:

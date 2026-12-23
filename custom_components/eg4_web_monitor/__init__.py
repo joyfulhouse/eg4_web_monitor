@@ -94,7 +94,7 @@ from .services import (
 )
 
 from .gridboss_topology import is_registered_gridboss
-from .utils import known_firmware_version
+from .utils import is_type_44_with_faab_27, known_firmware_version
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -967,10 +967,23 @@ def _is_12000xp(device: dict[str, Any]) -> bool:
     return bool((device.get("features") or {}).get("two_pv_inputs"))
 
 
+def _has_no_eps_apparent_power_per_leg(device: dict[str, Any]) -> bool:
+    """Match EG4_HYBRID, and 18kPVs that report type code 44 (#548, #728).
+
+    The second case needs the firmware version of a live read: a stored one can
+    be older than the inverter's last update.
+    """
+    if _is_resolved_family(INVERTER_FAMILY_EG4_HYBRID)(device):
+        return True
+    return not device.get("identity_unavailable") and bool(
+        is_type_44_with_faab_27(device.get("features"), device.get("firmware_version"))
+    )
+
+
 def _resolved_family_signature(
     coordinator: EG4DataUpdateCoordinator,
-) -> tuple[tuple[str, str, bool], ...]:
-    """Return what drives the purge: serial, family and "is a 12000XP".
+) -> tuple[tuple[str, str, bool, bool], ...]:
+    """Return what drives the purge: serial, family and the firmware rules.
 
     Tracks ONLY what ``_async_cleanup_family_excluded_entities`` reads, so a
     runtime/energy value change never triggers a registry sweep: which
@@ -985,6 +998,7 @@ def _resolved_family_signature(
                 str(serial),
                 str((device_data.get("features") or {}).get("inverter_family") or ""),
                 _is_12000xp(device_data),
+                _has_no_eps_apparent_power_per_leg(device_data),
             )
             for serial, device_data in devices.items()
             if device_data.get("type") == "inverter"
@@ -1028,11 +1042,11 @@ def _async_cleanup_family_excluded_entities(
             "Removed PV3 sensor of a 12000XP, which has two PV inputs (#821): %s",
         ),
         (
-            _is_resolved_family(INVERTER_FAMILY_EG4_HYBRID),
+            _has_no_eps_apparent_power_per_leg,
             "sensor",
             HYBRID_EXCLUDED_SENSORS,
             "hybrid_eps_apparent_power_sensors_removed",
-            "Removed mislabelled EG4_HYBRID EPS apparent-power sensor (#548): %s",
+            "Removed mislabelled EPS apparent-power sensor (#548): %s",
         ),
         (
             _is_resolved_family(INVERTER_FAMILY_EG4_OFFGRID),

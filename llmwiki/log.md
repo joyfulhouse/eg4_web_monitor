@@ -26,6 +26,15 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-22
 
+### ingest | Type code 44 with FAAB-27 has no EPS apparent power per leg (#728)
+
+Some 18kPVs report code 44, so their family is `LXP`, but their FAAB-27 image fills I131 and I132 like every
+FAAB-27 hybrid: a directional power and a counter (#548). `utils.py` → `FIRMWARE_RULES` now holds the rules
+that need type code and firmware together: this one and the two PV inputs of the 12000XP. The registry cleanup
+needs a firmware version from a live read, because nothing refreshes the version in the config entry. For the
+same reason a local unit with code 44 gets the two sensors only after its first live read. Not covered:
+FAAB-25, which nobody has decoded.
+
 ### ingest | A 12000XP has two PV inputs (#821)
 
 `utils.py` → `has_two_pv_inputs` recognizes it by type code 54 or 2102 plus CEAA firmware, and the features

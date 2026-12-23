@@ -521,6 +521,9 @@ async def quick_charge_transaction(
         yield
 
 
+_FAAB_27 = re.compile(r"FAAB-(?:[0-9A-F]{2})?27[0-9A-F]{2}", re.IGNORECASE)
+
+
 def has_two_pv_inputs(
     features: Mapping[str, Any] | None, firmware: str | None
 ) -> bool | None:
@@ -543,35 +546,82 @@ def has_two_pv_inputs(
     return None if version is None else version.upper().startswith("CEAA-")
 
 
-def stored_pv_inputs(transports: Iterable[Mapping[str, Any]]) -> dict[str, bool]:
+def is_type_44_with_faab_27(
+    features: Mapping[str, Any] | None, firmware: str | None
+) -> bool | None:
+    """Whether an inverter reports Luxpower's code 44 but runs FAAB-27 firmware.
+
+    Some 18kPVs do (#728). Their family is LXP, but in this firmware I131 is a
+    directional power and I132 a counter, not the apparent power per leg (#548).
+    The other known units with code 44 run EAAB firmware. FAAB-25 is not
+    included, because only a FAAB-27 image was analysed.
+
+    Returns:
+        None while the type code, or the firmware of a unit with code 44, is not
+        known (yet).
+    """
+    code = (features or {}).get("device_type_code")
+    if not code:
+        return None
+    if code != DEVICE_TYPE_CODE_LXP_LB:
+        return False
+    version = known_firmware_version({"firmware_version": firmware})
+    # Four digits, or six from the portal; the last four start with the version.
+    return None if version is None else bool(_FAAB_27.fullmatch(version))
+
+
+# What the family does not tell, but the type code and the firmware together do.
+# The name of each rule is also the feature that apply_firmware_rules sets.
+FIRMWARE_RULES: dict[
+    str, Callable[[Mapping[str, Any] | None, str | None], bool | None]
+] = {
+    "two_pv_inputs": has_two_pv_inputs,
+    "no_eps_apparent_power_per_leg": is_type_44_with_faab_27,
+}
+
+
+def _complete_answers(
+    device: Mapping[str, Any] | None, firmware: str | None
+) -> dict[str, bool]:
+    """Return the answers for which type code and firmware are both known."""
+    if known_firmware_version({"firmware_version": firmware}) is None:
+        return {}
+    answers = {name: rule(device, firmware) for name, rule in FIRMWARE_RULES.items()}
+    return {name: answer for name, answer in answers.items() if answer is not None}
+
+
+def stored_firmware_answers(
+    transports: Iterable[Mapping[str, Any]],
+) -> dict[str, dict[str, bool]]:
     """Return the answers that the config entry already gives, by serial."""
-    answers = {
-        str(item.get("serial")): has_two_pv_inputs(item, item.get("firmware_version"))
+    return {
+        str(item.get("serial")): _complete_answers(item, item.get("firmware_version"))
         for item in transports
     }
-    return {serial: two for serial, two in answers.items() if two is not None}
 
 
-def apply_pv_input_count(
-    answers: dict[str, bool],
+def apply_firmware_rules(
+    answers: dict[str, dict[str, bool]],
     serial: str,
     features: dict[str, Any],
     firmware: str | None,
-) -> bool | None:
-    """Set the PV string count of a 12000XP; pylxpweb assumes three (#821).
+) -> dict[str, bool | None]:
+    """Set the features that FIRMWARE_RULES confirm, and return every answer.
 
-    ``answers`` holds the last answer for each serial. Only a type code and a
-    firmware version that are both known replace it, so a failed read of either
-    does not bring PV3 back.
+    ``answers`` holds the last answers for each serial. Only a type code and a
+    firmware version that are both known replace them, so a failed read of either
+    changes nothing.
     """
-    two = has_two_pv_inputs(features, firmware)
-    if two is not None and known_firmware_version({"firmware_version": firmware}):
-        answers[serial] = two
-    two = answers.get(serial, two)
-    if two:
-        features["pv_string_count"] = 2
-        features["two_pv_inputs"] = True
-    return two
+    known = answers.setdefault(serial, {})
+    known.update(_complete_answers(features, firmware))
+    result = {
+        name: known.get(name, rule(features, firmware))
+        for name, rule in FIRMWARE_RULES.items()
+    }
+    features.update({name: True for name, answer in result.items() if answer})
+    if result["two_pv_inputs"]:
+        features["pv_string_count"] = 2  # pylxpweb assumes three (#821)
+    return result
 
 
 def uses_h233_quick_charge(device_data: dict[str, Any]) -> bool:
