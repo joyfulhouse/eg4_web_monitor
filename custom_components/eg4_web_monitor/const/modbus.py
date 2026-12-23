@@ -309,8 +309,7 @@ class ScheduleTimeSpec:
         base_register: First packed register; the schedule occupies
             ``base_register .. base_register + 5``.
         gate: Which devices get the entities —
-            ``control``: every control-capable family (model substring or
-            family backstop, #259);
+            ``control``: every control-capable family (#259);
             ``control_grid_tied``: control-capable but suppressed on
             positively-identified EG4_OFFGRID hardware (forced discharge is
             inert on the SNA platform, PR #220 / issue #197 adjudication;
