@@ -37,7 +37,7 @@ from custom_components.eg4_web_monitor.const import (
 )
 from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
 from custom_components.eg4_web_monitor.number import (
-    ACChargeEndBatterySOCNumber,
+    ACChargeStartBatterySOCNumber,
     GridSellBackPowerNumber,
 )
 from custom_components.eg4_web_monitor.select import (
@@ -218,7 +218,7 @@ async def _set_pv_input_mode(coordinator: Any, hass: Any) -> None:
 
 
 async def _set_named_number(coordinator: Any, hass: Any) -> None:
-    entity = _attach(ACChargeEndBatterySOCNumber(coordinator, SERIAL), hass)
+    entity = _attach(ACChargeStartBatterySOCNumber(coordinator, SERIAL), hass)
     await entity.async_set_native_value(80)
 
 
@@ -254,7 +254,7 @@ CONTROLS = [
     ),
     pytest.param(
         _set_named_number,
-        [("write", "HOLD_AC_CHARGE_END_BATTERY_SOC", "80")],
+        [("write", "HOLD_AC_CHARGE_START_BATTERY_SOC", "80")],
         id="number",
     ),
     pytest.param(
