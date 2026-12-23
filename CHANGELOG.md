@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The device page could show firmware version 1.0.0, "Unknown" or nothing instead of the real one until the next restart or reload. It now keeps the version it has until a new one is read.
+- The device page could show firmware version 1.0.0, "Unknown" or nothing in place of the real one. It now keeps the version that it already shows.
 
 ## [3.5.2-beta.10] - 2026-12-22
 
