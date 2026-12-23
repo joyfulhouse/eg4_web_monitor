@@ -56,6 +56,14 @@ may write it locally; [data-semantics.md](10-integration/data-semantics.md) has 
 and [controls-and-writes.md](10-integration/controls-and-writes.md) and
 [architecture.md](10-integration/architecture.md) name it. No family gained or lost a schedule or a write.
 
+### ingest | The write router stops at pylxpweb's wrong-device error (#827)
+
+[controls-and-writes.md](10-integration/controls-and-writes.md) said that every `HomeAssistantError`
+from a local write leads to the cloud write. One no longer does: pylxpweb's refusal of a setting that
+belongs to the other kind of device (GridBOSS or inverter), because that setting is wrong on every
+route. The page also says what this does not cover: writes that go straight to the cloud, such as the
+GridBOSS smart port mode in hybrid mode.
+
 ### ingest | LXP-LB-BR on EAAB-2A2B: the select shows H20's low byte as the mode (#798)
 
 `utils.py` → `displayed_pv_input_mode` gives the select a mode for raw 0x0200-0x0207 on type code 44
