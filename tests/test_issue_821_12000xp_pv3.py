@@ -232,6 +232,47 @@ async def test_without_a_stored_type_code_pv3_goes_once(
         await hass.async_block_till_done(wait_background_tasks=True)
 
 
+@pytest.mark.parametrize("mode", ["modbus", "dongle"])
+@pytest.mark.parametrize(
+    "actual", ["BA12345679", "\0" * 10], ids=["wrong digit", "empty registers"]
+)
+async def test_pv3_stays_away_when_the_type_code_cannot_be_stored(
+    hass, freezer, mode, actual
+) -> None:
+    """The code of an inverter with another serial number is never stored."""
+    freezer.move_to(NOW)
+    device = load_device("12000XP")
+    serial = device["serial"]
+    assert serial != actual
+    for index in range(5):
+        low, high = actual[2 * index : 2 * index + 2].encode()
+        # The library falls back to H2-H6 if the first five are empty.
+        device["input"][115 + index] = device["holding"][2 + index] = low | high << 8
+    site = FakeSite([device])
+    with fake_wire(site):
+        entry = await build_entry(site, mode)
+        transport = entry.data["local_transports"][0]
+        for key in ("device_type_code", "firmware_version", "inverter_family"):
+            del transport[key]
+        await start(hass, site, entry, freezer, refreshes=0)
+        assert _pv3(hass, entry) == PV3_SENSORS
+        issue = repair_registry.repair_issue_id(hass, f"pv3_sensors_removed_{serial}")
+        await _cycles(hass, freezer, entry, 2)
+        assert _pv3(hass, entry) == set()
+        assert ir.async_get(hass).async_get_issue(DOMAIN, issue)
+        ir.async_delete_issue(hass, DOMAIN, issue)
+        for _ in range(3):
+            await hass.config_entries.async_reload(entry.entry_id)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert _pv3(hass, entry) == set()
+            await _cycles(hass, freezer, entry, 2)
+            assert _pv3(hass, entry) == set()
+            assert not ir.async_get(hass).async_get_issue(DOMAIN, issue)
+        assert "device_type_code" not in entry.data["local_transports"][0]
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
 @pytest.mark.parametrize("readable", [True, False])
 async def test_entry_without_a_stored_firmware_version(hass, freezer, readable) -> None:
     """PV3 waits for the first live read. If that fails too, it is kept."""
