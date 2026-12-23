@@ -1087,9 +1087,12 @@ class TestPVInputModeFailClosed:
 
     SERIAL = "1234567890"
 
-    def _select(self, raw, *, cloud=True) -> tuple[MagicMock, EG4PVInputModeSelect]:
+    def _select(
+        self, raw, *, cloud=True, device=None
+    ) -> tuple[MagicMock, EG4PVInputModeSelect]:
         params = {} if raw is None else {"HOLD_PV_INPUT_MODE": raw}
         coordinator = _mock_coordinator(parameters=params)
+        coordinator.data["devices"][self.SERIAL].update(device or {})
         coordinator.has_local_transport = MagicMock(return_value=True)
         _verified_write(coordinator, before=raw)
         if cloud:
@@ -1154,6 +1157,111 @@ class TestPVInputModeFailClosed:
 
         assert select.current_option == "PV1 & PV2"
         assert select.extra_state_attributes["raw_value_recognized"] is True
+
+    def _lxp_lb_br(
+        self, raw, *, code=44, firmware="EAAB-2A2B", family="LXP", cloud=True
+    ):
+        """The select on a unit like those in #798."""
+        device = {
+            "features": {"inverter_family": family, "device_type_code": code},
+            "firmware_version": firmware,
+        }
+        return self._select(raw, cloud=cloud, device=device)
+
+    # The labels the reporter's portal lists for these values (#798).
+    @pytest.mark.parametrize(
+        ("raw", "option"),
+        [
+            (0x0200, "NO PV"),
+            (0x0201, "PV1"),
+            (0x0202, "PV2"),
+            (0x0203, "PV3"),
+            (0x0204, "PV1 & PV2"),
+            (0x0205, "PV1 & PV3"),
+            (0x0206, "PV2 & PV3"),
+            (0x0207, "PV1 & PV2 & PV3"),
+        ],
+    )
+    def test_observed_lxp_lb_br_words_show_the_mode(self, raw, option):
+        _, select = self._lxp_lb_br(raw)
+
+        assert select.current_option == option
+        # The word as a whole is still not understood.
+        assert select.extra_state_attributes == {
+            "raw_value": raw,
+            "raw_value_recognized": False,
+            "raw_value_source": "cache",
+            "raw_value_hex": f"0x{raw:04X}",
+        }
+
+    @pytest.mark.parametrize(
+        ("raw", "unit"),
+        [
+            (0x0208, {}),
+            (0x0104, {}),
+            (0x0304, {}),
+            (0x0A04, {}),
+            (0x10204, {}),
+            (-508, {}),
+            ("516", {}),  # the portal's decoded form, never a raw word
+            (516.0, {}),
+            (0x0204, {"code": 12}),
+            (0x0204, {"code": None}),
+            (0x0204, {"firmware": "EAAB-2A2C"}),
+            (0x0204, {"firmware": "EAAB-2728"}),
+            (0x0204, {"firmware": "FAAB-2A2B"}),
+            (0x0204, {"firmware": None}),
+            (0x0204, {"family": "EG4_HYBRID", "code": 2092}),
+        ],
+    )
+    def test_anything_else_stays_unknown(self, raw, unit):
+        _, select = self._lxp_lb_br(raw, **unit)
+
+        assert select.current_option is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("cloud", [True, False], ids=["hybrid", "local"])
+    @pytest.mark.parametrize("option", PV_MODES)
+    @pytest.mark.parametrize("mode", range(8))
+    async def test_a_shown_lxp_lb_br_mode_does_not_allow_a_write(
+        self, mode, option, cloud
+    ):
+        """Writing the mode alone could lose the 0x02, so nothing is sent.
+
+        This includes the option already shown. Called through Home Assistant's
+        own entry point, as an automation does.
+        """
+        coordinator, select = self._lxp_lb_br(0x0200 + mode, cloud=cloud)
+        assert select.current_option == PV_MODES[mode]
+
+        with pytest.raises(HomeAssistantError, match=f"0x020{mode}.*EG4 portal"):
+            await select.async_handle_select_option(option)
+
+        coordinator.write_pv_input_mode_verified.assert_not_awaited()
+        if cloud:
+            assert coordinator.client.mock_calls == []
+        assert select.current_option == PV_MODES[mode]
+        assert select._optimistic_state is None
+
+    @pytest.mark.asyncio
+    async def test_cloud_only_lxp_lb_br_is_unchanged(self):
+        """The portal reports the plain mode, which can still be changed."""
+        coordinator, select = self._lxp_lb_br("4")
+        coordinator.has_local_transport = MagicMock(return_value=False)
+        coordinator.has_configured_local_transport = MagicMock(return_value=False)
+        control = coordinator.client.api.control
+        control.read_parameters = AsyncMock(
+            return_value=MagicMock(parameters={"HOLD_PV_INPUT_MODE": "4"})
+        )
+        assert select.current_option == "PV1 & PV2"
+        assert select.extra_state_attributes["raw_value_recognized"] is True
+
+        await select.async_select_option("PV2")
+
+        control.write_parameter.assert_awaited_once_with(
+            self.SERIAL, "HOLD_PV_INPUT_MODE", "2", single_attempt=True
+        )
+        coordinator.write_pv_input_mode_verified.assert_not_awaited()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("raw", [512, None])
@@ -1480,6 +1588,40 @@ class TestPVInputModeFailClosed:
         with pytest.raises(HomeAssistantError, match="512"):
             await select.async_select_option("NO PV")
         coordinator.write_pv_input_mode_verified.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_shown_mode_ends_when_the_portal_reports_another(self):
+        """HYBRID with the local link down: the kept word is no longer current.
+
+        It still blocks every write.
+        """
+        coordinator, select = self._lxp_lb_br(0x0204)
+        parameters = coordinator.data["parameters"][self.SERIAL]
+
+        def _read(source, generation, value):
+            parameters["HOLD_PV_INPUT_MODE"] = value
+            coordinator.parameter_freshness = MagicMock(
+                return_value=self._freshness(source, generation)
+            )
+
+        _read("local", 2, 0x0204)
+        assert select.current_option == "PV1 & PV2"
+        # The portal reports the same mode, then another, then nothing usable.
+        _read("cloud", 3, "4")
+        assert select.current_option == "PV1 & PV2"
+        for generation, value in ((4, "0"), (5, "9"), (6, None)):
+            _read("cloud", generation, value)
+            assert select.current_option is None
+            assert select.extra_state_attributes["raw_value"] == 0x0204
+
+        for option in ("NO PV", "PV1 & PV2"):
+            with pytest.raises(HomeAssistantError, match="0x0204"):
+                await select.async_select_option(option)
+        coordinator.write_pv_input_mode_verified.assert_not_awaited()
+        assert coordinator.client.mock_calls == []
+
+        _read("local", 7, 0x0200)
+        assert select.current_option == "NO PV"
 
     @pytest.mark.asyncio
     async def test_newer_local_read_that_is_still_unknown_keeps_blocking(self):
