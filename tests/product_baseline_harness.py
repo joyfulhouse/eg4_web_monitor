@@ -12,7 +12,7 @@ file says for every block whether it was recorded or is synthetic.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -391,9 +391,15 @@ async def discover(device: dict[str, Any], number: int, kind: str) -> dict[str, 
 
 
 async def build_entry(
-    site: FakeSite, mode: str, options: dict[str, Any] | None = None
+    site: FakeSite,
+    mode: str,
+    options: dict[str, Any] | None = None,
+    kinds: Sequence[str] | None = None,
 ) -> MockConfigEntry:
-    """Return the config entry a user of ``mode`` has for ``site``."""
+    """Return the config entry a user of ``mode`` has for ``site``.
+
+    ``kinds`` gives each device its own kind of local connection.
+    """
     data: dict[str, Any] = {
         "connection_type": _CONNECTION.get(mode, "local"),
         "dst_sync": False,
@@ -409,8 +415,15 @@ async def build_entry(
         }
     if mode in _LOCAL:
         data["local_transports"] = [
-            await discover(device, index, _LOCAL[mode])
-            for index, device in enumerate(site.devices, start=1)
+            await discover(device, index, kind)
+            for index, (device, kind) in enumerate(
+                zip(
+                    site.devices,
+                    kinds or [_LOCAL[mode]] * len(site.devices),
+                    strict=True,
+                ),
+                start=1,
+            )
         ]
     return MockConfigEntry(
         domain=DOMAIN, data=data, options=options or {}, title="Baseline", version=3
