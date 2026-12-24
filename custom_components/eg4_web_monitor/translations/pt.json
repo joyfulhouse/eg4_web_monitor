@@ -463,7 +463,8 @@
         "menu_options": {
           "settings": "Configurações",
           "model_device": "Modelo do inversor",
-          "model_reset": "Voltar ao automático"
+          "model_reset": "Voltar ao automático",
+          "share_model": "Compartilhar este modelo"
         }
       },
       "model_device": {
@@ -492,6 +493,17 @@
           "model_save": "Usar apenas para exibição",
           "model_cancel": "Cancelar"
         }
+      },
+      "share_model": {
+        "title": "Compartilhar este modelo",
+        "data": {
+          "device": "Modelo do inversor"
+        }
+      },
+      "share_form": {
+        "title": "Compartilhar este modelo",
+        "description": "Isso nos ajuda a reconhecer o modelo do seu inversor, principalmente se o nome ou os sensores estiverem errados.\n\n**[Abrir o formulário no GitHub]({url})**\n\nEstas respostas já estão preenchidas:\n\n{answers}\n\nAcrescente o modelo que está na etiqueta do inversor e o número de MPPTs (entradas FV independentes).\n\nNada é enviado até que você envie o formulário no GitHub. É necessária uma conta do GitHub, e todo o conteúdo do formulário é público. As respostas acima não contêm número de série, senha nem nome da estação.",
+        "submit": "Voltar"
       }
     },
     "error": {

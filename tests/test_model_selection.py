@@ -93,6 +93,7 @@ async def preview(hass, entry):
     assert (await flow.async_step_init())["menu_options"] == [
         "settings",
         "model_device",
+        "share_model",
     ]
     picker = await flow.async_step_model_device()
     assert SERIAL not in str(picker["data_schema"].schema)

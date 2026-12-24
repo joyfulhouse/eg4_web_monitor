@@ -463,7 +463,8 @@
         "menu_options": {
           "settings": "設定",
           "model_device": "逆變器型號",
-          "model_reset": "恢復自動偵測"
+          "model_reset": "恢復自動偵測",
+          "share_model": "分享此型號"
         }
       },
       "model_device": {
@@ -492,6 +493,17 @@
           "model_save": "僅用於顯示",
           "model_cancel": "取消"
         }
+      },
+      "share_model": {
+        "title": "分享此型號",
+        "data": {
+          "device": "逆變器型號"
+        }
+      },
+      "share_form": {
+        "title": "分享此型號",
+        "description": "這有助於我們識別您的逆變器型號，尤其是在名稱或感測器不正確時。\n\n**[在 GitHub 上開啟表單]({url})**\n\n以下答案已為您填好：\n\n{answers}\n\n請補充逆變器標籤上的型號以及 MPPT（獨立 PV 輸入）的數量。\n\n在 GitHub 上提交表單之前，不會傳送任何內容。您需要 GitHub 帳戶，而且表單中的所有內容都是公開的。上述答案不含序號、密碼或電站名稱。",
+        "submit": "返回"
       }
     },
     "error": {

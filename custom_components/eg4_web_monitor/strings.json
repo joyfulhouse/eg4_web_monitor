@@ -463,7 +463,8 @@
         "menu_options": {
           "settings": "Settings",
           "model_device": "Inverter model",
-          "model_reset": "Return to automatic"
+          "model_reset": "Return to automatic",
+          "share_model": "Share this model"
         }
       },
       "model_device": {
@@ -492,6 +493,17 @@
           "model_save": "Use for display only",
           "model_cancel": "Cancel"
         }
+      },
+      "share_model": {
+        "title": "Share this model",
+        "data": {
+          "device": "Inverter model"
+        }
+      },
+      "share_form": {
+        "title": "Share this model",
+        "description": "This helps us recognize your inverter model, above all if it is shown with a wrong name or sensors.\n\n**[Open the form on GitHub]({url})**\n\nThese answers are filled in for you:\n\n{answers}\n\nPlease add the model from the sticker on the inverter and its number of MPPTs (independent PV inputs).\n\nNothing is sent until you submit the form on GitHub. You need a GitHub account, and everything in the form is public. The answers above contain no serial number, password or station name.",
+        "submit": "Back"
       }
     },
     "error": {

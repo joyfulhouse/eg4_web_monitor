@@ -463,7 +463,8 @@
         "menu_options": {
           "settings": "Paramètres",
           "model_device": "Modèle d’onduleur",
-          "model_reset": "Revenir au mode automatique"
+          "model_reset": "Revenir au mode automatique",
+          "share_model": "Partager ce modèle"
         }
       },
       "model_device": {
@@ -492,6 +493,17 @@
           "model_save": "Utiliser uniquement pour l’affichage",
           "model_cancel": "Annuler"
         }
+      },
+      "share_model": {
+        "title": "Partager ce modèle",
+        "data": {
+          "device": "Modèle d’onduleur"
+        }
+      },
+      "share_form": {
+        "title": "Partager ce modèle",
+        "description": "Cela nous aide à reconnaître votre modèle d’onduleur, surtout si le nom ou les capteurs ne sont pas corrects.\n\n**[Ouvrir le formulaire sur GitHub]({url})**\n\nCes réponses sont déjà remplies :\n\n{answers}\n\nAjoutez le modèle indiqué sur l’étiquette de l’onduleur et son nombre de MPPT (entrées PV indépendantes).\n\nRien n’est envoyé tant que vous n’avez pas validé le formulaire sur GitHub. Il faut un compte GitHub, et tout le contenu du formulaire est public. Les réponses ci-dessus ne contiennent ni numéro de série, ni mot de passe, ni nom de station.",
+        "submit": "Retour"
       }
     },
     "error": {

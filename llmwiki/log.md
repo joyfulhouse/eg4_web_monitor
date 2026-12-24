@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-23
 
+### ingest | Options flow links to the device sample form
+
+To report a model, an owner had to look up every value by hand. The options menu now offers a link that fills
+in the pylxpweb form, so [config-flow.md](10-integration/config-flow.md) names two more steps. A link was
+chosen over automatic reporting because the owner sees every value and sends it themselves. The prefill depends
+on the field ids of a form in the other repository, and no test here can see a rename there.
+
 ### ingest | Extra pins in the test constraints
 
 pymodbus 3.17.0 renamed a class that Home Assistant's modbus integration imports, so a fresh test

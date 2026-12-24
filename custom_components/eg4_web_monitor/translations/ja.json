@@ -463,7 +463,8 @@
         "menu_options": {
           "settings": "設定",
           "model_device": "インバーターのモデル",
-          "model_reset": "自動に戻す"
+          "model_reset": "自動に戻す",
+          "share_model": "このモデルを共有"
         }
       },
       "model_device": {
@@ -492,6 +493,17 @@
           "model_save": "表示のみに使用",
           "model_cancel": "キャンセル"
         }
+      },
+      "share_model": {
+        "title": "このモデルを共有",
+        "data": {
+          "device": "インバーターのモデル"
+        }
+      },
+      "share_form": {
+        "title": "このモデルを共有",
+        "description": "インバーターのモデルを正しく認識するために役立ちます。名前やセンサーが正しくない場合は特に助かります。\n\n**[GitHub のフォームを開く]({url})**\n\n次の回答は入力済みです:\n\n{answers}\n\nインバーターのラベルに記載されたモデル名と、MPPT(独立した PV 入力)の数を追加してください。\n\nGitHub でフォームを送信するまで、何も送信されません。GitHub アカウントが必要で、フォームの内容はすべて公開されます。上の回答にシリアル番号、パスワード、発電所名は含まれません。",
+        "submit": "戻る"
       }
     },
     "error": {

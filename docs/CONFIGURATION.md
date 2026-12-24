@@ -290,6 +290,22 @@ parameter data such as working-mode switches may take up to the parameter
 refresh interval to update. Press the refresh-data button to force an immediate
 parameter sync.
 
+### Share this model
+
+**Configure > Share this model** helps us recognize inverter models that the
+integration shows with a wrong name or wrong sensors, or doesn't know yet. The entry
+appears once the inverter's parameters have been read completely.
+
+It shows a link to a form on GitHub and the answers that the link fills in: firmware
+version, type code, `HOLD_MODEL`, power rating code, the number of PV inputs that the
+integration assumes, the connection type, the `pylxpweb` version and, with a cloud
+connection, the model name from the portal. You add the model from the sticker and the
+number of MPPTs (independent PV inputs).
+
+The integration sends nothing itself. The form is public and needs a GitHub account.
+The prefilled answers contain no serial number, password or station name. If you attach
+a file, check it first.
+
 ## Entities and Controls
 
 ### Switches

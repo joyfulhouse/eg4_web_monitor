@@ -463,7 +463,8 @@
         "menu_options": {
           "settings": "Einstellungen",
           "model_device": "Wechselrichtermodell",
-          "model_reset": "Zurück zur Automatik"
+          "model_reset": "Zurück zur Automatik",
+          "share_model": "Dieses Modell teilen"
         }
       },
       "model_device": {
@@ -492,6 +493,17 @@
           "model_save": "Nur zur Anzeige verwenden",
           "model_cancel": "Abbrechen"
         }
+      },
+      "share_model": {
+        "title": "Dieses Modell teilen",
+        "data": {
+          "device": "Wechselrichtermodell"
+        }
+      },
+      "share_form": {
+        "title": "Dieses Modell teilen",
+        "description": "Das hilft uns, dein Wechselrichtermodell zu erkennen, vor allem wenn Name oder Sensoren nicht stimmen.\n\n**[Formular auf GitHub öffnen]({url})**\n\nDiese Antworten sind schon ausgefüllt:\n\n{answers}\n\nBitte ergänze das Modell vom Aufkleber am Wechselrichter und die Anzahl der MPPTs (unabhängige PV-Eingänge).\n\nEs wird nichts gesendet, bis du das Formular auf GitHub abschickst. Du brauchst ein GitHub-Konto, und alles im Formular ist öffentlich. Die Antworten oben enthalten keine Seriennummer, kein Passwort und keinen Anlagennamen.",
+        "submit": "Zurück"
       }
     },
     "error": {
