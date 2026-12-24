@@ -338,7 +338,9 @@ parameter sync.
 - AC Charge Start Battery SOC (%) — also created on EG4 hybrid inverters
   (FlexBOSS/18kPV family), where register 160 starts grid charging whenever
   battery SOC is below it, alongside AC Charge SOC Limit as the stop
-  threshold (writes cap at 90%; #331/#488)
+  threshold (writes cap at 90%; #331/#488). 18kPVs that report themselves as a
+  Luxpower inverter (type code 44, FAAB-27 firmware) have it too, but changing
+  it there needs the cloud (#859)
 - On-Grid SOC Cut-Off (%), Off-Grid SOC Cut-Off (%)
 - System Charge Voltage Limit (V), AC Charge Start / End Voltage (V),
   On-Grid / Off-Grid Cut-Off Voltage (V) — voltage-mode limits (see below)
