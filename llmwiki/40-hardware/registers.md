@@ -10,6 +10,8 @@ sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/468
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/470
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/454
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/852
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/165
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/798
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/817
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/818
@@ -131,7 +133,8 @@ verified-against:
 # The refreshed date applies only to that accounting check; other claims retain their pins.
 # Model-family section added 2026-12-22 from pylxpweb #468 and #470 (b0d667a) and #454 (f634bdf); the scope of
 # the H66, H67, H74 and I171-I173 rows narrowed in the same change. No claim count or grade changed.
-last-verified: 2026-12-22
+# "EPS energy per leg" added 2026-12-24 (#852) from the issue's readings; other claims retain their pins.
+last-verified: 2026-12-24
 ---
 
 # Register ground truth
@@ -259,8 +262,8 @@ Unless a row says signed, the current canonical decoder treats it as unsigned. U
 | I131/I132 | EPS L1/L2 apparent power, VA | decoded off-grid image | `firmware-proven` | current | 2 | `OFFGRID_EPS_REGISTERS.md`. |
 | I131 | Sign-split directional DSP quantity, 0.1 power unit | decoded hybrid image | `firmware-proven` | current | 1 | `HYBRID_EPS_REGISTERS.md`; exact physical label remains unresolved, and old apparent-power label is refuted below. |
 | I132 | Thresholded persistent event counter | decoded hybrid image | `firmware-proven` | current | 1 | `HYBRID_EPS_REGISTERS.md`; old L2 apparent-power label is refuted below. |
-| I133/I134 | EPS L1/L2 energy today, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. |
-| I135-I138 | EPS L1/L2 lifetime-energy U32 pairs, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. |
+| I133/I134 | EPS L1/L2 energy today, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. Seen per leg only on the 12000XP, see [below](#eps-energy-per-leg). |
+| I135-I138 | EPS L1/L2 lifetime-energy U32 pairs, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. Seen per leg only on the 12000XP, see [below](#eps-energy-per-leg). |
 | I153 | AC-couple power, W; signedness unresolved | decoded off-grid image | `firmware-proven` | current | 1 | `OFFGRID_GENERATOR_REGISTERS.md` known-live dispatcher anchor. |
 | I153 | AC-couple power, W | other families | `lineage-inferred` | current | 1 | Broader canonical mapping lacks separate reviewed traces. |
 | I170 | Total output/load power, signed W | decoded 12000XP/off-grid image | `firmware-proven` | current | 1 | `OFFGRID_GENERATOR_REGISTERS.md` known-live dispatcher anchor. |
@@ -609,6 +612,31 @@ The families here are EG4 hybrids (12KPV, 18KPV, FlexBOSS), EG4 off-grid (12000X
 | H11, reboot | b7 in the 18KPV table | b5 in the 6000XP table, which is a BMS charge switch on the 18KPV | `asserted-unverified` (protocol tables). **Never offer a reboot bit.** |
 
 Input registers I21, I22, I123-I125, I131 and I132 are reused for other quantities off-grid; the ledger has their rows.
+
+### EPS energy per leg
+
+What I133-I138 hold differs between models ([#852](https://github.com/joyfulhouse/eg4_web_monitor/issues/852)).
+`asserted-unverified`, from readings of these units only:
+
+**Real per-leg energy: 12000XP (type code 54, ceaa-0709).** The legs differ and add up to the whole-inverter counter
+(I35, I54/I55): today to 0.1 kWh, lifetime to 4 kWh in 7190. Local readings of at least two units:
+
+| Diagnostics | Today L1 + L2, whole | Lifetime L1 + L2, whole |
+|---|---|---|
+| [#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617) | 13.5 + 17.5, 31.0 | 2374.9 + 2454.6, 4828.5 |
+| [#725](https://github.com/joyfulhouse/eg4_web_monitor/issues/725) | 4.1 + 2.1, 6.1 | 3671.3 + 3522.4, 7190.0 |
+| [#730](https://github.com/joyfulhouse/eg4_web_monitor/issues/730) | 1.5 + 1.7, 3.2 | 44.7 + 28.7, 73.4 |
+
+**The whole output on both legs:**
+
+- an 18kPV and a FlexBOSS21 (both FAAB-2727), and an 18kPV with type code 44 (FAAB-2525,
+  [#165](https://github.com/joyfulhouse/eg4_web_monitor/issues/165)): L1, L2 and the whole-inverter counter are equal
+- an LXP-LB-BR: an owner reports the same for the lifetime values. In their export of 7 December, off-grid from
+  17:00 to midnight, EPS Energy counted 5.1 kWh. L1 and L2 power, summed over that time, gave 5.2 kWh together
+  (2.2 and 3.0). So the whole-inverter counter is right there, with unequal loads on the legs.
+
+Not known: what other models do, and why L1 and L2 power together exceeded EPS Energy in the daytime hours of that
+export. According to the owner, a separate grid-tied inverter was feeding in then. The sensors stay, disabled by default.
 
 ### H20 per model
 
