@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An 18kPV with type code 44 could create EPS Apparent Power L1 and L2 at every start, remove them again and report that under Repairs. This happened only in an old local entry with the off-grid family and a serial number that doesn't match the inverter (#850).
+
 ## [3.5.2] - 2026-12-23
 
 Stable release of everything in 3.5.2-beta.1 to beta.11, plus the changes made since. This section is for owners who come from v3.5.1. The beta sections below have the details.
