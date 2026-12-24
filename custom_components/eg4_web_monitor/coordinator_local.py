@@ -176,8 +176,9 @@ def _static_model(config: Mapping[str, Any]) -> str:
     """Return the model to show until the first live poll.
 
     Entries from version 1 store none. The live poll then names the device after
-    its family, so this must do the same: Home Assistant would otherwise rename
-    "18kPV 1234567890" to "Unknown 1234567890" at every start.
+    its family, so this does too: Home Assistant would otherwise rename
+    "18kPV 1234567890" to "Unknown 1234567890" at every start. The power rating
+    isn't known yet, so an SNA PRO-EU 6.5K is named without it.
     """
     if model := config.get("model"):
         return str(model)

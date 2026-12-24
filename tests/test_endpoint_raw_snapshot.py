@@ -227,6 +227,7 @@ def _coordinator_refresh_owner(
         _mid_device_cache={serial: _CoordinatorMidDevice(capability, refresh)},
         _inverter_cache={},
         _firmware_cache={serial: "synthetic-firmware"},
+        _firmware_read_attempts={},
         _endpoint_bus_registry=registry,
         _filter_unused_smart_port_sensors=lambda sensors, device: None,
         _calculate_gridboss_aggregates=lambda sensors: None,
