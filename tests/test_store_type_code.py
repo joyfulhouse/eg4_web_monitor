@@ -1,7 +1,7 @@
 """Old local entries learn the type code of their inverter for the next start."""
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 from pylxpweb.transports.exceptions import TransportReadError
 from pytest_homeassistant.common import MockConfigEntry
@@ -371,4 +371,46 @@ async def test_several_inverters_and_a_later_change(hass, freezer) -> None:
             "sensor", DOMAIN, f"{serial}_grid_voltage_r"
         )
         assert not hass.states.get(entity_id).attributes.get("restored")
+        await _stop(hass, entry)
+
+
+@pytest.mark.parametrize(
+    ("device_id", "first_start", "later_starts"),
+    [
+        ("18KPV", "18kPV", "18kPV"),
+        ("LXP-LB-BR", "18kPV", "LXP"),
+        # The family picked by hand was wrong; the stored code corrects it.
+        ("12000XP", "18kPV", "12000XP"),
+    ],
+)
+async def test_device_is_not_renamed_to_unknown(
+    hass, freezer, device_id: str, first_start: str, later_starts: str
+) -> None:
+    """These entries store no model. v3.5.1 named the device after its family."""
+    site = FakeSite([load_device(device_id)])
+    serial = site.devices[0]["serial"]
+    freezer.move_to(NOW)
+    entry = _legacy_entry("modbus", serial)
+
+    def name() -> str:
+        [device] = [
+            device
+            for device in dr.async_entries_for_config_entry(
+                dr.async_get(hass), entry.entry_id
+            )
+            if (DOMAIN, serial) in device.identifiers
+        ]
+        return str(device.name)
+
+    with fake_wire(site):
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert name() == f"{first_start} {serial}"
+        for _ in range(2):
+            await _cycle(hass, freezer, entry, 2)
+            assert await hass.config_entries.async_reload(entry.entry_id)
+            assert name() == f"{later_starts} {serial}"
+        await _cycle(hass, freezer, entry, 2)
+        assert name() == f"{later_starts} {serial}"
         await _stop(hass, entry)

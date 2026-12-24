@@ -1095,6 +1095,7 @@ if TYPE_CHECKING:
         _group_day_states: dict[str, GroupDayState]
         _mid_device_cache: dict[str, Any]
         _firmware_cache: dict[str, str]
+        _firmware_read_attempts: dict[str, float]
         _firmware_answers: dict[str, dict[str, bool]]
         _confirmed_type_codes: dict[str, tuple[int, str]]
         _type_codes_to_save: bool

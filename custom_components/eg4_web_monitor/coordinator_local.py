@@ -167,6 +167,52 @@ _MIDBOX_READ_RETRY_DELAY = 0.5
 _MIDBOX_OPTION_RETRY_SECONDS = 120.0
 _MIDBOX_OPTION_WARN_FAILURES = 3
 
+# A local device that gives no firmware version is asked again this often (#850).
+# On every poll, a device that never answers would cost a timeout each time.
+FIRMWARE_RETRY_SECONDS = 120.0
+
+
+def _static_model(config: Mapping[str, Any]) -> str:
+    """Return the model to show until the first live poll.
+
+    Entries from version 1 store none. The live poll then names the device after
+    its family, so this must do the same: Home Assistant would otherwise rename
+    "18kPV 1234567890" to "Unknown 1234567890" at every start.
+    """
+    if model := config.get("model"):
+        return str(model)
+    if config.get("is_gridboss", False):
+        return "GridBOSS"
+    if config.get("device_type_code") == DEVICE_TYPE_CODE_SNA_PRO_EU:
+        return "SNA PRO-EU"
+    family = config.get("inverter_family", DEFAULT_INVERTER_FAMILY)
+    return INVERTER_FAMILY_DEFAULT_MODELS.get(family, "18kPV")
+
+
+async def _local_firmware_version(
+    cache: dict[str, str], attempts: dict[str, float], serial: str, transport: Any
+) -> str:
+    """Read the firmware version of a local device until it answers once.
+
+    pylxpweb returns "" for a failed read. "Unknown" is only the answer for this
+    poll then. In the cache it would stay until a reload (#850).
+    """
+    if serial in cache:
+        return cache[serial]
+    read = getattr(transport, "read_firmware_version", None)
+    if read is None:
+        return "Unknown"
+    now = time.monotonic()
+    last = attempts.get(serial)
+    if last is not None and now - last < FIRMWARE_RETRY_SECONDS:
+        return "Unknown"
+    attempts[serial] = now
+    version = await read()
+    if known_firmware_version({"firmware_version": version}) is None:
+        return "Unknown"
+    cache[serial] = version
+    return str(version)
+
 
 def _refresh_6000xp_model(
     registry: dr.DeviceRegistry, entry_id: str, serial: str
@@ -1177,12 +1223,9 @@ class LocalTransportMixin(_MixinBase):
             include_params = self._local_parameters_loaded
             await inverter.refresh(include_parameters=include_params)
 
-            # Cache firmware version - only read once from transport, reuse on subsequent updates
-            if serial not in self._firmware_cache:
-                self._firmware_cache[serial] = (
-                    await transport.read_firmware_version() or "Unknown"
-                )
-            firmware_version = self._firmware_cache[serial]
+            firmware_version = await _local_firmware_version(
+                self._firmware_cache, self._firmware_read_attempts, serial, transport
+            )
 
             if inverter.transport_runtime is None:
                 raise TransportReadError(
@@ -1501,13 +1544,12 @@ class LocalTransportMixin(_MixinBase):
 
                 await mid_device.refresh()
 
-                if serial not in self._firmware_cache:
-                    fw = "Unknown"
-                    read_fw = getattr(transport, "read_firmware_version", None)
-                    if read_fw is not None:
-                        fw = await read_fw() or "Unknown"
-                    self._firmware_cache[serial] = fw
-                firmware_version = self._firmware_cache[serial]
+                firmware_version = await _local_firmware_version(
+                    self._firmware_cache,
+                    self._firmware_read_attempts,
+                    serial,
+                    transport,
+                )
 
                 if not mid_device.has_data:
                     raise TransportReadError(
@@ -1619,18 +1661,12 @@ class LocalTransportMixin(_MixinBase):
                             features.get("supports_three_phase"),
                         )
 
-                if serial not in self._firmware_cache:
-                    fw = "Unknown"
-                    transport = inverter.transport
-                    read_fw = (
-                        getattr(transport, "read_firmware_version", None)
-                        if transport
-                        else None
-                    )
-                    if read_fw is not None:
-                        fw = await read_fw() or "Unknown"
-                    self._firmware_cache[serial] = fw
-                firmware_version = self._firmware_cache[serial]
+                firmware_version = await _local_firmware_version(
+                    self._firmware_cache,
+                    self._firmware_read_attempts,
+                    serial,
+                    inverter.transport,
+                )
                 apply_firmware_rules(
                     self._firmware_answers, serial, features, firmware_version
                 )
@@ -2273,7 +2309,7 @@ class LocalTransportMixin(_MixinBase):
 
             device_data: dict[str, Any] = {
                 "type": device_type,
-                "model": model or ("GridBOSS" if is_gridboss else "Unknown"),
+                "model": _static_model(config),
                 "serial": serial,
                 "firmware_version": firmware,
                 "identity_unavailable": True,
