@@ -95,7 +95,7 @@ from .services import (
 )
 
 from .gridboss_topology import get_topology_device, is_registered_gridboss
-from .utils import is_type_44_with_faab_27
+from .utils import device_page_firmware, is_type_44_with_faab_27
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -646,7 +646,9 @@ async def _async_update_device_registry(
             continue
 
         # Get firmware version from device data
-        firmware_version = coordinator.device_page_firmware(serial, device_data)
+        firmware_version = device_page_firmware(
+            hass, coordinator.entry.entry_id, serial, device_data
+        )
         if not firmware_version:
             continue
 
@@ -681,11 +683,12 @@ def _async_refresh_device_page_firmware(
     after setup. Home Assistant reads a device's info only when it adds an entity.
     """
     registry = dr.async_get(hass)
+    entry_id = coordinator.entry.entry_id
     for serial, device_data in (coordinator.data or {}).get("devices", {}).items():
         if device_data.get("type") not in ("inverter", "gridboss"):
             continue
-        version = coordinator.device_page_firmware(serial, device_data)
-        device = get_topology_device(registry, coordinator.entry.entry_id, serial)
+        version = device_page_firmware(hass, entry_id, serial, device_data)
+        device = get_topology_device(registry, entry_id, serial)
         if version and device is not None and device.sw_version != version:
             registry.async_update_device(device.id, sw_version=version)
 
