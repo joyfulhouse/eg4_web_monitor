@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from functools import partial
 import logging
 from time import monotonic
 from typing import Any, TypeAlias
@@ -93,8 +94,8 @@ from .services import (
     async_reconcile_history,
 )
 
-from .gridboss_topology import is_registered_gridboss
-from .utils import is_type_44_with_faab_27, known_firmware_version
+from .gridboss_topology import get_topology_device, is_registered_gridboss
+from .utils import device_page_firmware, is_type_44_with_faab_27
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -645,7 +646,9 @@ async def _async_update_device_registry(
             continue
 
         # Get firmware version from device data
-        firmware_version = known_firmware_version(device_data)
+        firmware_version = device_page_firmware(
+            hass, coordinator.entry.entry_id, serial, device_data
+        )
         if not firmware_version:
             continue
 
@@ -668,6 +671,26 @@ async def _async_update_device_registry(
             serial_number=serial,
             sw_version=firmware_version,
         )
+
+
+@callback
+def _async_refresh_device_page_firmware(
+    hass: HomeAssistant, coordinator: EG4DataUpdateCoordinator
+) -> None:
+    """Correct the firmware version on the device page after a live read (#835).
+
+    The first local refresh publishes stored data, and the real version arrives
+    after setup. Home Assistant reads a device's info only when it adds an entity.
+    """
+    registry = dr.async_get(hass)
+    entry_id = coordinator.entry.entry_id
+    for serial, device_data in (coordinator.data or {}).get("devices", {}).items():
+        if device_data.get("type") not in ("inverter", "gridboss"):
+            continue
+        version = device_page_firmware(hass, entry_id, serial, device_data)
+        device = get_topology_device(registry, entry_id, serial)
+        if version and device is not None and device.sw_version != version:
+            registry.async_update_device(device.id, sw_version=version)
 
 
 def _async_cleanup_duplicate_runtime_data_entities(
@@ -1637,6 +1660,11 @@ async def _async_setup_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> bool
 
     # Update device registry with current firmware versions AFTER devices are created
     await _async_update_device_registry(hass, coordinator)
+    entry.async_on_unload(
+        coordinator.async_add_listener(
+            partial(_async_refresh_device_page_firmware, hass, coordinator)
+        )
+    )
 
     # Label-only edits are reconciled locally. Reloading would reconnect
     # transports and replay static discovery for an entirely cosmetic change.

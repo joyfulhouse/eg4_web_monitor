@@ -40,6 +40,13 @@ whose entry changed between LOCAL and HYBRID, added false energy or stood still.
 and groups keep the balance in both modes. All three units run ceaa-0709 and exported nothing, so the export term
 is untested. Not run on hardware.
 
+### ingest | The device page follows the live firmware version (#835)
+
+[architecture.md](10-integration/architecture.md) step 8 wrote the version once, at the end of setup. A local
+entry has only its stored version then, so the page went back to the old one at every start. A listener now
+corrects it after a live read, and the stored version no longer replaces one that the page already shows.
+Tested with simulated devices only.
+
 ### ingest | H160 is the AC charge start SOC on an 18kPV with type code 44 (#859)
 
 One owner's local read of H160 and the portal's "Start AC Charge SOC(%)" are both 88, so

@@ -115,7 +115,7 @@ from .utils import (
     drop_missing_load_energy,
     _resolve_chart_day_timezone,
     clean_battery_display_name,
-    known_firmware_version,
+    device_page_firmware,
     uses_h233_quick_charge,
     normalize_event_row,
     uses_h234_quick_charge,
@@ -4693,7 +4693,9 @@ class DeviceInfoMixin(_MixinBase):
         if device_type != "parallel_group":
             device_info["serial_number"] = serial
             # Without the key, the device page keeps the version it has.
-            if version := known_firmware_version(device_data):
+            if version := device_page_firmware(
+                self.hass, self.entry.entry_id, serial, device_data
+            ):
                 device_info["sw_version"] = version
 
         linked = True
