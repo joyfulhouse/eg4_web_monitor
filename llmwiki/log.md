@@ -26,6 +26,16 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-24
 
+### ingest | H160 is the AC charge start SOC on an 18kPV with type code 44 (#859)
+
+One owner's local read of H160 and the portal's "Start AC Charge SOC(%)" are both 88, so
+[registers.md](40-hardware/registers.md) has a row for that unit. The control's row in `control_families.py`
+now has `shown_with`, a feature from `utils.py` → `FIRMWARE_RULES`. It adds a control without allowing a local
+write, because no write was recorded there. `no_eps_apparent_power_per_leg` could not be used: the first poll
+sets it for every unit with code 44. The parameter read in `coordinator_local.py` has its own family check, and
+without a change there the value stayed unknown on entries without the cloud. The portal page shows nothing
+about the peak shaving, generator and off-grid schedules, so those stay hidden on code 44.
+
 ### ingest | The cloud forms ask for the server (#856)
 
 The address field was filled in with EG4's server, so a Luxpower owner who overlooked it sent their login to
