@@ -854,7 +854,7 @@ class TestSmartLoadSensors:
             eps_l2_power=1740,
             battery_discharge_power=3240.0,
         )
-        inverter = make_real_inverter("4233740012", "6000XP", runtime=runtime)
+        inverter = make_real_inverter("1234567892", "6000XP", runtime=runtime)
         inverter.refresh = AsyncMock()
         inverter.detect_features = AsyncMock()
         inverter._transport = make_transport_spec()
@@ -988,7 +988,7 @@ class TestSmartLoadSensors:
         coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
 
         runtime = InverterRuntimeData(eps_l1_power=1590, eps_l2_power=1740)
-        inverter = make_real_inverter("4233740012", "6000XP", runtime=runtime)
+        inverter = make_real_inverter("1234567892", "6000XP", runtime=runtime)
         inverter.refresh = AsyncMock()
         inverter.detect_features = AsyncMock()
         inverter._transport = make_transport_spec()
@@ -1030,7 +1030,7 @@ class TestOffgridLinkDownLoadFallback:
         coordinator = EG4DataUpdateCoordinator(hass, mock_config_entry)
         coordinator.client = stub_cloud_client()
 
-        inverter = make_real_inverter("4233740012", "6000XP")
+        inverter = make_real_inverter("1234567892", "6000XP")
         inverter.refresh = AsyncMock()
         inverter.detect_features = AsyncMock()
         inverter._features = self._offgrid_features()
@@ -1086,7 +1086,7 @@ class TestOffgridLinkDownLoadFallback:
             battery_discharge_power=500,
             battery_charge_power=0,
         )
-        inverter = make_real_inverter("4233740012", "6000XP", runtime=runtime)
+        inverter = make_real_inverter("1234567892", "6000XP", runtime=runtime)
         inverter.refresh = AsyncMock()
         inverter.detect_features = AsyncMock()
         inverter._features = self._offgrid_features()
