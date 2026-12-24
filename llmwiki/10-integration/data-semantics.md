@@ -1049,8 +1049,9 @@ Describes PR #776, licensed per claim by its
 | It also holds for a 6000XP, an SNA PRO-EU, a generator, or an AC-coupled source. | Not established. No capture has the portal's counter beside the local ones. The generator voltage and AC couple power were 0 in the captures above |
 
 The 12000XP is recognized by the `two_pv_inputs` rule in `utils.py` → `FIRMWARE_RULES` (type code 54 or 2102
-and CEAA firmware). While a unit of the off-grid or an unknown family has no answer, `consumption_basis` is
-None and consumption is unknown. Publishing the balance until then would step the series up and down again.
+and CEAA firmware). While a unit of the off-grid or an unknown family has no answer and no other firmware
+prefix, `consumption_basis` is None and consumption is unknown. An LXP 3.6K, which never reports a type code
+(#767), keeps the balance because of its AAAA firmware. Publishing the balance until then would step the series up and down again.
 
 **One-time lifetime offset.** HA's recorder takes a `total_increasing` value below 0.9× the previous one for a
 reset and adds the whole new value (`homeassistant/components/sensor/recorder.py` → `reset_detected`):

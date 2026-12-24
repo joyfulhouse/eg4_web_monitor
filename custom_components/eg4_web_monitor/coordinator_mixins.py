@@ -3145,7 +3145,9 @@ class DeviceProcessingMixin(_MixinBase):
         if inverter.transport is not None:
             # Cloud-only records carry no basis: the portal's own counters never
             # changed (#659).
-            basis = local_consumption_basis(features, answers["two_pv_inputs"])
+            basis = local_consumption_basis(
+                features, answers["two_pv_inputs"], firmware_version
+            )
             processed["consumption_basis"] = basis
         load_side = basis == BASIS_LOAD_SIDE
         if inverter.transport is not None and basis != BASIS_BALANCE:

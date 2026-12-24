@@ -1108,7 +1108,9 @@ class LocalTransportMixin(_MixinBase):
         }
 
         if energy_data := inverter.transport_energy:
-            basis = local_consumption_basis(features, answers["two_pv_inputs"])
+            basis = local_consumption_basis(
+                features, answers["two_pv_inputs"], firmware_version
+            )
             operands = consumption_operand_keys(basis)
             device_data["consumption_evidence"] = consumption_evidence(energy_data)
             energy_sensors = _build_energy_sensor_mapping(energy_data, basis)
@@ -1745,7 +1747,9 @@ class LocalTransportMixin(_MixinBase):
                 }
 
                 if energy_data:
-                    basis = local_consumption_basis(features, answers["two_pv_inputs"])
+                    basis = local_consumption_basis(
+                        features, answers["two_pv_inputs"], firmware_version
+                    )
                     operands = consumption_operand_keys(basis)
                     device_data["consumption_evidence"] = consumption_evidence(
                         energy_data

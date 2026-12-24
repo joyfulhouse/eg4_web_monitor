@@ -123,22 +123,25 @@ def test_missing_counter_is_unknown_not_a_drop(missing):
 
 
 @pytest.mark.parametrize(
-    "family,is_12000xp,basis",
+    "family,is_12000xp,firmware,basis",
     [
-        ("EG4_OFFGRID", True, "load_side"),
+        ("EG4_OFFGRID", True, "ceaa-0709", "load_side"),
         # 6000XP and SNA PRO-EU: not compared with the portal yet.
-        ("EG4_OFFGRID", False, "balance"),
-        ("EG4_HYBRID", False, "balance"),
-        ("EG4_HYBRID", None, "balance"),
-        ("UNKNOWN", False, "balance"),
+        ("EG4_OFFGRID", False, "ccaa-1515", "balance"),
+        ("EG4_HYBRID", False, "FAAB-2727", "balance"),
+        ("EG4_HYBRID", None, "Unknown", "balance"),
+        # An LXP 3.6K never reports a type code (#767).
+        ("UNKNOWN", None, "AAAA-221D", "balance"),
         # Not known yet, so neither formula may be published.
-        ("EG4_OFFGRID", None, None),
-        ("UNKNOWN", None, None),
-        (None, None, None),
+        ("EG4_OFFGRID", None, "Unknown", None),
+        ("UNKNOWN", None, "ceaa-0709", None),
+        ("UNKNOWN", None, "", None),
+        (None, None, None, None),
     ],
 )
-def test_basis(family, is_12000xp, basis):
-    assert local_consumption_basis({"inverter_family": family}, is_12000xp) == basis
+def test_basis(family, is_12000xp, firmware, basis):
+    features = {"inverter_family": family}
+    assert local_consumption_basis(features, is_12000xp, firmware) == basis
 
 
 @pytest.mark.parametrize(

@@ -8,6 +8,7 @@ from homeassistant.util import dt as dt_util
 from pylxpweb.provenance import EnergyProvenance, derived_provenance
 
 from .const import INVERTER_FAMILY_EG4_OFFGRID, INVERTER_FAMILY_UNKNOWN, SENSOR_TYPES
+from .utils import known_firmware_version
 
 BALANCE_KEYS = ("yield", "discharging", "grid_import", "charging", "grid_export")
 # Load-side consumption of a 12000XP (#659): inverter output + EPS output +
@@ -27,7 +28,7 @@ BASIS_BALANCE = "balance"
 
 
 def local_consumption_basis(
-    features: Mapping[str, Any], is_12000xp: bool | None
+    features: Mapping[str, Any], is_12000xp: bool | None, firmware: str | None
 ) -> str | None:
     """Return the formula for an inverter's locally derived consumption (#659).
 
@@ -41,11 +42,19 @@ def local_consumption_basis(
     """
     if is_12000xp:
         return BASIS_LOAD_SIDE
-    if is_12000xp is False or features.get("inverter_family") not in (
-        None,
-        "",
-        INVERTER_FAMILY_UNKNOWN,
-        INVERTER_FAMILY_EG4_OFFGRID,
+    # An LXP 3.6K never reports a type code (#767), but its firmware is not CEAA.
+    version = known_firmware_version({"firmware_version": firmware})
+    other_firmware = version is not None and not version.upper().startswith("CEAA-")
+    if (
+        is_12000xp is False
+        or other_firmware
+        or features.get("inverter_family")
+        not in (
+            None,
+            "",
+            INVERTER_FAMILY_UNKNOWN,
+            INVERTER_FAMILY_EG4_OFFGRID,
+        )
     ):
         return BASIS_BALANCE
     return None
