@@ -219,11 +219,11 @@ These registers have data but no pylxpweb definition.
 | 78 | 4681 | 4818 | BMS/parallel/generator registers (partially defined) |
 | 79 | 769 | 769 | BMS/parallel/generator registers (partially defined) |
 | 114 | 1965 |  | Firmware version / serial number fields |
-| 115 | 13620 | 12853 | Firmware version / serial number fields |
-| 116 | 12849 | 13368 | Firmware version / serial number fields |
-| 117 | 14134 | 20530 | Firmware version / serial number fields |
-| 118 | 12592 | 13616 | Firmware version / serial number fields |
-| 119 | 14385 | 12600 | Firmware version / serial number fields |
+| 115 | 12849 | 12849 | Firmware version / serial number fields |
+| 116 | 13363 | 13363 | Firmware version / serial number fields |
+| 117 | 13877 | 13633 | Firmware version / serial number fields |
+| 118 | 14391 | 14134 | Firmware version / serial number fields |
+| 119 | 12345 | 14648 | Firmware version / serial number fields |
 | 120 | 1894 | 1876 | Firmware version / serial number fields |
 | 126 | 1 |  | Extended runtime / energy counters |
 | 139 | 1010 | 1203 | Holding register mirror (firmware quirk) or extended runtime |
@@ -356,11 +356,11 @@ These registers have data but no pylxpweb definition.
 |-----|-------------|------------|------------------------|
 | 0 | 34496 | 34304 | HOLD_MODEL / serial number fields |
 | 1 | 9 | 265 | HOLD_MODEL / serial number fields |
-| 2 | 13620 | 12853 | HOLD_MODEL / serial number fields |
-| 3 | 12849 | 13368 | HOLD_MODEL / serial number fields |
-| 4 | 14134 | 20530 | HOLD_MODEL / serial number fields |
-| 5 | 12592 | 13616 | HOLD_MODEL / serial number fields |
-| 6 | 14385 | 12600 | HOLD_MODEL / serial number fields |
+| 2 | 12849 | 12849 | HOLD_MODEL / serial number fields |
+| 3 | 13363 | 13363 | HOLD_MODEL / serial number fields |
+| 4 | 13877 | 13633 | HOLD_MODEL / serial number fields |
+| 5 | 14391 | 14134 | HOLD_MODEL / serial number fields |
+| 6 | 12345 | 14648 | HOLD_MODEL / serial number fields |
 | 7 | 16742 | 16710 | HOLD_MODEL / serial number fields |
 | 8 | 16961 | 16961 | HOLD_MODEL / serial number fields |
 | 11 | 1 | 1 | System/comm configuration |
@@ -634,11 +634,11 @@ Section B - Dual-block reads (input 14-29 + holding blocks):
 - **Reg 78**: 18kPV=4681, FlexBOSS21=4818 -- BMS/parallel/generator registers (partially defined)
 - **Reg 79**: 18kPV=769, FlexBOSS21=769 -- BMS/parallel/generator registers (partially defined)
 - **Reg 114**: 18kPV=1965 -- Firmware version / serial number fields
-- **Reg 115**: 18kPV=13620, FlexBOSS21=12853 -- Firmware version / serial number fields
-- **Reg 116**: 18kPV=12849, FlexBOSS21=13368 -- Firmware version / serial number fields
-- **Reg 117**: 18kPV=14134, FlexBOSS21=20530 -- Firmware version / serial number fields
-- **Reg 118**: 18kPV=12592, FlexBOSS21=13616 -- Firmware version / serial number fields
-- **Reg 119**: 18kPV=14385, FlexBOSS21=12600 -- Firmware version / serial number fields
+- **Reg 115**: 18kPV=12849, FlexBOSS21=12849 -- Firmware version / serial number fields
+- **Reg 116**: 18kPV=13363, FlexBOSS21=13363 -- Firmware version / serial number fields
+- **Reg 117**: 18kPV=13877, FlexBOSS21=13633 -- Firmware version / serial number fields
+- **Reg 118**: 18kPV=14391, FlexBOSS21=14134 -- Firmware version / serial number fields
+- **Reg 119**: 18kPV=12345, FlexBOSS21=14648 -- Firmware version / serial number fields
 - **Reg 120**: 18kPV=1894, FlexBOSS21=1876 -- Firmware version / serial number fields
 - **Reg 126**: 18kPV=1 -- Extended runtime / energy counters
 - **Reg 139**: 18kPV=1010, FlexBOSS21=1203 -- Holding register mirror (firmware quirk) or extended runtime
@@ -668,11 +668,11 @@ Section B - Dual-block reads (input 14-29 + holding blocks):
 **Holding Registers:**
 - **Reg 0**: 18kPV=34496, FlexBOSS21=34304 -- HOLD_MODEL / serial number fields
 - **Reg 1**: 18kPV=9, FlexBOSS21=265 -- HOLD_MODEL / serial number fields
-- **Reg 2**: 18kPV=13620, FlexBOSS21=12853 -- HOLD_MODEL / serial number fields
-- **Reg 3**: 18kPV=12849, FlexBOSS21=13368 -- HOLD_MODEL / serial number fields
-- **Reg 4**: 18kPV=14134, FlexBOSS21=20530 -- HOLD_MODEL / serial number fields
-- **Reg 5**: 18kPV=12592, FlexBOSS21=13616 -- HOLD_MODEL / serial number fields
-- **Reg 6**: 18kPV=14385, FlexBOSS21=12600 -- HOLD_MODEL / serial number fields
+- **Reg 2**: 18kPV=12849, FlexBOSS21=12849 -- HOLD_MODEL / serial number fields
+- **Reg 3**: 18kPV=13363, FlexBOSS21=13363 -- HOLD_MODEL / serial number fields
+- **Reg 4**: 18kPV=13877, FlexBOSS21=13633 -- HOLD_MODEL / serial number fields
+- **Reg 5**: 18kPV=14391, FlexBOSS21=14134 -- HOLD_MODEL / serial number fields
+- **Reg 6**: 18kPV=12345, FlexBOSS21=14648 -- HOLD_MODEL / serial number fields
 - **Reg 7**: 18kPV=16742, FlexBOSS21=16710 -- HOLD_MODEL / serial number fields
 - **Reg 8**: 18kPV=16961, FlexBOSS21=16961 -- HOLD_MODEL / serial number fields
 - **Reg 11**: 18kPV=1, FlexBOSS21=1 -- System/comm configuration
