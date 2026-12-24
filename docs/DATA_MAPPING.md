@@ -2296,7 +2296,7 @@ cloud runtime is attached, so the key stays absent in pure-LOCAL operation):
 | Mode | Source |
 |------|--------|
 | CLOUD | `getInverterRuntime` fields via the HTTP property map |
-| HYBRID | Same cloud fields — the pylxpweb properties intentionally read the HTTP runtime even with a transport attached, and `BaseInverter.refresh()` schedules a supplemental `_fetch_runtime_http()` for EG4_OFFGRID devices with a healthy transport so the values track the cloud on the runtime TTL instead of freezing at the setup-time snapshot. Devices of every other family read them every 5 minutes in the background since pylxpweb 0.10.0 (#858). With a transport attached, a value is None, shown as unknown, when the last successful cloud read is older than 15 minutes |
+| HYBRID | Same cloud fields — the pylxpweb properties intentionally read the HTTP runtime even with a transport attached, and `BaseInverter.refresh()` schedules a supplemental `_fetch_runtime_http()` for EG4_OFFGRID devices with a healthy transport so the values track the cloud on the runtime TTL instead of freezing at the setup-time snapshot. Devices of every other family read them every 5 minutes in the background since pylxpweb 0.10.0 (#858). With a transport attached, a value is None, shown as unknown, when the last cloud read with current data is older than 15 minutes; an answer marked `lost` doesn't count |
 | LOCAL | **Absent** — no validated register on the off-grid family; keys are deliberately NOT in `ALL_INVERTER_SENSOR_KEYS` |
 
 The `smart_load_power` entity also exposes the 18kPV cloud GEN-port value

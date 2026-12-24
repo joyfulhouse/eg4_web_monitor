@@ -377,7 +377,8 @@ tables at `9f6d6e2`. The **mechanism** is `verified-against-code`: the overlay t
 
 With a healthy local link, pylxpweb reads the backup-output split from the cloud on the runtime TTL for
 `EG4_OFFGRID`, and every 5 minutes in the background for every other family, which only has
-`smart_load_power` (#858). A value whose last cloud read is older than 15 minutes is None. Before pylxpweb
+`smart_load_power` (#858). A value whose last cloud read is older than 15 minutes is None, for
+every family; an answer marked `lost` doesn't count as a read. Before pylxpweb
 0.10.0, the other families kept the value from the start. `verified-against-code` at pylxpweb `v0.10.0`:
 `devices/inverters/base.py` → `_start_hybrid_cloud_runtime_read`, `_runtime_properties.py` →
 `_cloud_only_runtime`. Not seen on a live system yet.
