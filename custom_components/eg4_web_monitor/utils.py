@@ -605,6 +605,9 @@ FIRMWARE_RULES: dict[
 ] = {
     "two_pv_inputs": has_two_pv_inputs,
     "no_eps_apparent_power_per_leg": is_type_44_with_faab_27,
+    # The same answer once more, because the first poll of a local entry also sets
+    # the one above for every unit with code 44.
+    "type_44_with_faab_27": is_type_44_with_faab_27,
     "no_local_load_energy": lacks_load_energy_registers,
 }
 

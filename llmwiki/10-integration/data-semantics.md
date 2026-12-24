@@ -155,6 +155,7 @@ verified-against:
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
 # #766 pointer in the #570 gate table only: base 392d303 plus the #766 change set.
+# The `shown_with` note in the gate table and the H160 consequence row were checked 2026-12-24 against the #859 change set; other claims retain their pins.
 last-verified: 2026-12-24
 see-also:
   - ../40-hardware/registers.md
@@ -482,7 +483,7 @@ result without H19, and would require a published pylxpweb release.
 | `is_supported_control_model()` | family and provenance check in §2.1 | closed | `895cbe20` `utils.py` |
 | `is_offgrid_family()` | `family == EG4_OFFGRID` | **open** (False when unknown) — so family-based suppression never removes entities from unidentified hardware | `utils.py:340-348` |
 | `is_hybrid_family()` | `family == EG4_HYBRID` | **closed** (False when unknown) | `utils.py:351-359` |
-| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. It covers every inverter control: `time.py`, `number.py`, `switch.py`, `select.py` and the clear-schedule buttons. For selects, `local_write` only records what their write paths do. The EPS switch also follows pylxpweb's `supports_off_grid` flag of the unit | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
+| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. It covers every inverter control: `time.py`, `number.py`, `switch.py`, `select.py` and the clear-schedule buttons. For selects, `local_write` only records what their write paths do. The EPS switch also follows pylxpweb's `supports_off_grid` flag of the unit. A row's `shown_with` names a `FIRMWARE_RULES` feature that also gives the control to a unit outside `shown`; it never allows a local write | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
 | `is_control_active()` | regime-gated (SOC vs Voltage) number entities | — | `const/device_types.py:369-382` |
 
 All rows: `verified-against-code`.
@@ -587,7 +588,7 @@ If an echoed grade disagrees with the ledger, the ledger is right and this table
 | Integration consequence | Register claim, and its scope as the owner states it | Grade (echoed from owner) |
 |---|---|---|
 | AC Charge SOC Limit is gated off `EG4_OFFGRID` with a one-shot Repairs issue | H67 is the AC-charge stop SOC on **grid-tied only**; off-grid rejects the control | `portal-correlated` — [H67 row](../40-hardware/registers.md) |
-| AC Charge Start Battery SOC exists as the off-grid equivalent | H160, AC-charge start SOC, off-grid plus hybrid read scope | `portal-correlated` — [H160 row](../40-hardware/registers.md) |
+| AC Charge Start Battery SOC exists as the off-grid equivalent | H160, AC-charge start SOC, off-grid plus hybrid read scope, plus 18kPVs with type code 44 and FAAB-27 (cloud write only, [#859](https://github.com/joyfulhouse/eg4_web_monitor/issues/859)) | `portal-correlated` — [H160 row](../40-hardware/registers.md) |
 | AC Charge End Battery SOC is created on `EG4_OFFGRID`; since PR #569 its write is **routed cloud-only** there and on unresolved families (pure-LOCAL raises) — see the routing note below | H161 mapping is `firmware-proven` on the decoded CEAA/CCAA images (#570); **LOCAL writability is still unresolved** — no live off-grid write exists, and both tested grid-tied hybrids are inert. The owner says explicitly: do not treat H161 as a safe local write | Owner rows: [H161](../40-hardware/registers.md); conflict preserved as [C6/C7](../60-history/open-contradictions.md) |
 | On the matching LOCAL 6000XP, H234 supplies active state (positive minutes) and remaining seconds (minutes × 60). Invalid samples carry forward the previous status if available. HYBRID off-grid status stays cloud-routed. | `verified-against-code` at `4b05642`, `coordinator_mixins.py` → `_read_quick_charge_status` and `_fetch_quick_charge_status` | [Control eligibility](controls-and-writes.md#24-the-h233-exposure-this-makes-visible) |
 | Generator Power and its two siblings are suppressed on `EG4_OFFGRID` (purged, with a Repairs issue) and kept on `EG4_HYBRID` | The owner splits I123 **by decoded image, not by family**: on the decoded 12000XP off-grid image it is an ARM-initialization counter, not generator power; on the decoded 18kPV/FlexBOSS hybrid image it is genuine GEN-port power; on **6000XP the meaning is unresolved** with no validated image | `firmware-proven` (12000XP off-grid), `firmware-proven` (hybrid), `asserted-unverified` (6000XP) — [I123 rows](../40-hardware/registers.md) |

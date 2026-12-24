@@ -133,13 +133,14 @@ verified-against:
 # The refreshed date applies only to that accounting check; other claims retain their pins.
 # Model-family section added 2026-12-22 from pylxpweb #468 and #470 (b0d667a) and #454 (f634bdf); the scope of
 # the H66, H67, H74 and I171-I173 rows narrowed in the same change. No claim count or grade changed.
+# H160 row for the 18kPV with type code 44 added 2026-12-24 (#859); accounting recomputed. Other claims retain their pins.
 # "EPS energy per leg" added 2026-12-24 (#852) from the issue's readings; other claims retain their pins.
 last-verified: 2026-12-24
 ---
 
 # Register ground truth
 
-> **Audited result: 45 of 459 counted current register claims are proven: 33 `firmware-proven` + 12 `hardware-toggle-proven` = 45; 33 + 12 + 277 `portal-correlated` + 135 `lineage-inferred` + 2 `inferred` = 459.** The arithmetic and row contributions are reproducible from the audit command below; this accounting assertion is `asserted-unverified`, not a code-behavior claim. Register semantics retain their own row grades.
+> **Audited result: 45 of 460 counted current register claims are proven: 33 `firmware-proven` + 12 `hardware-toggle-proven` = 45; 33 + 12 + 278 `portal-correlated` + 135 `lineage-inferred` + 2 `inferred` = 460.** The arithmetic and row contributions are reproducible from the audit command below; this accounting assertion is `asserted-unverified`, not a code-behavior claim. Register semantics retain their own row grades.
 
 This page is canonical for register semantics and evidence status. **When it conflicts with [`docs/DATA_MAPPING.md`](../../docs/DATA_MAPPING.md), this page wins.** `DATA_MAPPING.md` remains a useful implementation/derivation source, but its names and derivations are subordinate to the family scope, evidence grade, and status recorded here.
 
@@ -152,12 +153,12 @@ The grade vocabulary is owned by the [llmwiki evidence-grade legend](../README.m
 | `firmware-proven` | 33 | yes |
 | `hardware-toggle-proven` | 12 | yes |
 | `app-write-path-proven` | 0 | no |
-| `portal-correlated` | 277 | no |
+| `portal-correlated` | 278 | no |
 | `lineage-inferred` | 135 | no |
 | `inferred` | 2 | no |
 | `verified-against-code` | 0 | no |
 | `asserted-unverified` | 0 | no; candidate rows are excluded |
-| **Current total** | **459** | **45 proven (9.8%)** |
+| **Current total** | **460** | **45 proven (9.8%)** |
 
 The `Claim count` column is the machine-checkable contribution. One separately named semantic is one claim; a U32 low/high pair is one; family-specific meanings are separate; a compound packed-word contract is one claim unless its bits are separately exposed as independent semantics. Structural-only, candidate, unknown, and `asserted-unverified` rows contribute zero. Refuted historic labels are outside the counted ledger. The markers around the ledger allow an `awk -F'|'` sum of column 7 to reproduce every subtotal.
 
@@ -329,6 +330,7 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | H160 | AC-charge start SOC; FC06/FC16 writer rejects 0 and ≥91 (exception 03) — **raw minimum is 1, not 0** | decoded CEAA/CCAA off-grid images | `firmware-proven` | current | 1 | Same [`fw-verify-offgrid-writes` verdicts on #570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5273044579). The pylxpweb definition permitted 0 — conflict filed as [pylxpweb #271](https://github.com/joyfulhouse/pylxpweb/issues/271), fixed by [pylxpweb PR #273](https://github.com/joyfulhouse/pylxpweb/pull/273) (min_value 1, merged to pylxpweb main after `ab87902`). |
 | H160 | AC-charge start SOC — named cloud write path, storage and restoration | tested FlexBOSS21 and 18kPV units (component firmware unrecorded — scope limited to the tested units) | `hardware-toggle-proven` | current on tested units | 1 | [#570 live sweep, 2026-08-13](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287046586): FlexBOSS21 raw 5→6→5 (15:11 PT); [18kPV raw 5→6→5 (15:21 PT)](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287070960). H160=0 was deliberately not attempted (firmware proves it invalid). Write path and storage only. |
 | H160 | AC-charge start SOC | other families | `portal-correlated` | current | 1 | Portal/control mapping. |
+| H160 | AC-charge start SOC | one 18kPV that reports type code 44 (family `LXP`), firmware fAAB-2727 | `portal-correlated` | current; write untested | 1 | [#728](https://github.com/joyfulhouse/eg4_web_monitor/issues/728): a [local read](https://github.com/joyfulhouse/eg4_web_monitor/issues/728#issuecomment-8000449168) gave 88, and the owner's [portal screenshot](https://github.com/joyfulhouse/eg4_web_monitor/issues/728#issuecomment-8029512304) of 2026-12-24 shows "Start AC Charge SOC(%)" 88. One unit, one value. The portal offers the setting for changing, but nobody has recorded a write. It says nothing about H206-H219, H256-H259 and H269-H274 on this unit ([#859](https://github.com/joyfulhouse/eg4_web_monitor/issues/859)). |
 | H161 | AC-charge end SOC; FC06/FC16 writer enforces raw 20..100 and ≥H160; consumed by the charge state machine | decoded CEAA/CCAA off-grid images | `firmware-proven` | current | 1 | Same [`fw-verify-offgrid-writes` verdicts on #570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5273044579) as H158–H160: mapping proof on the off-grid images only. No live off-grid write exists (the maintainer plant has no off-grid hardware); the targeted retest is recorded on [#570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287056672) and deferred until off-grid hardware exists. |
 | H161 | AC-charge end SOC mapping; **LOCAL writability unresolved; inert on the tested grid-tied hybrids** | family behavior conflicts across tested grid-tied and off-grid paths | `portal-correlated` | current; write unresolved | 1 | `memory/soc-charge-limit-101-top-balance.md` records inert grid-tied behavior on an 18kPV (cloud write success=True, raw stays 0). The [#570 live sweep, 2026-08-13](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287046586) reproduced the identical signature on a **second** grid-tied unit (FlexBOSS21: requested 20, success returned, raw stayed 0 on `valueFrame` readback, 15:11–15:12 PT) — [resolved as the pre-documented family quirk, not a write-path fault](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287056672): pylxpweb's register commentary records reg 161 unused/read-only on grid-tied hybrids, whose AC-charge stop SOC is reg 67. Sibling reg 160 toggled cleanly in the same regime, so the inertness is register-specific, not regime gating. [Contradictions C6/C7](../60-history/open-contradictions.md) preserve the conflict; C6 stays formally open pending off-grid evidence. Do not treat H161 as a safe local write. |
 | H169 | On-grid end-of-discharge voltage, 0.1 V | grid-tied voltage regime | `lineage-inferred` | current | 1 | Canonical holding definition. |
@@ -688,7 +690,8 @@ The software boundary is `verified-against-code` at integration `cb7b6c8`:
 `HOLD_AC_CHARGE_START_BATTERY_SOC`, stable suffix `ac_charge_start_battery_soc`)
 for EG4_OFFGRID and EG4_HYBRID, excluding LXP. It creates the H161 end entity only
 for off-grid. The H67 stop control already exists for LXP. Thus the missing LXP
-start control is an exposure/evidence gap, not a missing library parameter, and
+start control is an exposure/evidence gap, not a missing library parameter (#859
+later added it for type code 44 with FAAB-27 only, not for this unit), and
 adding another end entity would not substitute for H67.
 
 The rejection's start/stop explanation remains reporter-scoped. Tests of routing,

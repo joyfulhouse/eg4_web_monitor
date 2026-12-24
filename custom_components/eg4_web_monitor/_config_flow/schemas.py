@@ -13,6 +13,7 @@ from homeassistant.helpers.selector import (
 )
 
 from ..const import (
+    CLOUD_SERVERS,
     CONF_BASE_URL,
     CONF_DONGLE_HOST,
     CONF_DONGLE_PORT,
@@ -58,9 +59,23 @@ SERIAL_STOPBITS_OPTIONS: dict[int, str] = {
 # Common baudrate options for EG4 inverters
 SERIAL_BAUDRATE_OPTIONS: list[int] = [9600, 19200, 38400, 57600, 115200]
 
+# Suggests the known servers and accepts any other address. The flow checks it.
+CLOUD_SERVER_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=[
+            SelectOptionDict(value=address, label=label)
+            for address, label in CLOUD_SERVERS.items()
+        ],
+        custom_value=True,
+        mode=SelectSelectorMode.DROPDOWN,
+    )
+)
+
 
 def build_http_credentials_schema(dst_sync_default: bool = True) -> probatio.Schema:
     """Build the HTTP credentials schema with dynamic DST sync default.
+
+    The server has no default: the owner must choose where the login is sent.
 
     Args:
         dst_sync_default: Default value for DST sync checkbox.
@@ -72,7 +87,11 @@ def build_http_credentials_schema(dst_sync_default: bool = True) -> probatio.Sch
         {
             probatio.Required(CONF_USERNAME): str,
             probatio.Required(CONF_PASSWORD): str,
-            probatio.Optional(CONF_BASE_URL, default=DEFAULT_BASE_URL): str,
+            # Without the empty suggestion, the frontend preselects the first option
+            # of a required select.
+            probatio.Required(
+                CONF_BASE_URL, description={"suggested_value": ""}
+            ): CLOUD_SERVER_SELECTOR,
             probatio.Optional(CONF_VERIFY_SSL, default=DEFAULT_VERIFY_SSL): bool,
             probatio.Optional(CONF_DST_SYNC, default=dst_sync_default): bool,
         }
@@ -202,7 +221,9 @@ def build_http_reconfigure_schema(
         {
             probatio.Required(CONF_USERNAME, default=current_username): str,
             probatio.Required(CONF_PASSWORD): str,
-            probatio.Optional(CONF_BASE_URL, default=current_base_url): str,
+            probatio.Required(
+                CONF_BASE_URL, default=current_base_url
+            ): CLOUD_SERVER_SELECTOR,
             probatio.Optional(CONF_VERIFY_SSL, default=current_verify_ssl): bool,
             probatio.Optional(CONF_DST_SYNC, default=current_dst_sync): bool,
         }

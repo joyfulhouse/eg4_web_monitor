@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **AC Charge Start Battery SOC for 18kPVs that report themselves as a Luxpower inverter** (type code 44, FAAB-27 firmware). On other EG4 hybrids, the inverter starts charging from the grid below this battery level. The value is read locally or from the portal. Changing it needs the cloud: an entry without the cloud shows the value and refuses a change. Nobody has changed it from Home Assistant on such an inverter yet. The evidence is one inverter, where the local value and the portal's agree. Other inverters with type code 44 don't get it (#859).
+
+### Changed
+
+- **You now choose the server when you sign in to the cloud:** EG4, Luxpower US, Luxpower EU, or another address that you type in (#856). Before, the field was filled in with EG4's address, so a Luxpower owner who overlooked it sent their login to EG4. This applies when you set up a new entry or add the cloud to a local one. Existing entries keep their server.
+- A new server address has to start with `https://`. With `http://`, your username and password would be sent unencrypted. An entry that already uses an `http://` address goes on working. To change it, use Reconfigure > Update Cloud Credentials.
+- When you have to sign in again, the form shows which server your password goes to.
+
 ### Fixed
 
 - **Consumption of a 12000XP with a local connection** no longer counts the inverter's own losses (#659). Until now it was 7 to 15 % higher than in the portal. It now adds up the inverter's own meters: inverter output + EPS output + grid import − grid export − battery charging from the grid. In the diagnostics of three 12000XPs, all with firmware ceaa-0709, this gives the portal's number to within 0.1 kWh. This is calculated from recorded data; nobody has run the new version on a 12000XP yet.
@@ -15,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Energy that is already in your statistics isn't corrected.
   - **Not changed:** the 6000XP and all other models, inverters without a local connection, Consumption Power, and parallel groups. With a local connection, the Consumption of a group of 12000XPs still includes the losses, so it is higher than its inverters' together.
   - **Not checked:** grid export, a generator, and AC-coupled solar on the inverter. All three were 0 in the systems we compared.
+- An 18kPV with type code 44 could create EPS Apparent Power L1 and L2 at every start, remove them again and report that under Repairs. This happened only in an old local entry with the off-grid family and a serial number that doesn't match the inverter (#850).
 
 ### Documentation
 

@@ -32,6 +32,7 @@ from .const import (
     DEFAULT_MODBUS_PORT,
     DOMAIN,
     GRID_TYPE_SPLIT_PHASE,
+    HYBRID_EXCLUDED_SENSORS,
     INVERTER_FAMILY_DEFAULT_MODELS,
     INVERTER_FAMILY_LXP,
     MANUFACTURER,
@@ -755,6 +756,10 @@ class LocalTransportMixin(_MixinBase):
             # wasted reads avoided per hybrid poll.
             is_hybrid = is_hybrid_family(device_data or {})
             is_offgrid = is_offgrid_family(device_data or {})
+            features = (device_data or {}).get("features") or {}
+            has_start_soc = (
+                is_offgrid or is_hybrid or bool(features.get("type_44_with_faab_27"))
+            )
             hybrid_schedule_ranges: list[tuple[int, int]] = []
             if is_hybrid:
                 # Daily Grid Peak Shaving block (#592): PS1 power (206,
@@ -821,7 +826,8 @@ class LocalTransportMixin(_MixinBase):
                 # AC charge start/stop voltage (158-159); on the families
                 # that create the reg-160 AC Charge Start Battery SOC
                 # entity (EG4_OFFGRID + EG4_HYBRID — the same gates
-                # number.py applies) the read widens to cover the AC-charge
+                # number.py applies), and on 18kPVs that report type code
+                # 44 (#859), the read widens to cover the AC-charge
                 # SOC window (160-161, GH #331) — same widen-don't-split
                 # rationale as (64, 26): one Modbus read either way. A
                 # pure-LOCAL grid-tied unit reads exclusively from this
@@ -837,7 +843,7 @@ class LocalTransportMixin(_MixinBase):
                 # and mark every parameter cycle incomplete (#282 retry
                 # loop) — split into (158, 2) + (160, 2) if that report
                 # ever arrives.
-                (158, 4 if (is_offgrid or is_hybrid) else 2),
+                (158, 4 if has_start_soc else 2),
                 (169, 1),  # On-grid end-of-discharge voltage (HOLD_ONGRID_EOD_VOLTAGE)
                 (
                     179,
@@ -2297,6 +2303,9 @@ class LocalTransportMixin(_MixinBase):
                 features["pv_string_count"] = 2
             elif answers["two_pv_inputs"] is None and not is_gridboss:
                 self._skip_removed_sensors(sensors, serial, PV3_SENSORS)
+            if not dtc and not is_gridboss:
+                # An off-grid family can hide an 18kPV with type code 44 (#850).
+                self._skip_removed_sensors(sensors, serial, HYBRID_EXCLUDED_SENSORS)
 
             if features.get("family_source") == "model_fallback":
                 # Behavior change for legacy UNKNOWN-family entries: the static
