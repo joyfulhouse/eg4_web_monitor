@@ -96,7 +96,7 @@ warning remains dismissed. Resolve all conflicts to clear it.
 ### "Cannot connect to EG4 Web Monitor"
 
 **Possible causes:** internet down, the EG4 or Luxpower server temporarily
-unavailable, a wrong base URL, or a firewall blocking the server. EG4 owners use
+unavailable, a wrong server, or a firewall blocking the server. EG4 owners use
 `monitor.eg4electronics.com`. Luxpower owners use their own server, for example
 `us.luxpowertek.com` or `eu.luxpowertek.com`.
 
@@ -110,7 +110,7 @@ unavailable, a wrong base URL, or a firewall blocking the server. EG4 owners use
 ### "Invalid username or password"
 
 1. Verify your credentials in the EG4 or Luxpower app or website. Luxpower
-   owners: also check that the base URL is your own server.
+   owners: also check that **Server** is the one where you have your account.
 2. Log out and back in to the app.
 3. Check for extra spaces in your username or password.
 4. If you recently changed your password, use **Reconfigure** to update it.
@@ -226,9 +226,9 @@ charge/discharge currents, grid sell-back, and schedule windows. Cloud mode send
 commands through the EG4 or Luxpower cloud API; local modes write registers directly; hybrid
 writes locally and falls back to the cloud when the local link is down.
 
-**Is it secure?** With an `https://` base URL (the default), the connection to the EG4 or
+**Is it secure?** With an `https://` server address (required for new entries), the connection to the EG4 or
 Luxpower server is encrypted, and its certificate is checked unless you turn that off. The
-only cloud server the integration is set up to contact is the one in your base URL. Home
+only cloud server the integration is set up to contact is the one that you chose. Home
 Assistant stores your username and password in its own configuration folder without encrypting
 them, so anyone who can read that folder or an unencrypted backup can read them.
 

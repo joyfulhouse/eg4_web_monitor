@@ -31,6 +31,7 @@ from custom_components.eg4_web_monitor.const import (
     DEFAULT_MODBUS_UNIT_ID,
 )
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.helpers import config_validation as cv
 
 
 class TestBuildHttpCredentialsSchema:
@@ -66,14 +67,31 @@ class TestBuildHttpCredentialsSchema:
         assert result[CONF_VERIFY_SSL] is False
         assert result[CONF_DST_SYNC] is True
 
+    def test_server_is_not_preselected(self):
+        """The frontend preselects the first option without an empty suggestion."""
+        fields = probatio.to_field_list(
+            build_http_credentials_schema(), custom_serializer=cv.custom_serializer
+        )
+        server = next(field for field in fields if field["name"] == CONF_BASE_URL)
+
+        assert server["required"] is True
+        assert "default" not in server
+        assert server["description"] == {"suggested_value": ""}
+        assert server["selector"]["select"]["custom_value"] is True
+
     def test_dst_sync_default_can_be_customized(self):
         """Test that DST sync default can be customized."""
         schema_with_true = build_http_credentials_schema(dst_sync_default=True)
         schema_with_false = build_http_credentials_schema(dst_sync_default=False)
 
         # Both should work, just have different defaults
-        result_true = schema_with_true({CONF_USERNAME: "user", CONF_PASSWORD: "pass"})
-        result_false = schema_with_false({CONF_USERNAME: "user", CONF_PASSWORD: "pass"})
+        login = {
+            CONF_USERNAME: "user",
+            CONF_PASSWORD: "pass",
+            CONF_BASE_URL: "https://custom.example.com",
+        }
+        result_true = schema_with_true(login)
+        result_false = schema_with_false(login)
 
         assert result_true[CONF_DST_SYNC] is True
         assert result_false[CONF_DST_SYNC] is False

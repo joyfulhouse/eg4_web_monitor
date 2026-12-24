@@ -683,6 +683,89 @@ async def test_flow_with_custom_base_url(hass: HomeAssistant, mock_api_single_pl
     assert result["data"][CONF_VERIFY_SSL] is False
 
 
+async def test_no_login_before_server_is_chosen(hass: HomeAssistant):
+    """A Luxpower login must not reach EG4's server because of a default (#856)."""
+    with _mock_luxpower_client() as client:
+        result = await _init_and_select_cloud(hass)
+        with pytest.raises(data_entry_flow.InvalidData) as error:
+            await hass.config_entries.flow.async_configure(
+                result["flow_id"],
+                {CONF_USERNAME: "test@example.com", CONF_PASSWORD: "testpassword"},
+            )
+
+    assert error.value.path == [CONF_BASE_URL]
+    client.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("typed", "stored"),
+    [
+        ("https://monitor.eg4electronics.com", "https://monitor.eg4electronics.com"),
+        ("https://us.luxpowertek.com", "https://us.luxpowertek.com"),
+        ("https://eu.luxpowertek.com", "https://eu.luxpowertek.com"),
+        (" https://portal.example.com:8443/ ", "https://portal.example.com:8443"),
+        ("portal.example.com", "https://portal.example.com"),
+    ],
+)
+async def test_chosen_server_is_used_and_stored(
+    hass: HomeAssistant, typed: str, stored: str
+):
+    """The login goes to the chosen server, and the entry keeps it."""
+    from tests.conftest import create_mock_station
+
+    with _mock_luxpower_client(
+        stations=[create_mock_station("123", "Test Plant")]
+    ) as client:
+        result = await _init_and_select_cloud(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_USERNAME: "test@example.com",
+                CONF_PASSWORD: "testpassword",
+                CONF_BASE_URL: typed,
+            },
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "cloud_finish"}
+        )
+
+    client.assert_called_once()
+    assert client.call_args.kwargs["base_url"] == stored
+    assert client.call_args.kwargs["verify_ssl"] is True
+    assert result["data"][CONF_BASE_URL] == stored
+    assert result["title"] == "EG4 Electronics - Test Plant"
+
+
+@pytest.mark.parametrize(
+    "server",
+    [
+        "http://us.luxpowertek.com",
+        " HTTP://us.luxpowertek.com",
+        "http:/us.luxpowertek.com",
+        "ftp://us.luxpowertek.com",
+        "https://",
+        "https://us.luxpowertek.com:port",
+        "",
+    ],
+)
+async def test_server_without_https_is_refused(hass: HomeAssistant, server: str):
+    """An address that would send the login unencrypted never gets a client."""
+    with _mock_luxpower_client() as client:
+        result = await _init_and_select_cloud(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_USERNAME: "test@example.com",
+                CONF_PASSWORD: "testpassword",
+                CONF_BASE_URL: server,
+            },
+        )
+
+    assert result["step_id"] == "cloud_credentials"
+    assert result["errors"] == {CONF_BASE_URL: "server_not_https"}
+    client.assert_not_called()
+
+
 # ================================
 # DST Sync Default Behavior Tests
 # ================================

@@ -16,14 +16,14 @@
         "data": {
           "username": "Nom d'utilisateur",
           "password": "Mot de passe",
-          "base_url": "URL de base",
+          "base_url": "Serveur",
           "verify_ssl": "Verifier le certificat SSL",
           "dst_sync": "Synchronisation de l'heure d'ete"
         },
         "data_description": {
           "username": "Nom d'utilisateur de votre compte {brand_name} Web Monitor",
           "password": "Mot de passe de votre compte {brand_name} Web Monitor",
-          "base_url": "URL de base de l'API {brand_name} Web Monitor. Pour un compte Luxpower : remplacez monitor.eg4electronics.com par votre propre serveur, par exemple us.luxpowertek.com ou eu.luxpowertek.com.",
+          "base_url": "Le serveur sur lequel vous vous connectez à votre compte EG4 ou Luxpower. Si le vôtre n'est pas dans la liste, saisissez son adresse, commençant par https.",
           "verify_ssl": "Activer la verification du certificat SSL pour des connexions securisees",
           "dst_sync": "Synchroniser automatiquement les parametres d'heure d'ete de votre onduleur en fonction du fuseau horaire de Home Assistant"
         }
@@ -180,7 +180,7 @@
       },
       "reauth_confirm": {
         "title": "Reauthentification {brand_name}",
-        "description": "Votre session a expire. Veuillez ressaisir votre mot de passe pour restaurer l'acces.",
+        "description": "Votre session a expire. Veuillez ressaisir votre mot de passe pour restaurer l'acces. Serveur : {server}",
         "data": {
           "password": "Mot de passe"
         },
@@ -206,14 +206,14 @@
         "data": {
           "username": "Nom d'utilisateur",
           "password": "Mot de passe",
-          "base_url": "URL de base",
+          "base_url": "Serveur",
           "verify_ssl": "Verifier le certificat SSL",
           "dst_sync": "Synchronisation de l'heure d'ete"
         },
         "data_description": {
           "username": "Nom d'utilisateur de votre compte {brand_name} Web Monitor",
           "password": "Mot de passe de votre compte {brand_name} Web Monitor",
-          "base_url": "URL de base de l'API {brand_name} Web Monitor. Pour un compte Luxpower : remplacez monitor.eg4electronics.com par votre propre serveur, par exemple us.luxpowertek.com ou eu.luxpowertek.com.",
+          "base_url": "Le serveur sur lequel vous vous connectez à votre compte EG4 ou Luxpower. Si le vôtre n'est pas dans la liste, saisissez son adresse, commençant par https. Une adresse http déjà configurée continue de fonctionner, mais elle envoie votre mot de passe sans chiffrement.",
           "verify_ssl": "Activer la verification du certificat SSL pour des connexions securisees",
           "dst_sync": "Synchroniser automatiquement les parametres d'heure d'ete"
         }
@@ -224,14 +224,14 @@
         "data": {
           "username": "Nom d'utilisateur",
           "password": "Mot de passe",
-          "base_url": "URL de base",
+          "base_url": "Serveur",
           "verify_ssl": "Verifier le certificat SSL",
           "dst_sync": "Synchronisation de l'heure d'ete"
         },
         "data_description": {
           "username": "Nom d'utilisateur de votre compte {brand_name} Web Monitor",
           "password": "Mot de passe de votre compte {brand_name} Web Monitor",
-          "base_url": "URL de base de l'API {brand_name} Web Monitor. Pour un compte Luxpower : remplacez monitor.eg4electronics.com par votre propre serveur, par exemple us.luxpowertek.com ou eu.luxpowertek.com.",
+          "base_url": "Le serveur sur lequel vous vous connectez à votre compte EG4 ou Luxpower. Si le vôtre n'est pas dans la liste, saisissez son adresse, commençant par https.",
           "verify_ssl": "Activer la verification du certificat SSL pour des connexions securisees",
           "dst_sync": "Synchroniser automatiquement les parametres d'heure d'ete"
         }
@@ -382,6 +382,7 @@
       "cannot_connect": "Impossible de se connecter a {brand_name} Web Monitor. Veuillez verifier votre connexion reseau et reessayer.",
       "endpoint_in_use": "Ce point de terminaison local est déjà utilisé par une entrée chargée. Déchargez cette entrée avant de relancer la détection.",
       "invalid_auth": "Nom d'utilisateur ou mot de passe invalide. Veuillez verifier vos identifiants et reessayer.",
+      "server_not_https": "Saisissez une adresse de serveur commençant par https. Avec http, votre nom d'utilisateur et votre mot de passe seraient envoyés sans chiffrement.",
       "unknown": "Une erreur inattendue s'est produite. Veuillez reessayer ou consulter les journaux pour plus de details.",
       "no_plants": "Aucune station/installation solaire trouvee dans votre compte. Veuillez vous assurer qu'au moins une station est configuree dans votre compte {brand_name} Web Monitor.",
       "invalid_plant": "La station/installation selectionnee n'est plus disponible. Veuillez selectionner une autre station.",

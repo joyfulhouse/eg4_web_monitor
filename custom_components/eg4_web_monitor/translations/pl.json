@@ -16,14 +16,14 @@
         "data": {
           "username": "Nazwa uzytkownika",
           "password": "Haslo",
-          "base_url": "Bazowy adres URL",
+          "base_url": "Serwer",
           "verify_ssl": "Weryfikuj certyfikat SSL",
           "dst_sync": "Synchronizacja czasu letniego"
         },
         "data_description": {
           "username": "Nazwa uzytkownika konta {brand_name} Web Monitor",
           "password": "Haslo do konta {brand_name} Web Monitor",
-          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor. W przypadku konta Luxpower: zastąp monitor.eg4electronics.com adresem swojego serwera, na przykład us.luxpowertek.com lub eu.luxpowertek.com.",
+          "base_url": "Serwer, na którym logujesz się do konta EG4 lub Luxpower. Jeśli Twojego nie ma na liście, wpisz jego adres zaczynający się od https.",
           "verify_ssl": "Wlacz weryfikacje certyfikatu SSL dla bezpiecznych polaczen",
           "dst_sync": "Automatycznie synchronizuj ustawienia czasu letniego z falownikiem na podstawie strefy czasowej Home Assistant"
         }
@@ -180,7 +180,7 @@
       },
       "reauth_confirm": {
         "title": "Ponowne uwierzytelnienie {brand_name}",
-        "description": "Twoja sesja wygasla. Wprowadz ponownie haslo, aby przywrocic dostep.",
+        "description": "Twoja sesja wygasla. Wprowadz ponownie haslo, aby przywrocic dostep. Serwer: {server}",
         "data": {
           "password": "Haslo"
         },
@@ -206,14 +206,14 @@
         "data": {
           "username": "Nazwa uzytkownika",
           "password": "Haslo",
-          "base_url": "Bazowy adres URL",
+          "base_url": "Serwer",
           "verify_ssl": "Weryfikuj certyfikat SSL",
           "dst_sync": "Synchronizacja czasu letniego"
         },
         "data_description": {
           "username": "Nazwa uzytkownika konta {brand_name} Web Monitor",
           "password": "Haslo do konta {brand_name} Web Monitor",
-          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor. W przypadku konta Luxpower: zastąp monitor.eg4electronics.com adresem swojego serwera, na przykład us.luxpowertek.com lub eu.luxpowertek.com.",
+          "base_url": "Serwer, na którym logujesz się do konta EG4 lub Luxpower. Jeśli Twojego nie ma na liście, wpisz jego adres zaczynający się od https. Ustawiony już adres http nadal działa, ale przesyła hasło bez szyfrowania.",
           "verify_ssl": "Wlacz weryfikacje certyfikatu SSL dla bezpiecznych polaczen",
           "dst_sync": "Automatycznie synchronizuj ustawienia czasu letniego"
         }
@@ -224,14 +224,14 @@
         "data": {
           "username": "Nazwa uzytkownika",
           "password": "Haslo",
-          "base_url": "Bazowy adres URL",
+          "base_url": "Serwer",
           "verify_ssl": "Weryfikuj certyfikat SSL",
           "dst_sync": "Synchronizacja czasu letniego"
         },
         "data_description": {
           "username": "Nazwa uzytkownika konta {brand_name} Web Monitor",
           "password": "Haslo do konta {brand_name} Web Monitor",
-          "base_url": "Bazowy adres URL dla API {brand_name} Web Monitor. W przypadku konta Luxpower: zastąp monitor.eg4electronics.com adresem swojego serwera, na przykład us.luxpowertek.com lub eu.luxpowertek.com.",
+          "base_url": "Serwer, na którym logujesz się do konta EG4 lub Luxpower. Jeśli Twojego nie ma na liście, wpisz jego adres zaczynający się od https.",
           "verify_ssl": "Wlacz weryfikacje certyfikatu SSL dla bezpiecznych polaczen",
           "dst_sync": "Automatycznie synchronizuj ustawienia czasu letniego"
         }
@@ -382,6 +382,7 @@
       "cannot_connect": "Nie mozna polaczyc sie z {brand_name} Web Monitor. Sprawdz polaczenie sieciowe i sprobuj ponownie.",
       "endpoint_in_use": "Ten lokalny punkt końcowy jest już używany przez załadowany wpis. Wyładuj ten wpis przed ponowną próbą wykrywania.",
       "invalid_auth": "Nieprawidlowa nazwa uzytkownika lub haslo. Sprawdz dane logowania i sprobuj ponownie.",
+      "server_not_https": "Wpisz adres serwera zaczynający się od https. Przy http nazwa użytkownika i hasło zostałyby przesłane bez szyfrowania.",
       "unknown": "Wystapil nieoczekiwany blad. Sprobuj ponownie lub sprawdz logi, aby uzyskac wiecej informacji.",
       "no_plants": "Nie znaleziono stacji/instalacji solarnych na Twoim koncie. Upewnij sie, ze masz co najmniej jedna stacje skonfigurowana na koncie {brand_name} Web Monitor.",
       "invalid_plant": "Wybrana stacja/instalacja nie jest juz dostepna. Wybierz inna stacje.",

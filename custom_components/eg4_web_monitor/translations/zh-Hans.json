@@ -16,14 +16,14 @@
         "data": {
           "username": "用户名",
           "password": "密码",
-          "base_url": "基础 URL",
+          "base_url": "服务器",
           "verify_ssl": "验证 SSL 证书",
           "dst_sync": "夏令时同步"
         },
         "data_description": {
           "username": "您的 {brand_name} Web Monitor 账户用户名",
           "password": "您的 {brand_name} Web Monitor 账户密码",
-          "base_url": "{brand_name} Web Monitor API 的基础 URL。Luxpower 用户：请将 monitor.eg4electronics.com 替换为您自己的服务器，例如 us.luxpowertek.com 或 eu.luxpowertek.com。",
+          "base_url": "您登录 EG4 或 Luxpower 账户所用的服务器。如果列表中没有，请输入以 https 开头的地址。",
           "verify_ssl": "启用 SSL 证书验证以确保安全连接",
           "dst_sync": "根据您的 Home Assistant 时区自动同步逆变器的夏令时设置"
         }
@@ -180,7 +180,7 @@
       },
       "reauth_confirm": {
         "title": "重新验证 {brand_name}",
-        "description": "您的会话已过期。请重新输入密码以恢复访问。",
+        "description": "您的会话已过期。请重新输入密码以恢复访问。服务器：{server}",
         "data": {
           "password": "密码"
         },
@@ -206,14 +206,14 @@
         "data": {
           "username": "用户名",
           "password": "密码",
-          "base_url": "基础 URL",
+          "base_url": "服务器",
           "verify_ssl": "验证 SSL 证书",
           "dst_sync": "夏令时同步"
         },
         "data_description": {
           "username": "您的 {brand_name} Web Monitor 账户用户名",
           "password": "您的 {brand_name} Web Monitor 账户密码",
-          "base_url": "{brand_name} Web Monitor API 的基础 URL。Luxpower 用户：请将 monitor.eg4electronics.com 替换为您自己的服务器，例如 us.luxpowertek.com 或 eu.luxpowertek.com。",
+          "base_url": "您登录 EG4 或 Luxpower 账户所用的服务器。如果列表中没有，请输入以 https 开头的地址。已设置的 http 地址仍可使用，但密码会以未加密方式发送。",
           "verify_ssl": "启用 SSL 证书验证以确保安全连接",
           "dst_sync": "自动同步夏令时设置"
         }
@@ -224,14 +224,14 @@
         "data": {
           "username": "用户名",
           "password": "密码",
-          "base_url": "基础 URL",
+          "base_url": "服务器",
           "verify_ssl": "验证 SSL 证书",
           "dst_sync": "夏令时同步"
         },
         "data_description": {
           "username": "您的 {brand_name} Web Monitor 账户用户名",
           "password": "您的 {brand_name} Web Monitor 账户密码",
-          "base_url": "{brand_name} Web Monitor API 的基础 URL。Luxpower 用户：请将 monitor.eg4electronics.com 替换为您自己的服务器，例如 us.luxpowertek.com 或 eu.luxpowertek.com。",
+          "base_url": "您登录 EG4 或 Luxpower 账户所用的服务器。如果列表中没有，请输入以 https 开头的地址。",
           "verify_ssl": "启用 SSL 证书验证以确保安全连接",
           "dst_sync": "自动同步夏令时设置"
         }
@@ -382,6 +382,7 @@
       "cannot_connect": "无法连接到 {brand_name} Web Monitor。请检查您的网络连接并重试。",
       "endpoint_in_use": "此本地端点已被一个已加载的条目使用。请先卸载该条目，再重新尝试发现。",
       "invalid_auth": "用户名或密码无效。请检查您的凭据并重试。",
+      "server_not_https": "请输入以 https 开头的服务器地址。使用 http 时，您的用户名和密码会以未加密方式发送。",
       "unknown": "发生意外错误。请重试或查看日志以获取更多详情。",
       "no_plants": "在您的账户中未找到太阳能电站/电厂。请确保您在 {brand_name} Web Monitor 账户中至少配置了一个电站。",
       "invalid_plant": "所选电站/电厂已不可用。请选择其他电站。",
