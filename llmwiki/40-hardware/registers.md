@@ -262,8 +262,8 @@ Unless a row says signed, the current canonical decoder treats it as unsigned. U
 | I131/I132 | EPS L1/L2 apparent power, VA | decoded off-grid image | `firmware-proven` | current | 2 | `OFFGRID_EPS_REGISTERS.md`. |
 | I131 | Sign-split directional DSP quantity, 0.1 power unit | decoded hybrid image | `firmware-proven` | current | 1 | `HYBRID_EPS_REGISTERS.md`; exact physical label remains unresolved, and old apparent-power label is refuted below. |
 | I132 | Thresholded persistent event counter | decoded hybrid image | `firmware-proven` | current | 1 | `HYBRID_EPS_REGISTERS.md`; old L2 apparent-power label is refuted below. |
-| I133/I134 | EPS L1/L2 energy today, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. Per-leg meaning contradicted, see [below](#eps-energy-per-leg). |
-| I135-I138 | EPS L1/L2 lifetime-energy U32 pairs, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. Per-leg meaning contradicted, see [below](#eps-energy-per-leg). |
+| I133/I134 | EPS L1/L2 energy today, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. True per leg on the 12000XP only, see [below](#eps-energy-per-leg). |
+| I135-I138 | EPS L1/L2 lifetime-energy U32 pairs, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. True per leg on the 12000XP only, see [below](#eps-energy-per-leg). |
 | I153 | AC-couple power, W; signedness unresolved | decoded off-grid image | `firmware-proven` | current | 1 | `OFFGRID_GENERATOR_REGISTERS.md` known-live dispatcher anchor. |
 | I153 | AC-couple power, W | other families | `lineage-inferred` | current | 1 | Broader canonical mapping lacks separate reviewed traces. |
 | I170 | Total output/load power, signed W | decoded 12000XP/off-grid image | `firmware-proven` | current | 1 | `OFFGRID_GENERATOR_REGISTERS.md` known-live dispatcher anchor. |
@@ -615,8 +615,19 @@ Input registers I21, I22, I123-I125, I131 and I132 are reused for other quantiti
 
 ### EPS energy per leg
 
-I133-I138 hold the energy of the whole EPS output on both legs, not half of it on each
-([#852](https://github.com/joyfulhouse/eg4_web_monitor/issues/852)). `asserted-unverified`, from four inverters:
+What I133-I138 hold differs between models ([#852](https://github.com/joyfulhouse/eg4_web_monitor/issues/852)).
+`asserted-unverified`, from readings of these units only:
+
+**Real per-leg energy: 12000XP (ceaa-0709).** The legs differ and add up to the whole-inverter counter
+(I35, I54/I55): today to 0.1 kWh, lifetime to 4 kWh in 7190. Local readings of at least two units:
+
+| Diagnostics | Today L1 + L2, whole | Lifetime L1 + L2, whole |
+|---|---|---|
+| [#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617) | 13.5 + 17.5, 31.0 | 2374.9 + 2454.6, 4828.5 |
+| [#725](https://github.com/joyfulhouse/eg4_web_monitor/issues/725) | 4.1 + 2.1, 6.1 | 3671.3 + 3522.4, 7190.0 |
+| [#730](https://github.com/joyfulhouse/eg4_web_monitor/issues/730) | 1.5 + 1.7, 3.2 | 44.7 + 28.7, 73.4 |
+
+**The whole output on both legs:**
 
 - an 18kPV and a FlexBOSS21 (both FAAB-2727), and an 18kPV with type code 44 (FAAB-2525,
   [#165](https://github.com/joyfulhouse/eg4_web_monitor/issues/165)): L1, L2 and the whole-inverter counter are equal
@@ -624,8 +635,8 @@ I133-I138 hold the energy of the whole EPS output on both legs, not half of it o
   17:00 to midnight, EPS Energy counted 5.1 kWh. L1 and L2 power, summed over that time, gave 5.2 kWh together
   (2.2 and 3.0). So the whole-inverter counter is right there, with unequal loads on the legs.
 
-Not known: whether off-grid models do the same, and why L1 and L2 power together exceeded EPS Energy in the
-daytime hours of that export. According to the owner, a separate grid-tied inverter was feeding in then. The sensors stay, disabled by default.
+Not known: what other models do, and why L1 and L2 power together exceeded EPS Energy in the daytime hours of that
+export. According to the owner, a separate grid-tied inverter was feeding in then. The sensors stay, disabled by default.
 
 ### H20 per model
 

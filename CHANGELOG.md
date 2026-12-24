@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
-- The troubleshooting guide explains why the **EPS Energy** sensors for L1 and L2 show the same value: each one repeats the energy of the whole inverter. Use EPS Energy instead of adding them (#852).
+- The troubleshooting guide explains why the **EPS Energy** sensors for L1 and L2 show the same value on some inverters (18kPV, FlexBOSS21, LXP-LB-BR): each one repeats the energy of the whole inverter. Use EPS Energy there instead of adding them. On a 12000XP they are right: each one shows its own leg (#852).
 
 ## [3.5.2] - 2026-12-23
 
@@ -102,7 +102,7 @@ Restore the backup that you took before the update, or install v3.5.1 and restar
 
 ### Known issues
 
-- **EPS Energy L1 and L2 show the same value as the sensor for the whole inverter, so don't add them.** This was so on all the inverters we checked. They are disabled by default (#852).
+- **On an 18kPV, FlexBOSS21 and LXP-LB-BR, EPS Energy L1 and L2 show the same value as the sensor for the whole inverter, so don't add them.** On a 12000XP, each one shows its own leg. They are disabled by default (#852).
 - Consumption of a 12000XP or 6000XP on a local or hybrid entry is higher than in the portal, because it includes conversion losses (#659).
 - AC Charge Power of a 12000XP or 6000XP is probably a percentage, not kW. Don't change it from Home Assistant until this is settled (#817).
 - The LXP-LB-BR still has PV3 sensors, although it has two PV inputs (#853). An 18kPV with type code 44 doesn't have all schedules yet (#859).
