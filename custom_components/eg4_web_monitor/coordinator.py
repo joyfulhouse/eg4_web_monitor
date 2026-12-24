@@ -751,6 +751,9 @@ class EG4DataUpdateCoordinator(
         # Inverter lookup cache for O(1) access (rebuilt when station loads)
         self._inverter_cache: dict[str, BaseInverter] = {}
         self._firmware_cache: dict[str, str] = {}
+        # When the firmware of a local device was last asked for, as long as no
+        # answer is cached; see _local_firmware_version.
+        self._firmware_read_attempts: dict[str, float] = {}
         # What type code and firmware together say; see apply_firmware_rules.
         self._firmware_answers = stored_firmware_answers(
             entry.data.get(CONF_LOCAL_TRANSPORTS, [])
