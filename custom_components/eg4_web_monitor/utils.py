@@ -419,7 +419,8 @@ class PVInputModeObservation:
         """Start with nothing observed."""
         #: Raw word read on the lease before the write (None: not read).
         self.before: int | None = None
-        #: The fresh word was unrecognized, or the target changed: no write.
+        #: Another type of device answered, the fresh word was unrecognized, or
+        #: the target changed: no write.
         self.refused: bool = False
         #: The FC06 frame was handed to the transport. From here on the
         #: inverter may have applied it, even if no acknowledgement arrives.

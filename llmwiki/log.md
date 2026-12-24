@@ -24,6 +24,15 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-24
+
+### ingest | Writes by register address check the device type (#846)
+
+[controls-and-writes.md](10-integration/controls-and-writes.md) said that PV Input Mode, the schedule times,
+Start Charge Power Threshold and the smart port options are written even when an address leads to the wrong
+type of device. They now read H19 in the bus turn of the write and refuse. Writes by name outside the
+GridBOSS's own registers (H21, H22) still pass, so that part stays. Simulated devices only.
+
 ## 2026-12-23
 
 ### ingest | 3.5.2 is the stable release of the 3.5.2 betas, on pylxpweb 0.10.0
