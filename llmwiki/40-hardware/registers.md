@@ -262,8 +262,8 @@ Unless a row says signed, the current canonical decoder treats it as unsigned. U
 | I131/I132 | EPS L1/L2 apparent power, VA | decoded off-grid image | `firmware-proven` | current | 2 | `OFFGRID_EPS_REGISTERS.md`. |
 | I131 | Sign-split directional DSP quantity, 0.1 power unit | decoded hybrid image | `firmware-proven` | current | 1 | `HYBRID_EPS_REGISTERS.md`; exact physical label remains unresolved, and old apparent-power label is refuted below. |
 | I132 | Thresholded persistent event counter | decoded hybrid image | `firmware-proven` | current | 1 | `HYBRID_EPS_REGISTERS.md`; old L2 apparent-power label is refuted below. |
-| I133/I134 | EPS L1/L2 energy today, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. True per leg on the 12000XP only, see [below](#eps-energy-per-leg). |
-| I135-I138 | EPS L1/L2 lifetime-energy U32 pairs, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. True per leg on the 12000XP only, see [below](#eps-energy-per-leg). |
+| I133/I134 | EPS L1/L2 energy today, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. Seen per leg only on the 12000XP, see [below](#eps-energy-per-leg). |
+| I135-I138 | EPS L1/L2 lifetime-energy U32 pairs, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. Seen per leg only on the 12000XP, see [below](#eps-energy-per-leg). |
 | I153 | AC-couple power, W; signedness unresolved | decoded off-grid image | `firmware-proven` | current | 1 | `OFFGRID_GENERATOR_REGISTERS.md` known-live dispatcher anchor. |
 | I153 | AC-couple power, W | other families | `lineage-inferred` | current | 1 | Broader canonical mapping lacks separate reviewed traces. |
 | I170 | Total output/load power, signed W | decoded 12000XP/off-grid image | `firmware-proven` | current | 1 | `OFFGRID_GENERATOR_REGISTERS.md` known-live dispatcher anchor. |
@@ -618,7 +618,7 @@ Input registers I21, I22, I123-I125, I131 and I132 are reused for other quantiti
 What I133-I138 hold differs between models ([#852](https://github.com/joyfulhouse/eg4_web_monitor/issues/852)).
 `asserted-unverified`, from readings of these units only:
 
-**Real per-leg energy: 12000XP (ceaa-0709).** The legs differ and add up to the whole-inverter counter
+**Real per-leg energy: 12000XP (type code 54, ceaa-0709).** The legs differ and add up to the whole-inverter counter
 (I35, I54/I55): today to 0.1 kWh, lifetime to 4 kWh in 7190. Local readings of at least two units:
 
 | Diagnostics | Today L1 + L2, whole | Lifetime L1 + L2, whole |
