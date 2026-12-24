@@ -24,7 +24,7 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
-## 2026-12-23
+## 2026-12-24
 
 ### ingest | Options flow links to the device sample form
 
@@ -32,6 +32,17 @@ To report a model, an owner had to look up every value by hand. The options menu
 in the pylxpweb form, so [config-flow.md](10-integration/config-flow.md) names two more steps. A link was
 chosen over automatic reporting because the owner sees every value and sends it themselves. The prefill depends
 on the field ids of a form in the other repository, and no test here can see a rename there.
+
+## 2026-12-23
+
+### ingest | 3.5.2 is the stable release of the 3.5.2 betas, on pylxpweb 0.10.0
+
+New since beta.11: Smart Load Power on hybrid entries (#858), the firmware retry (#850) and the device name of
+old local entries. [data-flow-by-mode.md](10-integration/data-flow-by-mode.md) said that only the off-grid
+family has the backup-output split; the other families have `smart_load_power`, and that value stood still on
+hybrid entries. pylxpweb 0.10.0 refuses a redirect to another server, so the test for #861 now expects no
+connection attempt. The upgrade from v3.5.1 and the way back were tested with simulated inverters only. One
+hybrid system ran beta.11; nothing newer was tried on hardware.
 
 ### ingest | Extra pins in the test constraints
 

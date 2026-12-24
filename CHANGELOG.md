@@ -11,16 +11,101 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Share this model:** if your inverter is shown with a wrong name or wrong sensors, or we don't know its model yet, you can now send us what identifies it. Go to Settings > Devices & services > EG4 Web Monitor > Configure > Share this model. It opens a form on GitHub with the firmware version, the type code, the power rating and the number of PV inputs that the integration assumes already filled in. With a cloud connection, it also has the model name from the portal. Nothing is sent until you submit the form yourself. You need a GitHub account, and the form is public. The prefilled answers contain no serial number, password or station name.
 
-### Changed
+## [3.5.2] - 2026-12-23
 
-- **EPS Energy Today L1 and L2 and EPS Energy Total L1 and L2 have values again on a local connection since 3.5.2-beta.8** (#852), as in 3.5.0. From 3.5.1 to 3.5.2-beta.7 they stayed unknown. **Don't add L1 and L2 together:** on the three inverters we checked, both legs show the same value as the sensor for the whole inverter (EPS Energy, EPS Energy Lifetime). We don't know yet why, or whether this is the same on every inverter. The sensors stay, and they are disabled by default.
+Stable release of everything in 3.5.2-beta.1 to beta.11, plus the changes made since. This section is for owners who come from v3.5.1. The beta sections below have the details.
+
+Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.10.0), which Home Assistant installs. Take a backup, install, then restart Home Assistant. See [Rolling back](#rolling-back-to-v351) before you return to v3.5.1.
+
+**If you come from 3.5.2-beta.11,** the changes are: Smart Load Power on hybrid entries (#858), the firmware version is read again after a failed start (#850), old local entries no longer name their device "Unknown", messages also name the Luxpower portal (#798), and a portal's redirect to another address is refused.
+
+### Check before you update
+
+- **PV Input Mode can be changed from Home Assistant on fewer inverters.** v3.5.1 could write a wrong mode or overwrite settings that we don't understand (#798, #799, #812, #816). Automations that change it can now fail with an error. Elsewhere, use the EG4 or Luxpower portal.
+
+  | Inverter | With a local connection | Without one, through the portal |
+  |---|---|---|
+  | 18kPV, FlexBOSS and other EG4 hybrids | WiFi dongle only, no longer Modbus TCP or RS485 | yes |
+  | Luxpower (LXP) | only with FAAB-27 firmware and a WiFi dongle | yes |
+  | 6000XP, 12000XP and other SNA models | no | no |
+
+  An inverter with a local connection is no longer changed through the cloud instead. A change is also refused while the current mode is unknown. On the 6000XP, 12000XP and other SNA models, the modes also have other names now, so check automations that compare the state. **If you ever chose NO PV, PV1, PV2 or PV3 from Home Assistant on one of these models, check the mode in the portal.** Those names were wrong for the 12000XP, and probably for the others.
+- **Some sensors that never fit the inverter are gone or unavailable.** Your recorded history stays. Remove them from dashboards and automations.
+  - 12000XP: the PV3 sensors are removed (#821). On a local connection with firmware ceaa-0709, Load Energy and Load Energy Lifetime are unavailable, also if the entry uses the cloud as well; they always showed 0 (#818). Consumption doesn't change. If you later remove the local connection, Home Assistant adds the portal's total to your statistics once.
+  - 18kPV that reports itself as a Luxpower inverter (type code 44, FAAB-27 firmware): EPS Apparent Power L1 and L2 are removed (#728).
+  - Local entries that were set up with an early version and never changed since: 24 to 44 sensors become unavailable after a later restart (#847). **If that system is three-phase, or is a Luxpower inverter with type code 12 or 20 that isn't, set the grid type once:** Settings > Devices & services > EG4 Web Monitor > ⋮ > Reconfigure > Change Grid Type (Phase).
+- **The name of a device can change** on such an old local entry, for example from "18kPV" to "LXP" or "12000XP", if another type of inverter was chosen when it was set up. Entity IDs stay.
+- **An inverter whose type code we don't recognize has no controls anymore**, for example the LXP 3.6K in #767, which reports 0. v3.5.1 also went by the model name. The same applies while the code can't be read, for example because the portal doesn't send the settings; reload the entry if the controls are still missing after that. Sensors stay. There is no notice about it, so check your inverter's controls after the update, and report a missing one with the inverter's model and firmware version.
+- **Unknown instead of a wrong value.** Several controls and switches now show unknown while their setting hasn't been read; before, they showed 0, off, Normal or 10 % (#765, #833). Group energy sensors show unknown while a member's reading is missing (#619), and for up to 3 minutes at midnight (#779). Automations that compare such a value with a number should handle unknown.
+- **On an entry without the cloud, a WiFi dongle that can't be reached for three polls in a row makes its entities unavailable**, as in 3.5.0. v3.5.1 could go on showing old values (#790). A hybrid entry shows the portal's values instead, and its energy sensors show unknown.
+- **The base URL must be the portal's final address.** If a portal redirects to another address, also from `http://` to `https://`, that is now an error instead of being followed ([pylxpweb #492](https://github.com/joyfulhouse/pylxpweb/pull/492)). If the connection fails after the update, look for a redirect in the log and enter the final address, if you trust it. The addresses that the integration suggests are not affected.
 
 ### Fixed
 
-- If the firmware version of a local inverter or GridBOSS can't be read at the start, it is read again every 2 minutes until it is known (#850). Before, it stayed unknown until you reloaded the entry. A 6000XP then had no local Quick Charge, and a 12000XP could show sensors that it doesn't have.
-- Local entries that were set up with an early version no longer name their device "Unknown". 3.5.2-beta.11 did so at the second start, for example "Unknown 1234567890" instead of "18kPV 1234567890". This is corrected at the next start. If another type of inverter was chosen when the entry was set up, the device now gets the name that fits it, for example "LXP" or "12000XP" instead of "18kPV". Existing entity IDs don't change, and neither does a name that you gave the device yourself.
-- Messages that send you to the portal now say "EG4 or Luxpower portal" (#798, suggested by ivanfmartinez). Before, they named only the EG4 portal, also on Luxpower inverters. This affects PV Input Mode, the smart port mode of a GridBOSS, and the notice about a failed firmware update.
-- Other texts now name the Luxpower cloud next to the EG4 cloud: the first setup screen, the notice about a duplicate cloud entry, the descriptions of the services that refresh data or import history, and the messages that some number and time settings show when they need the cloud. The help for the base URL now tells Luxpower owners to enter their own server. It is prefilled with the EG4 server. The README and the guides for installation, configuration and troubleshooting are changed in the same way (#798).
+**Energy**
+
+- A parallel group no longer counts extra battery, grid and consumption energy at midnight, when its inverters reset a few seconds apart. On the system that reported it, that was 10 to 14 kWh per sensor and night. Statistics already recorded are not corrected (#779).
+- A missing group member or a lost local connection no longer causes false resets and jumps in energy statistics (#619, #702). A missed midnight reset no longer holds a daily value at yesterday's level (#666).
+- Imported PV history uses the energy of the PV strings, as the portal does. Before, it was too low on days with much battery charging. Import affected days again if you need them, with `dry_run` first (#706).
+- The battery level of a parallel group is calculated the same way on every connection (#725).
+
+**Local connection**
+
+- One reset by a WiFi dongle no longer makes all entities unavailable, and the battery bank comes back without a restart (#790).
+- Changes made in Home Assistant wait less behind polling, and no longer fail for that reason in most cases (#738). They can still take several seconds (#794).
+- Inverters behind one gateway are read one after another, also if the address is written differently (#738).
+- An inverter whose type couldn't be read at the start is recognized later, without a restart (#767). Inverters with type code 38 (6000XP) get the right controls (#739, #740).
+- If the firmware version can't be read at the start, it is read again every 2 minutes. Before, it stayed unknown until you reloaded the entry, and a 6000XP had no local Quick Charge (#850).
+- Generator Energy, Generator Energy Lifetime and the EPS Energy sensors for L1 and L2 have values again, as in 3.5.0. In v3.5.1 they stayed unknown (#852).
+- A late answer from a WiFi dongle is no longer taken for the answer to another request ([pylxpweb #464](https://github.com/joyfulhouse/pylxpweb/issues/464)).
+
+**Hybrid entries and cloud**
+
+- **Smart Load Power** of an 18kPV, FlexBOSS or Luxpower inverter on a hybrid entry is updated every 5 minutes. Before, it kept its value from the start. It shows unknown if the portal has had no current data from the inverter for 15 minutes. That limit now also applies to Smart Load, Grid Load and EPS Load Power of a 6000XP or 12000XP (#858).
+- Schedules and power settings are right while the local connection is down. Before, time windows could be mixed up and powers were a tenth of the real value (#724).
+- If the portal refuses to send settings, they are no longer requested every 10 seconds (#734).
+- A GridBOSS that the portal reports as lost shows unknown instead of its last measurements (#732).
+
+**Setup**
+
+- A second WiFi dongle can be added to an existing entry after an empty network scan (#725, #726).
+- Messages and guides name the Luxpower portal next to the EG4 portal (#798).
+- No more `DeviceInfo` deprecation warnings with Home Assistant 2026.12 (#796).
+
+### Added
+
+- **Capture Evidence**: an action that collects redacted data for a bug report. It reads nothing from the inverter and changes nothing (#778).
+- **Inverter Clock Offset**: how far the inverter's clock is off. Disabled by default; the clock is only read, never set (#728).
+- **Charge Voltage Reference (Register 99)** and **PV Start Voltage (Reported)**, both disabled by default and read-only (#626, #617).
+- **Smart Load Enable** of a GridBOSS as a read-only sensor on cloud-only entries, disabled by default (#729).
+- Reconfigure can change the IP address of a local device without removing it (#733), and the grid type of an inverter (#847).
+- Parallel inverters: if a firmware update needs a decision, it is asked for under Repairs. **Power may be interrupted; read the [guidance](https://github.com/joyfulhouse/eg4_web_monitor/blob/v3.5.2/README.md#updating-parallel-inverters) first** (#762).
+- A notice under Repairs if two entries use the same inverter or GridBOSS (#730).
+- Configure > **Inverter model** gives an inverter with an unknown type code a name, but not one that reports 0. This changes the display only and doesn't bring controls back.
+- 6000XP: Quick Charge over a WiFi dongle on an entry without the cloud, on the firmware from #745 only. 12000XP: AC Charge Start Time 1 in local mode, on the one 15 kW unit type with ceaa-0709 from #766 only.
+- AC Couple End SOC can be set to 101, which keeps AC coupling on when the battery is full. Whether your inverter follows it isn't known (#768).
+- SNA PRO-EU 6.5K: voltages are read correctly. Controls are not supported yet (#760).
+
+### Tested on real systems
+
+- beta.11 has run on one hybrid system (18kPV, FlexBOSS21 and GridBOSS) for less than a day, without a problem so far. Owners of a 12000XP, an 18kPV with type code 44 and an LXP-LB-BR confirmed the changes to their sensors or to PV Input Mode.
+- **Not confirmed on a live system yet:** that no false energy is counted at midnight anymore (#779). It is tested with simulated inverters.
+- **Not tested on real hardware:** changing PV Input Mode over a WiFi dongle, the new handling of dongle resets (#790), local entries from early versions (#847), firmware updates of parallel inverters (#762), setting AC Couple End SOC to 101, and everything changed since beta.11, which includes Smart Load Power on hybrid entries (#858).
+
+### Rolling back to v3.5.1
+
+Restore the backup that you took before the update, or install v3.5.1 and restart Home Assistant. v3.5.1 loads the entries that this version has saved. If you don't restore the backup:
+
+- The removed PV3 and EPS Apparent Power L1 and L2 sensors are created again. The 24 to 44 sensors of an old local entry are not. If you need some of them, set the grid type **before** you roll back; v3.5.1 has no step for it.
+- The new sensors stay in Home Assistant as unavailable. You can delete them.
+- SNA PRO-EU: the local values can stay unknown in v3.5.1, because this version has stored the type code. Remove the inverter and add it again there.
+
+### Known issues
+
+- **EPS Energy L1 and L2 show the same value as the sensor for the whole inverter, so don't add them.** This was so on all the inverters we checked. They are disabled by default (#852).
+- Consumption of a 12000XP or 6000XP on a local or hybrid entry is higher than in the portal, because it includes conversion losses (#659).
+- AC Charge Power of a 12000XP or 6000XP is probably a percentage, not kW. Don't change it from Home Assistant until this is settled (#817).
+- The LXP-LB-BR still has PV3 sensors, although it has two PV inputs (#853). An 18kPV with type code 44 doesn't have all schedules yet (#859).
 
 ## [3.5.2-beta.11] - 2026-12-23
 
