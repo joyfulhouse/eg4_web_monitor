@@ -236,6 +236,11 @@ them, so anyone who can read that folder or an unencrypted backup can read them.
 prompts you to re-enter credentials through the UI — no need to delete and re-add
 the integration.
 
+**Why do the EPS Energy sensors for L1 and L2 show the same value?** The inverter reports the
+energy of its whole EPS output on both legs. Use **EPS Energy** or **EPS Energy Lifetime**, and
+don't add L1 and L2: that counts the energy twice. This was so on all four inverters we could
+check. The sensors for L1 and L2 are disabled by default (#852).
+
 **How do I remove a device that is no longer part of my system?** Open its device
 page (**Settings → Devices & Services → EG4 Web Monitor → the device**) and choose
 **Delete** from the three-dot menu. Removal is only allowed for devices the

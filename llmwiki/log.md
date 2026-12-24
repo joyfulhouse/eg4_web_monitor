@@ -24,6 +24,15 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-24
+
+### ingest | EPS energy per leg repeats the total (#852), midnight fix seen live (#779)
+
+[registers.md](40-hardware/registers.md) named I133-I138 as energy per leg. On four inverters each leg shows the
+whole output, and an owner's off-grid export shows which one is right: the whole-inverter counter. The rows keep
+their grade and point to the contradiction. [data-semantics.md](10-integration/data-semantics.md) now records one
+midnight on a live system with the #780 fix; until then only simulated inverters had shown that it works.
+
 ## 2026-12-23
 
 ### ingest | 3.5.2 is the stable release of the 3.5.2 betas, on pylxpweb 0.10.0

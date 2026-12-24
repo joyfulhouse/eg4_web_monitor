@@ -231,7 +231,9 @@ SENSOR_TYPES = {
         "state_class": "measurement",
         "icon": "mdi:power-plug",
     },
-    # EPS per-leg energy (split-phase, regs 133-138)
+    # EPS per-leg energy (split-phase, regs 133-138). On every inverter checked,
+    # each leg repeats eps_energy or eps_energy_lifetime, so L1 + L2 counts twice
+    # (#852). Kept, disabled by default, to see it if a later firmware changes that.
     "eps_energy_today_l1": {
         "name": "EPS Energy Today L1",
         "unit": UnitOfEnergy.KILO_WATT_HOUR,

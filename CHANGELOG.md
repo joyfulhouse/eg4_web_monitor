@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- The troubleshooting guide explains why the **EPS Energy** sensors for L1 and L2 show the same value: each one repeats the energy of the whole inverter. Use EPS Energy instead of adding them (#852).
+
 ## [3.5.2] - 2026-12-23
 
 Stable release of everything in 3.5.2-beta.1 to beta.11, plus the changes made since. This section is for owners who come from v3.5.1. The beta sections below have the details.
@@ -84,8 +88,8 @@ Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0](https://github.
 
 ### Tested on real systems
 
-- beta.11 has run on one hybrid system (18kPV, FlexBOSS21 and GridBOSS) for less than a day, without a problem so far. Owners of a 12000XP, an 18kPV with type code 44 and an LXP-LB-BR confirmed the changes to their sensors or to PV Input Mode.
-- **Not confirmed on a live system yet:** that no false energy is counted at midnight anymore (#779). It is tested with simulated inverters.
+- beta.11 has run on one hybrid system (18kPV, FlexBOSS21 and GridBOSS) for about a day, without a problem. Owners of a 12000XP, an 18kPV with type code 44 and an LXP-LB-BR confirmed the changes to their sensors or to PV Input Mode.
+- **No false energy at midnight** (#779) was confirmed on that system with beta.11, for one night (24 December): the group's Charging, Discharging and Yield showed unknown for 18 seconds, then 0. This version has the same fix.
 - **Not tested on real hardware:** changing PV Input Mode over a WiFi dongle, the new handling of dongle resets (#790), local entries from early versions (#847), firmware updates of parallel inverters (#762), setting AC Couple End SOC to 101, and everything changed since beta.11, which includes Smart Load Power on hybrid entries (#858).
 
 ### Rolling back to v3.5.1
