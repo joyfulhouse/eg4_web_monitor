@@ -612,7 +612,10 @@ Beyond the standard power/voltage/current/energy sensors, 3.4.0 adds:
 - **Quick Charge Remaining** — the live quick-charge countdown in **seconds**
   (#251).
 - **Smart Load Power** / **Grid Load Power** — the off-grid family's GEN-terminal
-  split, surfaced in Cloud and Hybrid modes (#222).
+  split, surfaced in Cloud and Hybrid modes (#222). Smart Load Power also exists
+  for other inverters, such as the 18kPV and FlexBOSS (#625). In Hybrid mode it
+  comes from the portal every 5 minutes there, and shows unknown if the portal
+  hasn't answered for 15 minutes.
 
 The **Cloud Status** sensor (formerly "Status") reports the cloud
 connection/health string; its entity ID is unchanged.

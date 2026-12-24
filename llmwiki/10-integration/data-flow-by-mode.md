@@ -373,7 +373,14 @@ tables at `9f6d6e2`. The **mechanism** is `verified-against-code`: the overlay t
 | Class | Fields |
 |---|---|
 | Modbus-only, overlaid onto cloud data when a local transport is attached | `bt_temperature` (reg 108), `grid_current_l1/l2/l3`, `battery_current`, `total_load_power`, `grid_voltage_l1/l2`, `eps_voltage_l1/l2`, `load_power` (reg 170), `fault_code`/`warning_code` (regs 60-63 — the cloud has **no** fault field at all). GridBOSS smart-port currents (I18-25) are Modbus-only too |
-| Cloud-only, no local equivalent | Station/plant-level entities; `smart_load_power` / `grid_load_power` / `eps_load_power` (the backup-output split, `EG4_OFFGRID`-only); `bms_model`; PV1-3 yield via chart side-fetch |
+| Cloud-only, no local equivalent | Station/plant-level entities; `smart_load_power` / `grid_load_power` / `eps_load_power` (the backup-output split, see below); `bms_model`; PV1-3 yield via chart side-fetch |
+
+With a healthy local link, pylxpweb reads the backup-output split from the cloud on the runtime TTL for
+`EG4_OFFGRID`, and every 5 minutes in the background for every other family, which only has
+`smart_load_power` (#858). A value whose last cloud read is older than 15 minutes is None. Before pylxpweb
+0.10.0, the other families kept the value from the start. `verified-against-code` at pylxpweb `v0.10.0`:
+`devices/inverters/base.py` → `_start_hybrid_cloud_runtime_read`, `_runtime_properties.py` →
+`_cloud_only_runtime`. Not seen on a live system yet.
 
 > **Whole-home lifetime consumption is deliberately absent from the list above.** Its source is an
 > **open** disagreement, recorded as **C4** in

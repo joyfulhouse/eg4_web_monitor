@@ -18,11 +18,11 @@ aiohttp>=3.10.0
 # HA's aiodns pin selects pycares 4.x on older HA and 5.x on current HA.
 pycares>=4.9.0,<6
 # Schema validation is supplied by Home Assistant's probatio dependency.
-# Exact public prerelease required for the caller-owned transport factory seam (#581).
-pylxpweb==0.10.0b26  # keep in sync with manifest.json
+# Exact version, required for the caller-owned transport factory seam (#581).
+pylxpweb==0.10.0  # keep in sync with manifest.json
 # Test-only: Home Assistant ships these through its modbus integration (2026.11.0 pins 4.12.7)
 # (not a manifest requirement), so the shared-unit / esphome:// path is tested.
-modbus-connection[tmodbus]>=4.12.7  # pylxpweb 0.10.0b26 extra floor (unchanged since 0.10.0b23)
+modbus-connection[tmodbus]>=4.12.7  # pylxpweb 0.10.0 extra floor (unchanged since 0.10.0b23)
 tmodbus>=1.1.0
 
 # Code quality

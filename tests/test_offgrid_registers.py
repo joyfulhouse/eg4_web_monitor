@@ -32,6 +32,7 @@ the fabricated per-leg keys.
 
 from __future__ import annotations
 
+import time
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -863,6 +864,8 @@ class TestSmartLoadSensors:
             gridLoadPower=0,
             epsLoadPower=365,
         )
+        # With a transport, the library only trusts a recent cloud read (#858)
+        inverter._cloud_runtime_monotonic = time.monotonic()
 
         result = await coordinator._process_inverter_object(inverter)
         sensors = result["sensors"]

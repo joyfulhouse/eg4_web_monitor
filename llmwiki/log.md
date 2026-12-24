@@ -26,6 +26,15 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-23
 
+### ingest | 3.5.2 is the stable release of the 3.5.2 betas, on pylxpweb 0.10.0
+
+New since beta.11: Smart Load Power on hybrid entries (#858), the firmware retry (#850) and the device name of
+old local entries. [data-flow-by-mode.md](10-integration/data-flow-by-mode.md) said that only the off-grid
+family has the backup-output split; the other families have `smart_load_power`, and that value stood still on
+hybrid entries. pylxpweb 0.10.0 refuses a redirect to another server, so the test for #861 now expects no
+connection attempt. The upgrade from v3.5.1 and the way back were tested with simulated inverters only. One
+hybrid system ran beta.11; nothing newer was tried on hardware.
+
 ### ingest | Extra pins in the test constraints
 
 pymodbus 3.17.0 renamed a class that Home Assistant's modbus integration imports, so a fresh test
