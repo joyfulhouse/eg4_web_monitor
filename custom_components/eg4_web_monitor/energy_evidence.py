@@ -12,7 +12,7 @@ from pylxpweb.provenance import EnergyProvenance
 from pylxpweb.transports.data import InverterEnergyData
 
 from .const import SENSOR_TYPES
-from .energy_provenance import BALANCE_KEYS, OFFGRID_LOAD_KEYS, _INVERTER_FIELDS
+from .energy_provenance import BALANCE_KEYS, LOAD_SIDE_KEYS, _INVERTER_FIELDS
 
 
 def _receipt(record: EnergyProvenance | None) -> dict[str, Any]:
@@ -53,7 +53,7 @@ def consumption_evidence(
 
     if isinstance(transport, InverterEnergyData):
         counters: dict[str, Any] = {}
-        for name in dict.fromkeys((*BALANCE_KEYS, *OFFGRID_LOAD_KEYS, "load_energy")):
+        for name in dict.fromkeys((*BALANCE_KEYS, *LOAD_SIDE_KEYS, "load_energy")):
             daily = _INVERTER_FIELDS[name]
             for field in (daily, daily.removesuffix("_today") + "_total"):
                 value = getattr(transport, field, None)

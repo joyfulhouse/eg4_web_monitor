@@ -57,26 +57,3 @@ DIAGNOSTIC_BATTERY_SENSOR_KEYS = frozenset(
         "battery_discharge_capacity",
     }
 )
-
-# =============================================================================
-# Supported Inverter Models
-# =============================================================================
-# Model identifiers for number/switch entities that require model-specific logic
-
-SUPPORTED_INVERTER_MODELS = frozenset(
-    {
-        "flexboss",
-        "18kpv",
-        "18k",
-        "12kpv",
-        "12k",
-        "xp",
-        "lxp",
-    }
-)
-
-# =============================================================================
-# Task Management Constants
-# =============================================================================
-
-BACKGROUND_TASK_CLEANUP_TIMEOUT = 5  # Seconds to wait for background task cancellation

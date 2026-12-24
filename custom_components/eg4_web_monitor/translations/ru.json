@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Настройка EG4 Web Monitor",
-        "description": "Подключите облачный аккаунт EG4 для полного доступа ко всем функциям, включая GridBOSS, быструю зарядку и обновления прошивки. Вы можете добавить локальные устройства позже для более быстрого опроса.",
+        "description": "Подключите облачный аккаунт EG4 или Luxpower для полного доступа ко всем функциям, включая GridBOSS, быструю зарядку и обновления прошивки. Вы можете добавить локальные устройства позже для более быстрого опроса.",
         "menu_options": {
           "cloud_credentials": "Подключить облачный аккаунт",
           "local_device_type": "Пропустить — только локально",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Имя пользователя вашего аккаунта {brand_name} Web Monitor",
           "password": "Пароль вашего аккаунта {brand_name} Web Monitor",
-          "base_url": "Базовый URL для API {brand_name} Web Monitor",
+          "base_url": "Базовый URL для API {brand_name} Web Monitor. Для аккаунтов Luxpower: замените monitor.eg4electronics.com на свой сервер, например us.luxpowertek.com или eu.luxpowertek.com.",
           "verify_ssl": "Включить проверку SSL-сертификата для безопасного соединения",
           "dst_sync": "Автоматически синхронизировать настройки летнего времени с инвертором на основе часового пояса Home Assistant"
         }
@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Удалить облачное соединение",
           "reconfigure_cloud_add": "Добавить облачные учётные данные",
           "reconfigure_address": "Изменить IP-адрес устройства",
+          "reconfigure_phase": "Изменить тип сети (фазы)",
           "reconfigure_devices": "Управление локальными устройствами"
         }
       },
@@ -212,7 +213,7 @@
         "data_description": {
           "username": "Имя пользователя вашего аккаунта {brand_name} Web Monitor",
           "password": "Пароль вашего аккаунта {brand_name} Web Monitor",
-          "base_url": "Базовый URL для API {brand_name} Web Monitor",
+          "base_url": "Базовый URL для API {brand_name} Web Monitor. Для аккаунтов Luxpower: замените monitor.eg4electronics.com на свой сервер, например us.luxpowertek.com или eu.luxpowertek.com.",
           "verify_ssl": "Включить проверку SSL-сертификата для безопасного соединения",
           "dst_sync": "Автоматически синхронизировать настройки летнего времени"
         }
@@ -230,7 +231,7 @@
         "data_description": {
           "username": "Имя пользователя вашего аккаунта {brand_name} Web Monitor",
           "password": "Пароль вашего аккаунта {brand_name} Web Monitor",
-          "base_url": "Базовый URL для API {brand_name} Web Monitor",
+          "base_url": "Базовый URL для API {brand_name} Web Monitor. Для аккаунтов Luxpower: замените monitor.eg4electronics.com на свой сервер, например us.luxpowertek.com или eu.luxpowertek.com.",
           "verify_ssl": "Включить проверку SSL-сертификата для безопасного соединения",
           "dst_sync": "Автоматически синхронизировать настройки летнего времени"
         }
@@ -255,6 +256,23 @@
         "data": {
           "device": "Устройство",
           "host": "Новый IP-адрес"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Изменить тип сети (фазы)",
+        "description": "Выберите инвертор.",
+        "data": {
+          "device": "Устройство"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Изменить тип сети (фазы)",
+        "description": "**{device}**\n\nЕсли ниже ничего не выбрано, тип сети ещё не задан. Он определяет только то, какие датчики показывает Home Assistant. На инвертор ничего не отправляется.",
+        "data": {
+          "grid_type": "Тип сети"
+        },
+        "data_description": {
+          "grid_type": "Split Phase для US 120В/240В (L1/L2), Однофазная для Бразилии 220В или EU 230В, Трехфазная для систем R/S/T"
         }
       },
       "reconfigure_devices": {
@@ -844,6 +862,15 @@
       },
       "quick_charge_remaining": {
         "name": "Остаток быстрой зарядки"
+      },
+      "register_99_charge_voltage_reference": {
+        "name": "Charge Voltage Reference (Register 99)"
+      },
+      "reported_pv_start_voltage": {
+        "name": "PV Start Voltage (Reported)"
+      },
+      "inverter_clock_offset": {
+        "name": "Inverter Clock Offset"
       }
     },
     "switch": {
@@ -1096,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "Обновить данные",
-      "description": "Принудительно обновить данные устройства из API EG4, минуя обычный интервал опроса.",
+      "description": "Принудительно обновить данные устройства из API EG4 или Luxpower, минуя обычный интервал опроса.",
       "fields": {
         "entry_id": {
           "name": "ID записи конфигурации",
@@ -1106,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "Сверка истории энергии",
-      "description": "Заполнение пропущенных статистик энергии из облачного API EG4. Этот сервис получает исторические данные об энергии и импортирует их в базу данных статистики Home Assistant для любых пробелов в истории ваших датчиков энергии. Требуются облачные учётные данные (режим подключения HTTP или гибридный).",
+      "description": "Заполнение пропущенных статистик энергии из облачного API EG4 или Luxpower. Этот сервис получает исторические данные об энергии и импортирует их в базу данных статистики Home Assistant для любых пробелов в истории ваших датчиков энергии. Требуются облачные учётные данные (режим подключения HTTP или гибридный).",
       "fields": {
         "lookback_hours": {
           "name": "Часы ретроспективы",
@@ -1128,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "Импорт исторических данных",
-      "description": "Импортирует ежедневную историю энергии на уровне электростанции (выработка PV, потребление, импорт/экспорт сети, заряд/разряд батареи) из облака EG4 в долгосрочную статистику Home Assistant. Данные записываются как отдельная внешняя статистика, доступная для выбора на панели «Энергия»; существующая история сенсоров никогда не изменяется. Повторный запуск тех же или пересекающихся диапазонов безопасен.",
+      "description": "Импортирует ежедневную историю энергии на уровне электростанции (выработка PV, потребление, импорт/экспорт сети, заряд/разряд батареи) из облака EG4 или Luxpower в долгосрочную статистику Home Assistant. Данные записываются как отдельная внешняя статистика, доступная для выбора на панели «Энергия»; существующая история сенсоров никогда не изменяется. Повторный запуск тех же или пересекающихся диапазонов безопасен.",
       "fields": {
         "config_entry": {
           "name": "Запись конфигурации",
@@ -1163,6 +1190,16 @@
         "count": {
           "name": "Количество событий",
           "description": "Максимальное количество событий, возвращаемых для каждого устройства (по умолчанию: 30)."
+        }
+      }
+    },
+    "capture_evidence": {
+      "name": "Собрать доказательства",
+      "description": "Возвращает один обезличенный пакет доказательств для отчёта об ошибке: последние необработанные кадры регистров локальных подключений, какой источник (локальный или облачный) предоставил каждую настройку, время обновления параметров, журнал защиты суточной энергии, участников параллельных групп и другие записи, использующие те же устройства. Создаётся из данных, уже находящихся в памяти; никогда не читает и не записывает данные в устройство или портал. Тот же пакет входит в загрузку диагностики.",
+      "fields": {
+        "config_entry": {
+          "name": "Запись конфигурации",
+          "description": "Запись конфигурации EG4 Web Monitor, для которой собираются доказательства."
         }
       }
     }
@@ -1256,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "Не удалось обновить прошивку {entity}",
-      "description": "При обновлении прошивки {entity} произошла ошибка. Перед повторной попыткой проверьте статус обновления на портале EG4."
+      "description": "При обновлении прошивки {entity} произошла ошибка. Перед повторной попыткой проверьте статус обновления на портале EG4 или Luxpower."
     },
     "overlapping_entries": {
       "title": "Несколько записей EG4 используют одно устройство",
@@ -1286,6 +1323,10 @@
       "title": "Датчики полной мощности EPS удалены с {model} {serial}",
       "description": "Датчики **Полная мощность EPS L1** и **Полная мощность EPS L2** удалены с **{serial}** ({model}).\n\nАнализ прошивки доказывает, что их регистры не измеряют полную мощность на гибридных инверторах EG4: регистр 132 является постоянным счётчиком событий с пороговым срабатыванием, а регистр 131 — направленным полем мощности, разделённым по знаку. Публикация этих значений как измерений в ВА искажает долгосрочную статистику.\n\nСводный датчик **Полная мощность EPS** не затронут. На автономных инверторах EG4 датчики по фазам остаются доступными, поскольку те же регистры там являются реальными измерениями.\n\nОбновите автоматизации или панели, использовавшие удалённые объекты. Доказательства из прошивки приведены в issue #548."
     },
+    "pv3_sensors_removed": {
+      "title": "Датчики PV3 удалены из {model} {serial}",
+      "description": "Пять датчиков **PV3** (напряжение, мощность, ток, выработка и суммарная выработка) удалены из **{serial}** ({model}).\n\nУ 12000XP только два входа PV, поэтому эти датчики всегда показывали 0. PV1, PV2 и суммарные значения PV не меняются, записанная история не удаляется.\n\nОбновите автоматизации или панели, использовавшие удалённые объекты. См. issue #821."
+    },
     "dongle_validation_disabled": {
       "title": "Рекомендуется валидация данных для WiFi dongle",
       "description": "WiFi dongle настроен, но **Валидация данных** отключена. WiFi dongle используют общую шину Modbus, и одновременное чтение может вызвать повреждение данных регистров (например, скачки энергии).\n\nДля исправления перейдите в **Настройки > Устройства и службы > EG4 Web Monitor > Настройка** и включите **Валидацию данных**."
@@ -1308,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "Переключатель зарядки от сети удалён с {model} {serial}",

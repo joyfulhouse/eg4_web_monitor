@@ -227,6 +227,7 @@ def _coordinator_refresh_owner(
         _mid_device_cache={serial: _CoordinatorMidDevice(capability, refresh)},
         _inverter_cache={},
         _firmware_cache={serial: "synthetic-firmware"},
+        _firmware_read_attempts={},
         _endpoint_bus_registry=registry,
         _filter_unused_smart_port_sensors=lambda sensors, device: None,
         _calculate_gridboss_aggregates=lambda sensors: None,
@@ -507,6 +508,98 @@ async def test_battery_none_paths_split_by_emission_publish_vs_suppress() -> Non
         await capability.read_runtime()
     assert capability.latest_complete_snapshot is frame
     assert capability.snapshot_health.suppressed_incomplete == 2
+
+
+class _CombinedObservedRawTransport(_ObservedRawTransport):
+    """Adds an emission-faithful ``read_all_input_data`` (pylxpweb 0.10.0b23).
+
+    ``_register_data.read_all_input_data`` notifies the observer on its
+    bms-failed path too: a plain ``bms_data`` (input 80-112) read that fails or
+    comes back short is skipped, the other groups are still notified, and the
+    battery is None. Every bms-ok path, battery-less units included, observes
+    the full 80-112 span, plainly or inside a coalesced block (a failed or
+    short coalesced block raises ``_CoalescedReadFallback`` and re-reads plain).
+    """
+
+    bms_ok = True
+    coalesced = False
+
+    async def read_all_input_data(self) -> Any:
+        self._operations.append(("read_all_input_data", ()))
+        await self.block.wait()
+        if self.coalesced:
+            segments = [RegisterSegment(0, tuple(range(154)))]
+        else:
+            segments = [RegisterSegment(0, tuple(range(80)))]
+            if self.bms_ok:
+                segments.append(RegisterSegment(80, tuple(range(80, 113))))
+            segments.append(RegisterSegment(113, tuple(range(113, 154))))
+        if self._observer is not None:
+            self._observer(
+                cast(Any, (RegisterObservation(RegisterSpace.INPUT, tuple(segments)),))
+            )
+        battery = object() if self.bms_ok and not self.battery_result_none else None
+        return object(), object(), battery
+
+
+def _combined_capability() -> tuple[Any, _CombinedObservedRawTransport]:
+    raws: list[_CombinedObservedRawTransport] = []
+
+    def factory(config: TransportConfig) -> _CombinedObservedRawTransport:
+        raw = _CombinedObservedRawTransport(config, [])
+        raws.append(raw)
+        return raw
+
+    capability = EndpointBusRegistry(raw_transport_factory=factory).create_capability(
+        _config(), snapshot_enabled=True, poll_interval_seconds=5.0
+    )
+    return capability, raws[0]
+
+
+@pytest.mark.asyncio
+async def test_combined_read_without_bms_data_is_suppressed() -> None:
+    """A degraded combined read emits, but must not publish as complete (#790).
+
+    RED before the #790 coverage rule: emission alone made the bms-failed
+    combined read look like a contributing invocation, so a frame missing input
+    80-112 replaced the prior good generation.
+    """
+    capability, raw = _combined_capability()
+    async with capability.complete_snapshot_refresh():
+        await capability.read_all_input_data()
+    good = capability.latest_complete_snapshot
+    assert good is not None
+    assert capability.snapshot_health.suppressed_incomplete == 0
+
+    raw.bms_ok = False
+    async with capability.complete_snapshot_refresh():
+        _, _, battery = await capability.read_all_input_data()
+    assert battery is None
+    assert capability.latest_complete_snapshot is good
+    assert capability.snapshot_health.suppressed_incomplete == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("coalesced", [False, True])
+async def test_battery_less_combined_read_publishes(coalesced: bool) -> None:
+    """A healthy battery-less unit reads 80-112 too, so it keeps publishing."""
+    capability, raw = _combined_capability()
+    raw.battery_result_none = True
+    raw.coalesced = coalesced
+    for _ in range(2):
+        async with capability.complete_snapshot_refresh():
+            _, _, battery = await capability.read_all_input_data()
+        assert battery is None
+
+    frame = capability.latest_complete_snapshot
+    assert frame is not None
+    assert capability.snapshot_health.suppressed_incomplete == 0
+    covered = {
+        block.start_address + offset
+        for block in frame.blocks
+        for offset in range(block.count)
+    }
+    assert covered.issuperset(range(80, 113))
 
 
 @pytest.mark.asyncio

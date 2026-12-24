@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.util import dt as dt_util
 from pylxpweb.exceptions import (
     LuxpowerAPIError,
@@ -228,6 +229,8 @@ class TestCreateDeviceInfo:
         assert info.manufacturer == "EG4 Electronics"
         assert info.model == "FlexBOSS21"
         assert info.serial_number == "1234567890"
+        # A version here would replace the real one on the device page.
+        assert info.sw_version is UNDEFINED
 
     def test_gridboss_device(self):
         """Test GridBOSS device info creation."""
@@ -259,12 +262,10 @@ class TestIsSupportedControlModel:
             assert not is_supported_control_model({"model": model})
 
     def test_sna_15k_falls_back_to_family(self):
-        """#259: "SNA-US 15K" matches no substring but is EG4_OFFGRID family.
+        """#259: "SNA-US 15K" says nothing about its family, EG4_OFFGRID.
 
         device type code 54 (SNA12K-US) reports deviceTypeText "SNA-US 15K" in
-        cloud mode — "15k" is not in SUPPORTED_INVERTER_MODELS and there is no
-        "xp"/"sna" token, so the substring gate fails. The detected family
-        backstops it so control/config entities are still created.
+        cloud mode. Controls depend on the detected family, not on that name.
         """
         assert (
             is_supported_control_model(
@@ -289,7 +290,7 @@ class TestIsSupportedControlModel:
         )
 
     def test_unknown_model_and_family_not_supported(self):
-        """No substring match and no known family → not supported (fails closed)."""
+        """No known family → not supported (fails closed)."""
         assert (
             is_supported_control_model(
                 {"model": "SNA-US 15K", "features": {"inverter_family": "UNKNOWN"}}

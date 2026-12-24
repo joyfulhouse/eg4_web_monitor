@@ -452,6 +452,12 @@ Energy the inverter delivered to its own load output, read **verbatim** from the
 - In a **parallel group** a master can read **0** while importing tens of kWh — it
   passes grid power through the parallel bus and serves no backup load directly. This
   is correct, not a bug.
+- The 12000XP firmware **ceaa-0709** does not have these registers and answers 0 (#818).
+  Such an inverter with a local connection, HYBRID included, does not get the two
+  sensors, and existing ones are unavailable. One without a local connection keeps
+  the portal's values, also in a HYBRID entry. For the others, the portal's values are not used
+  instead: Home Assistant would add the whole lifetime total to the statistics of an
+  entity that recorded 0, and the portal does not say which day its counter belongs to.
 - pylxpweb's `energy_today_usage`/`energy_lifetime_usage` return the transport register
   (LOCAL or locally attached HYBRID) or the cloud value (cloud-only).
 
@@ -471,23 +477,21 @@ inverter's Eload. There is **no single register** for it; it is derived per mode
 
   with the GridBOSS CT overlay (`ups + load`, `apply_gridboss_overlay`) providing the
   authoritative whole-home figure at the parallel-group level.
-- **LOCAL or locally attached HYBRID EG4_OFFGRID inverter** (#659): load-side
-  counters via `coordinator_mappings.offgrid_load_energy()`, all five required —
+- **12000XP with a local connection, LOCAL or HYBRID** (#659): load-side counters via
+  `coordinator_mappings.load_side_energy()`, all five required —
 
   ```
   consumption = Einv + Eeps + Etouser − Etogrid − Erec
               = inverter_energy + eps_energy + grid_import − grid_export − ac_charge_energy
   ```
 
-  (regs 31/46-47, 35/54-55, 37/58-59, 36/56-57, 32/48-49). In two 12000XP captures this equalled
-  cloud `totalUsage` (5259.4 kWh; daily 2.0 = `todayUsage` 20) and the portal's 4.37 MWh,
-  while the balance read 11.5 % high (DC-side conversion and standby losses). LOCAL
-  and transport-attached HYBRID records carry `consumption_basis` (`offgrid_load`,
-  `balance`, or `unresolved` until the family is known). Existing lifetime entities
-  keep a one-time continuity offset (`consumption_continuity.py`) so HA records no
-  reset. LOCAL parallel groups derive their basis from every member and publish
-  unknown consumption while members mix formulas; the HYBRID group balance is
-  unchanged.
+  (regs 31/46-47, 35/54-55, 37/58-59, 36/56-57, 32/48-49). On three units this equalled the
+  portal's `totalUsage` to 0.1 kWh, while the balance was 7 to 15 % higher. The 6000XP and the
+  SNA PRO-EU keep the balance, because nobody compared them. The record's `consumption_basis`
+  names the formula (`load_side` or `balance`); while it is not known whether the inverter is a
+  12000XP, consumption is unknown. An existing lifetime entity keeps a one-time offset
+  (`consumption_continuity.py`), so that HA records no reset. A LOCAL parallel group sums its
+  members' consumption and does the same. The HYBRID group still uses the balance.
 
 > ⚠️ **The balance is an estimate, not a measured usage counter.** In one
 > 2026-06-02 comparison, per-inverter lifetime balances summed to ~10.6 MWh vs.
@@ -569,6 +573,55 @@ if reg1 & 0x100:
 
 > **Note**: See `pylxpweb/docs/DEVICE_TYPES.md` for full bit layout documentation,
 > validated device table, and example decodings.
+
+### Inverter Clock (Registers 12-14) — observed, never written ([#728](https://github.com/joyfulhouse/eg4_web_monitor/issues/728))
+
+The inverter's wall clock, in station-local time. pylxpweb has no local name
+for these registers, so local reads surface them under the raw `"12"`, `"13"`
+and `"14"` keys. The byte layout (`pylxpweb.clock` → `decode_clock`) is:
+
+| Register | High byte | Low byte |
+|---|---|---|
+| 12 | month | year − 2000 |
+| 13 | hour | day |
+| 14 | second | minute |
+
+Evidence grades and sources are in
+[`llmwiki/40-hardware/registers.md`](../llmwiki/40-hardware/registers.md).
+
+- **Parameter read:** LOCAL reads add `(12, 3)` as an **optional** range, as
+  for register 99. A rejected read is logged at debug and leaves the parameter
+  read complete. These cached words are evidence only. They carry no
+  acquisition time, so nothing computes an offset from them.
+- **Observer** (`clock_discipline.py`): entries with a local register path
+  (LOCAL and HYBRID, and the legacy `modbus` and `dongle` connection types)
+  take their own timed `(12, 3)` read of each inverter with a local register
+  path whose family is `EG4_HYBRID`, `LXP` or `EG4_OFFGRID`
+  (`clock_discipline.py` → `CLOCK_FAMILIES`): the inverter families whose
+  portal parameter dumps document registers 12-14 as `HOLD_TIME`. A missing
+  or `UNKNOWN` family is never read. The read holds one poll-class endpoint bus turn
+  (`poll_transaction()`: no write priority), never reconnects a dropped
+  link, and runs as a tracked background task after a successful update, at
+  the pylxpweb manager's cadence. A parallel group is one scope; a member
+  that is not read (another family, or no local path) still counts in the
+  group dry run, so it can never pass on a partial group. Observation is
+  suspended while Home Assistant's time zone cannot be resolved.
+- **Sensor:** `inverter_clock_offset` is diagnostic and disabled by default.
+  It is created on every inverter with a local register path, and has a value
+  only for observed inverters (the families above). It shows the inverter clock
+  minus HA local time in seconds (positive means the inverter runs ahead).
+  Its attributes are `bucket`, `rtt_s`, `read_at`, `phase`,
+  `drift_s_per_day`, `projected_trims_per_year` and `projection_threshold_s`.
+  It updates after every observer tick. A failed read keeps the last good
+  reading; a reading more than 3 hours old (measured on the monotonic clock)
+  makes the sensor unavailable.
+- **Diagnostics and Capture Evidence** carry an `inverter_clock` section:
+  policy state, decisions, guard dry runs and the group dry run, with every
+  serial aliased. `raw_readings` holds each member's raw words and naive
+  inverter wall time.
+- **No writes.** The observer runs pylxpweb's manager in `observe` mode, its
+  port refuses `write_words`, and `pylxpweb.clock.CLOCK_WRITE_SCOPE` is empty.
+  There are no options and no Repairs issues in this phase.
 
 ### Function Enable Bitfield (Register 21)
 
@@ -874,6 +927,47 @@ per boundary). Cloud param names take the window suffix
 > keeper's C6/C7 links retain the unresolved hardware scope. These
 > documentation corrections neither promote evidence grades nor authorize
 > a local off-grid write.
+
+### Read-Only Reported Settings (Registers 99 and 22)
+
+Two holding registers are also exposed as disabled-by-default diagnostic
+**sensors** on every inverter
+([#626](https://github.com/joyfulhouse/eg4_web_monitor/issues/626),
+[#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617)). They add no
+write path; `reported_settings.py` owns the decode.
+
+| Reg | Local read key | Cloud parameter | HA sensor key | Decode |
+|-----|----------------|-----------------|---------------|--------|
+| 99 | `"99"` (no pylxpweb local name) | `HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF` | `register_99_charge_voltage_reference` | Local raw `int` ÷10 → V. Cloud: **unavailable** — the cloud format is not captured |
+| 22 | `HOLD_START_PV_VOLT` | `HOLD_START_PV_VOLT` | `reported_pv_start_voltage` | Local raw `int` ÷10 → V (no bit masking); cloud integer string → V |
+
+Both use the #724 setting machinery (`parameter_settings.setting_source` /
+`read_setting`): the source is pylxpweb's freshness record for the
+register's newest read, else the cache content. A cloud value must be a
+string — an `int` is never cloud form, because acknowledged write seeds put
+raw local ints into a cloud-fed cache in place. With freshness, a superseded
+key or one without recorded provenance is not used. Without freshness, a
+local `int` also needs `params_are_local_raw`. Anything else makes the sensor
+unavailable. Attributes: `source`, `register`, `reported_value`; the PV sensor
+adds `outside_control_range` against the PV Start Voltage number's 90-500 V
+display window. The number itself is unchanged.
+
+LOCAL reads add register 99 as its own **optional** `(99, 1)` range; `(100, 4)`
+is unchanged. A rejected `(99, 1)` is logged at debug and leaves the parameter
+read complete, so it cannot fail the 100-103 read or put the device on the
+#282 two-minute retry floor; only the register-99 sensor is unavailable until
+a later read succeeds. HYBRID with an attached transport already reads
+register 99 inside pylxpweb's `(0, 125)` range.
+
+The register-99 name follows pylxpweb's canonical `charge_voltage_ref`
+definition. Its association with any portal control, including "Charge
+Voltage Limitation", is **unproven**. To establish the cloud format, a capture
+must pair the raw portal value of `HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF` with the
+value the portal displays. Cloud-only users can attach the `capture_evidence`
+bundle ([PR #778](https://github.com/joyfulhouse/eg4_web_monitor/pull/778),
+open at the time of writing): with that PR's per-key values, its
+`parameters.<serial>.keys` section includes the raw portal value. See the
+[register keeper](../llmwiki/40-hardware/registers.md) for the grades.
 
 ### Extended Function Enable (Register 179)
 
@@ -1753,7 +1847,7 @@ value; the `status_code` sensor retains it for diagnosis).
 
 - **Data source**: Modbus TCP or WiFi Dongle (direct register reads)
 - **Static entity creation**: First refresh creates all entities with `None` values (zero Modbus reads). Second refresh populates real data.
-- **Consumption**: Computed via `_energy_balance()` from register values
+- **Consumption**: Computed via `_energy_balance()` from register values (12000XP: `load_side_energy()`)
 - **bt_temperature**: Available (register 108) - Modbus-only, also in HYBRID via transport overlay
 - **Battery data**: Read from extended register range (5000+)
 - **Smart port status**: Read from holding register 20 (bit-packed)
@@ -1797,7 +1891,7 @@ value; the `status_code` sensor retains it for diagnosis).
 | `battery_current` (inverter) | Yes | No | Yes (overlay) | Modbus reg 4 (via `_transport_runtime`) |
 | `total_load_power` | Yes | API | Yes (overlay) | Aliased from consumption_power |
 | `consumption_power` (inverter) | Computed | API | API or computed | Energy balance vs API |
-| `consumption` (inverter energy) | Computed | API (÷10) | Computed when locally attached | `_energy_balance()` vs `todayUsage` |
+| `consumption` (inverter energy) | Computed | API (÷10) | Computed when locally attached | `_energy_balance()` (12000XP: `load_side_energy()`) vs `todayUsage` |
 | Smart port power | Modbus regs 34-41 | API fields | Both | Filtered by port status |
 | `load_power` (inverter) | Yes | No | Yes (overlay) | Reg 170; EG4_OFFGRID-only — cloud zeroes its mirror field (#197) |
 | `battery_discharge_power` | Yes | API (pDisCharge) | Yes (transport) | Reg 11; EG4_OFFGRID-only entities (#197) |
@@ -2217,7 +2311,7 @@ cloud runtime is attached, so the key stays absent in pure-LOCAL operation):
 | Mode | Source |
 |------|--------|
 | CLOUD | `getInverterRuntime` fields via the HTTP property map |
-| HYBRID | Same cloud fields — the pylxpweb properties intentionally read the HTTP runtime even with a transport attached, and `BaseInverter.refresh()` schedules a supplemental `_fetch_runtime_http()` for EG4_OFFGRID devices with a healthy transport so the values track the cloud on the runtime TTL instead of freezing at the setup-time snapshot |
+| HYBRID | Same cloud fields — the pylxpweb properties intentionally read the HTTP runtime even with a transport attached, and `BaseInverter.refresh()` schedules a supplemental `_fetch_runtime_http()` for EG4_OFFGRID devices with a healthy transport so the values track the cloud on the runtime TTL instead of freezing at the setup-time snapshot. Devices of every other family read them every 5 minutes in the background since pylxpweb 0.10.0 (#858). With a transport attached, a value is None, shown as unknown, when the last cloud read with current data is older than 15 minutes; an answer marked `lost` doesn't count |
 | LOCAL | **Absent** — no validated register on the off-grid family; keys are deliberately NOT in `ALL_INVERTER_SENSOR_KEYS` |
 
 The `smart_load_power` entity also exposes the 18kPV cloud GEN-port value
@@ -2575,8 +2669,8 @@ in [Section 11](#11-smart-port-sensor-filtering).
 
 | Sensor Key | CLOUD Source | LOCAL Computation |
 |------------|-------------|-------------------|
-| `consumption` | `todayUsage ÷ 10` | `_energy_balance(yield, discharge, grid_import, charge, grid_export)` |
-| `consumption_lifetime` | `totalUsage ÷ 10` | `_energy_balance(...)` on lifetime values |
+| `consumption` | `todayUsage ÷ 10` | `_energy_balance(yield, discharge, grid_import, charge, grid_export)`; 12000XP: `load_side_energy(...)` |
+| `consumption_lifetime` | `totalUsage ÷ 10` | The same on lifetime values |
 | `consumption_power` | `consumptionPower` API field | `inverter.consumption_power` property (energy balance on instantaneous power) |
 | `grid_power` (inverter) | Computed: `pToUser - pToGrid` | Computed: `power_to_user - power_to_grid` (same formula, different source) |
 | `battery_power` (inverter) | `batPower` API field | `inverter.battery_power` property (`charge - discharge`) |

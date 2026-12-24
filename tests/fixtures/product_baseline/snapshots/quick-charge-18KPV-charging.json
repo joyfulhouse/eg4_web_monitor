@@ -1,0 +1,34 @@
+{
+ "config": {
+  "1000000001": {
+   "modbus hybrid": {"transport_type": "modbus_tcp", "model": "18KPV", "inverter_family": "EG4_HYBRID", "device_type_code": 2092, "firmware_version": "FAAB-2727", "is_gridboss": false, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "grid_type": "split_phase", "host": "192.0.2.1", "port": 502, "unit_id": 1},
+   "dongle hybrid-dongle": {"transport_type": "wifi_dongle", "model": "18KPV", "inverter_family": "EG4_HYBRID", "device_type_code": 2092, "firmware_version": "FAAB-2727", "is_gridboss": false, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "grid_type": "split_phase", "host": "192.0.2.1", "port": 8000, "dongle_serial": "BASELINE01"}}
+ },
+ "devices": {
+  "1000000001": {
+   "modbus dongle hybrid hybrid-dongle": {"name": "18KPV 1000000001", "model": "18KPV", "manufacturer": "EG4 Electronics", "sw_version": "FAAB-2727", "via": null}},
+  "1000000001-01": {
+   "hybrid hybrid-dongle": {"name": "Battery 1000000001-01", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000001_battery_bank"}},
+  "1000000001-02": {
+   "hybrid hybrid-dongle": {"name": "Battery 1000000001-02", "model": "Battery Module", "manufacturer": "EG4 Electronics", "sw_version": "2.04", "via": "1000000001_battery_bank"}},
+  "1000000001_battery_bank": {
+   "modbus dongle": {"name": "Battery Bank (1000000001)", "model": "Battery Bank", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000001"},
+   "hybrid hybrid-dongle": {"name": "Battery Bank 1000000001", "model": "18KPV Battery Bank", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000001"}},
+  "station_10001": {
+   "hybrid hybrid-dongle": {"name": "Station Baseline", "model": "Station", "manufacturer": "EG4 Electronics", "sw_version": null, "via": null}}
+ },
+ "entities": {
+  "number|1000000001_quick_charge_duration": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "number.18kpv_1000000001_quick_charge_duration", "name": "Quick Charge Duration", "category": "config", "device": "1000000001", "enabled_by_default": false, "available": true, "unit": "min", "min": 1, "max": 1440, "step": 1, "icon": "mdi:timer", "state": "30"}},
+  "sensor|1000000001_quick_charge_remaining": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "sensor.18kpv_1000000001_quick_charge_remaining", "name": "Quick Charge Remaining", "device": "1000000001", "enabled_by_default": false, "precision": 2, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "icon": "mdi:timer-sand", "state": "1800"}},
+  "switch|1000000001_quick_charge": {
+   "modbus dongle hybrid hybrid-dongle": {"entity_id": "switch.18kpv_1000000001_quick_charge", "name": "Quick Charge", "device": "1000000001", "enabled_by_default": false, "available": true, "icon": "mdi:battery-charging", "state": "on"}}
+ },
+ "controls": {
+  "number|1000000001_quick_charge_duration": {
+   "modbus dongle hybrid hybrid-dongle": {"1": "1000000001 H234=1", "2": "1000000001 H234=2", "721": "1000000001 H234=721", "1440": "1000000001 H234=1440"}},
+  "switch|1000000001_quick_charge": {
+   "modbus dongle hybrid hybrid-dongle": {"on": "1000000001 H233=1,60", "off": "1000000001 H233=0"}}
+ }
+}

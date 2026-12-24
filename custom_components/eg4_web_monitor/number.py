@@ -107,6 +107,8 @@ from .const import (
     PV_CHARGE_POWER_STEP,
     PV_START_VOLTAGE_MAX,
     PV_START_VOLTAGE_MIN,
+    PV_START_VOLTAGE_READ_MAX,
+    PV_START_VOLTAGE_READ_MIN,
     PV_START_VOLTAGE_STEP,
     QUICK_CHARGE_DURATION_DEFAULT,
     QUICK_CHARGE_DURATION_MAX,
@@ -165,17 +167,21 @@ from .const import (
 )
 from .coordinator import EG4DataUpdateCoordinator
 from .control_discovery import setup_control_entity_discovery
+from .control_families import (
+    NUMBER_FAMILIES,
+    ControlFamilies,
+    control_shown,
+    local_write_allowed,
+)
 from .smart_port_options import create_port_option_entities
 from .utils import (
     CCAA_START_MAX,
     async_write_with_cloud_fallback,
     flag_offgrid_control_suppression,
-    is_hybrid_family,
     is_offgrid_family,
     is_positively_non_offgrid_family,
     is_supported_control_model,
     quick_charge_transaction,
-    supports_grid_sellback,
     uses_h233_quick_charge,
     uses_h234_quick_charge,
 )
@@ -224,6 +230,7 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
     # Unique-id suffix used to classify a regime-gated (SOC vs Voltage) control.
     # Left None for controls that are always shown (power, current, etc.).
     _control_key: str | None = None
+    _families: ControlFamilies
 
     def __init__(self, coordinator: EG4DataUpdateCoordinator, serial: str) -> None:
         """Initialize the base number entity.
@@ -307,6 +314,11 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
             self.serial,
         )
 
+    def _stable_control_unique_id(self, entity_key: str) -> str:
+        """Build the unique ID, and look up the families of this control."""
+        self._families = NUMBER_FAMILIES[entity_key]
+        return super()._stable_control_unique_id(entity_key)
+
     @property
     def _device_data(self) -> dict[str, Any]:
         """Device data dictionary for this entity's inverter (empty when absent)."""
@@ -318,10 +330,11 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
     def _offgrid_cloud_only_reason(self, register: int, label: str) -> str | None:
         """Cloud-only routing reason for hardware-unverified off-grid writes.
 
-        Returns None — permitting the local write — ONLY when this entity's
-        device is positively resolved as a non-off-grid family (family gate,
-        never model substrings). EG4_OFFGRID, a missing family, and UNKNOWN
-        all return a reason: the gate FAILS CLOSED, because an unidentified
+        Returns None — permitting the local write — ONLY when this control's
+        row in ``NUMBER_FAMILIES`` (control_families.py) names the device's
+        family (family gate, never model substrings). EG4_OFFGRID is in no
+        row. A missing family and UNKNOWN return a reason as well: the gate
+        FAILS CLOSED, because an unidentified
         unit might be an off-grid inverter and the protected registers'
         local writes are exactly the evidence-ungraded class where the safe
         route must win (tribunal round 1 on #558).
@@ -404,13 +417,13 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
         ``set_operating_mode``. Do not treat this docstring as an
         inventory of those surfaces.
         """
-        if is_positively_non_offgrid_family(self._device_data):
+        if local_write_allowed(self._families, self._device_data):
             return None
         return (
             f"Cannot set {label}: local Modbus writes to register {register} "
             "are not hardware-verified on this inverter family (or the "
             "family could not be positively identified), so this control "
-            "writes through the EG4 cloud API only (issue #558) — add cloud "
+            "writes through the EG4 or Luxpower cloud API only (issue #558) — add cloud "
             "credentials to this integration entry to use it"
         )
 
@@ -754,181 +767,86 @@ def _create_number_entities(
         if device_type == "inverter":
             model = device_data.get("model", "Unknown")
 
-            # Matches by model-name substring or, for cloud deviceTypeText
-            # variants the substrings miss (e.g. "SNA-US 15K", #259), by the
-            # detected inverter family.
-            if is_supported_control_model(device_data):
-                # Quick Charge Duration — created under the same transport
-                # gate as the Quick Charge switch (switch.py). Cloud-only: a
-                # UI preference for the `minute` start parameter. LOCAL/
-                # HYBRID on a positively resolved non-off-grid family: also
-                # written to holding register 234 (the live duration
-                # setpoint). Off-grid/
-                # unresolved units never write reg 234 locally — they store
-                # the start preference (#570).
-                if (
-                    coordinator.has_http_api()
-                    or coordinator.has_configured_local_transport(serial)
-                ):
-                    entities.append(QuickChargeDurationNumber(coordinator, serial))
+            def add(
+                key: str, control: Callable[..., EG4BaseNumberEntity], *spec: Any
+            ) -> None:
+                """Create the control if this device's family has it."""
+                if control_shown(NUMBER_FAMILIES[key], device_data):
+                    entities.append(control(coordinator, serial, *spec))
 
-                # AC Couple Start/End SOC (GH #352): CLOUD-ONLY holdParams
-                # (_12K_HOLD_AC_COUPLE_{START,END}_SOC) with no pinned local
-                # register, so the entities only exist where a cloud client
-                # can read and write them (CLOUD/HYBRID); pure-LOCAL can
-                # never see the params. NOT family-gated: the evidence spans
-                # families — the off-grid reporter's 12000XP v2 AND
-                # grid-tied hardware (factory END=255/START=100 pairs on
-                # 12KPV/FlexBOSS18/21 dumps; ivanfmartinez runs live 90/95
-                # AC-couple thresholds on an on-grid hybrid LXP, issue #352).
-                # Devices that truly lack the params read None from the
-                # cloud getter and the entities go unavailable instead.
-                if coordinator.has_http_api():
-                    entities.extend(
-                        [
-                            ACCoupleStartSOCNumber(coordinator, serial),
-                            ACCoupleEndSOCNumber(coordinator, serial),
-                        ]
-                    )
+            # The same transport condition as the Quick Charge switch
+            # (switch.py).
+            if coordinator.has_http_api() or coordinator.has_configured_local_transport(
+                serial
+            ):
+                add("quick_charge_duration", QuickChargeDurationNumber)
 
-                # Smart Load panel (GH #499): the same cloud-only arrangement
-                # — five holdParams with no pinned local register, so the
-                # entities exist only where a cloud client can read and write
-                # them. NOT family-gated: the params answered on an 18kPV and
-                # a FlexBOSS21 in the maintainer's own plant and the reporter
-                # runs them on a 12000XP (EG4_OFFGRID). An INVERTER whose read
-                # omits them reads None and goes unavailable — this block is
-                # inverter-only, so a GridBOSS never reaches it at all.
-                if coordinator.has_http_api():
-                    entities.extend(
-                        SmartLoadNumber(coordinator, serial, spec)
-                        for spec in SMART_LOAD_NUMBER_SPECS
-                    )
+            # No local register is known for these, so they exist only where a
+            # cloud client can read and write them (#352, #499). A device that
+            # lacks the parameters reads None and its entities go unavailable.
+            if coordinator.has_http_api():
+                add("ac_couple_start_soc", ACCoupleStartSOCNumber)
+                add("ac_couple_end_soc", ACCoupleEndSOCNumber)
+                for smart_load in SMART_LOAD_NUMBER_SPECS:
+                    add(smart_load.unique_id_suffix, SmartLoadNumber, smart_load)
 
-                # Grid-tied-only controls (Peak Shaving / Forced Discharge)
-                # act on grid-parallel export/import blending; the
-                # EG4_OFFGRID (SNA) platform has no sellback and no
-                # grid-parallel operation, so they are inert there.
-                # Suppressed per the PR #220 / issue #197 adjudication
-                # (eg4-juzg); mirrors GRID_TIED_ONLY_WORKING_MODE_PARAMS in
-                # switch.py.
-                offgrid = is_offgrid_family(device_data)
-                if offgrid:
-                    # Suffix-based probe matches current stable IDs and legacy
-                    # model-prefixed IDs from a misdetected-model era (e.g.
-                    # "unknown", #219/#222). All variants end in
-                    # {serial}_{key}.
-                    flag_offgrid_control_suppression(
-                        hass,
-                        serial,
-                        model,
-                        "number",
-                        (
-                            f"{serial.lower()}_grid_peak_shaving_power",
-                            f"{serial.lower()}_forced_discharge_power",
-                            f"{serial.lower()}_forced_discharge_soc_limit",
-                        ),
-                    )
-                    # AC Charge SOC Limit (reg 67) is family-rejected on
-                    # EG4_OFFGRID (GH #331: live REMOTE_SET_ERROR on a
-                    # 12000XP v2, reads 0 on the reference dump, absent from
-                    # the off-grid portal page). The family's real AC-charge
-                    # SOC window is regs 160/161, created below instead.
-                    flag_offgrid_control_suppression(
-                        hass,
-                        serial,
-                        model,
-                        "number",
-                        (f"{serial.lower()}_ac_charge_soc_limit",),
-                        issue_key="offgrid_ac_charge_soc_limit_removed",
-                    )
-                    entities.extend(
-                        [
-                            ACChargeStartBatterySOCNumber(coordinator, serial),
-                            ACChargeEndBatterySOCNumber(coordinator, serial),
-                        ]
-                    )
-                else:
-                    entities.extend(
-                        [
-                            # The daily peak-shaving set:
-                            # PS1 & PS2 power + period-1/2 SOC and voltage floors.
-                            *(
-                                PeakShavingNumber(coordinator, serial, spec)
-                                for spec in PEAK_SHAVING_NUMBER_SPECS
-                            ),
-                            ForcedDischargePowerNumber(coordinator, serial),
-                            ForcedDischargeSOCLimitNumber(coordinator, serial),
-                            # Reg 67 keeps working on grid-tied/unknown
-                            # families — fail-open, matching the other gates.
-                            ACChargeSOCLimitNumber(coordinator, serial),
-                        ]
-                    )
-                    # Reg 160 (AC Charge Start Battery SOC) is live on
-                    # EG4_HYBRID too, not just EG4_OFFGRID: on a FlexBOSS21
-                    # (fw FAAB-2727) it starts AC charging whenever battery
-                    # SOC is below it — in or out of the AC-charge time
-                    # windows and regardless of the reg-120 ACChargeType
-                    # selector — and the portal exposes it for the family
-                    # as "Start AC Charge SOC(%)". Hidden from HA, it
-                    # silently overrides any charge schedule (its factory
-                    # 90 kept a ToU battery pinned high around the clock).
-                    # Gated on is_hybrid_family() — fails CLOSED, the
-                    # convention for capabilities verified on hybrid
-                    # hardware (the schedule families in time.py) — because
-                    # the evidence is one EG4_HYBRID unit; LXP and
-                    # unidentified hardware are excluded until verified.
-                    # Reg 161 (End) is NOT created here: pylxpweb models
-                    # the grid-tied stop as reg 67 (set_ac_charge_soc_limits
-                    # pairs 160 with 67), and the #332 note records reg 161
-                    # as read-only on grid-tied hardware.
-                    if is_hybrid_family(device_data):
-                        entities.append(
-                            ACChargeStartBatterySOCNumber(coordinator, serial)
-                        )
-
-                entities.extend(
-                    [
-                        # Always-on controls (power, current)
-                        ACChargePowerNumber(coordinator, serial),
-                        PVChargePowerNumber(coordinator, serial),
-                        BatteryChargeCurrentNumber(coordinator, serial),
-                        BatteryDischargeCurrentNumber(coordinator, serial),
-                        # SOC limit controls (enabled when the matching control
-                        # mode is SOC — default)
-                        SystemChargeSOCLimitNumber(coordinator, serial),
-                        OnGridSOCCutoffNumber(coordinator, serial),
-                        OffGridSOCCutoffNumber(coordinator, serial),
-                        # Voltage limit controls (enabled when the matching
-                        # control mode is Voltage). Always created; disabled by
-                        # default in SOC mode to reduce entity clutter.
-                        SystemChargeVoltLimitNumber(coordinator, serial),
-                        *[
-                            EG4VoltageNumber(coordinator, serial, spec)
-                            for spec in VOLTAGE_NUMBER_SPECS
-                        ],
-                        StopDischargeVoltageNumber(coordinator, serial),
-                    ]
+            if is_supported_control_model(device_data) and is_offgrid_family(
+                device_data
+            ):
+                # Suffix-based probe matches current stable IDs and legacy
+                # model-prefixed IDs from a misdetected-model era (e.g.
+                # "unknown", #219/#222). All variants end in {serial}_{key}.
+                flag_offgrid_control_suppression(
+                    hass,
+                    serial,
+                    model,
+                    "number",
+                    (
+                        f"{serial.lower()}_grid_peak_shaving_power",
+                        f"{serial.lower()}_forced_discharge_power",
+                        f"{serial.lower()}_forced_discharge_soc_limit",
+                    ),
                 )
-                # Grid sell-back power cap (reg 103, GH #135) — grid-tied
-                # families only; off-grid XP units have no sell-back.
-                if supports_grid_sellback(device_data):
-                    entities.append(GridSellBackPowerNumber(coordinator, serial))
-                    # P_to_user start discharge/charge thresholds (regs
-                    # 116/117, GH #272): CT-driven grid-import blending, so
-                    # the same grid-tied family gate (EG4_HYBRID, LXP) —
-                    # meaningless on EG4_OFFGRID, which has no grid-parallel
-                    # operation.
-                    entities.append(StartDischargePowerNumber(coordinator, serial))
-                    # Reg 117 has no cloud parameter name (remoteRead names
-                    # it <EMPTY> on every scanned model), so the entity only
-                    # exists where a local register path can serve it — local
-                    # modes, modern per-serial HYBRID transports, AND the
-                    # deprecated flat single-transport format, which
-                    # get_local_transport() still serves for writes (codex
-                    # P2 on PR #284).
-                    if coordinator.has_local_register_path(serial):
-                        entities.append(StartChargePowerNumber(coordinator, serial))
+                flag_offgrid_control_suppression(
+                    hass,
+                    serial,
+                    model,
+                    "number",
+                    (f"{serial.lower()}_ac_charge_soc_limit",),
+                    issue_key="offgrid_ac_charge_soc_limit_removed",
+                )
+
+            for peak_shaving in PEAK_SHAVING_NUMBER_SPECS:
+                add(peak_shaving.key, PeakShavingNumber, peak_shaving)
+            add("forced_discharge_power", ForcedDischargePowerNumber)
+            add("forced_discharge_soc_limit", ForcedDischargeSOCLimitNumber)
+            add("ac_charge_soc_limit", ACChargeSOCLimitNumber)
+            add("ac_charge_start_battery_soc", ACChargeStartBatterySOCNumber)
+            add("ac_charge_end_battery_soc", ACChargeEndBatterySOCNumber)
+            add("ac_charge_power", ACChargePowerNumber)
+            add("pv_charge_power", PVChargePowerNumber)
+            add("battery_charge_current", BatteryChargeCurrentNumber)
+            add("battery_discharge_current", BatteryDischargeCurrentNumber)
+            # The SOC limits are enabled when the matching control mode is SOC
+            # (the default), the voltage limits when it is Voltage. The others
+            # are always created too, but disabled to reduce entity clutter.
+            add("system_charge_soc_limit", SystemChargeSOCLimitNumber)
+            add("on_grid_soc_cutoff", OnGridSOCCutoffNumber)
+            add("off_grid_soc_cutoff", OffGridSOCCutoffNumber)
+            add("system_charge_volt_limit", SystemChargeVoltLimitNumber)
+            for voltage in VOLTAGE_NUMBER_SPECS:
+                add(voltage.unique_id_suffix, EG4VoltageNumber, voltage)
+            add("stop_discharge_voltage", StopDischargeVoltageNumber)
+            add("grid_sell_back_power", GridSellBackPowerNumber)
+            add("start_discharge_power_threshold", StartDischargePowerNumber)
+            # Reg 117 has no cloud parameter name (remoteRead names it <EMPTY>
+            # on every scanned model), so the entity only exists where a local
+            # register path can serve it: local modes, modern per-serial HYBRID
+            # transports, AND the deprecated flat single-transport format, which
+            # get_local_transport() still serves for writes (codex P2 on PR
+            # #284).
+            if coordinator.has_local_register_path(serial):
+                add("start_charge_power_threshold", StartChargePowerNumber)
 
     # Per-port smart port options (GridBOSS with a local transport only).
     entities.extend(create_port_option_entities(coordinator, "number"))
@@ -2918,7 +2836,7 @@ class StartChargePowerNumber(EG4BaseNumberEntity):
         # generic cloud-only message would lie here ("add cloud
         # credentials" fixes nothing, no cloud parameter name exists), so
         # the error names the real remedy: family resolution (#570 r6).
-        if not is_positively_non_offgrid_family(self._device_data):
+        if not local_write_allowed(self._families, self._device_data):
             raise HomeAssistantError(
                 "Cannot set start charge power threshold: local Modbus "
                 "writes to register 117 are not hardware-verified on this "
@@ -3482,13 +3400,6 @@ class VoltageNumberSpec:
     # PV start class's integer state, e.g. "140" not "140.0", for
     # exact-string automation conditions). Independent of display precision.
     read_as_float: bool = True
-    # Local writes to this register are hardware-UNVERIFIED on EG4_OFFGRID:
-    # the write routes CLOUD-ONLY there (#558, the #471/#472 pattern) and a
-    # pure-LOCAL off-grid install gets a clear error instead — a readback
-    # cannot catch a wrong name→register mapping (#476), so not attempting
-    # the write is the only safe policy until hardware-confirmed. Other
-    # families keep the local-first route.
-    offgrid_local_write_unverified: bool = False
     # Firmware-proven bounds on the CEAA/CCAA off-grid images (#570 r6).
     # When set, off-grid/unresolved families advertise/validate/read these
     # instead of min_value/max_value; positively resolved non-off-grid
@@ -3515,7 +3426,6 @@ VOLTAGE_NUMBER_SPECS: tuple[VoltageNumberSpec, ...] = (
         related_group=("on_grid_cutoff_voltage", "off_grid_cutoff_voltage"),
         # #570 sweep: H169 is `lineage-inferred` with no off-grid write
         # evidence — EG4_OFFGRID/unresolved routes cloud-only (#558).
-        offgrid_local_write_unverified=True,
     ),
     VoltageNumberSpec(
         key="off_grid_cutoff_voltage",
@@ -3534,7 +3444,6 @@ VOLTAGE_NUMBER_SPECS: tuple[VoltageNumberSpec, ...] = (
         related_group=("on_grid_cutoff_voltage", "off_grid_cutoff_voltage"),
         # #570 sweep: H100 is `lineage-inferred` with no off-grid write
         # evidence — EG4_OFFGRID/unresolved routes cloud-only (#558).
-        offgrid_local_write_unverified=True,
     ),
     VoltageNumberSpec(
         key="ac_charge_start_voltage",
@@ -3556,7 +3465,6 @@ VOLTAGE_NUMBER_SPECS: tuple[VoltageNumberSpec, ...] = (
         # FlexBOSS21/18kPV hybrids; earlier delta-test scaled-values-only)
         # — no local off-grid write proof exists, so EG4_OFFGRID routes
         # cloud-only (#558/#570).
-        offgrid_local_write_unverified=True,
         # CEAA/CCAA writer enforces raw 384..570 (38.4-57.0 V); this entity
         # is whole-volt, so the ADVERTISED off-grid bounds are 39..57 — every
         # advertised boundary is writable as-is (#570 r6/r7).
@@ -3582,7 +3490,6 @@ VOLTAGE_NUMBER_SPECS: tuple[VoltageNumberSpec, ...] = (
         # sweep's cloud toggle/restore made it `hardware-toggle-proven`
         # on the same tested hybrids — still cloud-path only, with no
         # local off-grid write proof (#558/#570).
-        offgrid_local_write_unverified=True,
         # CEAA/CCAA writer enforces raw 480..590 (48.0-59.0 V) (#570 r6).
         offgrid_min_value=AC_CHARGE_END_VOLTAGE_OFFGRID_MIN,
         offgrid_max_value=AC_CHARGE_END_VOLTAGE_OFFGRID_MAX,
@@ -3608,8 +3515,8 @@ VOLTAGE_NUMBER_SPECS: tuple[VoltageNumberSpec, ...] = (
         control_key=None,
         icon="mdi:solar-power-variant",
         related_group=("pv_start_voltage",),
-        read_value_min=90,
-        read_value_max=500,
+        read_value_min=PV_START_VOLTAGE_READ_MIN,
+        read_value_max=PV_START_VOLTAGE_READ_MAX,
         # Legit volts run 90-500, raw decivolts 900-5000: 600 cleanly
         # separates them (the battery default of 100 would mis-split —
         # cloud's already-scaled 140 V is >= 100 and got divided again,
@@ -3624,7 +3531,6 @@ VOLTAGE_NUMBER_SPECS: tuple[VoltageNumberSpec, ...] = (
         # no write tuple), and pylxpweb's canonical table notes reg 22
         # also carries LSP function bits — so EG4_OFFGRID/unresolved
         # routes through the verified named-volts cloud write only (#558).
-        offgrid_local_write_unverified=True,
     ),
 )
 
@@ -3756,9 +3662,7 @@ class EG4VoltageNumber(EG4BaseNumberEntity):
             register=spec.register,
             label=spec.name,
             cloud_write=cloud_write,
-            local_write_blocked_reason=(
-                self._offgrid_cloud_only_reason(spec.register, spec.message_label)
-                if spec.offgrid_local_write_unverified
-                else None
+            local_write_blocked_reason=self._offgrid_cloud_only_reason(
+                spec.register, spec.message_label
             ),
         )

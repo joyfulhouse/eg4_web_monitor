@@ -32,11 +32,16 @@ else:
     )
 
 from pylxpweb import LuxpowerClient
-from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_6000XP
+from pylxpweb.constants import (
+    DEVICE_TYPE_CODE_SNA,
+    DEVICE_TYPE_CODE_SNA_6000XP,
+)
 from pylxpweb.devices import Station
+from pylxpweb.devices.inverters import InverterModelInfo
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.transports.config import TransportConfig, TransportType
 from .const import (
+    INVERTER_FAMILY_LXP,
     BLOCK_SIZE_PRESET_REGISTERS,
     CONF_BASE_URL,
     CONF_CHARGE_CONTROL_MODE,
@@ -92,6 +97,7 @@ from .const import (
     PARAMETER_KEYS_WITH_TWO_MEANINGS,
 )
 from .battery_migration import async_migrate_battery_keys
+from .clock_discipline import ClockObserver
 from .bus_eligibility import evaluate_bus_owner_eligibility
 from .cloud_requests import (
     CloudRequestLimiter,
@@ -115,6 +121,7 @@ from .parameter_settings import (
     setting_source,
     write_setting,
 )
+from .group_day_alignment import GroupDayState
 from .device_removal import (
     assess_discovery_completeness,
     record_provided_identifiers,
@@ -153,6 +160,19 @@ from .ha_modbus import build_shared_unit_factory
 from .utils import (
     CCAA_START_MAX,
     CONTROL_CAPABLE_FAMILIES,
+    stored_firmware_answers,
+    H68_TESTED_FIRMWARE_PREFIX,
+    H68_TESTED_FIRMWARE_VERSION_WORDS,
+    H68_TESTED_MODEL,
+    PV_INPUT_MODE_REGISTER,
+    PVInputModeObservation,
+    ac_charge_start_1_local_allowed,
+    PORTAL,
+    PV_INPUT_MODE_PORTAL_HINT,
+    PV_INPUT_MODE_UNKNOWN_OUTCOME,
+    decode_pv_input_mode,
+    pv_input_mode_local_refusal,
+    is_packed_schedule_time,
     async_write_with_cloud_fallback,
     control_target,
     uses_h234_quick_charge,
@@ -163,6 +183,10 @@ _LOGGER = logging.getLogger(__name__)
 # GridBOSS option writes: wait this long before the verify read, so a bit the
 # firmware reverts (it does so within a second) reads back reverted.
 _MIDBOX_VERIFY_DELAY = 1.5
+
+# PV input mode writes (#798): settle before the same-lease readback, as the
+# library's own post-write verification does between write and read codes.
+_PV_INPUT_MODE_VERIFY_DELAY = 0.5
 
 # Acknowledged local-raw parameter writes are retained (as overlay seeds)
 # until an authoritative read observes them — but never longer than this.
@@ -435,12 +459,23 @@ class EG4DataUpdateCoordinator(
     - FirmwareUpdateMixin: Firmware update information extraction
     """
 
+    # Home Assistant sets this without an annotation, and mypy cannot infer it
+    # from the 2026.12 source.
+    config_entry: ConfigEntry | None
+
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize the coordinator."""
         self.entry = entry
         self.daily_guard_expirations: deque[tuple[str, dict[str, Any]]] = deque(
             maxlen=128
         )
+        # Per-group member history, so a staggered midnight reset is not
+        # published as a mixed-day total (#779).
+        self._group_day_states: dict[str, GroupDayState] = {}
+        # Publication-phase transitions of daily counters (numeric / pinned
+        # by the dip guard / withheld), surfaced by diagnostics and the
+        # capture_evidence service (#666, #702).
+        self.daily_guard_trace: deque[tuple[str, dict[str, Any]]] = deque(maxlen=256)
 
         # Determine connection type (default to HTTP for backwards compatibility)
         self.connection_type: str = entry.data.get(
@@ -716,6 +751,22 @@ class EG4DataUpdateCoordinator(
         # Inverter lookup cache for O(1) access (rebuilt when station loads)
         self._inverter_cache: dict[str, BaseInverter] = {}
         self._firmware_cache: dict[str, str] = {}
+        # When the firmware of a local device was last asked for, as long as no
+        # answer is cached; see _local_firmware_version.
+        self._firmware_read_attempts: dict[str, float] = {}
+        # What type code and firmware together say; see apply_firmware_rules.
+        self._firmware_answers = stored_firmware_answers(
+            entry.data.get(CONF_LOCAL_TRANSPORTS, [])
+        )
+        # Live type codes that a second read confirmed, and the entry data that
+        # this coordinator saved with them; see _confirm_type_code.
+        self._confirmed_type_codes: dict[str, tuple[int, str]] = {}
+        self._type_codes_to_save = False
+        # Serials whose second read or serial number did not match; the second
+        # kind is not checked again before the next start or reload.
+        self._type_code_doubts: set[str] = set()
+        self._type_code_refused: set[str] = set()
+        self.saved_entry_data: dict[str, Any] | None = None
 
         # Cloud per-string lifetime totals are reconstructed by summing yearly
         # chart rows. Persist their accepted response shape and floor so a
@@ -728,6 +779,10 @@ class EG4DataUpdateCoordinator(
             f"{PV_STRING_LIFETIME_STORAGE_KEY}_{entry.entry_id}",
         )
         self._pv_string_lifetime_store_lock = asyncio.Lock()
+
+        # Observe-only inverter clock discipline (#728 Phase 0): reads H12-H14
+        # on a tracked background tick, never writes. Idle on HTTP entries.
+        self._clock_observer = ClockObserver(hass, self, entry.entry_id)
 
         # Per-serial Quick Charge duration preference (minutes), set via the
         # Quick Charge Duration number entity. Defaults to
@@ -1090,6 +1145,12 @@ class EG4DataUpdateCoordinator(
                     exc_info=True,
                 )
 
+            # Inverter clock observation (#728): a tracked background task
+            # when due; it never delays or fails this update.
+            observer = getattr(self, "_clock_observer", None)
+            if observer is not None:
+                observer.maybe_schedule()
+
             return data
         except ConfigEntryAuthFailed:
             raise
@@ -1157,10 +1218,6 @@ class EG4DataUpdateCoordinator(
             previous_data, data
         )
         super().async_set_updated_data(data)
-
-    def iter_listener_changed_devices(self) -> list[tuple[str, dict[str, Any]]]:
-        """Return device records relevant to the current discovery callback."""
-        return listener_changed_device_items(self)
 
     async def _route_update_by_connection_type(self) -> dict[str, Any]:
         """Route to the appropriate update method based on connection type."""
@@ -2236,6 +2293,235 @@ class EG4DataUpdateCoordinator(
             # The named dongle writer retries the entire sequence on ACK loss.
             # A second H234 write could restart a charge another controller stopped.
             return await dongle.write_parameters({234: minutes})
+
+    def ac_charge_start_1_capability(self, serial: str) -> EndpointBusCapability | None:
+        """Resolve the attached, owner-issued LOCAL capability for the #766 unit.
+
+        Mirrors :meth:`quick_charge_dongle`: the cached gate, the live inverter
+        object, its transport, the link state and the expected bus config must
+        all agree, or there is no capability to write through.
+        """
+        if not ac_charge_start_1_local_allowed(self, serial):
+            return None
+        inverter = self.get_inverter_object(serial)
+        config = self._expected_bus_config(serial)
+        if (
+            inverter is None
+            or inverter.serial_number != serial
+            or not isinstance(inverter.transport, EndpointBusCapability)
+            or inverter.transport is not self.get_local_transport(serial)
+            or _device_transport_link_down(inverter)
+            or config is None
+        ):
+            return None
+        capability = self._endpoint_bus_registry.validate_capability(
+            inverter.transport, serial=serial, expected_config=config
+        )
+        if (
+            capability is None
+            or self._bus_capability_configs.get(capability) is not config
+        ):
+            return None
+        return capability
+
+    async def write_ac_charge_start_1_verified(self, serial: str, value: int) -> bool:
+        """Write H68 only after re-reading the #766 identity on the same bus lease.
+
+        Published model and firmware are cached, so they are only a pre-check.
+        Inside the transaction the serial, H19, H0-H1 model decode and raw
+        H7-H10 words are read live. The attachment is resolved before and after
+        those reads. Any mismatch, read failure or unacknowledged write raises.
+        """
+        if not is_packed_schedule_time(value):
+            raise HomeAssistantError("Invalid AC charge start time value")
+        expected = self.ac_charge_start_1_capability(serial)
+        if expected is None:
+            raise HomeAssistantError(
+                "Local AC charge start time writes are not verified for this device"
+            )
+        inverter = self.get_inverter_object(serial)
+
+        def attached(transport: EndpointBusCapability) -> bool:
+            return (
+                transport is expected
+                and self.get_inverter_object(serial) is inverter
+                and self.ac_charge_start_1_capability(serial) is transport
+            )
+
+        async def write(transport: EndpointBusCapability) -> None:
+            if not attached(transport):
+                raise HomeAssistantError("AC charge start device identity changed")
+            serial_ok = await transport.read_serial_number() == serial
+            type_ok = await transport.read_device_type() == DEVICE_TYPE_CODE_SNA
+            model_words = await transport.read_parameters(0, 2)
+            model = (
+                InverterModelInfo.from_registers(
+                    model_words[0], model_words[1]
+                ).get_model_name(DEVICE_TYPE_CODE_SNA)
+                if isinstance(model_words, dict)
+                and all(type(model_words.get(r)) is int for r in (0, 1))
+                else None
+            )
+            fw = await transport.read_parameters(7, 4)
+            firmware_ok = (
+                isinstance(fw, dict)
+                and all(type(fw.get(r)) is int for r in (7, 8, 9, 10))
+                and "".join(
+                    chr(b)
+                    for word in (fw[7], fw[8])
+                    for b in (word & 0xFF, (word >> 8) & 0xFF)
+                ).lower()
+                == H68_TESTED_FIRMWARE_PREFIX
+                and (fw[9], fw[10]) == H68_TESTED_FIRMWARE_VERSION_WORDS
+            )
+            if not (
+                serial_ok
+                and type_ok
+                and model == H68_TESTED_MODEL
+                and firmware_ok
+                and attached(transport)
+            ):
+                raise HomeAssistantError("AC charge start device identity changed")
+            if not await transport.write_parameters({68: value}):
+                raise HomeAssistantError("AC charge start write was not acknowledged")
+
+        return await self._write_with_local_transport(
+            serial=serial,
+            no_transport_message="No local transport available for register write",
+            reconnect_message="Reconnecting transport for %s before writing register %d",
+            reconnect_args=(serial, 68),
+            write=write,
+            success_message="Wrote verified register %d = %s",
+            success_args=(68, value),
+            failure_message="Failed to write register %d: %s",
+            failure_args=(68,),
+            translated_error=lambda err: f"Failed to write register 68: {err}",
+        )
+
+    async def write_pv_input_mode_verified(
+        self,
+        serial: str,
+        value: int,
+        observation: PVInputModeObservation,
+    ) -> bool:
+        """Write H20 only over a freshly read, recognized value (#798).
+
+        A write replaces the whole register, so the current raw word is read
+        live on the same bus lease immediately before the write. An
+        unrecognized word (outside 0-7) refuses the write: bits this
+        integration does not understand must not be overwritten. The control
+        target captured before admission is re-checked after that read, since
+        the lease serializes the endpoint, not discovery. After the FC06
+        write the register is read back on the same lease. Only that readback
+        can show success, and the caller judges it: ``observation.after`` is
+        None when it failed.
+
+        A dongle reply does not say which request it answers. pylxpweb
+        therefore never sends a request on a connection that still
+        owes the reply to an earlier one (pylxpweb #464), so a late reply
+        cannot authorize or confirm this write. Two things remain assumed, not
+        checked on hardware: the dongle does not answer on a new connection
+        what was asked on the old one, and no stray reply arrives for exactly
+        this inverter, function and register.
+
+        ``observation`` records what happened, so the caller can tell a
+        refusal (``refused``) or an ambiguous dispatch (``dispatched`` without
+        ``written``) from a failure before anything was sent, and can verify
+        the write without the shared parameter cache. The coordinator's write
+        shell re-raises every failure as ``HomeAssistantError``, so these
+        flags are the only reliable distinction.
+
+        Only WiFi dongle connections are allowed: their write path sends each
+        FC06 exactly once (no request-level resend), so the pre-read is the
+        last observation before the only frame. Modbus TCP/serial connections
+        are refused because the library lets pymodbus resend an
+        unacknowledged write within one call.
+
+        Raises:
+            HomeAssistantError: non-dongle or untracked connection, no
+                transport, unsupported or changed target, refusal, read or
+                write failure, or an unacknowledged write.
+        """
+        if type(value) is not int or decode_pv_input_mode(value) is None:
+            raise HomeAssistantError(f"Invalid PV input mode value: {value!r}")
+        # Single-attempt FC06 only. The WiFi dongle transport sends a write
+        # with no request-level resend; the Modbus TCP/serial transports let
+        # pymodbus resend an unacknowledged frame inside one call, which
+        # could rewrite H20 after it changed, without a fresh pre-read. A
+        # single-attempt write was tried and shelved, because a buffered frame
+        # can still leave after the call has ended (pylxpweb #453).
+        config = self._expected_bus_config(serial)
+        if config is None or config.transport_type != TransportType.WIFI_DONGLE:
+            raise HomeAssistantError(
+                "PV input mode can only be changed locally over a WiFi dongle "
+                "connection. A Modbus connection may send a write late or more "
+                "than once, which this register does not allow. "
+                f"{PV_INPUT_MODE_PORTAL_HINT}"
+            )
+        target = control_target(self, serial)
+        if target is None:
+            raise HomeAssistantError("Inverter control is no longer supported")
+
+        async def write(transport: EndpointBusCapability) -> None:
+            firmware = (
+                await transport.read_firmware_version()
+                if target[0] == INVERTER_FAMILY_LXP
+                else ""
+            )
+            if refusal := pv_input_mode_local_refusal(target, firmware):
+                observation.refused = True
+                raise HomeAssistantError(
+                    f"PV input mode not changed: {refusal}. {PV_INPUT_MODE_PORTAL_HINT}"
+                )
+            words = await transport.read_parameters(PV_INPUT_MODE_REGISTER, 1)
+            raw = words.get(PV_INPUT_MODE_REGISTER) if isinstance(words, dict) else None
+            observation.before = raw if type(raw) is int else None
+            if decode_pv_input_mode(raw) is None:
+                observation.refused = True
+                raise HomeAssistantError(
+                    "PV input mode not changed: register 20 reads "
+                    f"{raw!r}, not a known mode 0-7"
+                )
+            if control_target(self, serial) != target:
+                observation.refused = True
+                raise HomeAssistantError("Control target changed before local write")
+            observation.dispatched = True
+            try:
+                acknowledged = await transport.write_parameters(
+                    {PV_INPUT_MODE_REGISTER: value}
+                )
+            except Exception as err:
+                raise HomeAssistantError(
+                    f"{PV_INPUT_MODE_UNKNOWN_OUTCOME} ({err})"
+                ) from err
+            if not acknowledged:
+                raise HomeAssistantError(PV_INPUT_MODE_UNKNOWN_OUTCOME)
+            observation.written = True
+            try:
+                await asyncio.sleep(_PV_INPUT_MODE_VERIFY_DELAY)
+                words = await transport.read_parameters(PV_INPUT_MODE_REGISTER, 1)
+            except Exception as err:  # noqa: BLE001 - readback is diagnostic
+                _LOGGER.debug("PV input mode readback failed for %s: %s", serial, err)
+                return
+            raw = words.get(PV_INPUT_MODE_REGISTER) if isinstance(words, dict) else None
+            observation.after = raw if type(raw) is int else None
+
+        return await self._write_with_local_transport(
+            serial=serial,
+            no_transport_message="No local transport available for register write",
+            reconnect_message="Reconnecting transport for %s before writing register %d",
+            reconnect_args=(serial, PV_INPUT_MODE_REGISTER),
+            write=write,
+            # ACK only: the caller compares the readback.
+            success_message="Register %d write of %s acknowledged",
+            success_args=(PV_INPUT_MODE_REGISTER, value),
+            failure_message="Failed to write register %d: %s",
+            failure_args=(PV_INPUT_MODE_REGISTER,),
+            translated_error=lambda err: (
+                f"Failed to write register {PV_INPUT_MODE_REGISTER}: {err}"
+                + ("" if PORTAL in str(err) else f". {PV_INPUT_MODE_PORTAL_HINT}")
+            ),
+        )
 
     async def write_named_parameter(
         self,

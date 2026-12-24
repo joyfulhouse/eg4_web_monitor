@@ -6,7 +6,7 @@ canonical-for:
   - staleness, carry-forward and eviction rules
   - daily-energy diagnostic lineage, eligibility and guard expirations
   - per-inverter consumption source comparisons and receipt evidence
-  - EG4_OFFGRID load-side consumption formula and its lifetime continuity offset
+  - 12000XP load-side consumption formula and its lifetime offset
   - direct battery projection, cell-voltage presentation and consumer acceptance boundaries
   - capability gating by inverter_family (never by model-name substring)
   - INVERTER_FAMILY_UNKNOWN as a truthy string
@@ -21,6 +21,9 @@ sources:
   - resource: pylxpweb src/pylxpweb/devices/inverters/base.py
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/419
   - resource: tests/test_parallel_group_energy_continuity.py
+  - resource: tests/test_parallel_group_midnight_alignment.py
+  - resource: custom_components/eg4_web_monitor/group_day_alignment.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/779
   - resource: custom_components/eg4_web_monitor/coordinator_mappings.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/619
   - resource: tests/test_hybrid_energy_fallback.py
@@ -86,12 +89,17 @@ sources:
   - resource: tests/test_model_write_safety.py
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/760
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/740
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/767
+  - resource: tests/test_issue_767_h19_identity.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/730
   - resource: tests/test_issue_659_offgrid_consumption.py
   - resource: custom_components/eg4_web_monitor/consumption_continuity.py
 verified-against:
-  # Section 4.3.3 (#659 off-grid formula and continuity) describes the change set
-  # against base 98b63ca and pylxpweb v0.10.0b20 (fe501a3); licensed per claim
-  # by its inline #659 citation until the change merges.
+  # Section 4.3.3 (#659) describes PR #776 merged with v3.5.2 (cb581df) and pylxpweb
+  # 0.10.0; licensed per claim by its inline #659 citation until that PR merges.
+  # Section 2.1.3 (#767) only: discovery and gate claims at 0851b3d, the beta.3
+  # replay at 24d9dfa (v3.5.2-beta.3); the detection
+  # retry is licensed by PR #771 until re-pinned to its merge commit; pylxpweb fe501a3.
   # Beta.4 changes only: d5ce6bf with pylxpweb fe501a3.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
   # Sections 2.1 and 2.2 control eligibility updated at
@@ -104,6 +112,8 @@ verified-against:
   # Section 4.2.2 restore snapshot replay (#666) verified at
   # 52113e0a12c06172f798af0f0de8147da8f1889a against f3c01b9.
   # Partial-group energy (#619) verified at 23670be0de73d68191b694ca3aee7b3b6bdb754e.
+  # Staggered member resets (#779) verified against the PR #780 change set;
+  # licensed per claim by its inline #779 citation until merged.
   # Other sections retain their pins.
   # Section 2.1.2 describes the issue #739 change set against base
   # 91cf5dab536fdc8be9e8fcb48c9ef7ed567e1d62 and pylxpweb v0.10.0b15
@@ -135,12 +145,17 @@ verified-against:
   # Section 4.2.4 is verified at the current integration/library pins.
   # Section 4.2.3 retains ca2bbf0; prior sections
   # retain their scoped pins, including direct battery projection at 7d697a4.
+  # Direct battery master-reconstruction diagnostics (pylxpweb #384) only:
+  # library symbols at pylxpweb v0.10.0b22 (767a08b483f30bcadc5f4a9089a8404bdce91bba);
+  # consumer claims licensed by their inline PR #783 citation until it merges.
+  # Other claims retain their pins.
   eg4_web_monitor: 0b7cbb6b15efb5fce05f598bc89cf1f7304e308a
   pylxpweb: cac7a9f498aa20528577a08ce1541fdb59f77481
 # Section 4.2.1 re-verified at 0708cc52d101dfcaff7e1f813c14d51ce6dae717 on 2026-10-13; other sections retain their pins.
 # Direct battery projection re-verified against 7d697a4d4c66ef151588faa12c999a25be50c22e on 2026-10-22.
 # Partial-group runtime behavior re-verified at e5fa860 on 2026-10-20.
-last-verified: 2026-12-18
+# #766 pointer in the #570 gate table only: base 392d303 plus the #766 change set.
+last-verified: 2026-12-24
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -181,6 +196,54 @@ GridBOSS CT overlays still run afterward. Grade: `verified-against-code`
 `coordinator_mixins.py` → `_process_parallel_group_object`;
 `tests/test_parallel_group_energy_continuity.py` →
 `test_incomplete_group_after_restart_does_not_reset_recorder`).
+
+**Staggered member resets (#779).** Members reset their daily counters on
+their own clocks. On one production HYBRID install, HA saw the two inverters'
+daily counters drop to 0 about ten seconds apart. For one poll the group
+published `0 + <other member's previous-day value>`. HA's recorder counts both
+that drop and the later drop to 0 as meter resets, so the intermediate value was
+added to the sum each night. Grade: `asserted-unverified` (production state
+history and 5-minute statistics, recorded in
+[#779](https://github.com/joyfulhouse/eg4_web_monitor/issues/779)).
+
+LOCAL groups and locally derived HYBRID groups now track the rollover per
+member. Cloud group aggregates (`source == "http"`) are server-computed and
+unchanged. Grade: `verified-against-code` (`group_day_alignment.py` →
+`withhold_staggered_daily_resets`, called from `_process_local_parallel_groups`
+and, for derived provenance only, `_process_parallel_group_object`;
+`tests/test_parallel_group_midnight_alignment.py`).
+
+- **Reset:** each balance counter of the member that was at least
+  `MIN_RESET_KWH` (0.5 kWh) on the previous poll fell below 0.9 of that value.
+  A member with no counter that large resets when each positive counter does.
+  The ratio matches `_RESET_DETECTION_THRESHOLD` in `base_entity.py`. One
+  counter stepping down while the member's others hold is not a reset.
+- **Window:** the first reset opens it. Members with a positive balance counter
+  on the previous poll, or reported for the first time in this poll, are
+  expected to reset.
+- **While open:** every balance counter (`BALANCE_KEYS`) and the dependent
+  consumption are withheld. A member that has reset stays reset while it
+  counts up again.
+- **Close:** the window closes when every expected member still in the group
+  has reset, or after `MAX_HOLD` (3 minutes).
+- **History:** a reading is compared only while it is at most `HISTORY_TTL`
+  (15 minutes) old. Polls with an error-marked (LOCAL) or lost (HYBRID) member
+  are skipped, because that group is not published.
+
+Blind spots:
+- There is no history for the first poll after a restart.
+- A stagger longer than `MAX_HOLD` (for example a member clock an hour off)
+  publishes the mixed value once the window ends.
+- With a poll interval longer than `MAX_HOLD`, the last member's reset opens a
+  second window, so the group stays unknown for one more poll.
+- A member whose counters are all below 0.5 kWh, one of which ticks up in its
+  first new-day poll, shows no drop. If it is expected, the window holds to
+  `MAX_HOLD`. If it resets first, no window opens.
+- A member whose counters drop mid-day withholds the group for at most
+  `MAX_HOLD`. The lower value is then published.
+
+This does not establish which device reset first or why, and no reset timezone
+is inferred.
 
 Reordering known members is not removal. If discovery omits a serial entirely
 or substitutes another, a complete sum for the new set need not be comparable
@@ -325,17 +388,97 @@ reports correct runtime detection and stale registry metadata on beta.2
 `_refresh_6000xp_model` in `coordinator_local.py` target that exact old
 label and preserve user names (`verified-against-code`).
 
+**Entries without a stored code** come from the version 1 migration. They store
+no family either: the one picked by hand was often left at its default, and only
+an unused key ever held it. Their static first refresh therefore had the sensors
+of every phase and PV4-PV6, and Home Assistant kept them. On a local entry,
+`coordinator_local.py` → `_confirm_type_code` now compares the live H19 with the
+stored code. If they differ, or the entry has no firmware version, it reads H19 a
+second time and the serial number once. If the code matches and the serial number
+is the configured one, code, family and live firmware version are stored, so that
+the next start knows the inverter. Codes without a family in pylxpweb (0, 50,
+unknown ones) are never stored; 16390 is stored with `UNKNOWN`. The running entry
+isn't reloaded: `options_changed` in `__init__.py` recognizes this save
+(`saved_entry_data`). A HYBRID entry doesn't need it, because its first refresh
+already uses live data. `EG4ConfigFlow.async_step_reconfigure_phase` sets the
+phase of an existing inverter, which these entries never stored
+(`verified-against-code`, `tests/test_store_type_code.py`,
+`tests/test_reconfigure_phase.py`).
+
+### 2.1.3 H19 = 0 and the session detection cache (#767)
+
+**A stored family is not an identification.** For a code pylxpweb does not
+map, including 0, `_config_flow/discovery.py::_get_model_from_device_type`
+stores model `Unknown` and family `EG4_HYBRID` as the historical default
+register map. Two codes have their own branches before that default: 50 stores
+GridBOSS / `MID_DEVICE`, and 16390 (0x4006) stores SNA PRO-EU / `UNKNOWN`. §2.1.2's correction leaves unmapped codes alone
+(`verified-against-code` at `0851b3d`; PR #771 adds
+`tests/test_issue_767_h19_identity.py`, which replays it).
+[#767](https://github.com/joyfulhouse/eg4_web_monitor/issues/767) is an
+LXP 3.6K with firmware AAAA-221D on a dongle in HYBRID. Its entry holds exactly
+that triple plus code 0. Every parameter read in the attached diagnostics has
+H19 = 0, beside coherent neighbors H15-H18 and HOLD_MODEL 0x00011AA6. The unit
+and its readings are `asserted-unverified` reporter data. Because discovery
+and the runtime reads agree on 0, H19 is persistently zero on this unit. A
+partial read or a detection race would not produce that agreement.
+
+**Why controls disappeared.** An offline replay of the reporter's frame through
+`is_supported_control_model` gives these results:
+
+- **beta.3** (`v3.5.2-beta.3`, `24d9dfa`): controls appear in HYBRID through the
+  `"lxp"` model-name substring in the cloud name `LXP 3.6K`, and in the static
+  startup frame built from the stored default. The substring set is
+  `const/diagnostics.py` → `SUPPORTED_INVERTER_MODELS` at that tag.
+- **beta.4 onward** (`0851b3d`): no controls appear for any frame, by the design
+  described in §2.1.
+
+The family was never identified from H19, so this is the intended fail-closed
+behavior, not a detection regression. Each replay is `verified-against-code` at
+the commit named in its bullet.
+The reporter's earlier version and mode are unconfirmed.
+
+**What may not open controls:**
+
+- **The stored family.** It is the unmapped-code default. A genuinely positive
+  stored identification also cannot detect a replaced inverter, a moved dongle
+  or a firmware change. Readback cannot detect a wrong mapping either (#558).
+  Stored families have been wrong in the field before (§2.1.2, #739).
+- **The cloud name.** `LXP 3.6K` is a model-name substring, which §2.1 excludes.
+- **The cloud `dtc` field.** pylxpweb `tests/samples/login.json` at `fe501a3`
+  shows `dtc: 1` for an 18KPV, a FlexBOSS21 and a GridBOSS, whose H19 codes are
+  2092, 10284 and 50. The field does not use H19 numbering, and no mapping to
+  families exists. Its meaning is `asserted-unverified`.
+- **An LXP assumption.** Assuming LXP would still lack register-level write
+  evidence for this firmware (README write-access rule).
+
+The firmware evidence is limited. The repository holds no other AAAA-firmware
+data. The entry stored the same firmware string when it recorded code 0, so a
+firmware change does not explain the 15 December onset. Nothing indicates
+whether AAAA-2521 would populate H19.
+
+**Session cache.** At pylxpweb `fe501a3`, `BaseInverter.detect_features` returns
+its first result unless forced. That result has code 0 when the parameter cache
+lacks `HOLD_DEVICE_TYPE_CODE`, and `None` when the key is present with no value.
+`from_modbus_transport` also caches code 0 when its single H19 read raises, and
+sets `_features_detected`. At `0851b3d` the integration never forces detection, so
+any of these paths closes controls for the whole session
+(`verified-against-code`, offline repro). PR #771 adds
+`coordinator_mixins.detect_inverter_features` on the HTTP/HYBRID path
+(`_process_inverter_object`), the LOCAL poll path and the background-load path. When the cached code is 0 or `None` and parameters hold a
+nonzero H19 that is not 0xFFFF and not GridBOSS 50, it forces detection once. That uses
+the same evidence a restart would. An existing nonzero identity is never
+replaced, and an H19 that reads 0 stays UNKNOWN. The transport register map is
+unchanged, as on the HYBRID path. A library-side fix would avoid caching a
+result without H19, and would require a published pylxpweb release.
+
 ### 2.2 The gate inventory
 
 | Gate | Semantics | Fails… | Cite |
 |---|---|---|---|
 | `is_supported_control_model()` | family and provenance check in §2.1 | closed | `895cbe20` `utils.py` |
 | `is_offgrid_family()` | `family == EG4_OFFGRID` | **open** (False when unknown) — so family-based suppression never removes entities from unidentified hardware | `utils.py:340-348` |
-| `is_hybrid_family()` | `family == EG4_HYBRID` | **closed** (False when unknown) — Generator/Off-Grid/Peak-Shaving schedules were verified on EG4_HYBRID hardware and are only created there | `utils.py:351-359` |
-| `is_family_control_supported()` | per-family `FUNC_` blocklist (`FAMILY_UNSUPPORTED_CONTROL_PARAMS`) | open | `utils.py:165-182`, map at `:156-162` |
-| `supports_grid_sellback()` | family → `MODEL_NAME_FAMILY_FALLBACK` → `\d+XP\b` regex; defaults True | open | `utils.py:306-337`, regex `:303` |
-| `_supports_eps_battery_backup()` | features → `supports_off_grid`; else model-string `"xp" not in model` | — | `switch.py:92-124` |
-| `_schedule_supported()` | `ScheduleTimeSpec.gate` ∈ `control` / `control_grid_tied` / `offgrid` / `hybrid` / `hybrid_or_offgrid` | per gate | `time.py:82-113` |
+| `is_hybrid_family()` | `family == EG4_HYBRID` | **closed** (False when unknown) | `utils.py:351-359` |
+| `control_shown()`, `local_write_allowed()` | one row per control in `control_families.py`: the families that get it, and those that may write it locally. It covers every inverter control: `time.py`, `number.py`, `switch.py`, `select.py` and the clear-schedule buttons. For selects, `local_write` only records what their write paths do. The EPS switch also follows pylxpweb's `supports_off_grid` flag of the unit | **closed** — an unknown family, or one the row does not name, gets neither | `control_families.py`; `tests/test_control_families.py` |
 | `is_control_active()` | regime-gated (SOC vs Voltage) number entities | — | `const/device_types.py:369-382` |
 
 All rows: `verified-against-code`.
@@ -345,21 +488,17 @@ All rows: `verified-against-code`.
 > for that specific consumer — for suppression gates, not deleting a working entity. Do not
 > "unify" them.
 
-> **Fail-open has a safety cost, and it compounds with §2.3.** The control gates fail open by
-> design: `is_family_control_supported`'s own docstring says "a device whose family is missing or
-> unknown keeps every control". Combine that with `INVERTER_FAMILY_UNKNOWN` being a truthy string
-> (§2.3) and the consequence is that **the control surface is widest exactly where family
-> identification is weakest** — an unidentified device gets every control, including ones whose
-> register mapping was only ever proven on a different family.
->
-> That is the right trade for *entity deletion*, which is irreversible for the user. It is not a
-> safety property for *writes*. **Never reason "the family gate would have caught it"** — for an
-> unresolved family the gate catches nothing. Whether a given write is reachable is answered by
-> the entity and its routing, not by a family gate; see
+> **A gate that fails open is no safety check for writes.** `is_offgrid_family` answers False for a
+> device whose family is missing or `UNKNOWN`, and `INVERTER_FAMILY_UNKNOWN` is a truthy string
+> (§2.3). That suits its use: it decides whether to explain a removed entity, and that needs a
+> certain family. It must never decide whether a register may be written. Inverter controls ask
+> `is_supported_control_model` and the row in `control_families.py`, which both fail closed. GridBOSS
+> controls have no row: they are chosen by device type. Whether a given
+> write is reachable is answered by the entity and its routing; see
 > [controls-and-writes.md §0](controls-and-writes.md#0-the-write-surface-is-not-reliably-enumerable-from-documentation).
 >
-> `verified-against-code` — `utils.py` → `is_family_control_supported`, `is_offgrid_family`, and
-> their docstrings; `const/device_types.py` → `INVERTER_FAMILY_UNKNOWN`.
+> `verified-against-code` — `utils.py` → `is_offgrid_family`, `is_supported_control_model`;
+> `control_families.py`; `const/device_types.py` → `INVERTER_FAMILY_UNKNOWN`.
 
 ### 2.3 `INVERTER_FAMILY_UNKNOWN` is a TRUTHY STRING
 
@@ -468,13 +607,13 @@ Grades for the **left** column — that these gates, purges and routings exist i
 > | Step | Site |
 > |---|---|
 > | `ACChargeEndBatterySOCNumber` passes `local_write_blocked_reason` from `_offgrid_cloud_only_reason` | `number.py` → `ACChargeEndBatterySOCNumber.async_set_native_value` |
-> | The gate FAILS CLOSED: EG4_OFFGRID, a missing family, and UNKNOWN all block the local path; only a positively resolved non-off-grid family keeps local-first | `number.py` → `_offgrid_cloud_only_reason`, `utils.py` → `is_positively_non_offgrid_family` |
+> | The gate FAILS CLOSED: EG4_OFFGRID, a missing family, and UNKNOWN all block the local path; only a positively resolved non-off-grid family keeps local-first | `number.py` → `_offgrid_cloud_only_reason`, `control_families.py` → `NUMBER_FAMILIES` |
 > | With the reason set, the router never attempts the local write; it goes cloud, or raises a clear error on a pure-LOCAL install | `utils.py` → `async_write_with_cloud_fallback` |
-> | The #570 sweep extended the same gate to **every** scalar register the number platform can write on a possibly-off-grid unit: the off-grid-created set (74, 101, 102, 105, 125, 202, 227, 228, 169, 100, 22 — alongside the original 66, 158–161) plus, after review round 5, the fail-open-created grid-tied scalars reachable before family resolution (67, 82, 83, 103, 116; the RAW 117 write is refused outright — no cloud path exists) and the schedule time entities' packed `write_register` path in `time.py` | `number.py` — derivation recorded in `_offgrid_cloud_only_reason`'s docstring |
+> | The #570 sweep extended the same gate to **every** scalar register the number platform can write on a possibly-off-grid unit: the off-grid-created set (74, 101, 102, 105, 125, 202, 227, 228, 169, 100, 22 — alongside the original 66, 158–161) plus, after review round 5, the fail-open-created grid-tied scalars reachable before family resolution (67, 82, 83, 103, 116; the RAW 117 write is refused outright — no cloud path exists) and the schedule time entities' packed `write_register` path in `time.py`, which has one H68 exception for a single tested unit ([#766](https://github.com/joyfulhouse/eg4_web_monitor/issues/766); [controls](controls-and-writes.md) owns it) | `number.py` — derivation recorded in `_offgrid_cloud_only_reason`'s docstring |
 >
-> **Limits of the gate — do not read more into it than it is.** (1) It is a curated per-entity
-> list; a new entity gets no protection automatically, and no lint compares the list against the
-> ledger. (2) Bit-level switch/select writes (H110/H179 bits, H179 b9/b10 regime selects, H20)
+> **Limits of the gate — do not read more into it than it is.** (1) The table is
+> curated by hand: a number without a row fails when it is created, but no lint compares the rows
+> against the ledger. (2) Bit-level switch/select writes (H110/H179 bits, H179 b9/b10 regime selects, H20)
 > and direct `inverter.<method>()` calls remain outside it — their per-bit risk stays recorded
 > in the keeper and [C7](../60-history/open-contradictions.md) — with one exception: the grid
 > peak-shaving direct call (H206) is family-gated at its entity since round 6, because
@@ -866,7 +1005,7 @@ observations and production acceptance belong to the
 
 | Concept | CLOUD | LOCAL / HYBRID | Authoritative when GridBOSS CT consumption is available |
 |---|---|---|---|
-| `consumption` / `consumption_lifetime` | inverter `todayUsage` / `totalUsage` | locally attached inverter: `_energy_balance()` = yield + discharge + grid_import − charge − grid_export; **EG4_OFFGRID**: `offgrid_load_energy()` = inverter + EPS + grid_import − grid_export − AC charge (§4.3.3) | the **parallel-GROUP** value via the GridBOSS CT overlay |
+| `consumption` / `consumption_lifetime` | inverter `todayUsage` / `totalUsage` | locally attached inverter: `_energy_balance()` = yield + discharge + grid_import − charge − grid_export; **12000XP**: `load_side_energy()` = inverter + EPS + grid_import − grid_export − AC charge (§4.3.3) | the **parallel-GROUP** value via the GridBOSS CT overlay |
 | `load_power` | — | reg 170, Modbus-only | — |
 | `total_load_power` | — | Modbus-only | — |
 
@@ -879,7 +1018,7 @@ Evidence: `asserted-unverified` for the per-mode source mapping
 |---|---|
 | A divergence of roughly 7 % between a computed value and a counter value is **expected, not a bug** | `asserted-unverified` — `memory/consumption-energy-sources.md` |
 | `hybridPower` has **no Modbus register** — it is cloud-computed and must be derived locally | `portal-correlated` — `memory/consumption-energy-sources.md`; register absence is owned by [../40-hardware/registers.md](../40-hardware/registers.md) |
-| LOCAL and locally attached HYBRID inverters use the balance, except EG4_OFFGRID (§4.3.3). Cloud-only inverters use the usage properties. | `verified-against-code` (`coordinator_mixins.py` → `_process_inverter_object`, `coordinator_mappings.py` → `_build_energy_sensor_mapping`) for selection, not physical equivalence |
+| LOCAL and locally attached HYBRID inverters use the balance, except the 12000XP (§4.3.3). Cloud-only inverters use the usage properties. | `verified-against-code` (`coordinator_mixins.py` → `_process_inverter_object`, `coordinator_mappings.py` → `_build_energy_sensor_mapping`) for selection, not physical equivalence |
 
 **12000XP comparison (#659).** The October report's operands give a 3.3 kWh
 daily and 4,868 kWh lifetime balance against a 2.5 kWh / 4.37 MWh portal
@@ -896,62 +1035,47 @@ evidence of concurrent reads, and even equal receipts do not date device
 measurements. Grade: `verified-against-code` (`tests/test_consumption_evidence.py`
 → `test_hybrid_preserves_distinct_cached_usage_and_transport_receipts`).
 
-#### 4.3.3 EG4_OFFGRID consumption uses load-side counters (#659)
+#### 4.3.3 A 12000XP's consumption uses load-side counters (#659)
 
-Change set against base `98b63ca` with pylxpweb v0.10.0b20 (`fe501a3`),
-licensed per claim by its [#659](https://github.com/joyfulhouse/eg4_web_monitor/issues/659)
-citation until it merges.
+Describes PR #776, licensed per claim by its
+[#659](https://github.com/joyfulhouse/eg4_web_monitor/issues/659) citation until it merges.
 
 | Claim | Grade |
 |---|---|
-| For EG4_OFFGRID with transport energy, LOCAL (`_build_energy_sensor_mapping`) and HYBRID (`_process_inverter_object`, from the same `transport_energy` snapshot) publish `offgrid_load_energy` = `inverter_energy` + `eps_energy` + `grid_import` − `grid_export` − `ac_charge_energy`, unknown if any operand is missing. Other families keep the balance. Daily guard lineage and `energy_evidence` follow the same five operands (`consumption_operand_keys`). | `verified-against-code` (`coordinator_mappings.py` → `offgrid_load_energy`; `energy_provenance.py` → `consumption_operand_keys`; `tests/test_issue_659_offgrid_consumption.py`, `tests/test_consumption_evidence.py`) |
-| On the reporter's 12000XP (firmware `ceaa-0709`), the formula equals the portal counter. 2026-12-15 HYBRID diagnostics: 2.6 + 3125.5 + 2254.3 − 0 − 123.0 = 5259.4 kWh vs cached `totalUsage` 52594 tenths and portal 5.26 MWh. Daily 0 + 0.4 + 2.0 − 0 − 0.4 = 2.0 vs `todayUsage` 20. The cloud receipt was about 4.7 minutes older than the local one. October attachment: 2.1 + 2679.8 + 1777.3 − 0 − 92.0 = 4367.2 kWh vs portal 4.37 MWh. The balance read 5865.8 and 4868.0, both 1.115× the counter. | `portal-correlated`, scoped to one unit and two captures (issue #659 attachments; `getInverterEnergyInfo` `todayUsage`/`totalUsage`) |
-| The balance excess is DC-side conversion and standby loss. | `inferred` from the constant 1.115 ratio. No loss counter was read |
-| Generator-port or AC-coupled sources on off-grid units are represented. | Not established: the reporter had no generator (0 V) and `ac_couple_power` 0. Off-grid regs 124-126 are not energy (registers page) |
+| With a local connection, LOCAL (`_build_energy_sensor_mapping`) and HYBRID (`_process_inverter_object`, same `transport_energy` snapshot) publish `load_side_energy` = `inverter_energy` + `eps_energy` + `grid_import` − `grid_export` − `ac_charge_energy` for a 12000XP. A missing counter makes it unknown. The daily guard and `energy_evidence` follow the same five counters. | `verified-against-code` (`coordinator_mappings.py` → `load_side_energy`; `energy_provenance.py` → `local_consumption_basis`; `tests/test_issue_659_offgrid_consumption.py`) |
+| The formula gives the portal's counter on three 12000XP units, all `ceaa-0709`. #659 on 2026-12-15: 2.6 + 3125.5 + 2254.3 − 0 − 123.0 = 5259.4, `totalUsage` 5259.4; today 2.0 and 2.0. [#730](https://github.com/joyfulhouse/eg4_web_monitor/issues/730), one local and one cloud entry in the same Home Assistant: 11761.9 and 11761.8, 107.9 and 107.9; today 4.9 and 4.8, 4.3 and 4.3. The October capture in #659 gives 4367.2 against 4.37 MWh in a screenshot. | `portal-correlated`, scoped to these units |
+| The balance of the same captures is 7 to 15 % higher: 5865.8, 12591.0, 124.4, 4868.0. | `verified-against-code` for the arithmetic; that the excess is conversion and standby loss is `inferred` |
+| `eps_energy` is the counter of the whole inverter (I35, I54-I55), not a sum of the legs (I133-I138). | `verified-against-code` (`_ENERGY_OVERLAY`; [#852](https://github.com/joyfulhouse/eg4_web_monitor/issues/852)) |
+| It also holds for a 6000XP, an SNA PRO-EU, a generator, or an AC-coupled source. | Not established. No capture has the portal's counter beside the local ones. The generator voltage and AC couple power were 0 in the captures above |
 
-**Statistics continuity.** HA's recorder treats a `total_increasing` value below
-0.9× the previous one as a reset and adds the whole new value
-(`homeassistant/components/sensor/recorder.py` → `reset_detected` and the reset
-branch of `compile_statistics`). The reporter's 5259.4/5865.8 = 0.897 would add
-about 5.26 MWh in one hour. Smaller drops would be pinned by the §4.2 dip guard
-until the corrected counter caught up (about 42 days for this reporter).
-`consumption_continuity.py` therefore stores a one-time offset on
-`EG4InverterSensor` `consumption_lifetime` entities, persisted in native restore
-data as `eg4_consumption_continuity`. The decision reads only the device record's
-`consumption_basis`. LOCAL and transport-attached HYBRID inverter records always
-carry it (`local_consumption_basis`). The value is `offgrid_load`, `balance`, or
-`unresolved` while the family is UNKNOWN or missing. LOCAL records hold the family
-only under `features`, never `sensors`, so no decision may read a sensor family.
-Cloud-only and GridBOSS CT series have no basis, never changed, and decide 0.
+The 12000XP is recognized by the `two_pv_inputs` rule in `utils.py` → `FIRMWARE_RULES` (type code 54 or 2102
+and CEAA firmware). While a unit of the off-grid or an unknown family has no answer, `consumption_basis` is
+None and consumption is unknown. Publishing the balance until then would step the series up and down again.
 
-| State | Behaviour |
+**One-time lifetime offset.** HA's recorder takes a `total_increasing` value below 0.9× the previous one for a
+reset and adds the whole new value (`homeassistant/components/sensor/recorder.py` → `reset_detected`):
+5259.4/5865.8 = 0.897 would add 5.26 MWh. The §4.2 dip guard would hold a smaller step for weeks.
+`consumption_continuity.py` therefore keeps one offset for each `consumption_lifetime` entity, in the native
+restore data as `eg4_consumption_continuity`.
+
+| Case | Offset |
 |---|---|
-| No record (pre-change or new entity) | Baseline = max of the restored native value and the recorder's latest short-term statistic `state` (`async_recorded_state`, converted to kWh). That statistic is what the compiler compares the next state against, so an `unknown` shutdown state does not lose the baseline. No baseline means a new entity: offset 0 |
-| Basis `unresolved` | Old-formula values publish unchanged. The pending baseline advances to the highest value published, so the eventual offset starts from what the recorder last saw |
-| Basis `offgrid_load`, statistics enabled, corrected value in [0.7, 1)× baseline | Offset = baseline − corrected, decided once, then applied in every mode |
-| Anything else | Offset 0 |
+| Upgrade: restore data without a record | Last value − first load-side value. The last value is the larger of the restored one and the recorder's latest short-term statistic, which the compiler compares with, so an `unknown` at shutdown doesn't lose it |
+| New entity; formula unchanged (cloud-only, grid-tied, GridBOSS CT group); statistics disabled | 0 |
+| Last value more than 1 % above the balance of the same counters | 0: the counters were reset. The balance only grows, so it tells a reset from the changed formula at any ratio between them |
+| Value unknown, unavailable entity, restore snapshot | Not decided yet; the last value is kept as `pending_baseline` |
+| Later drop of more than 10 % | Ends: the recorder starts over, so the offset would be false energy |
+| Rollback to v3.5.2 and a second upgrade | v3.5.2 writes no record, so the second upgrade starts from the last value v3.5.2 published |
 
-HA's restore snapshot (periodic and at shutdown, including while unavailable)
-previews this without deciding, advancing or moving the dip-guard baseline. A LOCAL
-parallel group sums its members. It stays `unresolved` while any member is
-unresolved. It publishes unknown consumption while its members mix formulas, so it
-never publishes a partly corrected sum. Its basis is `offgrid_load` once all
-members resolve and any is off-grid. The HYBRID group balance is unchanged (no basis).
-The daily counter has no offset. On the upgrade day a >10 % step is a recorder
-reset that can recount that day's pre-upgrade value once. This is not a
-never-decrease clamp (§4.1): later decreases and >10 % resets still pass.
-Grade: `verified-against-code` (`sensor.py` → `EG4InverterSensor._continuity_value`,
-`extra_restore_state_data`; `energy_provenance.py` → `local_consumption_basis`,
-`group_consumption_basis`; `coordinator_local.py` → `_process_local_parallel_groups`;
-`tests/test_issue_659_offgrid_consumption.py` → `test_upgrade_keeps_statistics_continuous`:
-HA's statistics compiler with mocked storage records +0.7 kWh with the offset vs
-+5260.1 kWh without. `tests/test_issue_659_continuity_review.py` covers each
-review case, including a real recorder for the unknown-shutdown baseline.)
+A LOCAL parallel group sums its members, so it has the same offset as soon as one member is a 12000XP, and it
+is unknown while a member is. The HYBRID group still uses the balance and stays above the sum of its members.
+The daily counter has no offset: on the day of the upgrade, HA can count that day's value a second time.
 
-Tradeoff: upgraded lifetime entities stay above the portal by the offset
-(606.4 kWh for this reporter) indefinitely. Statistics already recorded,
-including a mode-switch jump, are not rewritten. This does not adjudicate C4
-(GridBOSS group lifetime).
+Grade: `verified-against-code` (`sensor.py` → `EG4InverterSensor._get_raw_value`, `extra_restore_state_data`;
+`tests/test_issue_659_offgrid_consumption.py` → `test_upgrade_adds_only_real_consumption`: HA's statistics
+compiler adds 0.7 kWh with the offset and 5260.1 kWh without it). Upgraded entities stay above the portal by
+the offset for good, 606.4 kWh in the #659 capture, and recorded statistics are not rewritten. This does not
+adjudicate C4 (GridBOSS group lifetime).
 
 #### 4.3.1 GridBOSS per-inverter consumption is not a resetting meter (#648)
 
@@ -1374,6 +1498,43 @@ cannot establish that the configured list covers the physical bank. Grade:
 `project_battery`; pylxpweb `transports/battery_modbus.py` ->
 `BatteryModbusTransport.__init__`, `read_all`; `battery_protocols/eg4_master.py`
 -> `EG4MasterProtocol.decode_with_slaves`).
+
+The master reconstruction outcome that pylxpweb added for #384 is surfaced as a
+diagnostic and does not opt in. After each `read_all()` that returns,
+`BatteryBusCoordinator` copies `BatteryModbusTransport.master_reconstruction` and
+`master_reconstruction_missing_units` into the battery-bridge diagnostics as
+`coordinator.master_reconstruction` (`outcome`, `missing_units`).
+
+- **Poll that raises.** The copy is cleared at the start of every poll, so a
+  connect or `read_all()` exception reports `null`, never an earlier outcome.
+- **Poll that returns no units.** `read_all()` returns an empty list without
+  raising, and the library sets `no_master`. The copy records
+  `{"outcome": "no_master", "missing_units": []}` before the empty poll fails.
+- **Outcomes without an opt-in.** The bridge never attests completeness, so the
+  outcome is `not_attested` when a master answered and `no_master` otherwise.
+- **`missing_units`.** This lists configured or remembered units that returned no
+  decodable data **only when a master answered**. Under `no_master` the library
+  sets it to `()`, so the copy is empty even if configured units were silent. The
+  listed units are what the library contract offers for checking an inventory
+  before any opt-in.
+
+Grade: `verified-against-code` for the library half at pylxpweb `v0.10.0b22`
+(`767a08b`): `transports/battery_modbus.py` -> `BatteryModbusTransport.read_all`
+(`master_reconstruction_missing_units = missing if master_uid is not None else ()`)
+and `BusMasterReconstruction`; `battery_protocols/eg4_master.py` ->
+`MasterReconstruction`. Grade: `verified-against-code` for the consumer half
+(`battery_bus.py` -> `master_reconstruction_snapshot`,
+`BatteryBusCoordinator._read_batteries`; `diagnostics.py` ->
+`async_get_config_entry_diagnostics`, `_master_reconstruction`), licensed by
+PR #783 until it merges. `tests/test_battery_bus.py` ->
+`test_real_transport_outcomes_reach_diagnostics` drives the real library
+`read_all()` with synthetic registers for both outcomes. That is a software
+regression, not hardware evidence.
+
+The snapshot reads the attributes defensively. It returns `None` on pylxpweb older
+than 0.10.0b22, which lacks them, and for values that are not the documented
+`str` and `tuple` of `int` (a test double, for example). This changes no entity
+and does not lift the master SOC/remaining suppression.
 
 Consumer re-enablement requires deliberate complete-physical-inventory opt-in
 and validation of complete, partial, missing-unit and ambiguous reconstruction

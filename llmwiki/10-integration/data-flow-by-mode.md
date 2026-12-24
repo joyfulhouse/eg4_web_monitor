@@ -7,6 +7,8 @@ canonical-for:
   - the fact that HYBRID is not a third code path
   - poll intervals, throttles, cache TTLs
   - LOCAL static first-refresh phase
+  - combined local input read and its raw-snapshot completeness rule
+  - local endpoint bus admission order across gate classes (#738)
 sources:
   - resource: custom_components/eg4_web_monitor/endpoint_bus.py
   - resource: tests/test_endpoint_bus_owner.py
@@ -15,6 +17,7 @@ sources:
   - resource: custom_components/eg4_web_monitor/coordinator_local.py
   - resource: custom_components/eg4_web_monitor/coordinator.py
   - resource: custom_components/eg4_web_monitor/coordinator_mixins.py
+  - resource: custom_components/eg4_web_monitor/cloud_requests.py
   - resource: joyfulhouse/pylxpweb/src/pylxpweb/devices/inverters/base.py
   - resource: joyfulhouse/pylxpweb/src/pylxpweb/transports/_modbus_base.py
   - resource: joyfulhouse/pylxpweb/src/pylxpweb/transports/_register_data.py
@@ -22,12 +25,17 @@ sources:
   - resource: memory/architecture-patterns.md
   - resource: memory/feedback_eg4-data-model-and-sensor-noise.md
   - resource: memory/consumption-energy-sources.md
-  - resource: eg4_web_monitor issues #83, #233, #653, #734, #738
+  - resource: eg4_web_monitor issues #83, #233, #653, #734, #738, #765
+  - resource: tests/test_issue_765_missing_parameter_block.py
   - resource: tests/test_local_startup_snapshot.py
   - resource: tests/test_hybrid_startup_registry.py
+  - resource: tests/test_issue_790_dongle_reset_recovery.py
+  - resource: tests/test_endpoint_raw_snapshot.py
+  - resource: eg4_web_monitor issue #790 (discussion #746)
 verified-against:
   eg4_web_monitor: 9f6d6e2
-  # pylxpweb is cited only by the control readback admission note (#738).
+  # This pylxpweb pin backs the control readback admission note (#738); the #765
+# notes below cite their own pylxpweb tag.
   pylxpweb: fe501a3
 # LOCAL static-phase claims below rechecked at f352c23; other sections retain this pin.
 # HYBRID registry-key startup seeding rechecked at f6abc8c.
@@ -35,7 +43,15 @@ verified-against:
 # Endpoint admission only: #738 change set on base 48bb861.
 # LOCAL endpoint grouping only: #738 follow-up on base a2c8ea6.
 # Control readback admission only: #738 readback change set on base cca5e00.
+# Serial-bus sequential-refresh note in section 3.2, and the section 3 admission paragraph's
+# pointer to controls-and-writes section 3.1, only: re-verified at 6689c0a on 2026-12-18 (#789),
+# rechecked unchanged against fa8b644.
 # Static secondary battery-bank exception: #741 change set, tests/test_local_startup_snapshot.py.
+# Incomplete-block targeted retry row, and the #765 note in the automatic
+# parameter-read backoff row, only: #765 change set (PR #777) on base e8be518,
+# with the library read routing they rely on checked at pylxpweb v0.10.0b22 (767a08b).
+# Combined local input read (#790) only: change set on base 6689c0a, with the
+# library behaviour it relies on checked at pylxpweb v0.10.0b23 (9a760c5).
 last-verified: 2026-12-18
 see-also:
   - ../00-orientation/repo-map.md
@@ -110,10 +126,110 @@ Entry point: `_async_update_local_data` (`coordinator_local.py:1946-2221`). Evid
 [#738](https://github.com/joyfulhouse/eg4_web_monitor/issues/738) change set:
 `endpoint_bus.py` → `_TaskReentrantGate` alternates waiting poll operations
 with direct writes and control transactions, keeping other operations as
-ordering barriers. A poll can renew its admission budget on two completions;
-writes and link probes cannot. This bounds queueing, not time on the wire.
+ordering barriers. The deadline and renewal rules per class are owned by
+[controls-and-writes.md](controls-and-writes.md) §3.1. This bounds queueing,
+not time on the wire.
 `tests/test_endpoint_bus_owner.py` exercises cancellation at handoff and
 write priority during a poll. No live latency improvement is inferred.
+
+**Combined local input read (#790).** `verified-against-code` in the #790
+change set on `6689c0a` (v3.5.2-beta.7), with the library behaviour checked at
+pylxpweb v0.10.0b23 (`9a760c5`). pylxpweb `BaseInverter.refresh()`
+(`devices/inverters/base.py`) takes the combined path only when
+`getattr(transport, "read_all_input_data", None)` is set and runtime is due;
+otherwise it gathers `_fetch_runtime`, `_fetch_energy` and `_fetch_battery` as
+three tracked reads, and `BaseDevice._record_transport_read_failure` counts each
+failed read toward `TRANSPORT_LINK_DOWN_THRESHOLD` (3). From #582 until #790,
+`EndpointBusCapability` did not expose the method, so every local inverter took
+the fan-out. The three reads queue on the gate above, and a sibling that misses
+its admission deadline raises `EndpointAdmissionError` without touching the
+wire. That error is still a failed read. Two consequences:
+
+- One stalled runtime read plus two admission failures trip link-down in a
+  single cycle.
+- When the runtime read alone outlasts `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`
+  (10 s), so on a slow dongle, the queued energy and battery reads fail in the
+  queue on every cycle in which all three caches are due. The stale bank hides
+  that until link-down's `_on_transport_link_down` clears `_transport_battery`;
+  after that the bank never repopulates, while runtime keeps recovering.
+
+*Method.* Both were reproduced offline, never on hardware. A loopback fake
+dongle drove the real coordinator, capability and `DongleTransport` under the
+pytest `hass` fixture, on eg4 v3.5.1 with pylxpweb v0.10.0b15 and on
+`3b02f63` with v0.10.0b23. The fake reset every client socket while idle, then
+for 40 s refused connects, accepted and stayed mute, or accepted and reset;
+optional per-frame latency modelled a slow dongle, and a short cache TTL forced
+all three cache clocks due. Only "mute" reproduced link-down in one cycle. Under
+"refuse" and "reset" pylxpweb's `read_battery` swallowed its connect error and
+returned None, which counts as a successful read, so the counter peaked at 2 and
+that dongle stayed "available" on stale data. The starved bank reproduced with
+1.5 s per frame (runtime read 16 s) and all caches due. v3.5.0 with pylxpweb
+0.9.40 under "mute" stayed at one failure per cycle. The harness is
+`tests/manual_dongle_reset_repro_790.py.skip` in PR #792 commit `d503011`. It is
+not collected by pytest, and it was removed from the PR before merge, so it never
+reached main.
+
+*Fix.* `EndpointBusCapability.read_all_input_data` forwards the raw transport's
+combined read as one poll-class gate turn (`_POLL_OPERATIONS`). Support is
+decided once, from the raw transport, when `_EndpointBusOwner.add()` issues the
+capability, so the two lookups pylxpweb makes per refresh always agree, and a
+closed capability fails through `invoke()` as one failed read. One tracked read
+per cycle is what the raw transports gave before #582. A dead link, including a
+dongle that refuses connections, trips after three failed cycles, as in 3.5.0.
+Tests: `tests/test_issue_790_dongle_reset_recovery.py`.
+
+*Raw snapshot completeness.* A refresh publishes a complete frame only if every
+invoked read contributed observations (#583). The combined read emits on its
+degraded path too: pylxpweb `_register_data.read_all_input_data` treats a failed
+or short `bms_data` group (input 80-112) as non-fatal, notifies the other groups
+and returns a None battery. A combined invocation is therefore complete only if
+its observed INPUT segments cover 80-112 (`_covers_bms_data`). Every bms-ok path
+reads that span: the plain plan sets `bms_ok` only after a full-length read, and
+in a coalesced plan a failed or short block raises `_CoalescedReadFallback` and
+re-reads plain. Battery-less units read it too, so they keep publishing. Tests:
+`tests/test_endpoint_raw_snapshot.py` → `test_combined_read_without_bms_data_is_suppressed`,
+`test_battery_less_combined_read_publishes`.
+
+*Trade-off: one longer gate turn.* The combined read holds the gate across every
+input group, including in-read timeouts that it treats as non-fatal. A healthy
+read is about 10 frames (8 input groups, plus the battery header and the
+120-register battery block when batteries are present) with 7 inter-group
+sleeps. On a dongle (0.5 s sleep) that is about 6.5-9.5 s at 0.3-0.6 s per
+frame; on Modbus TCP (0.05 s sleep) about 0.5-1.5 s at 20-100 ms per frame. Both
+are `inferred` from those constants; the per-frame times are not measured. The
+fake measured 8.3-9.7 s at 0.4 s per frame, and `const/config_keys.py` states
+"WiFi dongle reads take ~8-10s" (`asserted-unverified`). A write or a
+control-readback read waits with a fixed 10 s deadline and no renewal, so on a
+slow or degraded dongle it can now miss admission behind one combined read where
+the fan-out let it in between reads. `refresh(include_parameters=True)` gathers
+the combined read beside `_fetch_parameters`, so those parameter reads queue
+behind it too. A queued poll's deadline is renewed only when another turn
+completes and releases the gate (at most twice), so one combined read that holds
+the gate past 10 s still expires a parameter read queued behind it, with no
+renewal (`endpoint_bus.py` → `_TaskReentrantGate._release_if_idle`). None of this
+was observed in the field.
+
+*Combined-path deltas from the fan-out* (pylxpweb v0.10.0b23, all
+`verified-against-code`; the first two match 3.5.0, which used the same path):
+
+- `_fetch_combined_input_data` never stamps `_battery_read_attempt_time`. A
+  battery-less unit's battery cache therefore always looks due, and a refresh
+  that runs before the runtime TTL expires, such as the deferred parameter load,
+  issues an extra `read_battery`.
+- With `validate_data`, corrupt energy discards the whole combined read,
+  runtime and battery included.
+- A non-fatal `bms_data` failure installs runtime with every input 80-112 field
+  None instead of keeping the cached runtime. That cycle, `battery_current`
+  (reg 98) and `bt_temperature` (reg 108) read unknown, and `fault_code` /
+  `warning_code` lose their BMS fallback (a BMS-only fault reads 0). The fan-out
+  failed the whole runtime read instead, counting a failure and keeping the
+  cached values.
+
+Known blind spots. That the reporter's dongle accepts TCP and then stays mute
+after its reset is `inferred` from the reported log (a socket error, then
+link-down, with no connect failures between). Field phase-lock of the three cache
+clocks is `inferred`. The admission gate is unchanged, so other concurrent poll
+operations can still raise `EndpointAdmissionError`.
 
 **Control readback admission (#738).** `verified-against-code` in the #738
 readback change set on `cca5e00`. A local `number.set_value` call does not
@@ -201,9 +317,14 @@ it does not accelerate the first poll or create never-observed transport keys.
 | Deferred load | After the first successful refresh, a background `_deferred_local_parameter_load()` loads parameters + feature detection, so controls appear on a later cycle | `:2208-2219` |
 
 > **Serial-bus devices must refresh sequentially.** Concurrent frames on one RS485 adapter
-> interleave and corrupt (#233). The endpoint grouping is what enforces this, and it avoids the
-> bogus `":0"` endpoint collapse (`verified-against-code` — `coordinator_http.py:249-256`,
-> `transport_serialization.py:physical_endpoint_key`).
+> interleave and corrupt (#233). Two mechanisms enforce this. The bus owner for the adapter
+> admits one capability operation at a time, and the poll grouping refreshes that adapter's
+> devices one after another. Both key a serial endpoint by its path, which avoids the bogus
+> `":0"` endpoint collapse (`verified-against-code` at `6689c0a` — `endpoint_bus.py` →
+> `physical_endpoint_key`, `_TaskReentrantGate`, `_EndpointBusOwner.invoke`;
+> `coordinator_local.py` → `_async_update_local_data` groups LOCAL configs by
+> `physical_endpoint_key()`; `coordinator_http.py` → `_refresh_station_devices` groups
+> HYBRID devices by bus `owner_identity`).
 
 ## 4. HYBRID mode
 
@@ -252,7 +373,15 @@ tables at `9f6d6e2`. The **mechanism** is `verified-against-code`: the overlay t
 | Class | Fields |
 |---|---|
 | Modbus-only, overlaid onto cloud data when a local transport is attached | `bt_temperature` (reg 108), `grid_current_l1/l2/l3`, `battery_current`, `total_load_power`, `grid_voltage_l1/l2`, `eps_voltage_l1/l2`, `load_power` (reg 170), `fault_code`/`warning_code` (regs 60-63 — the cloud has **no** fault field at all). GridBOSS smart-port currents (I18-25) are Modbus-only too |
-| Cloud-only, no local equivalent | Station/plant-level entities; `smart_load_power` / `grid_load_power` / `eps_load_power` (the backup-output split, `EG4_OFFGRID`-only); `bms_model`; PV1-3 yield via chart side-fetch |
+| Cloud-only, no local equivalent | Station/plant-level entities; `smart_load_power` / `grid_load_power` / `eps_load_power` (the backup-output split, see below); `bms_model`; PV1-3 yield via chart side-fetch |
+
+With a healthy local link, pylxpweb reads the backup-output split from the cloud on the runtime TTL for
+`EG4_OFFGRID`, and every 5 minutes in the background for every other family, which only has
+`smart_load_power` (#858). A value whose last cloud read is older than 15 minutes is None, for
+every family; an answer marked `lost` doesn't count as a read. Before pylxpweb
+0.10.0, the other families kept the value from the start. `verified-against-code` at pylxpweb `v0.10.0`:
+`devices/inverters/base.py` → `_start_hybrid_cloud_runtime_read`, `_runtime_properties.py` →
+`_cloud_only_runtime`. Not seen on a live system yet.
 
 > **Whole-home lifetime consumption is deliberately absent from the list above.** Its source is an
 > **open** disagreement, recorded as **C4** in
@@ -286,7 +415,7 @@ what**, and the relationships between them.
 | Parameter refresh interval | How often holding parameters are re-read | `const/config_keys.py` → `DEFAULT_PARAMETER_REFRESH_INTERVAL`, `MIN_/MAX_PARAMETER_REFRESH_INTERVAL` |
 | Modbus block size | Registers per read frame (conservative vs fast preset) | `const/config_keys.py` → `BLOCK_SIZE_CONSERVATIVE`, `BLOCK_SIZE_FAST`, `DEFAULT_MODBUS_BLOCK_SIZE` |
 | Parameter retry floor | Minimum spacing between per-device parameter retries | `coordinator_mixins.py` → the parameter-retry floor constant |
-| Automatic parameter-read backoff | Per-inverter delay after a failed automatic parameter read (missing-parameter load or periodic refresh; explicit and post-write reads are never gated). The cloud and local legs keep independent histories, and a read is gated only by the leg it will use: a cloud-bound read doubles from the retry floor up to the parameter refresh interval, a local-bound read keeps the flat retry floor, and a success clears only its own leg, so local link flaps never reset a cloud backoff (#734) | `coordinator_mixins.py` → `ParameterBackoff`, `LegBackoff`, `_note_background_parameter_result`, `_background_parameter_read_due` |
+| Automatic parameter-read backoff | Per-inverter delay after a failed automatic parameter read (missing-parameter load or periodic refresh; explicit and post-write reads are never gated). The cloud and local legs keep independent histories, and a read is gated only by the leg it will use: a cloud-bound read doubles from the retry floor up to the parameter refresh interval, a local-bound read keeps the flat retry floor, and a success clears only its own leg, so local link flaps never reset a cloud backoff (#734). Since #765 each read records its own outcome as it finishes, against the leg pylxpweb actually used. The evidence, strongest first: the installed read's `source`; any cloud parameter request seen at the limiter; for a read that left neither, the cloud leg when the inverter has no transport, or when its link was down both before and after the read and a cloud fallback exists. The last rule covers a cloud read that fails before any parameter request, for example in authentication. A read whose link changed state and that left no trace is recorded on the local leg, whose flat retry floor bounds a wrong guess. A down link without a cloud fallback makes pylxpweb skip the read; that skip is recorded on the local leg, and the gate before an automatic read consults the same leg, so the gate and the record always name one leg. Link-recovery verification (#724) still waits for a transport whose link is up. A pre-read guess can be wrong, because the link can drop between the guess and the library's own check. A cancelled read records nothing, and a failure while recording never replaces the read's own result or exception. Any complete read clears its leg, including an explicit Refresh or a post-write read; a cloud clear also needs the inverter's own successful cloud parameter request. Only automatic reads record failures, and a batch never records outcomes after the fact, so an older result cannot overwrite a newer one | `coordinator_mixins.py` → `ParameterBackoff`, `LegBackoff`, `_note_background_parameter_result`, `_background_parameter_read_due`, `_record_parameter_read`, `_parameter_read_leg`, `_parameter_read_uses_cloud`, `_parameter_read_goes_local`; `cloud_requests.py` → `ApiBlockedObservation`; #765 library routing at pylxpweb `v0.10.0b22` → `BaseInverter._fetch_parameters` (read `source`, link-down cloud fallback), `BaseDevice._cloud_fallback_available`, `ControlEndpoints.read_parameters` (authenticates before the request) |
 | Battery carry-forward eviction | Age at which a carried battery is dropped | `coordinator_mixins.py` → `BATTERY_CARRY_FORWARD_MAX_AGE` |
 | HYBRID transport battery freshness | Overlay window for transport-sourced batteries | `coordinator_http.py` → the hybrid transport-freshness constant |
 | Cloud side-fetch timeouts and cadences | Quick charge, firmware, battery backup, event log, PV strings, cloud param stores | `coordinator_mixins.py` → the per-fetch timeout/interval constants |
@@ -308,6 +437,7 @@ Whole table: `verified-against-code` — symbols read at `9f6d6e2`.
 | **`None`, never `0.0`, is the "never ran" sentinel** | Monotonic time is host uptime; a `0.0` default throttles the first-ever call on a freshly booted host | `verified-against-code` (`coordinator.py` → `_should_poll_transport`, and the initializer comment on the poll stamps) |
 | **HYBRID MID gating is the dongle interval, not the HTTP interval** | And a degraded MID escalates past it | `verified-against-code` (`coordinator_http.py` → `_should_poll_hybrid_local`, `_async_update_hybrid_data`) |
 | **A background parameter load requests a coordinator refresh only when it loaded something** | Each poll re-schedules the load while an inverter has no parameters. When a failed load also requested a refresh, Home Assistant's 10 s request-refresh cooldown replaced the configured interval as the cloud polling rate (#734) | `verified-against-code` in the [PR #736 change set](https://github.com/joyfulhouse/eg4_web_monitor/pull/736) (`coordinator_mixins.py` → `_refresh_missing_parameters`, `_schedule_missing_parameter_refresh`) |
+| **HTTP/HYBRID: a partial parameter block gets a targeted, bounded retry** | The missing-parameter loader also takes an inverter whose block exists but whose last read pylxpweb reports as partial (`parameters_complete` False). It does so only while the periodic refresh stamp is still fresh, because an unset or expired stamp already re-runs the periodic refresh for every inverter on the retry floor. A partial result, or a read that installed nothing (`_refresh_device_parameters` returned False or raised), counts as a failed automatic read, even when a block is already cached. The #734 per-leg backoff spaces retries, and they stop after `_INCOMPLETE_PARAMETER_RETRY_LIMIT` consecutive failures. A changed block is published at once in one scoped dispatch. A retry that completes the block, or loads a block for the first time, also requests a coordinator refresh (#653); one that is still partial requests none (#734). Healthy peers are not read. Before #765 a partial block counted as loaded, so its missing ranges waited for the next periodic refresh. LOCAL keeps its own per-device `_param_retry_pending` retry and is unchanged | `verified-against-code` in the #765 change set (PR #777) on base `e8be518` (`coordinator_mixins.py` → `_inverters_needing_parameter_load`, `_refresh_missing_parameters`; `coordinator_http.py` → `_process_station_data`); pylxpweb `v0.10.0b22` → `BaseInverter._fetch_parameters` sets `parameters_complete` |
 
 ### 6.1 Two poll-gate rules that have each caused a shipped bug
 

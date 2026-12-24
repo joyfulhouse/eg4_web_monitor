@@ -15,14 +15,25 @@ def _normalized_exit_code(returncode: int) -> int:
 
 
 def install_test_requirements() -> None:
-    """Install test requirements."""
+    """Install test requirements for the latest Home Assistant version that CI tests."""
     requirements_file = Path(__file__).with_name("requirements-test.txt")
-    if not requirements_file.exists():
-        raise FileNotFoundError(f"Test requirements not found: {requirements_file}")
+    constraints_file = Path(__file__).with_name("constraints-ha-latest.txt")
+    for file in (requirements_file, constraints_file):
+        if not file.exists():
+            raise FileNotFoundError(f"Test requirements not found: {file}")
 
     print("📦 Installing test requirements...")
     subprocess.run(
-        [sys.executable, "-m", "pip", "install", "-r", str(requirements_file)],
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-r",
+            str(requirements_file),
+            "-c",
+            str(constraints_file),
+        ],
         check=True,
     )
     print("✅ Test requirements installed")

@@ -2,7 +2,7 @@
 
 import logging
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.components.sensor import (
@@ -10,11 +10,12 @@ from homeassistant.components.sensor import (
     SensorExtraStoredData,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, UnitOfElectricPotential, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 
 if TYPE_CHECKING:
     from homeassistant.components.sensor import SensorEntity
@@ -23,17 +24,21 @@ else:
 
 from . import EG4ConfigEntry
 from .base_entity import (
+    _RESET_DETECTION_THRESHOLD,
     EG4BaseBatterySensor,
     EG4BaseSensor,
     EG4BatteryBankEntity,
+    EG4DeviceEntity,
     EG4RegistrySyncedEntity,
     EG4StationEntity,
     device_present_and_healthy,
 )
+from .clock_discipline import ClockObserver
 from .const import (
     DISCHARGE_RECOVERY_SENSORS,
     DOMAIN,
     HYBRID_EXCLUDED_SENSORS,
+    LOAD_ENERGY_SENSORS,
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_UNKNOWN,
@@ -55,9 +60,7 @@ from .consumption_continuity import (
     CONTINUITY_SENSOR_KEY,
     ContinuityStoredData,
     async_recorded_state,
-    continuity_record,
     decide_offset,
-    finite_number,
     restored_continuity,
 )
 from .coordinator_mappings import (
@@ -86,6 +89,12 @@ from .smart_port_devices import (
     spec_serves,
 )
 from .gridboss_topology import entry_has_known_gridboss
+from .reported_settings import (
+    REPORTED_SETTING_SPECS,
+    ReportedSetting,
+    ReportedSettingSpec,
+    decode_reported_setting,
+)
 from .generator_charge import create_generator_charge_entities
 from .utils import is_supported_control_model
 
@@ -181,10 +190,17 @@ def _should_create_sensor(
             return False
         if family == excluded_family:
             return False
+        if sensor_key in HYBRID_EXCLUDED_SENSORS and (features or {}).get(
+            "no_eps_apparent_power_per_leg"
+        ):
+            return False
 
     # If no features detected, create all sensors (conservative fallback)
     if not features:
         return True
+
+    if sensor_key in LOAD_ENERGY_SENSORS and features.get("no_local_load_energy"):
+        return False
 
     # Per-string PV sensors are created based on the model's pv_string_count
     # (0..n).  A 3-string model (18kPV, FlexBOSS21) creates pv1-3 only; a
@@ -359,6 +375,10 @@ async def async_setup_entry(
                 serial,
             )
             phase2_entities.extend(inverter_entities)
+            phase2_entities.extend(
+                _create_reported_setting_sensors(coordinator, serial)
+            )
+            phase2_entities.extend(_create_clock_offset_sensors(coordinator, serial))
             phase3_entities.extend(battery_entities)
         elif device_type == "parallel_group":
             phase1_entities.extend(
@@ -525,6 +545,11 @@ async def async_setup_entry(
         for entity in phase2_entities
         if isinstance(entity, EG4QuickChargeRemainingSensor)
     }
+    known_reported_setting_serials = {
+        entity._serial
+        for entity in phase2_entities
+        if isinstance(entity, EG4ReportedSettingSensor)
+    }
     known_device_sensor_keys: dict[str, set[str]] = {}
     for serial, device_data in coordinator.data.get("devices", {}).items():
         dtype = device_data.get("type", "unknown")
@@ -569,6 +594,12 @@ async def async_setup_entry(
                 if countdown is not None:
                     known_quick_charge_serials.add(serial)
                     new_entities.append(countdown)
+            if dtype == "inverter" and serial not in known_reported_setting_serials:
+                known_reported_setting_serials.add(serial)
+                new_entities.extend(
+                    _create_reported_setting_sensors(coordinator, serial)
+                )
+                new_entities.extend(_create_clock_offset_sensors(coordinator, serial))
             for sensor_key in device_data.get("sensors", {}):
                 if sensor_key not in SENSOR_TYPES or sensor_key in known:
                     continue
@@ -755,6 +786,36 @@ def _create_quick_charge_remaining_sensor(
     return None
 
 
+def _create_reported_setting_sensors(
+    coordinator: EG4DataUpdateCoordinator, serial: str
+) -> "list[EG4ReportedSettingSensor]":
+    """Create the read-only reported holding-register sensors for an inverter.
+
+    Created on every inverter, disabled by default: whether the register is
+    reported at all is decided per read, and an unreported register is
+    unavailable rather than hidden by a capability guess.
+    """
+    return [
+        EG4ReportedSettingSensor(coordinator, serial, spec)
+        for spec in REPORTED_SETTING_SPECS
+    ]
+
+
+def _create_clock_offset_sensors(
+    coordinator: EG4DataUpdateCoordinator, serial: str
+) -> "list[EG4InverterClockOffsetSensor]":
+    """Create the observe-only inverter clock offset sensor (#728).
+
+    Created wherever a config-based local register path exists, disabled by
+    default. Whether the clock is observed at all (the families in
+    ``clock_discipline.CLOCK_FAMILIES``) is decided by the clock observer; an unobserved inverter's sensor
+    is unavailable rather than hidden by a capability guess.
+    """
+    if coordinator.has_local_register_path(serial) is not True:
+        return []
+    return [EG4InverterClockOffsetSensor(coordinator, serial)]
+
+
 def _create_inverter_sensors(
     coordinator: EG4DataUpdateCoordinator, serial: str, device_data: dict[str, Any]
 ) -> tuple[list[SensorEntity], list[SensorEntity]]:
@@ -909,8 +970,7 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
     """
 
     _consumption_statistics_disabled = False
-    # One-time EG4_OFFGRID lifetime continuity (#659); see
-    # consumption_continuity for the statistics rationale.
+    # One-time lifetime offset of the 12000XP; see consumption_continuity (#659).
     _continuity_tracked = False
     _continuity_offset = 0.0
     _continuity_pending: float | None = None
@@ -942,8 +1002,6 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
             self._continuity_offset = restored.offset
             self._continuity_pending = restored.pending
             if not restored.recorded:
-                # Pre-#659 entity: the recorder compares the next state with
-                # its last statistic, which survives an unknown shutdown state.
                 recorded = await async_recorded_state(
                     self.hass, self.entity_id, self.native_unit_of_measurement
                 )
@@ -953,59 +1011,46 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
         await super().async_added_to_hass()
 
     def _get_raw_value(self) -> Any:
-        """Apply the persisted lifetime-consumption continuity offset."""
-        return self._continuity_value(
-            super()._get_raw_value(), commit=not self._continuity_preview
-        )
-
-    def _continuity_value(self, raw: Any, *, commit: bool) -> Any:
-        """Decide (when committing) and apply the one-time offset (#659).
-
-        ``commit=False`` previews the value for restore snapshots, which HA
-        takes periodically and at shutdown even while the entity is
-        unavailable; a preview never decides or advances the baseline.
-        """
-        if not self._continuity_tracked:
-            return raw
-        value = finite_number(raw) if isinstance(raw, (int, float)) else None
-        if value is None:
+        """Add the lifetime-consumption offset to the counters (#659)."""
+        raw = super()._get_raw_value()
+        if (
+            not self._continuity_tracked
+            or isinstance(raw, bool)
+            or not isinstance(raw, (int, float))
+        ):
             return raw
         offset = self._continuity_offset
-        pending = self._continuity_pending
-        if pending is not None:
-            device = (
-                (self.coordinator.data or {}).get("devices", {}).get(self._serial, {})
-            )
-            decided = decide_offset(
-                device,
-                value,
-                pending,
-                statistics_enabled=(
-                    self.state_class == SensorStateClass.TOTAL_INCREASING
-                ),
-            )
-            if decided is None:
-                # Still the old formula: keep the baseline at the highest
-                # value published so the eventual offset starts from it.
-                if commit and value > pending:
-                    self._continuity_pending = value
-                return raw
-            offset = decided
-            if commit:
-                if decided:
-                    _LOGGER.info(
-                        "%s: keeping %.1f kWh lifetime consumption continuity "
-                        "offset after the off-grid formula change (#659)",
-                        self.entity_id,
-                        decided,
-                    )
-                self._continuity_offset = decided
-                self._continuity_pending = None
-        return value + offset if offset else raw
+        if self._continuity_pending is not None:
+            offset = 0.0
+            if self.state_class == SensorStateClass.TOTAL_INCREASING:
+                devices = (self.coordinator.data or {}).get("devices", {})
+                offset = decide_offset(
+                    devices.get(self._serial, {}), raw, self._continuity_pending
+                )
+        elif (
+            offset
+            and (last := self._last_reported_value)
+            and raw + offset < _RESET_DETECTION_THRESHOLD * last
+        ):
+            # The counters were reset, and the recorder starts over with them.
+            offset = 0.0
+        if not self._continuity_preview:
+            if offset != self._continuity_offset:
+                _LOGGER.info(
+                    "%s: lifetime consumption offset is now %.1f kWh (#659)",
+                    self.entity_id,
+                    offset,
+                )
+            self._continuity_offset = offset
+            self._continuity_pending = None
+        return raw + offset if offset else raw
 
     @property
     def extra_restore_state_data(self) -> SensorExtraStoredData:
-        """Persist the committed continuity state without deciding it."""
+        """Store the offset, without deciding it.
+
+        HA also calls this every 15 minutes, even for an unavailable entity.
+        """
         if not self._continuity_tracked:
             return super().extra_restore_state_data
         self._continuity_preview = True
@@ -1013,10 +1058,13 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
             value = self._guarded_value(update_baseline=False)
         finally:
             self._continuity_preview = False
+        pending = self._continuity_pending
         return ContinuityStoredData(
             value,
             self.native_unit_of_measurement,
-            continuity_record(self._continuity_offset, self._continuity_pending),
+            {"offset": self._continuity_offset}
+            if pending is None
+            else {"pending_baseline": pending},
         )
 
     @property
@@ -1184,6 +1232,180 @@ class EG4QuickChargeRemainingSensor(EG4InverterSensor):
             return 0
         remain = status.get("remainTimeBeforeQuickChargeStop")
         return remain if remain else 0
+
+
+class EG4ReportedSettingSensor(EG4DeviceEntity, SensorEntity):
+    """A holding register shown read-only as the device or portal reported it.
+
+    Decoded by the representation the parameter cache holds for the register
+    (see :mod:`.reported_settings`); unknown or ambiguous provenance, or no
+    value, makes the entity unavailable. Diagnostic and disabled by default
+    (#626 register 99, #617 PV start voltage). There is no write path: this
+    is a plain sensor, not a control.
+    """
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_device_class = SensorDeviceClass.VOLTAGE
+    _attr_native_unit_of_measurement = UnitOfElectricPotential.VOLT
+    _attr_suggested_display_precision = 1
+
+    def __init__(
+        self,
+        coordinator: EG4DataUpdateCoordinator,
+        serial: str,
+        spec: ReportedSettingSpec,
+    ) -> None:
+        """Initialize the reported-setting sensor from its spec."""
+        super().__init__(coordinator, serial)
+        self._spec = spec
+        # Same attribute name the other device sensors carry; the key is not
+        # a SENSOR_TYPES key, so generic discovery never creates it again.
+        self._sensor_key = spec.key
+        self._attr_translation_key = spec.key
+        self._attr_unique_id = f"{serial}_{spec.key}"
+        self._attr_icon = spec.icon
+
+    def _reading(self) -> ReportedSetting | None:
+        params = (self.coordinator.data or {}).get("parameters", {}).get(self._serial)
+        if not isinstance(params, Mapping):
+            return None
+        return decode_reported_setting(
+            params,
+            self._spec,
+            freshness=self.coordinator.parameter_freshness(self._serial),
+            local_raw=self.coordinator.params_are_local_raw(self._serial) is True,
+        )
+
+    @property
+    def available(self) -> bool:
+        """Available only while the device is healthy and the value decodes."""
+        return (
+            device_present_and_healthy(self.coordinator, self._serial)
+            and self._reading() is not None
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the reported value in volts, or None when undecodable."""
+        reading = self._reading()
+        return reading.value if reading is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose the source, register and untouched reported value."""
+        reading = self._reading()
+        if reading is None:
+            return None
+        attributes: dict[str, Any] = {
+            "source": reading.source,
+            "register": self._spec.register,
+            "reported_value": reading.reported,
+        }
+        control_range = self._spec.control_range
+        if control_range is not None:
+            low, high = control_range
+            attributes["outside_control_range"] = not low <= reading.value <= high
+            attributes["control_range_min"] = low
+            attributes["control_range_max"] = high
+        return attributes
+
+
+class EG4InverterClockOffsetSensor(EG4DeviceEntity, SensorEntity):
+    """Inverter clock minus Home Assistant local time, observed only (#728).
+
+    The value is the clock-discipline observer's latest timed read of holding
+    registers 12-14 (never the parameter cache, whose words carry no
+    acquisition time). Diagnostic and disabled by default. There is no write
+    path: Phase 0 only observes.
+    """
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.SECONDS
+    _attr_suggested_display_precision = 1
+    _attr_translation_key = "inverter_clock_offset"
+    _attr_icon = "mdi:clock-alert-outline"
+
+    def __init__(self, coordinator: EG4DataUpdateCoordinator, serial: str) -> None:
+        """Initialize the clock offset sensor."""
+        super().__init__(coordinator, serial)
+        self._sensor_key = "inverter_clock_offset"
+        self._attr_unique_id = f"{serial}_inverter_clock_offset"
+        self._cancel_expiry: Callable[[], None] | None = None
+
+    def _observer(self) -> ClockObserver | None:
+        observer = getattr(self.coordinator, "_clock_observer", None)
+        return observer if isinstance(observer, ClockObserver) else None
+
+    def _view(self) -> dict[str, Any] | None:
+        observer = self._observer()
+        return observer.member_view(self._serial) if observer is not None else None
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the observer: its ticks run after the coordinator update."""
+        await super().async_added_to_hass()
+        observer = self._observer()
+        if observer is not None:
+            self.async_on_remove(observer.async_add_listener(self._handle_clock_tick))
+        self.async_on_remove(self._clear_expiry)
+        self._arm_expiry()
+
+    @callback
+    def _handle_clock_tick(self) -> None:
+        self._arm_expiry()
+        self.async_write_ha_state()
+
+    @callback
+    def _clear_expiry(self) -> None:
+        if self._cancel_expiry is not None:
+            self._cancel_expiry()
+            self._cancel_expiry = None
+
+    @callback
+    def _arm_expiry(self) -> None:
+        """Re-evaluate when the shown reading ages out, even with no update."""
+        self._clear_expiry()
+        observer = self._observer()
+        remaining = (
+            observer.seconds_until_stale(self._serial) if observer is not None else None
+        )
+        if remaining is None:
+            return
+
+        @callback
+        def _expired(_now: Any) -> None:
+            self._cancel_expiry = None
+            self.async_write_ha_state()
+
+        self._cancel_expiry = async_call_later(self.hass, remaining + 1, _expired)
+
+    @property
+    def available(self) -> bool:
+        """Available while the device is healthy and a fresh reading exists."""
+        view = self._view()
+        return (
+            device_present_and_healthy(self.coordinator, self._serial)
+            and view is not None
+            and view.get("offset_s") is not None
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the offset in seconds (positive: the inverter runs ahead)."""
+        view = self._view()
+        return view.get("offset_s") if view is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose the bucket, round trip, read time and drift projection."""
+        view = self._view()
+        if view is None:
+            return None
+        return {key: value for key, value in view.items() if key != "offset_s"}
 
 
 class EG4BatteryBankSensor(EG4BatteryBankEntity, SensorEntity):

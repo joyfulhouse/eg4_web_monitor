@@ -8,6 +8,8 @@ canonical-for:
   - "Config-entry setup, unload and removal sequence"
   - "GridBOSS smart-port read identity and registry authority"
 sources:
+  - resource: custom_components/eg4_web_monitor/battery_bus.py
+  - resource: custom_components/eg4_web_monitor/endpoint_bus.py
   - resource: custom_components/eg4_web_monitor/coordinator.py
   - resource: custom_components/eg4_web_monitor/coordinator_mixins.py
   - resource: custom_components/eg4_web_monitor/coordinator_local.py
@@ -24,7 +26,10 @@ verified-against: 9f6d6e2
 # 82bd1fbb2f360347bb68d7a448a1985c0e0e3294 on 2026-10-13.
 # The refreshed date applies only to the scope above (no wholesale reverification).
 # Service schema and removal ownership notes reverified at 9ae5cde on 2026-10-20.
-last-verified: 2026-10-20
+# Section 2.2 endpoint_bus.py row and the coordinator.py row's endpoint-bus wording only:
+# re-verified at 6689c0a on 2026-12-18 (#789);
+# other claims retain their pins; prior last-verified: 2026-10-20.
+last-verified: 2026-12-18
 see-also:
   - data-flow-by-mode.md
   - controls-and-writes.md
@@ -106,20 +111,21 @@ and such counts rot on the next commit. Read the file.
 
 | File | Responsibility |
 |---|---|
-| `coordinator.py` | The `EG4DataUpdateCoordinator` class itself: construction, transport wiring, intervals, `_async_update_data`, scoped listener fan-out, parameter write seeds, endpoint locks, raw/named register writes, battery-control-regime writes |
+| `coordinator.py` | The `EG4DataUpdateCoordinator` class itself: construction, transport wiring, intervals, `_async_update_data`, scoped listener fan-out, parameter write seeds, endpoint-bus capability creation and validation, the local write shell (`_write_with_local_transport`; `verified-against-code` at `6689c0a`), raw/named register writes, battery-control-regime writes |
 | `coordinator_mixins.py` | Six of the eight mixins (§3), plus device→sensor processing, the side-fetch breaker, cloud param stores, device info, parameter management, DST, background tasks, firmware |
 | `coordinator_local.py` | `LocalTransportMixin`: LOCAL/Modbus/dongle polling, round-robin battery merge, static first-refresh phase, local parallel groups, transport attach/retry, link-down sync, transport predicates |
 | `coordinator_http.py` | `HTTPUpdateMixin`: cloud **and hybrid** update paths, endpoint-serialized station refresh, degraded-device cache busting, battery carry-forward |
 | `coordinator_mappings.py` | Pure functions and frozensets: property maps, sensor-key sets, family/grid-type inference, GridBOSS overlay tables, transport config building |
 | `cloud_requests.py` | Account-shared cloud request budget (semaphore), `CloudRequestLimiter`, shared firmware-status single flight |
 | `cloud_session.py` | Cancellation-safe close/detach of the injected `aiohttp` session |
-| `transport_serialization.py` | `physical_endpoint_key()`, task-reentrant `EndpointOperationLock` |
+| `endpoint_bus.py` | `EndpointBusRegistry`: one HA-scoped owner per `physical_endpoint_key()`. It gates the wire operations of the inverter and GridBOSS capabilities it issues on that endpoint. The battery bridge (`battery_bus.py`) runs its own transport outside any owner and only reserves the endpoint. (`verified-against-code` at `6689c0a`; the lock semantics and that exception are owned by [controls-and-writes.md](controls-and-writes.md) §3.1.) Replaced `transport_serialization.py`, which #582 deleted |
 
 ### 2.3 Entity base layer
 
 | File | Responsibility |
 |---|---|
 | `base_entity.py` | `EG4DeviceEntity`, `EG4BatteryEntity`, `EG4StationEntity`, `EG4BaseSensor`, `EG4BaseBatterySensor`, `EG4BatteryBankEntity`, `EG4OptimisticEntity`, `EG4BaseNumber`, `EG4BaseTime`, `EG4BaseSelect`, `EG4BaseSwitch`, `optimistic_value_context`, `_guard_total_increasing` |
+| `control_families.py` | Which inverter families get a control and which may write it locally, one row per control with its evidence. GridBOSS controls are not in it |
 | `control_discovery.py` | `setup_control_entity_discovery()` — signature-driven late discovery for control platforms, plus model-prefix unique-ID migration |
 
 ### 2.4 Platforms
@@ -164,8 +170,8 @@ re-export shim that exists only to satisfy hassfest. The per-file table is owned
 | `const/limits.py` | Number min/max/step |
 | `const/config_keys.py` | `CONF_*`, connection types, all interval defaults and bounds |
 | `const/operating_state.py` | Operating-state decode |
-| `const/diagnostics.py` | Diagnostic key sets, `SUPPORTED_INVERTER_MODELS` |
-| `const/brand.py` | `BrandConfig` → `DOMAIN`, `ENTITY_PREFIX`, `MANUFACTURER` |
+| `const/diagnostics.py` | Diagnostic key sets |
+| `const/brand.py` | `BrandConfig` → `DOMAIN`, `MANUFACTURER` |
 | `const/sensors/mappings.py` | Field mappings and scaling sets |
 | `const/sensors/station.py` | `STATION_SENSOR_TYPES` |
 | `const/sensors/types.py` | `SensorConfig` TypedDict |

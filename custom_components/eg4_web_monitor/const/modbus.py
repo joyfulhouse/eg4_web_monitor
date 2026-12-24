@@ -9,7 +9,6 @@ Source: EG4-18KPV Modbus Protocol specification
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
 
 # =============================================================================
 # HTTP API Parameter Names
@@ -295,7 +294,8 @@ PARAMETER_KEYS_WITH_TWO_MEANINGS: frozenset[str] = frozenset(
 #
 # This table is the single source of truth consumed by the time platform
 # (time.py); it mirrors pylxpweb's SCHEDULE_CONFIGS (constants/registers.py)
-# and a drift-guard test asserts the two stay in agreement.
+# and a drift-guard test asserts the two stay in agreement. Which families get a
+# schedule is in control_families.py.
 
 
 @dataclass(frozen=True)
@@ -308,22 +308,6 @@ class ScheduleTimeSpec:
         cloud_prefix: Cloud named-parameter prefix (e.g. ``HOLD_AC_CHARGE``).
         base_register: First packed register; the schedule occupies
             ``base_register .. base_register + 5``.
-        gate: Which devices get the entities —
-            ``control``: every control-capable family (model substring or
-            family backstop, #259);
-            ``control_grid_tied``: control-capable but suppressed on
-            positively-identified EG4_OFFGRID hardware (forced discharge is
-            inert on the SNA platform, PR #220 / issue #197 adjudication;
-            forced charge schedule writes are cloud-rejected on the family,
-            issue #295 live report);
-            ``offgrid``: only positively-identified EG4_OFFGRID hardware
-            (the portal shows the AC First section only on the SNA
-            working-mode page, issue #295);
-            ``hybrid``: only positively-identified EG4_HYBRID hardware (the
-            families verified on the FlexBOSS21, fails closed);
-            ``hybrid_or_offgrid``: EG4_HYBRID or EG4_OFFGRID (Generator
-            charge — regs 256-259 carry gen-schedule params on the SNA12K-US
-            probe too).
         local_param_keys: Per-register alias chains under which the LOCAL
             parameter cache (pylxpweb ``read_named_parameters``) surfaces the
             raw packed value; the last entry is always the plain
@@ -347,9 +331,6 @@ class ScheduleTimeSpec:
     key: str
     cloud_prefix: str
     base_register: int
-    gate: Literal[
-        "control", "control_grid_tied", "offgrid", "hybrid", "hybrid_or_offgrid"
-    ]
     local_param_keys: dict[int, tuple[str, ...]]
     windows: int = 3
     bare_first_window: bool = True
@@ -384,7 +365,6 @@ SCHEDULE_TIME_TYPES: tuple[ScheduleTimeSpec, ...] = (
         key="ac_charge",
         cloud_prefix="HOLD_AC_CHARGE",
         base_register=AC_CHARGE_SCHEDULE_BASE_REGISTER,
-        gate="control",
         local_param_keys=LOCAL_AC_CHARGE_TIME_PARAM_KEYS,
     ),
     # AC First (#295): regs 152-157, probe SNA12KUS_52XXXXXX68.json blocks
@@ -393,42 +373,32 @@ SCHEDULE_TIME_TYPES: tuple[ScheduleTimeSpec, ...] = (
         key="ac_first",
         cloud_prefix="HOLD_AC_FIRST",
         base_register=152,
-        gate="offgrid",
         local_param_keys=_canonical_time_param_keys("HOLD_AC_FIRST", 152),
     ),
     # Forced Charge (PV charge priority, #295): regs 76-81 (EG4-18KPV spec,
-    # pylxpweb SCHEDULE_CONFIGS). Suppressed on EG4_OFFGRID: the cloud
-    # rejects HOLD_FORCED_CHARGE_* writes on a 12000XP v2 (REMOTE_SET_ERROR,
-    # serial SYNTH30005, #295 live report) and the SNA working-mode portal
-    # page contains ZERO HOLD_FORCED_CHARGE params (vs a full Forced
-    # Discharge schedule widget) — same evidence standard as the #307
-    # Battery Backup gate.
+    # pylxpweb SCHEDULE_CONFIGS).
     ScheduleTimeSpec(
         key="forced_charge",
         cloud_prefix="HOLD_FORCED_CHARGE",
         base_register=76,
-        gate="control_grid_tied",
         local_param_keys=_canonical_time_param_keys("HOLD_FORCED_CHARGE", 76),
     ),
-    # Forced Discharge (#295): regs 84-89; suppressed on EG4_OFFGRID like the
-    # forced discharge power/SOC numbers (PR #220 / issue #197).
+    # Forced Discharge (#295): regs 84-89.
     ScheduleTimeSpec(
         key="forced_discharge",
         cloud_prefix="HOLD_FORCED_DISCHARGE",
         base_register=84,
-        gate="control_grid_tied",
         local_param_keys=_canonical_time_param_keys("HOLD_FORCED_DISCHARGE", 84),
     ),
     # Peak Shaving: regs 209-212, 2 windows. Live write-verified on a
     # FlexBOSS21 (FAAB-2525): writeTime 01:05 -> reg 211=1281. Cloud reads
     # report the schedule under interleaved LSP_HOLD_DIS_CHG_POWER_TIME_37..44
-    # params; cloud writes use the atomic writeTime composites. EG4_HYBRID only
-    # (absent on the SNA12K-US probe). pylxpweb ScheduleType.PEAK_SHAVING.
+    # params; cloud writes use the atomic writeTime composites.
+    # pylxpweb ScheduleType.PEAK_SHAVING.
     ScheduleTimeSpec(
         key="peak_shaving",
         cloud_prefix="HOLD_PEAK_SHAVING",
         base_register=209,
-        gate="hybrid",
         local_param_keys=_canonical_time_param_keys(
             "HOLD_PEAK_SHAVING", 209, windows=2
         ),
@@ -439,13 +409,12 @@ SCHEDULE_TIME_TYPES: tuple[ScheduleTimeSpec, ...] = (
     ),
     # Generator Charge: regs 256-259, 2 windows. Live-verified on the
     # FlexBOSS21; the SNA12K-US probe (blocks 255-259) carries the same
-    # HOLD_GEN_{START|END}_{HOUR|MINUTE}_{1,2} names, so this family also
-    # applies to EG4_OFFGRID. pylxpweb ScheduleType.GEN_CHARGE.
+    # HOLD_GEN_{START|END}_{HOUR|MINUTE}_{1,2} names.
+    # pylxpweb ScheduleType.GEN_CHARGE.
     ScheduleTimeSpec(
         key="gen_charge",
         cloud_prefix="HOLD_GEN",
         base_register=256,
-        gate="hybrid_or_offgrid",
         local_param_keys=_canonical_time_param_keys("HOLD_GEN", 256, windows=2),
         windows=2,
         bare_first_window=False,
@@ -453,12 +422,11 @@ SCHEDULE_TIME_TYPES: tuple[ScheduleTimeSpec, ...] = (
     ),
     # Off-Grid: regs 269-274, 3 windows. Live-correlated end1=23:59 on the
     # FlexBOSS21; writes not live-tested (off-grid transitions on live home
-    # hardware). EG4_HYBRID only. pylxpweb ScheduleType.OFF_GRID.
+    # hardware). pylxpweb ScheduleType.OFF_GRID.
     ScheduleTimeSpec(
         key="off_grid",
         cloud_prefix="HOLD_OFF_GRID",
         base_register=269,
-        gate="hybrid",
         local_param_keys=_canonical_time_param_keys("HOLD_OFF_GRID", 269, windows=3),
         windows=3,
         bare_first_window=False,

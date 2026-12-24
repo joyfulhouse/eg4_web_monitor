@@ -218,7 +218,7 @@ listing; `ls` the directory for the rest):
 - `_config_flow/` — `__init__.py` (unified `EG4ConfigFlow`), `battery.py`,
   `discovery.py`, `schemas.py`, `helpers.py`, `options.py`, `serial_ports.py`.
 - `const/` — a **package, not a `const.py` module**. Main modules: `brand.py`
-  (`ENTITY_PREFIX`), `config_keys.py` (`DEFAULT_*` intervals), `modbus.py`,
+  (`BrandConfig`), `config_keys.py` (`DEFAULT_*` intervals), `modbus.py`,
   `midbox.py`, `sensors/types.py` (`SensorConfig` TypedDict), `device_types.py`,
   `limits.py`, `diagnostics.py`, `operating_state.py`, `working_modes.py`.
 - `coordinator.py` (composes the mixins), `coordinator_http.py`,
@@ -313,8 +313,10 @@ uv run python tests/validate_gold_tier.py
 uv run python tests/validate_platinum_tier.py
 ```
 
-The repo has no `pyproject.toml`, so `uv run` uses the active environment. Install
-`tests/requirements-test.txt` into it first. The pytest run includes
+The repo has no `pyproject.toml`, so `uv run` uses the active environment. Install the
+test requirements into it first, always with a constraints file:
+`uv pip install -r tests/requirements-test.txt -c tests/constraints-ha-latest.txt`.
+The pytest run includes
 `tests/test_llmwiki_okf.py`, so a wiki-only change is gated too.
 
 `prek.toml` (not `.pre-commit-config.yaml`) holds the ruff/mypy pre-commit hooks.

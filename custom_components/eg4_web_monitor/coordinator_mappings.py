@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from homeassistant.util import dt as dt_util
 
-from .const.device_types import DEVICE_TYPE_CODE_SNA_PRO_EU
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_PRO_EU
+
 from .const import (
     BLOCK_SIZE_CONSERVATIVE,
     BLOCK_SIZE_PRESET_REGISTERS,
@@ -24,14 +25,13 @@ from .const import (
     GRID_TYPE_THREE_PHASE,
     INVERTER_FAMILY_DEFAULT_MODELS,
     INVERTER_FAMILY_EG4_HYBRID,
-    INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_LXP,
     INVERTER_FAMILY_UNKNOWN,
     LEGACY_FAMILY_MAP,
     MODEL_NAME_FAMILY_FALLBACK,
     operating_state_slug,
 )
-from .energy_provenance import BALANCE_KEYS
+from .energy_provenance import BALANCE_KEYS, BASIS_BALANCE, BASIS_LOAD_SIDE
 
 if TYPE_CHECKING:
     from pylxpweb.devices import Battery, BatteryBank, MIDDevice
@@ -1176,8 +1176,9 @@ def _build_runtime_sensor_mapping(
         "grid_current_l2": runtime_data.inverter_rms_current_s,
         "grid_current_l3": runtime_data.inverter_rms_current_t,
         # BMS charge/discharge current limits (registers 81-82).
-        # Not in SENSOR_TYPES — used as intermediate data for computing
-        # battery_bank_charge_rate.
+        # Not in SENSOR_TYPES, so they create no entity, and nothing computes
+        # from them: battery_bank_charge_rate uses the bank's measured current
+        # and full capacity.
         "max_charge_current": runtime_data.bms_charge_current_limit,
         "max_discharge_current": runtime_data.bms_discharge_current_limit,
     }
@@ -1218,8 +1219,7 @@ def _energy_balance(
     The cloud API's ``totalUsage`` is server-computed and does not correspond
     to any single Modbus register.  ``ac_charge_energy_total`` (Erec_all,
     regs 48-49) is AC charge from grid — NOT consumption.  The balance is the
-    local estimate for grid-tied families; EG4_OFFGRID uses
-    :func:`offgrid_load_energy` instead (#659).
+    local estimate; the 12000XP uses :func:`load_side_energy` instead (#659).
 
     Returns:
         Consumption in kWh (clamped >= 0), or None if all inputs are None.
@@ -1236,23 +1236,24 @@ def _energy_balance(
     return max(0.0, result)
 
 
-def offgrid_load_energy(
+def load_side_energy(
     inverter_output: float | None,
     eps_output: float | None,
     grid_import: float | None,
     grid_export: float | None,
     ac_charge: float | None,
 ) -> float | None:
-    """Compute EG4_OFFGRID consumption from load-side counters (#659).
+    """Compute a 12000XP's consumption from load-side counters (#659).
 
     consumption = Einv + Eeps + Etouser − Etogrid − Erec
 
     i.e. inverter output + off-grid (EPS) output + grid import − grid export −
-    grid energy rectified into the battery (AC charge).  Two reporter captures
-    of a 12000XP matched the cloud ``todayUsage``/``totalUsage`` with this
-    formula while the DC-side energy balance overstated it by ~11.5 %
-    (conversion and standby losses).  Every operand is required: a missing
-    lifetime term would otherwise publish a large false drop.
+    grid energy rectified into the battery (AC charge).  Diagnostics of three
+    12000XP units matched the cloud ``todayUsage``/``totalUsage`` with this
+    formula to 0.1 kWh, while the DC-side energy balance was 7 to 15 % higher
+    (conversion and standby losses).  ``eps_output`` is the whole-inverter
+    counter, never the sum of the legs (#852).  Every operand is required: a
+    missing lifetime term would otherwise publish a large false drop.
 
     Returns:
         Consumption in kWh (clamped >= 0), or None if any operand is None.
@@ -1275,19 +1276,19 @@ def offgrid_load_energy(
     return max(0.0, result)
 
 
-def offgrid_load_consumption(
+def load_side_consumption(
     energy_data: "InverterEnergyData",
 ) -> tuple[float | None, float | None]:
-    """Return (today, lifetime) EG4_OFFGRID consumption from one snapshot."""
+    """Return (today, lifetime) load-side consumption from one snapshot."""
     return (
-        offgrid_load_energy(
+        load_side_energy(
             energy_data.inverter_energy_today,
             energy_data.eps_energy_today,
             energy_data.grid_import_today,
             energy_data.grid_export_today,
             energy_data.ac_charge_energy_today,
         ),
-        offgrid_load_energy(
+        load_side_energy(
             energy_data.inverter_energy_total,
             energy_data.eps_energy_total,
             energy_data.grid_import_total,
@@ -1313,7 +1314,7 @@ def blank_incomplete_group_energy(
 
 
 def _build_energy_sensor_mapping(
-    energy_data: "InverterEnergyData", inverter_family: object = None
+    energy_data: "InverterEnergyData", consumption_basis: str | None = BASIS_BALANCE
 ) -> dict[str, Any]:
     """Build sensor mapping from energy data object.
 
@@ -1331,11 +1332,12 @@ def _build_energy_sensor_mapping(
       from the energy balance because Eload does NOT include grid-direct loads.
       (``ac_charge_energy_*`` carries Erec, the AC-charge-from-grid register.)
 
-      EG4_OFFGRID replaces the balance with :func:`offgrid_load_energy`.
+      The 12000XP replaces the balance with :func:`load_side_energy`.
 
     Args:
         energy_data: EnergyData object from pylxpweb transport.
-        inverter_family: Resolved family; selects the consumption formula.
+        consumption_basis: Consumption formula, see ``local_consumption_basis``.
+            None leaves consumption unknown.
 
     Returns:
         Dictionary mapping sensor keys to values.
@@ -1402,9 +1404,11 @@ def _build_energy_sensor_mapping(
         "generator_energy": energy_data.generator_energy_today,
         "generator_energy_lifetime": energy_data.generator_energy_total,
     }
-    if inverter_family == INVERTER_FAMILY_EG4_OFFGRID:
+    if consumption_basis != BASIS_BALANCE:
         mapping["consumption"], mapping["consumption_lifetime"] = (
-            offgrid_load_consumption(energy_data)
+            load_side_consumption(energy_data)
+            if consumption_basis == BASIS_LOAD_SIDE
+            else (None, None)
         )
     return mapping
 

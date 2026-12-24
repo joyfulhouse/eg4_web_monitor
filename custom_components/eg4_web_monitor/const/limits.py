@@ -14,6 +14,11 @@ from __future__ import annotations
 PV_START_VOLTAGE_MIN = 140
 PV_START_VOLTAGE_MAX = 500
 PV_START_VOLTAGE_STEP = 1
+# Display window of the PV Start Voltage number: a reported value outside it
+# reads unknown on the control (#617); the read-only reported sensor shows it
+# and flags it ``outside_control_range`` against these same bounds.
+PV_START_VOLTAGE_READ_MIN = 90
+PV_START_VOLTAGE_READ_MAX = 500
 
 # =============================================================================
 # AC Charge Power (kW)

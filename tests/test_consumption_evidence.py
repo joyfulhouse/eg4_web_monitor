@@ -12,6 +12,7 @@ from custom_components.eg4_web_monitor.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.eg4_web_monitor.energy_evidence import consumption_evidence
+from custom_components.eg4_web_monitor.utils import stored_firmware_answers
 from tests.conftest import make_real_inverter, make_transport_spec
 from tests.test_hybrid_energy_fallback import AT, SERIAL, cloud, coordinator
 
@@ -56,6 +57,13 @@ def _inverter():
     return inv
 
 
+def know_model(coord, firmware="ceaa-0709"):
+    """Give the coordinator the type code and firmware like a stored entry."""
+    coord._firmware_answers = stored_firmware_answers(
+        [{"serial": SERIAL, "device_type_code": 2102, "firmware_version": firmware}]
+    )
+
+
 def test_evidence_is_bounded_and_does_not_borrow_time_or_identity():
     transport = _reported_energy()
     record = transport.provenance["load_energy_total"]
@@ -95,6 +103,7 @@ async def test_hybrid_preserves_distinct_cached_usage_and_transport_receipts(
     """Equal and older HTTP receipts must survive mapping, never become a meter."""
     coord, entry = coordinator(hass)
     entry.runtime_data = coord
+    know_model(coord)
     inv = _inverter()
     received = AT - timedelta(minutes=age_minutes)
     usage = cloud(4.2)
@@ -123,12 +132,12 @@ async def test_hybrid_preserves_distinct_cached_usage_and_transport_receipts(
     data = await coord._process_inverter_object(inv)
     assert data["features"]["inverter_family"] == "EG4_OFFGRID"
     sensors = data["sensors"]
-    # EG4_OFFGRID load-side formula (#659): 0 + 0.8 + 2 - 0 - 0.4 and
-    # 2.1 + 2679.8 + 1777.3 - 0 - 92, not the 3.3 / 4868 DC-side balance.
+    # Load-side counters (#659): 0 + 0.8 + 2 - 0 - 0.4 and
+    # 2.1 + 2679.8 + 1777.3 - 0 - 92, not the 3.3 / 4868 energy balance.
     assert sensors["consumption"] == pytest.approx(2.4)
     assert sensors["consumption_lifetime"] == pytest.approx(4367.2)
-    assert data["consumption_basis"] == "offgrid_load"
-    assert sensors["load_energy_lifetime"] == 0
+    assert data["consumption_basis"] == "load_side"
+    assert sensors["load_energy_lifetime"] is None  # ceaa-0709 has none (#818)
     assert sensors["eps_energy_lifetime"] == 2679.8
     coord.async_set_updated_data({"devices": {SERIAL: data}})
     result = await async_get_config_entry_diagnostics(hass, entry)
@@ -159,6 +168,7 @@ async def test_hybrid_preserves_distinct_cached_usage_and_transport_receipts(
 
 async def test_cloud_and_local_only_have_distinct_sources(hass):
     coord, _ = coordinator(hass, configured=False)
+    know_model(coord)
     inv = _inverter()
     inv._energy = cloud(4.2)
     data = await coord._process_inverter_object(inv)
@@ -170,10 +180,10 @@ async def test_cloud_and_local_only_have_distinct_sources(hass):
     )
     inv._transport_energy = _reported_energy()
     local = coord._build_local_device_data(
-        inv, SERIAL, "12000XP", "test", "wifi_dongle"
+        inv, SERIAL, "12000XP", "ceaa-0709", "wifi_dongle"
     )
     assert local["sensors"]["consumption_lifetime"] == pytest.approx(4367.2)
-    assert local["consumption_basis"] == "offgrid_load"
+    assert local["consumption_basis"] == "load_side"
     assert local["consumption_evidence"]["http_cache"] is None
     assert local["consumption_evidence"]["transport"]["load_energy_total"]["kwh"] == 0
     await coord.async_shutdown()

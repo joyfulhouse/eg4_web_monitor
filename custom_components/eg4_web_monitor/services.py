@@ -819,3 +819,34 @@ async def async_fetch_events(hass: HomeAssistant, call: ServiceCall) -> ServiceR
         }
 
     return {"devices": results}
+
+
+CAPTURE_EVIDENCE_SCHEMA = probatio.Schema(
+    {
+        probatio.Required("config_entry"): cv.string,
+    }
+)
+
+
+async def async_capture_evidence_service(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    """Handle the capture_evidence service call.
+
+    Returns the same redacted evidence bundle as the diagnostics download's
+    ``evidence`` section, built from in-memory state only: it never reads a
+    device or calls the portal, so it is safe to run from an automation at a
+    chosen moment (for example just before and after local midnight).
+    """
+    from .diagnostics import async_capture_evidence  # noqa: PLC0415 - avoids an import cycle
+
+    entry = _resolve_entry(hass, call.data["config_entry"])
+    try:
+        return await async_capture_evidence(hass, entry)
+    except Exception as err:
+        # Name only the exception type: its message can carry a host or
+        # serial, and this response is meant to be pasted publicly.
+        _LOGGER.warning("capture_evidence failed: %s", type(err).__name__)
+        raise HomeAssistantError(
+            f"Evidence capture failed ({type(err).__name__})"
+        ) from err

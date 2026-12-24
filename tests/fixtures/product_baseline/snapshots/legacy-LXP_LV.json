@@ -1,0 +1,602 @@
+{
+ "config": {
+  "1000000010": {
+   "modbus": {"transport_type": "modbus_tcp", "inverter_family": "LXP", "firmware_version": "EAAB-2A2B", "is_gridboss": false, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "grid_type": "split_phase", "host": "192.0.2.1", "port": 502, "unit_id": 1, "device_type_code": 44},
+   "dongle": {"transport_type": "wifi_dongle", "inverter_family": "LXP", "firmware_version": "EAAB-2A2B", "is_gridboss": false, "parallel_number": 0, "parallel_master_slave": 0, "parallel_phase": 0, "grid_type": "split_phase", "host": "192.0.2.1", "port": 8000, "dongle_serial": "BASELINE01", "device_type_code": 44}}
+ },
+ "devices": {
+  "1000000010": {
+   "modbus dongle": {"name": "18kPV 1000000010", "model": "18kPV", "manufacturer": "EG4 Electronics", "sw_version": "EAAB-2A2B", "via": null}},
+  "1000000010_battery_bank": {
+   "modbus dongle": {"name": "Battery Bank (1000000010)", "model": "Battery Bank", "manufacturer": "EG4 Electronics", "sw_version": null, "via": "1000000010"}}
+ },
+ "entities": {
+  "binary_sensor|1000000010_off_grid": {
+   "modbus dongle": {"entity_id": "binary_sensor.18kpv_1000000010_off_grid", "name": "Off-Grid", "translation_key": "off_grid", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower-off", "state": "on"}},
+  "button|1000000010_refresh_data": {
+   "modbus dongle": {"entity_id": "button.18kpv_1000000010_refresh_data", "name": "Refresh Data", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:refresh", "state": "unknown"}},
+  "number|1000000010_ac_charge_end_voltage": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_ac_charge_end_voltage", "name": "AC Charge End Voltage", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "V", "min": 38, "max": 60, "step": 1, "icon": "mdi:battery-charging-high", "state": "56.0"}},
+  "number|1000000010_ac_charge_power": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_ac_charge_power", "name": "AC Charge Power", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 15.0, "step": 0.1, "icon": "mdi:battery-charging-medium", "state": "0.1"}},
+  "number|1000000010_ac_charge_soc_limit": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_ac_charge_soc_limit", "name": "AC Charge SOC Limit", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 101, "step": 1, "icon": "mdi:battery-charging-medium", "state": "20"}},
+  "number|1000000010_ac_charge_start_voltage": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_ac_charge_start_voltage", "name": "AC Charge Start Voltage", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "V", "min": 38, "max": 60, "step": 1, "icon": "mdi:battery-charging-low", "state": "48.0"}},
+  "number|1000000010_battery_charge_current": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_battery_charge_current", "name": "Battery Charge Current", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "A", "min": 0, "max": 250, "step": 1, "icon": "mdi:battery-plus", "state": "0"}},
+  "number|1000000010_battery_discharge_current": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_battery_discharge_current", "name": "Battery Discharge Current", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "A", "min": 0, "max": 250, "step": 1, "icon": "mdi:battery-minus", "state": "100"}},
+  "number|1000000010_forced_discharge_power": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_forced_discharge_power", "name": "Forced Discharge Power", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 25.5, "step": 0.1, "icon": "mdi:battery-arrow-down", "state": "0.0"}},
+  "number|1000000010_forced_discharge_soc_limit": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_forced_discharge_soc_limit", "name": "Forced Discharge SOC Limit", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "icon": "mdi:battery-20", "state": "85"}},
+  "number|1000000010_grid_peak_shaving_power": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_grid_peak_shaving_power", "name": "Grid Peak Shaving Power", "translation_key": "grid_peak_shaving_power", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 25.5, "step": 0.1, "icon": "mdi:chart-bell-curve-cumulative", "state": "unknown"}},
+  "number|1000000010_grid_peak_shaving_power_2": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_grid_peak_shaving_power_2", "name": "Grid Peak Shaving Power 2", "translation_key": "grid_peak_shaving_power_2", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0.0, "max": 25.5, "step": 0.1, "icon": "mdi:chart-bell-curve-cumulative", "state": "unknown"}},
+  "number|1000000010_grid_peak_shaving_soc": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_grid_peak_shaving_soc_1", "name": "Grid Peak Shaving SOC 1", "translation_key": "grid_peak_shaving_soc", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "icon": "mdi:battery-arrow-down-outline", "state": "unknown"}},
+  "number|1000000010_grid_peak_shaving_soc_2": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_grid_peak_shaving_soc_2", "name": "Grid Peak Shaving SOC 2", "translation_key": "grid_peak_shaving_soc_2", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "icon": "mdi:battery-arrow-down-outline", "state": "unknown"}},
+  "number|1000000010_grid_peak_shaving_volt": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_grid_peak_shaving_voltage_1", "name": "Grid Peak Shaving Voltage 1", "translation_key": "grid_peak_shaving_volt", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 64.0, "step": 0.1, "icon": "mdi:battery-arrow-down-outline", "state": "unknown"}},
+  "number|1000000010_grid_peak_shaving_volt_2": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_grid_peak_shaving_voltage_2", "name": "Grid Peak Shaving Voltage 2", "translation_key": "grid_peak_shaving_volt_2", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 64.0, "step": 0.1, "icon": "mdi:battery-arrow-down-outline", "state": "unknown"}},
+  "number|1000000010_grid_sell_back_power": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_grid_sell_back_power", "name": "Grid Sell Back Power", "translation_key": "grid_sell_back_power", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0, "max": 25.5, "step": 0.1, "icon": "mdi:transmission-tower-export", "state": "0.0"}},
+  "number|1000000010_off_grid_cutoff_voltage": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_off_grid_cut_off_voltage", "name": "Off-Grid Cut-Off Voltage", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 58.0, "step": 0.1, "icon": "mdi:battery-outline", "state": "40.0"}},
+  "number|1000000010_off_grid_soc_cutoff": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_off_grid_soc_cut_off", "name": "Off-Grid SOC Cut-Off", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "icon": "mdi:battery-outline", "state": "10"}},
+  "number|1000000010_on_grid_cutoff_voltage": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_on_grid_cut_off_voltage", "name": "On-Grid Cut-Off Voltage", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 58.0, "step": 0.1, "icon": "mdi:battery-alert", "state": "40.0"}},
+  "number|1000000010_on_grid_soc_cutoff": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_on_grid_soc_cut_off", "name": "On-Grid SOC Cut-Off", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 100, "step": 1, "icon": "mdi:battery-alert", "state": "99"}},
+  "number|1000000010_pv_charge_power": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_pv_charge_power", "name": "PV Charge Power", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "kW", "min": 0, "max": 15, "step": 1, "icon": "mdi:solar-power", "state": "0"}},
+  "number|1000000010_pv_start_voltage": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_pv_start_voltage", "name": "PV Start Voltage", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "V", "min": 140, "max": 500, "step": 1, "icon": "mdi:solar-power-variant", "state": "200"}},
+  "number|1000000010_quick_charge_duration": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_quick_charge_duration", "name": "Quick Charge Duration", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "min", "min": 1, "max": 1440, "step": 1, "icon": "mdi:timer", "state": "60"}},
+  "number|1000000010_start_charge_power_threshold": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_start_charge_power_threshold", "name": "Start Charge Power Threshold", "translation_key": "start_charge_power_threshold", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "W", "min": -10000, "max": 10000, "step": 1, "icon": "mdi:battery-arrow-up", "state": "-50"}},
+  "number|1000000010_start_discharge_power_threshold": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_start_discharge_power_threshold", "name": "Start Discharge Power Threshold", "translation_key": "start_discharge_power_threshold", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "W", "min": 0, "max": 10000, "step": 1, "icon": "mdi:transmission-tower-import", "state": "8000"}},
+  "number|1000000010_stop_discharge_voltage": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_stop_discharge_voltage", "name": "Stop Discharge Voltage", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 56.0, "step": 0.1, "icon": "mdi:battery-arrow-down-outline", "state": "40.0"}},
+  "number|1000000010_system_charge_soc_limit": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_system_charge_soc_limit", "name": "System Charge SOC Limit", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "%", "min": 0, "max": 101, "step": 1, "icon": "mdi:battery-charging", "state": "30"}},
+  "number|1000000010_system_charge_volt_limit": {
+   "modbus dongle": {"entity_id": "number.18kpv_1000000010_system_charge_voltage_limit", "name": "System Charge Voltage Limit", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "V", "min": 40.0, "max": 64.0, "step": 0.1, "icon": "mdi:battery-charging", "state": "52.5"}},
+  "select|1000000010_battery_charge_control": {
+   "modbus dongle": {"entity_id": "select.18kpv_1000000010_battery_charge_control", "name": "Battery Charge Control", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "options": ["SOC", "Voltage"], "icon": "mdi:battery-sync", "state": "SOC"}},
+  "select|1000000010_battery_discharge_control": {
+   "modbus dongle": {"entity_id": "select.18kpv_1000000010_battery_discharge_control", "name": "Battery Discharge Control", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "options": ["SOC", "Voltage"], "icon": "mdi:battery-sync", "state": "SOC"}},
+  "select|1000000010_operating_mode": {
+   "modbus dongle": {"entity_id": "select.18kpv_1000000010_operating_mode", "name": "Operating Mode", "device": "1000000010", "enabled_by_default": false, "available": true, "options": ["Normal", "Standby"], "icon": "mdi:power-settings", "state": "Normal"}},
+  "select|1000000010_pv_input_mode": {
+   "modbus dongle": {"entity_id": "select.18kpv_1000000010_pv_input_mode", "name": "PV Input Mode", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "options": ["NO PV", "PV1", "PV2", "PV3", "PV1 & PV2", "PV1 & PV3", "PV2 & PV3", "PV1 & PV2 & PV3"], "icon": "mdi:solar-panel", "state": "PV1 & PV2 & PV3"}},
+  "sensor|1000000010_ac_charge_energy": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_ac_charge_energy", "name": "AC Charge Energy", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-import", "state": "0.0"}},
+  "sensor|1000000010_ac_charge_energy_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_ac_charge_energy_lifetime", "name": "AC Charge Energy Lifetime", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-import", "state": "186.1"}},
+  "sensor|1000000010_ac_input_type": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_ac_input_type", "name": "AC Input Type", "translation_key": "ac_input_type", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["grid", "generator"], "icon": "mdi:power-source", "state": "grid"}},
+  "sensor|1000000010_ac_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_ac_power", "name": "AC Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power", "state": "0.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_bms_battery_type": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_battery_type", "name": "Battery Bank Battery Type", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "icon": "mdi:battery-unknown", "state": "6"}},
+  "sensor|1000000010_battery_bank_battery_bank_bms_charge_current_limit": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_bms_charge_current_limit", "name": "Battery Bank BMS Charge Current Limit", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:current-dc", "state": "600.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_bms_charge_voltage_ref": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_bms_charge_voltage_reference", "name": "Battery Bank BMS Charge Voltage Reference", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:flash", "state": "56.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_bms_discharge_current_limit": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_bms_discharge_current_limit", "name": "Battery Bank BMS Discharge Current Limit", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:current-dc", "state": "1200.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_bms_discharge_cutoff": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_bms_discharge_cutoff_voltage", "name": "Battery Bank BMS Discharge Cutoff Voltage", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:flash-off", "state": "45.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_capacity_percent": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_capacity_percent", "name": "Battery Bank Capacity Percent", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "icon": "mdi:battery-heart", "state": "61.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_cell_voltage_delta_max": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_max_cell_voltage_delta", "name": "Battery Bank Max Cell Voltage Delta", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 3, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:battery-alert", "state": "0.004"}},
+  "sensor|1000000010_battery_bank_battery_bank_charge_allowed": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_bms_charge_allowed", "name": "BMS Charge Allowed", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["Allowed", "Blocked"], "icon": "mdi:battery-arrow-up", "state": "Allowed"}},
+  "sensor|1000000010_battery_bank_battery_bank_charge_rate": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_charge_rate", "name": "Battery Bank Charge Rate", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 2, "available": true, "unit": "%/h", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "-1.96"}},
+  "sensor|1000000010_battery_bank_battery_bank_count": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_count", "name": "Battery Count", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "state_class": "measurement", "icon": "mdi:counter", "state": "12"}},
+  "sensor|1000000010_battery_bank_battery_bank_current": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_current", "name": "Battery Bank Current", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:battery", "state": "-23.5"}},
+  "sensor|1000000010_battery_bank_battery_bank_current_capacity": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_current_capacity", "name": "Battery Bank Current Capacity", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "icon": "mdi:battery-medium", "state": "732"}},
+  "sensor|1000000010_battery_bank_battery_bank_cycle_count": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_cycle_count", "name": "Battery Bank Cycle Count", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "state_class": "total_increasing", "icon": "mdi:counter", "state": "89"}},
+  "sensor|1000000010_battery_bank_battery_bank_discharge_allowed": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_bms_discharge_allowed", "name": "BMS Discharge Allowed", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["Allowed", "Blocked"], "icon": "mdi:battery-arrow-down", "state": "Allowed"}},
+  "sensor|1000000010_battery_bank_battery_bank_force_charge": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_bms_force_charge_request", "name": "BMS Force Charge Request", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["Requested", "Idle"], "icon": "mdi:battery-alert", "state": "Idle"}},
+  "sensor|1000000010_battery_bank_battery_bank_full_capacity": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_full_capacity", "name": "Battery Bank Full Capacity", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "icon": "mdi:battery-high", "state": "1200.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_last_polled": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "device_class": "timestamp", "icon": "mdi:clock-check", "state": "<volatile>"}},
+  "sensor|1000000010_battery_bank_battery_bank_max_capacity": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_max_capacity", "name": "Battery Bank Max Capacity", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "icon": "mdi:battery-high", "state": "1200.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_max_cell_temp": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_max_cell_temperature", "name": "Battery Bank Max Cell Temperature", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 1, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "icon": "mdi:thermometer-alert", "state": "25.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_min_cell_temp": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_min_cell_temperature", "name": "Battery Bank Min Cell Temperature", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 1, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "icon": "mdi:thermometer-low", "state": "20.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_min_cell_voltage": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_min_cell_voltage", "name": "Battery Bank Min Cell Voltage", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 3, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:battery-minus-variant", "state": "3.273"}},
+  "sensor|1000000010_battery_bank_battery_bank_min_soh": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_min_soh", "name": "Battery Bank Min SOH", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "state_class": "measurement", "icon": "mdi:battery-heart-variant", "state": "100"}},
+  "sensor|1000000010_battery_bank_battery_bank_power": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_power", "name": "Battery Bank Power", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:battery-charging", "state": "-1181.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_remain_capacity": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_remaining_capacity", "name": "Battery Bank Remaining Capacity", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "icon": "mdi:battery", "state": "732"}},
+  "sensor|1000000010_battery_bank_battery_bank_soc": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_soc", "name": "Battery Bank SOC", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "icon": "mdi:battery", "state": "61"}},
+  "sensor|1000000010_battery_bank_battery_bank_status": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_status", "name": "Battery Bank Status", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "available": true, "icon": "mdi:information", "state": "Discharging"}},
+  "sensor|1000000010_battery_bank_battery_bank_temp_delta": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_temperature_delta", "name": "Battery Bank Temperature Delta", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 1, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "icon": "mdi:thermometer-lines", "state": "5.0"}},
+  "sensor|1000000010_battery_bank_battery_bank_voltage": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_voltage", "name": "Battery Bank Voltage", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:battery", "state": "52.3"}},
+  "sensor|1000000010_battery_bank_battery_bank_voltage_inv_sample": {
+   "modbus dongle": {"entity_id": "sensor.battery_bank_1000000010_battery_bank_voltage_inverter_sample", "name": "Battery Bank Voltage (Inverter Sample)", "category": "diagnostic", "device": "1000000010_battery_bank", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:battery", "state": "51.9"}},
+  "sensor|1000000010_battery_current": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_battery_current", "name": "Battery Current", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:battery", "state": "-23.5"}},
+  "sensor|1000000010_battery_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_battery_power", "name": "Battery Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:battery", "state": "-1181"}},
+  "sensor|1000000010_battery_status": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_battery_status", "name": "Battery Status", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:battery-heart", "state": "Discharging"}},
+  "sensor|1000000010_battery_temperature": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_battery_temperature", "name": "Battery Temperature", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "icon": "mdi:thermometer", "state": "2.0"}},
+  "sensor|1000000010_battery_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_battery_voltage", "name": "Battery Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:battery", "state": "52.3"}},
+  "sensor|1000000010_bt_temperature": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_bt_temperature", "name": "BT Temperature", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "icon": "mdi:thermometer", "state": "36.0"}},
+  "sensor|1000000010_bus1_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_bus_1_voltage", "name": "Bus 1 Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:sine-wave", "state": "375.2"}},
+  "sensor|1000000010_bus2_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_bus_2_voltage", "name": "Bus 2 Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:sine-wave", "state": "310.7"}},
+  "sensor|1000000010_charging": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_charging", "name": "Charging", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:battery-arrow-up", "state": "0.0"}},
+  "sensor|1000000010_charging_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_charging_lifetime", "name": "Charging (Lifetime)", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:battery-arrow-up", "state": "15356.8"}},
+  "sensor|1000000010_connection_transport": {
+   "modbus": {"entity_id": "sensor.18kpv_1000000010_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:connection", "state": "Modbus"},
+   "dongle": {"entity_id": "sensor.18kpv_1000000010_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:connection", "state": "Dongle"}},
+  "sensor|1000000010_consumption": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_consumption", "name": "Consumption", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt", "state": "14.3"}},
+  "sensor|1000000010_consumption_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_consumption_lifetime", "name": "Consumption (Lifetime)", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt", "state": "24482.6"}},
+  "sensor|1000000010_consumption_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_consumption_power", "name": "Consumption Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "2214"}},
+  "sensor|1000000010_discharging": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_discharging", "name": "Discharging", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:battery-arrow-down", "state": "14.0"}},
+  "sensor|1000000010_discharging_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_discharging_lifetime", "name": "Discharging (Lifetime)", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:battery-arrow-down", "state": "13340.9"}},
+  "sensor|1000000010_eps_apparent_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_apparent_power", "name": "EPS Apparent Power", "translation_key": "eps_apparent_power", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "VA", "device_class": "apparent_power", "state_class": "measurement", "icon": "mdi:power-plug-outline", "state": "2184"}},
+  "sensor|1000000010_eps_apparent_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_apparent_power_l1", "name": "EPS Apparent Power L1", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "VA", "device_class": "apparent_power", "state_class": "measurement", "icon": "mdi:power-plug", "state": "1133"}},
+  "sensor|1000000010_eps_apparent_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_apparent_power_l2", "name": "EPS Apparent Power L2", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "VA", "device_class": "apparent_power", "state_class": "measurement", "icon": "mdi:power-plug", "state": "1103"}},
+  "sensor|1000000010_eps_energy": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_energy", "name": "EPS Energy", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:power-plug", "state": "13.9"}},
+  "sensor|1000000010_eps_energy_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_energy_lifetime", "name": "EPS Energy Lifetime", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:power-plug", "state": "23114.5"}},
+  "sensor|1000000010_eps_energy_today_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_energy_today_l1", "name": "EPS Energy Today L1", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:power-plug", "state": "13.9"}},
+  "sensor|1000000010_eps_energy_today_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_energy_today_l2", "name": "EPS Energy Today L2", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:power-plug", "state": "13.9"}},
+  "sensor|1000000010_eps_energy_total_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_energy_total_l1", "name": "EPS Energy Total L1", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:power-plug", "state": "23114.5"}},
+  "sensor|1000000010_eps_energy_total_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_energy_total_l2", "name": "EPS Energy Total L2", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:power-plug", "state": "23114.5"}},
+  "sensor|1000000010_eps_frequency": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_frequency", "name": "EPS Frequency", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "icon": "mdi:power-plug", "state": "60.0"}},
+  "sensor|1000000010_eps_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_power", "name": "EPS Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:power-plug", "state": "2110.0"}},
+  "sensor|1000000010_eps_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_power_l1", "name": "EPS Power L1", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:power-plug", "state": "1110"}},
+  "sensor|1000000010_eps_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_power_l2", "name": "EPS Power L2", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:power-plug", "state": "1018"}},
+  "sensor|1000000010_eps_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_voltage", "name": "EPS Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:power-plug", "state": "242.7"}},
+  "sensor|1000000010_eps_voltage_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_voltage_l1", "name": "EPS Voltage L1", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:power-plug", "state": "119.8"}},
+  "sensor|1000000010_eps_voltage_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_voltage_l2", "name": "EPS Voltage L2", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:power-plug", "state": "119.8"}},
+  "sensor|1000000010_eps_voltage_r": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_voltage_r", "name": "EPS Voltage R", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:power-plug", "state": "242.7"}},
+  "sensor|1000000010_eps_voltage_s": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_voltage_s", "name": "EPS Voltage S", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:power-plug", "state": "0.0"}},
+  "sensor|1000000010_eps_voltage_t": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_eps_voltage_t", "name": "EPS Voltage T", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:power-plug", "state": "0.0"}},
+  "sensor|1000000010_fault_code": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_fault_code", "name": "Fault Code", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:alert-circle", "state": "0"}},
+  "sensor|1000000010_firmware_version": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_firmware_version", "name": "Firmware Version", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:chip", "state": "EAAB-2A2B"}},
+  "sensor|1000000010_generator_energy": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_generator_energy", "name": "Generator Energy", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:engine", "state": "0.0"}},
+  "sensor|1000000010_generator_energy_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_generator_energy_lifetime", "name": "Generator Energy Lifetime", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:engine", "state": "82.5"}},
+  "sensor|1000000010_generator_frequency": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_generator_frequency", "name": "Generator Frequency", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"}},
+  "sensor|1000000010_generator_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_generator_power", "name": "Generator Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"}},
+  "sensor|1000000010_generator_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_generator_voltage", "name": "Generator Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"}},
+  "sensor|1000000010_generator_voltage_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_generator_voltage_l1", "name": "Generator Voltage L1", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"}},
+  "sensor|1000000010_generator_voltage_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_generator_voltage_l2", "name": "Generator Voltage L2", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:engine", "state": "0.0"}},
+  "sensor|1000000010_grid_current_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_current_l1", "name": "Grid Current L1", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "9.63"}},
+  "sensor|1000000010_grid_current_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_current_l2", "name": "Grid Current L2", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "unknown"}},
+  "sensor|1000000010_grid_current_l3": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_current_l3", "name": "Grid Current L3", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "unknown"}},
+  "sensor|1000000010_grid_export": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_export", "name": "Grid Export", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-export", "state": "0.0"}},
+  "sensor|1000000010_grid_export_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_export_lifetime", "name": "Grid Export (Lifetime)", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-export", "state": "0.0"}},
+  "sensor|1000000010_grid_export_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_export_power", "name": "Grid Export Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower-export", "state": "0.0"}},
+  "sensor|1000000010_grid_export_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_export_power_l1", "name": "Grid Export Power L1", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower-export", "state": "0"}},
+  "sensor|1000000010_grid_export_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_export_power_l2", "name": "Grid Export Power L2", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower-export", "state": "0"}},
+  "sensor|1000000010_grid_frequency": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_frequency", "name": "Grid Frequency", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "Hz", "device_class": "frequency", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "60.02"}},
+  "sensor|1000000010_grid_import": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_import", "name": "Grid Import", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-import", "state": "0.0"}},
+  "sensor|1000000010_grid_import_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_import_lifetime", "name": "Grid Import (Lifetime)", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:transmission-tower-import", "state": "231.5"}},
+  "sensor|1000000010_grid_import_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_import_power", "name": "Grid Import Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower-import", "state": "0"}},
+  "sensor|1000000010_grid_import_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_import_power_l1", "name": "Grid Import Power L1", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower-import", "state": "0"}},
+  "sensor|1000000010_grid_import_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_import_power_l2", "name": "Grid Import Power L2", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower-import", "state": "0"}},
+  "sensor|1000000010_grid_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_power", "name": "Grid Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "0.0"}},
+  "sensor|1000000010_grid_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_voltage", "name": "Grid Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "244.0"}},
+  "sensor|1000000010_grid_voltage_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_voltage_l1", "name": "Grid Voltage L1", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "unknown"}},
+  "sensor|1000000010_grid_voltage_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_voltage_l2", "name": "Grid Voltage L2", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "unknown"}},
+  "sensor|1000000010_grid_voltage_r": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_voltage_r", "name": "Grid Voltage R", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "244.0"}},
+  "sensor|1000000010_grid_voltage_s": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_voltage_s", "name": "Grid Voltage S", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "25.7"}},
+  "sensor|1000000010_grid_voltage_t": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_grid_voltage_t", "name": "Grid Voltage T", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:transmission-tower", "state": "0.1"}},
+  "sensor|1000000010_internal_temperature": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_internal_temperature", "name": "Internal Temperature", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "icon": "mdi:thermometer", "state": "38.0"}},
+  "sensor|1000000010_inverter_clock_offset": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_inverter_clock_offset", "name": "Inverter Clock Offset", "translation_key": "inverter_clock_offset", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": false, "unit": "s", "device_class": "duration", "icon": "mdi:clock-alert-outline", "state": "unavailable"}},
+  "sensor|1000000010_inverter_energy": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_inverter_energy", "name": "Inverter Energy", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:flash", "state": "0.0"}},
+  "sensor|1000000010_inverter_energy_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_inverter_energy_lifetime", "name": "Inverter Energy Lifetime", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:flash", "state": "0.0"}},
+  "sensor|1000000010_inverter_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_inverter_power_l1", "name": "Inverter Power L1", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power", "state": "0"}},
+  "sensor|1000000010_inverter_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_inverter_power_l2", "name": "Inverter Power L2", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power", "state": "0"}},
+  "sensor|1000000010_inverter_running_time": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_inverter_running_time", "name": "Inverter Running Time", "translation_key": "inverter_running_time", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "icon": "mdi:timer-outline", "state": "82748919"}},
+  "sensor|1000000010_last_polled": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_last_polled", "name": "Last Polled", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "device_class": "timestamp", "icon": "mdi:clock-check", "state": "<volatile>"}},
+  "sensor|1000000010_load_energy": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_load_energy", "name": "Load Energy", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt-outline", "state": "13.9"}},
+  "sensor|1000000010_load_energy_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_load_energy_lifetime", "name": "Load Energy (Lifetime)", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt-outline", "state": "23232.3"}},
+  "sensor|1000000010_operating_state": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_operating_state", "name": "Operating State", "translation_key": "operating_state", "device": "1000000010", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["standby", "fault", "programming", "pv_to_grid", "pv_charging", "pv_charging_to_grid", "battery_to_grid", "pv_battery_to_grid", "ac_charging", "pv_ac_charging", "off_grid_battery", "ac_coupled_charging", "pv_off_grid", "pv_charging_off_grid", "pv_battery_off_grid"], "icon": "mdi:state-machine", "state": "pv_battery_off_grid"}},
+  "sensor|1000000010_output_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_output_power", "name": "Output Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "2129.0"}},
+  "sensor|1000000010_parallel_phase": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_parallel_phase", "name": "Parallel Phase", "translation_key": "parallel_phase", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["r", "s", "t"], "icon": "mdi:chart-timeline-variant", "state": "unknown"}},
+  "sensor|1000000010_parallel_role": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_parallel_role", "name": "Parallel Role", "translation_key": "parallel_role", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["standalone", "master", "slave", "three_phase_master"], "icon": "mdi:vector-link", "state": "standalone"}},
+  "sensor|1000000010_parallel_unit_number": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_parallel_unit_number", "name": "Parallel Unit Number", "translation_key": "parallel_unit_number", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:counter", "state": "unknown"}},
+  "sensor|1000000010_power_factor": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_power_factor", "name": "Power Factor", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "device_class": "power_factor", "state_class": "measurement", "icon": "mdi:angle-acute", "state": "0.0"}},
+  "sensor|1000000010_pv1_current": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv1_current", "name": "PV1 Current", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "1.99"}},
+  "sensor|1000000010_pv1_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv1_power", "name": "PV1 Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "525.0"}},
+  "sensor|1000000010_pv1_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv1_voltage", "name": "PV1 Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "263.2"}},
+  "sensor|1000000010_pv1_yield": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv1_yield", "name": "PV1 Yield", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "0.1"}},
+  "sensor|1000000010_pv1_yield_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv1_yield_lifetime", "name": "PV1 Yield Lifetime", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "12994.7"}},
+  "sensor|1000000010_pv2_current": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv2_current", "name": "PV2 Current", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "0.55"}},
+  "sensor|1000000010_pv2_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv2_power", "name": "PV2 Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "206.0"}},
+  "sensor|1000000010_pv2_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv2_voltage", "name": "PV2 Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "373.5"}},
+  "sensor|1000000010_pv2_yield": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv2_yield", "name": "PV2 Yield", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "0.1"}},
+  "sensor|1000000010_pv2_yield_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv2_yield_lifetime", "name": "PV2 Yield Lifetime", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "6700.3"}},
+  "sensor|1000000010_pv3_current": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv3_current", "name": "PV3 Current", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "1.17"}},
+  "sensor|1000000010_pv3_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv3_power", "name": "PV3 Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "302.0"}},
+  "sensor|1000000010_pv3_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv3_voltage", "name": "PV3 Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "257.7"}},
+  "sensor|1000000010_pv3_yield": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv3_yield", "name": "PV3 Yield", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "0.1"}},
+  "sensor|1000000010_pv3_yield_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv3_yield_lifetime", "name": "PV3 Yield Lifetime", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "6572.0"}},
+  "sensor|1000000010_pv4_current": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv4_current", "name": "PV4 Current", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "unknown"}},
+  "sensor|1000000010_pv4_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv4_power", "name": "PV4 Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "unknown"}},
+  "sensor|1000000010_pv4_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv4_voltage", "name": "PV4 Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "unknown"}},
+  "sensor|1000000010_pv4_yield": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv4_yield", "name": "PV4 Yield", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "unknown"}},
+  "sensor|1000000010_pv4_yield_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv4_yield_lifetime", "name": "PV4 Yield Lifetime", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "unknown"}},
+  "sensor|1000000010_pv5_current": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv5_current", "name": "PV5 Current", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "unknown"}},
+  "sensor|1000000010_pv5_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv5_power", "name": "PV5 Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "unknown"}},
+  "sensor|1000000010_pv5_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv5_voltage", "name": "PV5 Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "unknown"}},
+  "sensor|1000000010_pv5_yield": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv5_yield", "name": "PV5 Yield", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "unknown"}},
+  "sensor|1000000010_pv5_yield_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv5_yield_lifetime", "name": "PV5 Yield Lifetime", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "unknown"}},
+  "sensor|1000000010_pv6_current": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv6_current", "name": "PV6 Current", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "A", "device_class": "current", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "unknown"}},
+  "sensor|1000000010_pv6_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv6_power", "name": "PV6 Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "unknown"}},
+  "sensor|1000000010_pv6_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv6_voltage", "name": "PV6 Voltage", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:solar-panel", "state": "unknown"}},
+  "sensor|1000000010_pv6_yield": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv6_yield", "name": "PV6 Yield", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "unknown"}},
+  "sensor|1000000010_pv6_yield_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv6_yield_lifetime", "name": "PV6 Yield Lifetime", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "unknown"}},
+  "sensor|1000000010_pv_total_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv_total_power", "name": "PV Total Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:solar-power", "state": "1033.0"}},
+  "sensor|1000000010_quick_charge_remaining": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_quick_charge_remaining", "name": "Quick Charge Remaining", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "s", "device_class": "duration", "state_class": "measurement", "icon": "mdi:timer-sand", "state": "0"}},
+  "sensor|1000000010_radiator1_temperature": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_radiator_1_temperature", "name": "Radiator 1 Temperature", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "icon": "mdi:radiator", "state": "43.0"}},
+  "sensor|1000000010_radiator2_temperature": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_radiator_2_temperature", "name": "Radiator 2 Temperature", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "icon": "mdi:radiator", "state": "44.0"}},
+  "sensor|1000000010_rectifier_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_rectifier_power", "name": "Rectifier Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:flash-triangle", "state": "0"}},
+  "sensor|1000000010_rectifier_power_l1": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_rectifier_power_l1", "name": "Rectifier Power L1", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:flash-triangle", "state": "0"}},
+  "sensor|1000000010_rectifier_power_l2": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_rectifier_power_l2", "name": "Rectifier Power L2", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:flash-triangle", "state": "0"}},
+  "sensor|1000000010_register_99_charge_voltage_reference": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_charge_voltage_reference_register_99", "name": "Charge Voltage Reference (Register 99)", "translation_key": "register_99_charge_voltage_reference", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "icon": "mdi:battery-charging-outline", "state": "55.0"}},
+  "sensor|1000000010_reported_pv_start_voltage": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_pv_start_voltage_reported", "name": "PV Start Voltage (Reported)", "translation_key": "reported_pv_start_voltage", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "precision": 1, "available": true, "unit": "V", "device_class": "voltage", "icon": "mdi:solar-power-variant", "state": "200.0"}},
+  "sensor|1000000010_state_of_charge": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_state_of_charge", "name": "State of Charge", "device": "1000000010", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "icon": "mdi:battery", "state": "61"}},
+  "sensor|1000000010_status_code": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_status_code", "name": "Status Code", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:numeric", "state": "192"}},
+  "sensor|1000000010_total_load_power": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_total_load_power", "name": "Total Load Power", "device": "1000000010", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "2214"}},
+  "sensor|1000000010_transport_host": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_transport_address", "name": "Transport Address", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:connection", "state": "192.0.2.1"}},
+  "sensor|1000000010_warning_code": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_warning_code", "name": "Warning Code", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:alert", "state": "0"}},
+  "sensor|1000000010_yield": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_yield", "name": "Yield", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "0.3"}},
+  "sensor|1000000010_yield_lifetime": {
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000010_yield_lifetime", "name": "Yield (Lifetime)", "device": "1000000010", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "26267.0"}},
+  "switch|1000000010_ac_charge": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_ac_charge_mode", "name": "AC Charge Mode", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:battery-charging-medium", "state": "off"}},
+  "switch|1000000010_ac_couple": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_ac_couple", "name": "AC Couple", "translation_key": "ac_couple", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:solar-power-variant", "state": "on"}},
+  "switch|1000000010_battery_backup": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_eps_battery_backup", "name": "EPS Battery Backup", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:battery-charging", "state": "on"}},
+  "switch|1000000010_battery_backup_ctrl": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_battery_backup_mode", "name": "Battery Backup Mode", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:home-battery", "state": "off"}},
+  "switch|1000000010_charge_last": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_charge_last", "name": "Charge Last", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:battery-clock", "state": "off"}},
+  "switch|1000000010_fast_zero_export": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_fast_zero_export", "name": "Fast Zero Export", "translation_key": "fast_zero_export", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower-off", "state": "off"}},
+  "switch|1000000010_feed_in_grid_en": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_grid_sell_back", "name": "Grid Sell Back", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower-export", "state": "on"}},
+  "switch|1000000010_forced_chg_en": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_pv_charge_priority_mode", "name": "PV Charge Priority Mode", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:solar-power", "state": "off"}},
+  "switch|1000000010_forced_dischg_en": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_forced_discharge_mode", "name": "Forced Discharge Mode", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:battery-arrow-down", "state": "off"}},
+  "switch|1000000010_grid_always_on": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_grid_always_on", "name": "Grid Always On", "translation_key": "grid_always_on", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower-import", "state": "off"}},
+  "switch|1000000010_grid_peak_shaving": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_grid_peak_shaving_mode", "name": "Grid Peak Shaving Mode", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:chart-bell-curve-cumulative", "state": "off"}},
+  "switch|1000000010_off_grid_mode": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_off_grid_mode", "name": "Off Grid Mode", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:transmission-tower-off", "state": "off"}},
+  "switch|1000000010_pv_sell_to_grid_en": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_export_pv_only", "name": "Export PV Only", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:solar-power-variant", "state": "off"}},
+  "switch|1000000010_quick_charge": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_quick_charge", "name": "Quick Charge", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:battery-charging", "state": "off"}},
+  "switch|1000000010_share_battery": {
+   "modbus dongle": {"entity_id": "switch.18kpv_1000000010_share_battery", "name": "Share Battery", "translation_key": "share_battery", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:battery-sync", "state": "off"}},
+  "time|1000000010_ac_charge_end_time_1": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_ac_charge_end_time_1", "name": "AC Charge End Time 1", "translation_key": "ac_charge_end_time_1", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-end", "state": "16:00:00"}},
+  "time|1000000010_ac_charge_end_time_2": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_ac_charge_end_time_2", "name": "AC Charge End Time 2", "translation_key": "ac_charge_end_time_2", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-end", "state": "00:00:00"}},
+  "time|1000000010_ac_charge_end_time_3": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_ac_charge_end_time_3", "name": "AC Charge End Time 3", "translation_key": "ac_charge_end_time_3", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-end", "state": "00:00:00"}},
+  "time|1000000010_ac_charge_start_time_1": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_ac_charge_start_time_1", "name": "AC Charge Start Time 1", "translation_key": "ac_charge_start_time_1", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "09:00:00"}},
+  "time|1000000010_ac_charge_start_time_2": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_ac_charge_start_time_2", "name": "AC Charge Start Time 2", "translation_key": "ac_charge_start_time_2", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "00:00:00"}},
+  "time|1000000010_ac_charge_start_time_3": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_ac_charge_start_time_3", "name": "AC Charge Start Time 3", "translation_key": "ac_charge_start_time_3", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "00:00:00"}},
+  "time|1000000010_forced_charge_end_time_1": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_charge_end_time_1", "name": "Forced Charge End Time 1", "translation_key": "forced_charge_end_time_1", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-end", "state": "23:59:00"}},
+  "time|1000000010_forced_charge_end_time_2": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_charge_end_time_2", "name": "Forced Charge End Time 2", "translation_key": "forced_charge_end_time_2", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-end", "state": "00:00:00"}},
+  "time|1000000010_forced_charge_end_time_3": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_charge_end_time_3", "name": "Forced Charge End Time 3", "translation_key": "forced_charge_end_time_3", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-end", "state": "00:00:00"}},
+  "time|1000000010_forced_charge_start_time_1": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_charge_start_time_1", "name": "Forced Charge Start Time 1", "translation_key": "forced_charge_start_time_1", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "00:00:00"}},
+  "time|1000000010_forced_charge_start_time_2": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_charge_start_time_2", "name": "Forced Charge Start Time 2", "translation_key": "forced_charge_start_time_2", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "00:00:00"}},
+  "time|1000000010_forced_charge_start_time_3": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_charge_start_time_3", "name": "Forced Charge Start Time 3", "translation_key": "forced_charge_start_time_3", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "00:00:00"}},
+  "time|1000000010_forced_discharge_end_time_1": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_discharge_end_time_1", "name": "Forced Discharge End Time 1", "translation_key": "forced_discharge_end_time_1", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-end", "state": "00:00:00"}},
+  "time|1000000010_forced_discharge_end_time_2": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_discharge_end_time_2", "name": "Forced Discharge End Time 2", "translation_key": "forced_discharge_end_time_2", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-end", "state": "08:00:00"}},
+  "time|1000000010_forced_discharge_end_time_3": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_discharge_end_time_3", "name": "Forced Discharge End Time 3", "translation_key": "forced_discharge_end_time_3", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-end", "state": "00:00:00"}},
+  "time|1000000010_forced_discharge_start_time_1": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_discharge_start_time_1", "name": "Forced Discharge Start Time 1", "translation_key": "forced_discharge_start_time_1", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "00:00:00"}},
+  "time|1000000010_forced_discharge_start_time_2": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_discharge_start_time_2", "name": "Forced Discharge Start Time 2", "translation_key": "forced_discharge_start_time_2", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "00:00:00"}},
+  "time|1000000010_forced_discharge_start_time_3": {
+   "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_discharge_start_time_3", "name": "Forced Discharge Start Time 3", "translation_key": "forced_discharge_start_time_3", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "00:00:00"}},
+  "update|1000000010_firmware_update": {
+   "modbus dongle": {"entity_id": "update.18kpv_1000000010_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"}}
+ },
+ "controls": {
+  "button|1000000010_refresh_data": {
+   "modbus dongle": {"press": "no write; asked for: coordinator refresh, 1000000010 reads holding 0-39, 1000000010 reads holding 120-124, 1000000010 reads holding 125-164, 1000000010 reads holding 165-204, 1000000010 reads holding 205-244, 1000000010 reads holding 245-249, 1000000010 reads holding 40-79, 1000000010 reads holding 80-119, 1000000010 reads input 0-31, 1000000010 reads input 113-153, 1000000010 reads input 140-142, 1000000010 reads input 170-173, 1000000010 reads input 193-204, 1000000010 reads input 32-63, 1000000010 reads input 5000-5001, 1000000010 reads input 5002-5121, 1000000010 reads input 64-79, 1000000010 reads input 80-112"}},
+  "number|1000000010_ac_charge_end_voltage": {
+   "modbus dongle": {"38": "1000000010 H159=380", "39": "1000000010 H159=390", "49": "1000000010 H159=490", "60": "1000000010 H159=600"}},
+  "number|1000000010_ac_charge_power": {
+   "modbus dongle": {"0": "1000000010 H66=0", "0.1": "1000000010 H66=1", "7.5": "1000000010 H66=75", "15": "1000000010 H66=150"}},
+  "number|1000000010_ac_charge_soc_limit": {
+   "modbus dongle": {"0": "1000000010 H67=0", "1": "1000000010 H67=1", "50": "1000000010 H67=50", "101": "1000000010 H67=101"}},
+  "number|1000000010_ac_charge_start_voltage": {
+   "modbus dongle": {"38": "1000000010 H158=380", "39": "1000000010 H158=390", "49": "1000000010 H158=490", "60": "1000000010 H158=600"}},
+  "number|1000000010_battery_charge_current": {
+   "modbus dongle": {"0": "1000000010 H101=0", "1": "1000000010 H101=1", "125": "1000000010 H101=125", "250": "1000000010 H101=250"}},
+  "number|1000000010_battery_discharge_current": {
+   "modbus dongle": {"0": "1000000010 H102=0", "1": "1000000010 H102=1", "125": "1000000010 H102=125", "250": "1000000010 H102=250"}},
+  "number|1000000010_forced_discharge_power": {
+   "modbus dongle": {"0": "1000000010 H82=0", "0.1": "1000000010 H82=1", "12.8": "1000000010 H82=128", "25.5": "1000000010 H82=255"}},
+  "number|1000000010_forced_discharge_soc_limit": {
+   "modbus dongle": {"0": "1000000010 H83=0", "1": "1000000010 H83=1", "50": "1000000010 H83=50", "100": "1000000010 H83=100"}},
+  "number|1000000010_grid_peak_shaving_power": {
+   "modbus dongle": {"0": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever the mode deactivates.", "0.1": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever the mode deactivates.", "12.8": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever the mode deactivates.", "25.5": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever the mode deactivates."}},
+  "number|1000000010_grid_peak_shaving_power_2": {
+   "modbus dongle": {"0": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever the mode deactivates.", "0.1": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever the mode deactivates.", "12.8": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever the mode deactivates.", "25.5": "refused: ServiceValidationError Peak Shaving mode is disabled — enable it first: the inverter rejects the power setpoint while the mode is off, and the firmware clears the setpoint whenever the mode deactivates."}},
+  "number|1000000010_grid_peak_shaving_soc": {
+   "modbus dongle": {"0": "1000000010 H207=0", "1": "1000000010 H207=1", "50": "1000000010 H207=50", "100": "1000000010 H207=100"}},
+  "number|1000000010_grid_peak_shaving_soc_2": {
+   "modbus dongle": {"0": "1000000010 H218=0", "1": "1000000010 H218=1", "50": "1000000010 H218=50", "100": "1000000010 H218=100"}},
+  "number|1000000010_grid_peak_shaving_volt": {
+   "modbus dongle": {"40": "1000000010 H208=400", "40.1": "1000000010 H208=401", "52": "1000000010 H208=520", "64": "1000000010 H208=640"}},
+  "number|1000000010_grid_peak_shaving_volt_2": {
+   "modbus dongle": {"40": "1000000010 H219=400", "40.1": "1000000010 H219=401", "52": "1000000010 H219=520", "64": "1000000010 H219=640"}},
+  "number|1000000010_grid_sell_back_power": {
+   "modbus dongle": {"0": "1000000010 H103=0", "0.1": "1000000010 H103=1", "12.8": "1000000010 H103=128", "25.5": "1000000010 H103=255"}},
+  "number|1000000010_off_grid_cutoff_voltage": {
+   "modbus dongle": {"40": "1000000010 H100=400", "40.1": "1000000010 H100=401", "49": "1000000010 H100=490", "58": "1000000010 H100=580"}},
+  "number|1000000010_off_grid_soc_cutoff": {
+   "modbus dongle": {"0": "1000000010 H125=0", "1": "1000000010 H125=1", "50": "1000000010 H125=50", "100": "1000000010 H125=100"}},
+  "number|1000000010_on_grid_cutoff_voltage": {
+   "modbus dongle": {"40": "1000000010 H169=400", "40.1": "1000000010 H169=401", "49": "1000000010 H169=490", "58": "1000000010 H169=580"}},
+  "number|1000000010_on_grid_soc_cutoff": {
+   "modbus dongle": {"0": "1000000010 H105=0", "1": "1000000010 H105=1", "50": "1000000010 H105=50", "100": "1000000010 H105=100"}},
+  "number|1000000010_pv_charge_power": {
+   "modbus dongle": {"0": "1000000010 H74=0", "1": "1000000010 H74=10", "8": "1000000010 H74=80", "15": "1000000010 H74=150"}},
+  "number|1000000010_pv_start_voltage": {
+   "modbus dongle": {"140": "1000000010 H22=1400", "141": "1000000010 H22=1410", "320": "1000000010 H22=3200", "500": "1000000010 H22=5000"}},
+  "number|1000000010_quick_charge_duration": {
+   "modbus dongle": {"1": "no write", "2": "no write", "721": "no write", "1440": "no write"}},
+  "number|1000000010_start_charge_power_threshold": {
+   "modbus dongle": {"-10000": "1000000010 H117=55536", "-9999": "1000000010 H117=55537", "0": "1000000010 H117=0", "10000": "1000000010 H117=10000"}},
+  "number|1000000010_start_discharge_power_threshold": {
+   "modbus dongle": {"0": "1000000010 H116=0", "1": "1000000010 H116=1", "5000": "1000000010 H116=5000", "10000": "1000000010 H116=10000"}},
+  "number|1000000010_stop_discharge_voltage": {
+   "modbus dongle": {"40": "1000000010 H202=400", "40.1": "1000000010 H202=401", "48": "1000000010 H202=480", "56": "1000000010 H202=560"}},
+  "number|1000000010_system_charge_soc_limit": {
+   "modbus dongle": {"0": "1000000010 H227=0", "1": "1000000010 H227=1", "50": "1000000010 H227=50", "101": "1000000010 H227=101"}},
+  "number|1000000010_system_charge_volt_limit": {
+   "modbus dongle": {"40": "1000000010 H228=400", "40.1": "1000000010 H228=401", "52": "1000000010 H228=520", "64": "1000000010 H228=640"}},
+  "select|1000000010_battery_charge_control": {
+   "modbus dongle": {"SOC": "1000000010 H179=18496", "Voltage": "1000000010 H179=19008"}},
+  "select|1000000010_battery_discharge_control": {
+   "modbus dongle": {"SOC": "1000000010 H179=18496", "Voltage": "1000000010 H179=19520"}},
+  "select|1000000010_operating_mode": {
+   "modbus dongle": {"Normal": "1000000010 H21=62321", "Standby": "1000000010 H21=61809"}},
+  "select|1000000010_pv_input_mode": {
+   "modbus dongle": {"NO PV": "refused: HomeAssistantError PV input mode not changed: register 20 holds 519 (0x0207), the mode plus a value whose meaning is not known. Writing would replace the whole register and could overwrite settings this integration does not understand. You can change it in the EG4 or Luxpower portal.", "PV1": "refused: HomeAssistantError PV input mode not changed: register 20 holds 519 (0x0207), the mode plus a value whose meaning is not known. Writing would replace the whole register and could overwrite settings this integration does not understand. You can change it in the EG4 or Luxpower portal.", "PV2": "refused: HomeAssistantError PV input mode not changed: register 20 holds 519 (0x0207), the mode plus a value whose meaning is not known. Writing would replace the whole register and could overwrite settings this integration does not understand. You can change it in the EG4 or Luxpower portal.", "PV3": "refused: HomeAssistantError PV input mode not changed: register 20 holds 519 (0x0207), the mode plus a value whose meaning is not known. Writing would replace the whole register and could overwrite settings this integration does not understand. You can change it in the EG4 or Luxpower portal.", "PV1 & PV2": "refused: HomeAssistantError PV input mode not changed: register 20 holds 519 (0x0207), the mode plus a value whose meaning is not known. Writing would replace the whole register and could overwrite settings this integration does not understand. You can change it in the EG4 or Luxpower portal.", "PV1 & PV3": "refused: HomeAssistantError PV input mode not changed: register 20 holds 519 (0x0207), the mode plus a value whose meaning is not known. Writing would replace the whole register and could overwrite settings this integration does not understand. You can change it in the EG4 or Luxpower portal.", "PV2 & PV3": "refused: HomeAssistantError PV input mode not changed: register 20 holds 519 (0x0207), the mode plus a value whose meaning is not known. Writing would replace the whole register and could overwrite settings this integration does not understand. You can change it in the EG4 or Luxpower portal.", "PV1 & PV2 & PV3": "refused: HomeAssistantError PV input mode not changed: register 20 holds 519 (0x0207), the mode plus a value whose meaning is not known. Writing would replace the whole register and could overwrite settings this integration does not understand. You can change it in the EG4 or Luxpower portal."}},
+  "switch|1000000010_ac_charge": {
+   "modbus dongle": {"on": "1000000010 H21=62449", "off": "1000000010 H21=62321"}},
+  "switch|1000000010_ac_couple": {
+   "modbus dongle": {"on": "1000000010 H179=18496", "off": "1000000010 H179=16448"}},
+  "switch|1000000010_battery_backup": {
+   "modbus dongle": {"on": "1000000010 H21=62321", "off": "1000000010 H21=62320"}},
+  "switch|1000000010_battery_backup_ctrl": {
+   "modbus dongle": {"on": "1000000010 H233=2", "off": "1000000010 H233=0"}},
+  "switch|1000000010_charge_last": {
+   "modbus dongle": {"on": "1000000010 H110=1040", "off": "1000000010 H110=1024"}},
+  "switch|1000000010_fast_zero_export": {
+   "modbus dongle": {"on": "1000000010 H110=1026", "off": "1000000010 H110=1024"}},
+  "switch|1000000010_feed_in_grid_en": {
+   "modbus dongle": {"on": "1000000010 H21=62321", "off": "1000000010 H21=29553"}},
+  "switch|1000000010_forced_chg_en": {
+   "modbus dongle": {"on": "1000000010 H21=64369", "off": "1000000010 H21=62321"}},
+  "switch|1000000010_forced_dischg_en": {
+   "modbus dongle": {"on": "1000000010 H21=63345", "off": "1000000010 H21=62321"}},
+  "switch|1000000010_grid_always_on": {
+   "modbus dongle": {"on": "1000000010 H179=51264", "off": "1000000010 H179=18496"}},
+  "switch|1000000010_grid_peak_shaving": {
+   "modbus dongle": {"on": "1000000010 H179=18624", "off": "1000000010 H179=18496"}},
+  "switch|1000000010_off_grid_mode": {
+   "modbus dongle": {"on": "1000000010 H110=17408", "off": "1000000010 H110=1024"}},
+  "switch|1000000010_pv_sell_to_grid_en": {
+   "modbus dongle": {"on": "1000000010 H179=18504", "off": "1000000010 H179=18496"}},
+  "switch|1000000010_quick_charge": {
+   "modbus dongle": {"on": "1000000010 H233=1,60", "off": "1000000010 H233=0"}},
+  "switch|1000000010_share_battery": {
+   "modbus dongle": {"on": "1000000010 H110=1032", "off": "1000000010 H110=1024"}},
+  "time|1000000010_ac_charge_end_time_1": {
+   "modbus dongle": {"06:30": "1000000010 H69=7686"}},
+  "time|1000000010_ac_charge_end_time_2": {
+   "modbus dongle": {"06:30": "1000000010 H71=7686"}},
+  "time|1000000010_ac_charge_end_time_3": {
+   "modbus dongle": {"06:30": "1000000010 H73=7686"}},
+  "time|1000000010_ac_charge_start_time_1": {
+   "modbus dongle": {"06:30": "1000000010 H68=7686"}},
+  "time|1000000010_ac_charge_start_time_2": {
+   "modbus dongle": {"06:30": "1000000010 H70=7686"}},
+  "time|1000000010_ac_charge_start_time_3": {
+   "modbus dongle": {"06:30": "1000000010 H72=7686"}},
+  "time|1000000010_forced_charge_end_time_1": {
+   "modbus dongle": {"06:30": "1000000010 H77=7686"}},
+  "time|1000000010_forced_charge_end_time_2": {
+   "modbus dongle": {"06:30": "1000000010 H79=7686"}},
+  "time|1000000010_forced_charge_end_time_3": {
+   "modbus dongle": {"06:30": "1000000010 H81=7686"}},
+  "time|1000000010_forced_charge_start_time_1": {
+   "modbus dongle": {"06:30": "1000000010 H76=7686"}},
+  "time|1000000010_forced_charge_start_time_2": {
+   "modbus dongle": {"06:30": "1000000010 H78=7686"}},
+  "time|1000000010_forced_charge_start_time_3": {
+   "modbus dongle": {"06:30": "1000000010 H80=7686"}},
+  "time|1000000010_forced_discharge_end_time_1": {
+   "modbus dongle": {"06:30": "1000000010 H85=7686"}},
+  "time|1000000010_forced_discharge_end_time_2": {
+   "modbus dongle": {"06:30": "1000000010 H87=7686"}},
+  "time|1000000010_forced_discharge_end_time_3": {
+   "modbus dongle": {"06:30": "1000000010 H89=7686"}},
+  "time|1000000010_forced_discharge_start_time_1": {
+   "modbus dongle": {"06:30": "1000000010 H84=7686"}},
+  "time|1000000010_forced_discharge_start_time_2": {
+   "modbus dongle": {"06:30": "1000000010 H86=7686"}},
+  "time|1000000010_forced_discharge_start_time_3": {
+   "modbus dongle": {"06:30": "1000000010 H88=7686"}}
+ }
+}

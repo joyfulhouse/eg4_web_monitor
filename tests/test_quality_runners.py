@@ -21,14 +21,24 @@ def _completed(returncode: int, stdout: str = "", stderr: str = ""):
     return subprocess.CompletedProcess([], returncode, stdout, stderr)
 
 
-def test_install_uses_the_existing_test_requirements_file() -> None:
-    """The installer resolves requirements beside run_tests.py."""
+def test_install_uses_the_existing_requirements_and_constraints_files() -> None:
+    """The installer resolves both files beside run_tests.py."""
     with patch.object(quality_runner.subprocess, "run") as run:
         quality_runner.install_test_requirements()
 
     requirements = REPO_ROOT / "tests" / "requirements-test.txt"
+    constraints = REPO_ROOT / "tests" / "constraints-ha-latest.txt"
     run.assert_called_once_with(
-        [sys.executable, "-m", "pip", "install", "-r", str(requirements)],
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-r",
+            str(requirements),
+            "-c",
+            str(constraints),
+        ],
         check=True,
     )
 

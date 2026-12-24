@@ -3,7 +3,7 @@
 import logging
 import re
 import zoneinfo
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -12,8 +12,13 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
-from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_6000XP
-from pylxpweb.exceptions import LuxpowerError
+from pylxpweb.constants import (
+    DEVICE_TYPE_CODE_LXP_LB,
+    DEVICE_TYPE_CODE_SNA,
+    DEVICE_TYPE_CODE_SNA_12000XP,
+    DEVICE_TYPE_CODE_SNA_6000XP,
+)
+from pylxpweb.exceptions import LuxpowerError, WrongDeviceKindError
 
 from . import repair_registry as ir
 
@@ -31,8 +36,8 @@ from .const import (
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_LXP,
+    LOAD_ENERGY_SENSORS,
     MANUFACTURER,
-    MODEL_NAME_FAMILY_FALLBACK,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -121,85 +126,18 @@ CONTROL_CAPABLE_FAMILIES: frozenset[str] = frozenset(
 )
 
 
-# Per-family control capability map (GH #289): FUNC_ parameters whose
-# controls a family's firmware/cloud REJECTS ON WRITE — or provably cannot
-# honor (GH #563: firmware-proven-inert on the family). Entities for these
-# are not created — offering a switch the firmware refuses to honor is an
-# optimistic lie.
-#
-# Inclusion bar (Opus review on PR #307): a live rejected-write report, or
-# an equally direct firmware-level proof that the backing bit is inert on
-# the family.
-# Portal absence alone is NOT sufficient — the EG4_OFFGRID bucket (device
-# type code 54) spans SNA12K-US, 12000XP v1/v2 AND 6000XP, no
-# device_type_code isolates XP v2, and the FUNC_ bits are register-decoded
-# from the shared family-54 layout (regs 21/233 present on every unit, all
-# modes), so neither a narrower family gate nor a value-presence probe can
-# discriminate an XP-v2-only quirk.
-#
-# EG4_OFFGRID / FUNC_BATTERY_BACKUP_CTRL (reg 233 bit 1): enabling Battery
-# Backup Mode on a 12000XP v2 (serial SYNTH30005, fw ceaa-000709) is
-# rejected by the cloud ("failed to enable working mode"), and the EG4
-# maintenance Remote Set page for the unit exposes no working-mode toggle
-# (its Working Mode section is an AC Charge / AC First / Self Consumption
-# schedule). The SNA12K-US reference dump (pylxpweb
-# docs/inverters/SNA12KUS_52XXXXXX68.md) shows the bit present but
-# DISABLED, consistent with the function being unused family-wide.
-#
-# EG4_OFFGRID / FUNC_AC_CHARGE (reg 21 bit 7, GH #563): on this family the
-# portal models AC Charge as a SCHEDULE-DEFINED working mode — the SNA
-# working-mode page offers AC Charge time windows and no master enable
-# toggle, and the #563 reporter's captures show the schedule running with
-# the bit stored False. The bit's "AC Charge enable" semantics are
-# lineage-inferred lineage-wide with no off-grid override (pylxpweb
-# registers.py), and the off-grid firmware RE session
-# (``fw-verify-offgrid-writes``, codex session 8fc0480f63c548be90d7382d9bdcb7ee)
-# graded H21 b7 on the off-grid build firmware-proven-inert: stored and
-# readback-visible, but never consumed by the ARM→DSP parameter mapper or
-# the charge logic — so the switch is a provable no-op on this family, not
-# merely an unproven one. The reporter observed exactly that: toggling it
-# off left the 23:05–06:55 schedule running.
-#
-# Deliberately NOT listed (fail-open on ambiguity, same adjudication style
-# as the Forced Discharge gating in PR #220):
-# - FUNC_EPS_EN (EPS Battery Backup): #289's portal-absence evidence came
-#   from an XP v2, but the SNA12K-US reference dump shows FUNC_EPS_EN
-#   actively ENABLED (True) on live family-54 hardware — a family gate
-#   would remove a working EPS switch from SNA-US 12K/15K owners,
-#   partially reversing #259. No rejected-write report exists for it.
-# - FUNC_GREEN_EN (Off Grid Mode): the write is ACCEPTED and the firmware
-#   self-reverts the bit within ~10 s; the switch converges to the true
-#   state on the post-write parameter refresh, which is honest behavior.
-# - FUNC_CHARGE_LAST: the bit sticks when written; "appears inert" is not
-#   rejection evidence.
-FAMILY_UNSUPPORTED_CONTROL_PARAMS: dict[str, frozenset[str]] = {
-    INVERTER_FAMILY_EG4_OFFGRID: frozenset(
-        {
-            "FUNC_BATTERY_BACKUP_CTRL",  # Battery Backup Mode (reg 233 bit 1)
-            "FUNC_AC_CHARGE",  # AC Charge Mode (reg 21 bit 7), GH #563
-        }
-    ),
-}
+def _wrong_device_cause(err: BaseException) -> Exception | None:
+    """Return pylxpweb's wrong-device error if it is what caused ``err``.
 
-
-def is_family_control_supported(device_data: dict[str, Any], param: str) -> bool:
-    """Whether a FUNC_ control parameter is supported on the device's family.
-
-    Consults :data:`FAMILY_UNSUPPORTED_CONTROL_PARAMS`. Fails open: a device
-    whose family is missing or unknown keeps every control — suppression only
-    applies to positively identified families (mirrors ``is_offgrid_family``).
-
-    Args:
-        device_data: Device data dictionary with ``features``.
-        param: FUNC_ parameter name backing the control (e.g. ``FUNC_EPS_EN``).
-
-    Returns:
-        False only when the detected family explicitly rejects the control.
+    pylxpweb raises it before it sends a named write that belongs to the other
+    kind of device (GridBOSS or inverter).
     """
-    features = device_data.get("features") or {}
-    family = str(features.get("inverter_family") or "")
-    unsupported = FAMILY_UNSUPPORTED_CONTROL_PARAMS.get(family)
-    return unsupported is None or param not in unsupported
+    cause: BaseException | None = err
+    while cause is not None:
+        if isinstance(cause, WrongDeviceKindError):
+            return cause
+        cause = cause.__cause__
+    return None
 
 
 async def async_write_with_cloud_fallback(
@@ -227,6 +165,9 @@ async def async_write_with_cloud_fallback(
       exists (both paths set absolute state, so a double-write is safe).
       Without a cloud client the local error propagates unchanged, so
       LOCAL-only installs keep their existing error behavior.
+      The one exception: pylxpweb refused the setting because it belongs to
+      the other kind of device (#827). The cloud would write the same wrong
+      setting without that check.
     - Local transport attached but pylxpweb reports the link DOWN: go straight
       to the cloud instead of waiting out a doomed Modbus timeout. Reads keep
       probing the link each poll cycle, so recovery re-enables local writes.
@@ -297,7 +238,12 @@ async def async_write_with_cloud_fallback(
             try:
                 await local_write()
                 return
-            except HomeAssistantError:
+            except HomeAssistantError as err:
+                if (wrong_device := _wrong_device_cause(err)) is not None:
+                    raise HomeAssistantError(
+                        f"{wrong_device} Check that the local connection of "
+                        f"{serial} leads to that device."
+                    ) from err
                 if not cloud_available:
                     raise
                 if control_target(coordinator, serial) != target:
@@ -337,6 +283,153 @@ async def async_write_with_cloud_fallback(
     )
 
 
+#: How messages name the portal. Luxpower owners have their own.
+PORTAL = "EG4 or Luxpower portal"
+
+#: Holding register 20 (``HOLD_PV_INPUT_MODE``): the eight known PV input modes.
+PV_INPUT_MODE_REGISTER = 20
+PV_INPUT_MODE_MAX = 7
+PV_INPUT_MODE_PORTAL_HINT = f"You can change it in the {PORTAL}."
+PV_INPUT_MODE_UNKNOWN_OUTCOME = (
+    "PV input mode may or may not have changed: the write was sent but not "
+    f"confirmed, and it will not be repeated. Check the mode in the {PORTAL}"
+)
+
+
+def decode_pv_input_mode(raw: Any) -> int | None:
+    """Return the PV input mode for a raw register-20 value, or None.
+
+    Fail-closed decode (#798). Only the two wire forms are accepted: a local
+    register ``int`` and the portal's decimal ``str`` (e.g. ``"4"``). Only an
+    exact 0-7 is a known mode. Anything else is unrecognized: an
+    out-of-range word such as the 512 (0x0200) that LXP-LB-BR units read (only
+    :func:`displayed_pv_input_mode` interprets it, and only for display), a
+    bool, a float or Decimal, a non-decimal string. Register 20's per-model
+    layout is ungraded, so a value outside 0-7 may carry bits this
+    integration does not understand; it is never masked or guessed.
+    """
+    if type(raw) is int:
+        value = raw
+    elif type(raw) is str:
+        text = raw.strip()
+        # Bounded: a mode needs one digit; a long digit string must not reach
+        # int() (Python's int max str digits limit raises ValueError).
+        if not (0 < len(text) <= 5 and text.isascii() and text.isdecimal()):
+            return None
+        value = int(text)
+    else:
+        return None
+    return value if 0 <= value <= PV_INPUT_MODE_MAX else None
+
+
+def displayed_pv_input_mode(
+    raw: Any, target: tuple[str, int | None] | None, firmware: Any
+) -> int | None:
+    """The mode to SHOW for a raw word :func:`decode_pv_input_mode` rejects.
+
+    Never use this to allow a write. ``target`` is :func:`control_target`'s.
+
+    The conditions are where this was seen, not a known cause. In #798 an
+    LXP-LB-BR (type code 44, firmware EAAB-2A2B) read 0x0200-0x0207 for the
+    portal's modes 0-7, so the low byte is the mode there. A second unit at the
+    site also reads 0x0200. Both read plain 0 on EAAB-2728 (#603). What the 0x02
+    means is unknown. Other type codes, firmware and high bytes stay unknown.
+    """
+    if (
+        type(raw) is not int
+        or target != (INVERTER_FAMILY_LXP, DEVICE_TYPE_CODE_LXP_LB)
+        or not isinstance(firmware, str)
+        or firmware.upper() != "EAAB-2A2B"
+        or raw >> 8 != 0x02
+    ):
+        return None
+    return decode_pv_input_mode(raw & 0xFF)
+
+
+#: Why no off-grid inverter's mode is changed from Home Assistant, on any route.
+#: Off-grid firmware gives the values other meanings than the eight modes above:
+#: in one 12000XP image (CEAA-05) and one 6000XP image (CCAA-xx15), a settings
+#: check later turns a stored 1 or 2 into 4, and 5 or more is refused; the
+#: 12000XP's own menu calls 0 "DC source input" and 3 "Same for 2 MPPTs"
+#: (static analysis, pylxpweb #454). Nothing was tried on a real XP, and no
+#: SNA PRO-EU firmware was checked. Bringing 0, 3 and 4 back: #815.
+PV_INPUT_MODE_OFFGRID_REFUSAL = (
+    "Home Assistant can't change it on EG4 off-grid inverters, because the "
+    "setting's values have different or unconfirmed meanings on these models"
+)
+
+
+def pv_input_mode_local_refusal(
+    target: tuple[str, int | None], firmware: str
+) -> str | None:
+    """Why the mode may not be written locally to ``target``, or None.
+
+    ``target`` is :func:`control_target`'s (family, device type code).
+    ``firmware`` is the code just read from the inverter; it only matters for
+    LXP units, and "" means unknown.
+
+    - EG4 hybrids: the vendor documents all eight modes.
+    - LXP: only with a known device type code and FAAB application 0x27
+      firmware (the first two digits). Code
+      analysis of such an image shows register 20 is exactly 0-7 there and
+      refuses anything else (pylxpweb #454). Some 18kPVs run it while
+      reporting LXP type code 44. Other LXP units are refused: the LXP-LB-BR
+      units in #798 keep 0x02 above the mode, whose meaning is unknown (see
+      :func:`displayed_pv_input_mode`), and three published lists
+      give the values different meanings, with nothing tying a list to a type
+      code (pylxpweb docs/registers/REGISTERS.md, H20). US units can't be told
+      from BR ones: the portal calls a BR unit "LXP-LB-US 10K" too, and no
+      capture is known to come from a US unit.
+    - EG4 off-grid: never (``PV_INPUT_MODE_OFFGRID_REFUSAL``).
+
+    To allow another LXP model we need, from a confirmed unit, its firmware
+    code, model word (registers 0-1), and raw register 20 before and after
+    mode changes made in the EG4 portal.
+    """
+    family, code = target
+    if family == INVERTER_FAMILY_EG4_HYBRID:
+        return None
+    if family == INVERTER_FAMILY_LXP:
+        if code is None:
+            return (
+                "it can't be changed locally on this Luxpower inverter, because "
+                "its device type code isn't known"
+            )
+        if re.fullmatch(r"(?i)FAAB-27[0-9A-F]{2}", firmware):
+            return None
+        return (
+            "it can't be changed locally on Luxpower inverters with this "
+            f"firmware ({firmware or 'unknown'}), because what the setting's "
+            "values mean on them isn't known well enough"
+        )
+    return PV_INPUT_MODE_OFFGRID_REFUSAL
+
+
+class PVInputModeObservation:
+    """Raw register-20 words seen by one verified local write (#798).
+
+    Filled in by ``EG4DataUpdateCoordinator.write_pv_input_mode_verified``
+    from reads made on the same bus lease as the write, so the caller can
+    tell a safety refusal from a transport failure (the coordinator's write
+    shell re-raises both as ``HomeAssistantError``) and verify the write
+    without consulting the shared parameter cache.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing observed."""
+        #: Raw word read on the lease before the write (None: not read).
+        self.before: int | None = None
+        #: The fresh word was unrecognized, or the target changed: no write.
+        self.refused: bool = False
+        #: The FC06 frame was handed to the transport. From here on the
+        #: inverter may have applied it, even if no acknowledgement arrives.
+        self.dispatched: bool = False
+        #: The transport reported the write acknowledged.
+        self.written: bool = False
+        #: Raw word read back on the lease after the write (None: unread).
+        self.after: int | None = None
+
+
 def control_target(
     coordinator: "DataUpdateCoordinator[dict[str, Any]]", serial: str
 ) -> tuple[str, int | None] | None:
@@ -364,47 +457,6 @@ def is_supported_control_model(device_data: dict[str, Any]) -> bool:
         code = features["device_type_code"]
         return type(code) is int and DEVICE_TYPE_CODE_TO_FAMILY.get(code) == family
     return True
-
-
-# Off-grid XP series model detector: the series uses "<rating>XP" model
-# numbers (6000XP, 12000XP, 18000XP, "12000XP-US V2", "EG4-6000XP", ...) —
-# digits immediately before "XP".  Grid-tied LXP models ("LXP-EU 3650")
-# have a letter before "XP" and never match (codex HIGH on GH #135).
-_OFFGRID_XP_MODEL_RE = re.compile(r"\d+XP\b")
-
-
-def supports_grid_sellback(device_data: dict[str, Any]) -> bool:
-    """Check if the inverter family supports selling power back to the grid.
-
-    EG4_OFFGRID inverters (12000XP / 6000XP) have no grid sell-back, so the
-    Grid Sell Back / Export PV Only controls would be dead entities there.
-    Grid-tied families (EG4_HYBRID, LXP) support feed-in.
-
-    Family detection mirrors the issue #219 pattern: prefer detected
-    features; when the family is missing or UNKNOWN, fall back to the
-    model name — first the exact-name table, then the XP-series pattern
-    (catches variants like "12000XP-US V2" that the exact table misses);
-    default to allowing the controls (grid-tied hybrids dominate the
-    fleet, and a missing control on a grid-tied unit is a worse failure
-    than an inert one on an off-grid unit).
-
-    Args:
-        device_data: Device data dictionary with model and features
-
-    Returns:
-        True if the device family supports grid sell-back (GH #135)
-    """
-    features = device_data.get("features") or {}
-    family = features.get("inverter_family")
-    if family == INVERTER_FAMILY_EG4_OFFGRID:
-        return False
-    if family in (INVERTER_FAMILY_EG4_HYBRID, INVERTER_FAMILY_LXP):
-        return True
-    # Family missing or UNKNOWN — classify by model name instead
-    model = str(device_data.get("model", "")).strip().upper()
-    if MODEL_NAME_FAMILY_FALLBACK.get(model) == INVERTER_FAMILY_EG4_OFFGRID:
-        return False
-    return not _OFFGRID_XP_MODEL_RE.search(model)
 
 
 def is_offgrid_family(device_data: dict[str, Any]) -> bool:
@@ -473,6 +525,134 @@ async def quick_charge_transaction(
         yield
 
 
+_FAAB_27 = re.compile(r"FAAB-(?:[0-9A-F]{2})?27[0-9A-F]{2}", re.IGNORECASE)
+
+
+def has_two_pv_inputs(
+    features: Mapping[str, Any] | None, firmware: str | None
+) -> bool | None:
+    """Whether an inverter is a 12000XP, which has two PV inputs (#821).
+
+    Its CEAA firmware always reads 0 for the PV3 voltage, and its menu calls PV
+    input mode 3 "Same for 2 MPPTs". The type code alone is not enough: code 54
+    may cover other units. The 6000XP runs CCAA firmware and is not included.
+
+    Returns:
+        None while the type code, or the firmware that has to confirm it, is not
+        known (yet).
+    """
+    code = (features or {}).get("device_type_code")
+    if not code:
+        return None
+    if code not in (DEVICE_TYPE_CODE_SNA, DEVICE_TYPE_CODE_SNA_12000XP):
+        return False
+    version = known_firmware_version({"firmware_version": firmware})
+    return None if version is None else version.upper().startswith("CEAA-")
+
+
+def is_type_44_with_faab_27(
+    features: Mapping[str, Any] | None, firmware: str | None
+) -> bool | None:
+    """Whether an inverter reports Luxpower's code 44 but runs FAAB-27 firmware.
+
+    Some 18kPVs do (#728). Their family is LXP, but in this firmware I131 is a
+    directional power and I132 a counter, not the apparent power per leg (#548).
+    The other known units with code 44 run EAAB firmware. FAAB-25 is not
+    included, because only a FAAB-27 image was analysed.
+
+    Returns:
+        None while the type code, or the firmware of a unit with code 44, is not
+        known (yet).
+    """
+    code = (features or {}).get("device_type_code")
+    if not code:
+        return None
+    if code != DEVICE_TYPE_CODE_LXP_LB:
+        return False
+    version = known_firmware_version({"firmware_version": firmware})
+    # Four digits, or six from the portal; the last four start with the version.
+    return None if version is None else bool(_FAAB_27.fullmatch(version))
+
+
+_CEAA_0709 = re.compile(r"CEAA-(?:[0-9A-F]{2})?0709", re.IGNORECASE)
+
+
+def lacks_load_energy_registers(
+    features: Mapping[str, Any] | None, firmware: str | None
+) -> bool | None:
+    """Whether I171-I173 (served load energy) are missing locally (#818).
+
+    The 12000XP firmware ceaa-0709 has no such registers, but answers 0 instead
+    of an error. Other off-grid firmware was not checked.
+    """
+    version = known_firmware_version({"firmware_version": firmware})
+    return None if version is None else bool(_CEAA_0709.fullmatch(version))
+
+
+def drop_missing_load_energy(
+    sensors: dict[str, Any], features: Mapping[str, Any]
+) -> None:
+    """Take out the 0 that stands for a missing register."""
+    if features.get("no_local_load_energy"):
+        for key in LOAD_ENERGY_SENSORS:
+            sensors[key] = None
+
+
+# What the family does not tell, but the type code and the firmware together do.
+# The name of each rule is also the feature that apply_firmware_rules sets.
+FIRMWARE_RULES: dict[
+    str, Callable[[Mapping[str, Any] | None, str | None], bool | None]
+] = {
+    "two_pv_inputs": has_two_pv_inputs,
+    "no_eps_apparent_power_per_leg": is_type_44_with_faab_27,
+    "no_local_load_energy": lacks_load_energy_registers,
+}
+
+
+def _complete_answers(
+    device: Mapping[str, Any] | None, firmware: str | None
+) -> dict[str, bool]:
+    """Return the answers for which type code and firmware are both known."""
+    if known_firmware_version({"firmware_version": firmware}) is None:
+        return {}
+    answers = {name: rule(device, firmware) for name, rule in FIRMWARE_RULES.items()}
+    return {name: answer for name, answer in answers.items() if answer is not None}
+
+
+def stored_firmware_answers(
+    transports: Iterable[Mapping[str, Any]],
+) -> dict[str, dict[str, bool]]:
+    """Return the answers that the config entry already gives, by serial."""
+    return {
+        str(item.get("serial")): _complete_answers(item, item.get("firmware_version"))
+        for item in transports
+    }
+
+
+def apply_firmware_rules(
+    answers: dict[str, dict[str, bool]],
+    serial: str,
+    features: dict[str, Any],
+    firmware: str | None,
+) -> dict[str, bool | None]:
+    """Set the features that FIRMWARE_RULES confirm, and return every answer.
+
+    ``answers`` holds the last answers for each serial. Only a type code and a
+    firmware version that are both known replace them, so a failed read of either
+    changes nothing.
+    """
+    known = answers.setdefault(serial, {})
+    known.update(_complete_answers(features, firmware))
+    result = {
+        name: known.get(name, rule(features, firmware))
+        for name, rule in FIRMWARE_RULES.items()
+    }
+    features.update({name: True for name, answer in result.items() if answer})
+    if result["two_pv_inputs"]:
+        features["pv_string_count"] = 2  # pylxpweb assumes three (#821)
+    return result
+
+
 def uses_h233_quick_charge(device_data: dict[str, Any]) -> bool:
     """A stale hybrid family must never override XP identity (#739)."""
     firmware = str(device_data.get("firmware_version") or "").strip().lower()
@@ -481,6 +661,68 @@ def uses_h233_quick_charge(device_data: dict[str, Any]) -> bool:
         is_positively_non_offgrid_family(device_data)
         and not firmware.startswith(("ccaa", "ceaa"))
         and not re.search(r"\d+K?XP\b", model)
+    )
+
+
+# The one unit whose own display confirmed a local H68 write (#766). Live
+# reads must return exactly these before the FC06 is sent.
+H68_TESTED_MODEL = "EG4-15KXP"
+H68_TESTED_FIRMWARE = "ceaa-0709"
+# The reporter's raw H7-H10. The string decode drops H9's low byte and H10's
+# high byte, so the live check compares the words themselves.
+H68_TESTED_FIRMWARE_PREFIX = "ceaa"
+H68_TESTED_FIRMWARE_VERSION_WORDS = (0x0700, 0x0109)
+
+
+def is_packed_schedule_time(value: object) -> bool:
+    """A packed schedule word: hour (0-23) low byte, minute (0-59) high byte."""
+    return (
+        type(value) is int
+        and 0 <= value <= 0xFFFF
+        and value & 0xFF <= 23
+        and value >> 8 <= 59
+    )
+
+
+def allows_local_ac_charge_start_1_write(device_data: dict[str, Any]) -> bool:
+    """Cached pre-check for the #766 H68 exception. Never sufficient alone.
+
+    Matches published device data for the tested identity: EG4_OFFGRID with
+    type 54 and no family fallback, plus the stored model string and the
+    session-cached firmware string. In LOCAL mode the model is the entry's
+    stored discovery result and the firmware is read once per session, so
+    the write re-reads serial, H19, H0-H1 and H7-H10 on the bus first
+    (``EG4DataUpdateCoordinator.write_ac_charge_start_1_verified``).
+    """
+    features = device_data.get("features")
+    firmware = device_data.get("firmware_version")
+    model = device_data.get("model")
+    return (
+        device_data.get("type") == DEVICE_TYPE_INVERTER
+        and "error" not in device_data
+        and not device_data.get("identity_unavailable")
+        and isinstance(features, dict)
+        and features.get("inverter_family") == INVERTER_FAMILY_EG4_OFFGRID
+        and is_supported_control_model(device_data)
+        and features.get("device_type_code") == DEVICE_TYPE_CODE_SNA
+        and isinstance(model, str)
+        and model.upper() == H68_TESTED_MODEL
+        and isinstance(firmware, str)
+        and firmware.lower() == H68_TESTED_FIRMWARE
+    )
+
+
+def ac_charge_start_1_local_allowed(
+    coordinator: "EG4DataUpdateCoordinator", serial: str
+) -> bool:
+    """Whether a pure-LOCAL entry may attempt the verified H68 write (#766)."""
+    device = (coordinator.data or {}).get("devices", {}).get(serial, {})
+    return (
+        coordinator.is_local_only()
+        and not coordinator.has_http_api()
+        and coordinator.last_update_success is True
+        and device.get("serial") == serial
+        and allows_local_ac_charge_start_1_write(device)
     )
 
 
@@ -760,8 +1002,24 @@ def battery_row_is_absent(battery: Any) -> bool:
 # These functions eliminate code duplication across multiple platform files
 
 
+def known_firmware_version(device_data: Mapping[str, Any]) -> str | None:
+    """Return the firmware version of a device, or None while it is not known.
+
+    Until a read succeeds, the version is missing, empty (cloud) or "Unknown"
+    (local), or NUL characters from empty registers. None of these may replace
+    a version on the device page or in the config entry.
+    """
+    version = str(device_data.get("firmware_version") or "").strip()
+    if version.lower() in ("", "unknown") or not version.isprintable():
+        return None
+    return version
+
+
 def create_device_info(serial: str, model: str) -> DeviceInfo:
     """Create standardized device info dictionary for Home Assistant entities.
+
+    It leaves the firmware version out: any version given here would replace
+    the one that the other entities of the device have registered.
 
     Args:
         serial: Device serial number
@@ -776,7 +1034,6 @@ def create_device_info(serial: str, model: str) -> DeviceInfo:
         manufacturer=MANUFACTURER,
         model=model,
         serial_number=serial,
-        sw_version="1.0.0",  # Default version, can be updated from API
     )
 
 

@@ -161,7 +161,7 @@ class TestReadModbusParameters:
     """Test reading configuration parameters from Modbus registers."""
 
     async def test_reads_all_register_ranges(self, hass, local_config_entry):
-        """All 13 family-agnostic register ranges are read — pinned exactly
+        """All 15 family-agnostic register ranges are read — pinned exactly
         so a control's backing register can't silently fall out of the local
         poll (the codex r1 MEDIUM on reg 202: entity wired but range never
         read), and a removed range can't silently creep back (231-232,
@@ -185,10 +185,15 @@ class TestReadModbusParameters:
             call.args for call in mock_transport.read_named_parameters.call_args_list
         ]
         assert called_ranges == [
+            # inverter clock words: optional evidence read (#728)
+            (12, 3),
             (20, 3),
             # widened 64-83 → 64-89 for the forced discharge schedule
             # windows (regs 84-89, GH #295; 76-81 was already inside 64-83)
             (64, 26),
+            # reg 99: read-only charge voltage reference diagnostic (#626),
+            # its own optional range so it cannot fail the 100-103 read
+            (99, 1),
             (100, 4),  # widened for grid sell back percent (reg 103, GH #135)
             (105, 2),
             (110, 1),
@@ -207,6 +212,125 @@ class TestReadModbusParameters:
             # EG4_HYBRID/OFFGRID-gated (pylxpweb #209, #328).
         ]
         assert "PARAM_A" in result
+
+    async def test_reg99_failure_is_optional_and_keeps_the_read_complete(
+        self, hass, local_config_entry
+    ):
+        """#626 review: a firmware that rejects register 99 must not fail the
+        100-103 controls' read, carry a stale "99" forward, or put the device
+        on the #282 retry floor. Only the reg-99 diagnostic goes unavailable."""
+        local_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+
+        async def read(start: int, count: int) -> dict:
+            if (start, count) == (99, 1):
+                raise Exception("illegal data address")
+            if (start, count) == (100, 4):
+                return {"HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT": 400}
+            return {}
+
+        mock_transport = make_transport_spec()
+        mock_transport.read_named_parameters.side_effect = read
+
+        result, complete = await coordinator._read_modbus_parameters(
+            mock_transport,
+            {"features": {"inverter_family": "LXP"}},
+        )
+
+        assert complete is True
+        assert result == {"HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT": 400}
+        assert "99" not in result
+
+    async def test_reg99_reads_under_its_raw_key(self, hass, local_config_entry):
+        local_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+
+        async def read(start: int, count: int) -> dict:
+            return {"99": 564} if (start, count) == (99, 1) else {}
+
+        mock_transport = make_transport_spec()
+        mock_transport.read_named_parameters.side_effect = read
+
+        result, complete = await coordinator._read_modbus_parameters(
+            mock_transport,
+            {"features": {"inverter_family": "LXP"}},
+        )
+
+        assert complete is True
+        assert result == {"99": 564}
+
+    async def test_clock_range_failure_is_optional_and_keeps_the_read_complete(
+        self, hass, local_config_entry
+    ):
+        """#728: a firmware that rejects the clock words (12-14) must not fail
+        the parameter cycle, carry stale clock words forward, or put the
+        device on the #282 retry floor."""
+        local_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+
+        async def read(start: int, count: int) -> dict:
+            if (start, count) == (12, 3):
+                raise Exception("illegal data address")
+            if (start, count) == (100, 4):
+                return {"HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT": 400}
+            return {}
+
+        mock_transport = make_transport_spec()
+        mock_transport.read_named_parameters.side_effect = read
+
+        result, complete = await coordinator._read_modbus_parameters(
+            mock_transport,
+            {"features": {"inverter_family": "EG4_HYBRID"}},
+        )
+
+        assert complete is True
+        assert result == {"HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT": 400}
+        assert not {"12", "13", "14"} & set(result)
+
+    async def test_clock_words_read_under_raw_keys(self, hass, local_config_entry):
+        """The clock words surface unnamed; pylxpweb keeps 12-14 out of its
+        name map so the named-write path refuses them."""
+        local_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+
+        async def read(start: int, count: int) -> dict:
+            if (start, count) == (12, 3):
+                return {"12": 3098, "13": 2322, "14": 5896}
+            return {}
+
+        mock_transport = make_transport_spec()
+        mock_transport.read_named_parameters.side_effect = read
+
+        result, complete = await coordinator._read_modbus_parameters(
+            mock_transport,
+            {"features": {"inverter_family": "LXP"}},
+        )
+
+        assert complete is True
+        assert result == {"12": 3098, "13": 2322, "14": 5896}
+
+    async def test_other_range_failure_still_marks_the_read_incomplete(
+        self, hass, local_config_entry
+    ):
+        """Only registers 99 and 12-14 are optional: (100, 4) failing stays a
+        #282 partial."""
+        local_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+
+        async def read(start: int, count: int) -> dict:
+            if (start, count) == (100, 4):
+                raise Exception("range NAK")
+            return {}
+
+        mock_transport = make_transport_spec()
+        mock_transport.read_named_parameters.side_effect = read
+
+        _, complete = await coordinator._read_modbus_parameters(
+            mock_transport,
+            {"features": {"inverter_family": "LXP"}},
+        )
+
+        assert complete is False
 
     async def test_incomplete_read_logs_at_debug(
         self, hass, local_config_entry, caplog: pytest.LogCaptureFixture
@@ -317,8 +441,9 @@ class TestReadModbusParameters:
             call.args for call in mock_transport.read_named_parameters.call_args_list
         ]
         assert (152, 6) in called_ranges
-        # 13 agnostic + AC First (152, 6) + Generator (256, 4).
-        assert len(called_ranges) == 15
+        # 15 agnostic (incl. the optional reg-99 read, #626, and the optional
+        # clock words, #728) + AC First (152, 6) + Generator (256, 4).
+        assert len(called_ranges) == 17
         # The (158, N) read widens on this family to also cover the AC-charge
         # SOC window (160-161, GH #331) — still one Modbus read.
         assert (158, 4) in called_ranges
@@ -535,10 +660,12 @@ class TestReadModbusParameters:
 
         result, _ = await coordinator._read_modbus_parameters(mock_transport)
 
-        # All 13 family-agnostic ranges attempted despite first failure
-        assert call_count == 13
+        # All 15 family-agnostic ranges (incl. the optional reg-99 read,
+        # #626, and the optional clock words, #728) attempted despite the
+        # range-20 failure
+        assert call_count == 15
         # Successful ranges contributed their params
-        assert len(result) == 12  # 13 total - 1 failed
+        assert len(result) == 14  # 15 total - 1 failed
 
     async def test_total_failure_returns_empty(self, hass, local_config_entry):
         """All register ranges failing returns empty dict."""
@@ -654,7 +781,9 @@ class TestReadModbusParameters:
             mock_transport, None, device=device
         )
 
-        assert mock_transport.read_named_parameters.call_count == 13
+        # 15 family-agnostic ranges, incl. the optional reg-99 read (#626)
+        # and the optional clock words (#728)
+        assert mock_transport.read_named_parameters.call_count == 15
         assert "PARAM_A" in result
         assert complete is True
 
@@ -677,7 +806,9 @@ class TestReadModbusParameters:
             mock_transport, None, device=device
         )
 
-        assert mock_transport.read_named_parameters.call_count == 13
+        # 15 family-agnostic ranges, incl. the optional reg-99 read (#626)
+        # and the optional clock words (#728)
+        assert mock_transport.read_named_parameters.call_count == 15
         assert complete is True
 
 
@@ -1143,6 +1274,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_CHG_POWER_PERCENT_CMD": 60}, False
 
@@ -1188,6 +1320,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_CHG_POWER_PERCENT_CMD": 60}, True
 
@@ -1218,6 +1351,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             read_started.set()
             await release_read.wait()
@@ -1255,6 +1389,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_SYSTEM_CHARGE_SOC_LIMIT": 95}, False
 
@@ -1295,6 +1430,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_CHG_POWER_PERCENT_CMD": 75}, True
 
@@ -1346,6 +1482,7 @@ class TestStickyParameterCarryForward:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             return {"HOLD_CHG_POWER_PERCENT_CMD": 60}, True
 
@@ -1379,15 +1516,17 @@ class TestStickyParameterCarryForward:
 
 
 # Targeted parameter reads per cycle for the seeded FlexBOSS21 (model-fallback
-# family EG4_HYBRID): 13 base ranges in _read_modbus_parameters() plus the 5
+# family EG4_HYBRID): 15 base ranges in _read_modbus_parameters() (13 plus
+# the optional reg-99 read, #626, and the optional clock words, #728) plus the 5
 # family-gated ranges — the daily Peak Shaving block (206,7) [PS1 power +
 # period-1 SOC/voltage + both schedule windows], its period-2 floors (218,2)
 # and PS2 power (232,1) (#592), Generator (256,4) and Off-Grid (269,6) (GH
-# #295 / PR #312, #328) = 18. History: PR #313 landed these tests with the
+# #295 / PR #312, #328) = 20. History: PR #313 landed these tests with the
 # pre-#312 count of 13, the merged branch read 16 (merge skew, not a bug),
 # #328's (206,1) made it 17, and #592 merged (209,4)+(206,1) into (206,7)
-# while adding (218,2)+(232,1) — net +1.
-_EXPECTED_HYBRID_READS = 18
+# while adding (218,2)+(232,1) — net +1. #626 added the optional (99,1) = 19.
+# #728 added the optional clock words (12,3) = 20.
+_EXPECTED_HYBRID_READS = 20
 
 
 class TestLinkDownParameterGateCycle:
@@ -1618,6 +1757,7 @@ class TestPerDeviceParamRetry:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             read_calls.append(transport)
             return {"PARAM": 1}, True
@@ -1651,6 +1791,7 @@ class TestPerDeviceParamRetry:
             transport: Any,
             device_data: dict[str, Any] | None = None,
             device: Any = None,
+            earlier: Any = None,
         ) -> tuple[dict[str, Any], bool]:
             read_calls.append(transport)
             # B's read is permanently partial; A's is complete.

@@ -7,19 +7,21 @@ aggregation, and static entity creation.
 
 import asyncio
 from builtins import BaseExceptionGroup
+from collections.abc import Mapping
 import logging
 import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from pylxpweb.constants import DEVICE_TYPE_CODE_LXP_LB, DEVICE_TYPE_CODE_SNA_PRO_EU
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.exceptions import LuxpowerDeviceError
 from . import repair_registry as ir
-from .const.device_types import DEVICE_TYPE_CODE_SNA_PRO_EU
+from ._config_flow.helpers import family_to_store, store_type_codes
 from .const import (
     CONF_GRID_TYPE,
     CONF_INCLUDE_AC_COUPLE_PV,
@@ -31,7 +33,9 @@ from .const import (
     DOMAIN,
     GRID_TYPE_SPLIT_PHASE,
     INVERTER_FAMILY_DEFAULT_MODELS,
+    INVERTER_FAMILY_LXP,
     MANUFACTURER,
+    PV3_SENSORS,
 )
 from .coordinator_mixins import (
     BATTERY_CARRY_FORWARD_MAX_AGE,
@@ -39,6 +43,7 @@ from .coordinator_mixins import (
     _MixinBase,
     apply_gridboss_to_parallel_group,
     compute_total_inverter_power_kw,
+    detect_inverter_features,
     drop_dead_inverter_grid_legs,
     is_transport_link_down,
 )
@@ -72,11 +77,10 @@ from .energy_evidence import (
     aggregate_daily_evidence,
     reconcile_daily_evidence,
 )
+from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .energy_provenance import (
-    CONSUMPTION_BASIS_OFFGRID_LOAD,
-    CONSUMPTION_BASIS_UNRESOLVED,
+    BASIS_LOAD_SIDE,
     consumption_operand_keys,
-    group_consumption_basis,
     local_consumption_basis,
     local_daily_sample_times,
     mapped_daily_sample_times,
@@ -89,15 +93,42 @@ from .const.midbox import (
 )
 from .gridboss_topology import group_consumption_source
 from .endpoint_bus import EndpointBusCapability, physical_endpoint_key
+from .parameter_settings import freshness_snapshot
 from .smart_port_devices import serials_awaiting_port_mode
 from .utils import (
+    apply_firmware_rules,
+    drop_missing_load_energy,
     battery_row_is_absent,
     is_hybrid_family,
     is_offgrid_family,
+    known_firmware_version,
     local_battery_key,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Register 99 (charge voltage reference) feeds only the read-only,
+# disabled-by-default diagnostic sensor (#626). It is read as its own
+# single-register range, NOT widened into (100, 4): a firmware that rejects
+# it must not fail the 100-103 controls' read. It is also OPTIONAL — a failed
+# read is logged at debug and leaves the parameter read complete, so it
+# neither carries a stale "99" forward nor puts the device on the #282 retry
+# floor (which would re-read every range every 2 minutes for a register
+# nothing writes). The cost is one extra Modbus read per parameter cycle.
+# pylxpweb has no local name for register 99, so it surfaces under the raw
+# "99" key; pylxpweb's attached-transport read already covers it inside its
+# contiguous (0, 125) range in HYBRID.
+_REG99_RANGE: tuple[int, int] = (99, 1)
+# Holding registers 12-14 are the inverter clock (#728). This cached read is
+# EVIDENCE ONLY: the words carry no acquisition time, so the clock-discipline
+# policy never uses them (clock_discipline.py takes its own timed reads). It
+# is optional for the same reasons as register 99, and like it surfaces under
+# the raw "12"/"13"/"14" keys because pylxpweb has no name for them. Nothing in
+# the integration writes these registers.
+_CLOCK_RANGE: tuple[int, int] = (12, 3)
+_OPTIONAL_PARAMETER_RANGES: frozenset[tuple[int, int]] = frozenset(
+    {_REG99_RANGE, _CLOCK_RANGE}
+)
 
 
 if TYPE_CHECKING:
@@ -139,6 +170,53 @@ _MIDBOX_READ_RETRY_DELAY = 0.5
 _MIDBOX_OPTION_RETRY_SECONDS = 120.0
 _MIDBOX_OPTION_WARN_FAILURES = 3
 
+# A local device that gives no firmware version is asked again this often (#850).
+# On every poll, a device that never answers would cost a timeout each time.
+FIRMWARE_RETRY_SECONDS = 120.0
+
+
+def _static_model(config: Mapping[str, Any]) -> str:
+    """Return the model to show until the first live poll.
+
+    Entries from version 1 store none. The live poll then names the device after
+    its family, so this does too: Home Assistant would otherwise rename
+    "18kPV 1234567890" to "Unknown 1234567890" at every start. The power rating
+    isn't known yet, so an SNA PRO-EU 6.5K is named without it.
+    """
+    if model := config.get("model"):
+        return str(model)
+    if config.get("is_gridboss", False):
+        return "GridBOSS"
+    if config.get("device_type_code") == DEVICE_TYPE_CODE_SNA_PRO_EU:
+        return "SNA PRO-EU"
+    family = config.get("inverter_family", DEFAULT_INVERTER_FAMILY)
+    return INVERTER_FAMILY_DEFAULT_MODELS.get(family, "18kPV")
+
+
+async def _local_firmware_version(
+    cache: dict[str, str], attempts: dict[str, float], serial: str, transport: Any
+) -> str:
+    """Read the firmware version of a local device until it answers once.
+
+    pylxpweb returns "" for a failed read. "Unknown" is only the answer for this
+    poll then. In the cache it would stay until a reload (#850).
+    """
+    if serial in cache:
+        return cache[serial]
+    read = getattr(transport, "read_firmware_version", None)
+    if read is None:
+        return "Unknown"
+    now = time.monotonic()
+    last = attempts.get(serial)
+    if last is not None and now - last < FIRMWARE_RETRY_SECONDS:
+        return "Unknown"
+    attempts[serial] = now
+    version = await read()
+    if known_firmware_version({"firmware_version": version}) is None:
+        return "Unknown"
+    cache[serial] = version
+    return str(version)
+
 
 def _refresh_6000xp_model(
     registry: dr.DeviceRegistry, entry_id: str, serial: str
@@ -177,6 +255,56 @@ def parameters_hold_cloud_values(params: Any) -> bool:
         isinstance(value, str) and key.startswith("HOLD_")
         for key, value in params.items()
     )
+
+
+class _RefreshParameterRead:
+    """The parameter registers that this poll's ``refresh()`` read.
+
+    Once an hour ``refresh()`` reads H0-H249, and the entity parameter read
+    needs most of the same registers a moment later. Create this before
+    ``refresh()``; afterwards it tells which values need no second read.
+    """
+
+    def __init__(self, inverter: Any) -> None:
+        """Note the last read and the write mark before ``refresh()``."""
+        self._inverter = inverter
+        self._write_mark = getattr(inverter.transport, "write_mark", None)
+        before = freshness_snapshot(inverter)
+        self._generation = None if before is None else before.generation
+        # A read that is already running, such as the one after a control write,
+        # can end during this poll with values from before the write mark.
+        reading = getattr(inverter, "_parameters_cache_lock", None)
+        if reading is None or reading.locked():
+            self._generation = None
+
+    def overwritten(self, bus: EndpointBusCapability) -> bool:
+        """Whether a write may have reached the inverter since before ``refresh()``.
+
+        Also true when ``bus`` is not the endpoint that ``refresh()`` used.
+        """
+        return self._write_mark is None or bus.write_mark != self._write_mark
+
+    def by_register(self, bus: EndpointBusCapability) -> dict[int, dict[str, Any]]:
+        """Named values per register, for the registers read in this poll.
+
+        Empty when ``refresh()`` served its cache, read from the cloud, or may
+        have been overtaken by a write. A failed range is missing.
+        """
+        if self._generation is None or self.overwritten(bus):
+            return {}
+        freshness = freshness_snapshot(self._inverter)
+        if (
+            freshness is None
+            or freshness.generation == self._generation
+            or freshness.last_read.source != "local"
+        ):
+            return {}
+        values: dict[int, dict[str, Any]] = {}
+        for key in freshness.last_read.keys:
+            register = freshness.observation(key).register
+            if register is not None:
+                values.setdefault(register, {})[key] = self._inverter.parameters[key]
+        return values
 
 
 class LocalTransportMixin(_MixinBase):
@@ -538,6 +666,7 @@ class LocalTransportMixin(_MixinBase):
         transport: EndpointBusCapability,
         device_data: dict[str, Any] | None = None,
         device: Any = None,
+        earlier: _RefreshParameterRead | None = None,
     ) -> tuple[dict[str, Any], bool]:
         """Read configuration parameters using library's named parameter mapping.
 
@@ -550,6 +679,8 @@ class LocalTransportMixin(_MixinBase):
                 for family-gated ranges; None reads the family-agnostic set.
             device: The BaseInverter owning ``transport``, for the link-down
                 gate below; None skips the gate (direct-transport callers).
+            earlier: What this poll's ``refresh()`` read. Ranges it covers
+                completely are not read again.
 
         Returns:
             Tuple of (parameter dict matching HTTP API format, completeness
@@ -650,6 +781,9 @@ class LocalTransportMixin(_MixinBase):
             # Read all parameter ranges using library's register-to-name mapping
             # The library handles bit field extraction automatically
             register_ranges = [
+                # Inverter clock words (12-14): optional evidence read (#728),
+                # see _OPTIONAL_PARAMETER_RANGES above.
+                _CLOCK_RANGE,
                 (
                     20,
                     3,
@@ -667,6 +801,9 @@ class LocalTransportMixin(_MixinBase):
                 # rejected (#295); splitting the range would cost extra
                 # Modbus reads for nothing.
                 (64, 26),
+                # Charge voltage reference (99): its own OPTIONAL range, see
+                # _OPTIONAL_PARAMETER_RANGES below (#626 review).
+                _REG99_RANGE,
                 (
                     100,
                     4,
@@ -724,11 +861,36 @@ class LocalTransportMixin(_MixinBase):
                 *hybrid_schedule_ranges,
             ]
 
-            for start, count in register_ranges:
+            known = earlier.by_register(transport) if earlier else {}
+
+            def is_known(span: tuple[int, int]) -> bool:
+                return all(register in known for register in range(span[0], sum(span)))
+
+            # Known ranges come last: a write may go out while the others are
+            # read. Then the values from refresh() may be older than the write,
+            # and the known ranges are read again too.
+            for start, count in sorted(register_ranges, key=is_known):
+                if (
+                    earlier
+                    and is_known((start, count))
+                    and not earlier.overwritten(transport)
+                ):
+                    for register in range(start, start + count):
+                        params.update(known[register])
+                    continue
                 try:
                     named_params = await transport.read_named_parameters(start, count)
                     params.update(named_params)
                 except Exception as range_err:
+                    if (start, count) in _OPTIONAL_PARAMETER_RANGES:
+                        _LOGGER.debug(
+                            "Optional param register range %d-%d not read (%s); "
+                            "the parameter read stays complete",
+                            start,
+                            start + count - 1,
+                            range_err,
+                        )
+                        continue
                     failed_ranges.append(f"{start}-{start + count - 1}")
                     _LOGGER.debug(
                         "Failed to read param registers %d-%d: %s",
@@ -930,6 +1092,9 @@ class LocalTransportMixin(_MixinBase):
         grid_type_override = self._get_device_grid_type(serial)
         if features and grid_type_override:
             _apply_grid_type_override(features, grid_type_override)
+        answers = apply_firmware_rules(
+            self._firmware_answers, serial, features, firmware_version
+        )
         device_data: dict[str, Any] = {
             "type": "inverter",
             "model": model,
@@ -943,12 +1108,13 @@ class LocalTransportMixin(_MixinBase):
         }
 
         if energy_data := inverter.transport_energy:
-            family = (features or {}).get("inverter_family")
-            operands = consumption_operand_keys(family)
+            basis = local_consumption_basis(features, answers["two_pv_inputs"])
+            operands = consumption_operand_keys(basis)
             device_data["consumption_evidence"] = consumption_evidence(energy_data)
-            energy_sensors = _build_energy_sensor_mapping(energy_data, family)
+            energy_sensors = _build_energy_sensor_mapping(energy_data, basis)
+            drop_missing_load_energy(energy_sensors, features)
             device_data["sensors"].update(energy_sensors)
-            device_data["consumption_basis"] = local_consumption_basis(family)
+            device_data["consumption_basis"] = basis
             device_data["energy_sample_times"] = local_daily_sample_times(
                 energy_sensors, energy_data, consumption_keys=operands
             )
@@ -1066,12 +1232,9 @@ class LocalTransportMixin(_MixinBase):
             include_params = self._local_parameters_loaded
             await inverter.refresh(include_parameters=include_params)
 
-            # Cache firmware version - only read once from transport, reuse on subsequent updates
-            if serial not in self._firmware_cache:
-                self._firmware_cache[serial] = (
-                    await transport.read_firmware_version() or "Unknown"
-                )
-            firmware_version = self._firmware_cache[serial]
+            firmware_version = await _local_firmware_version(
+                self._firmware_cache, self._firmware_read_attempts, serial, transport
+            )
 
             if inverter.transport_runtime is None:
                 raise TransportReadError(
@@ -1390,13 +1553,12 @@ class LocalTransportMixin(_MixinBase):
 
                 await mid_device.refresh()
 
-                if serial not in self._firmware_cache:
-                    fw = "Unknown"
-                    read_fw = getattr(transport, "read_firmware_version", None)
-                    if read_fw is not None:
-                        fw = await read_fw() or "Unknown"
-                    self._firmware_cache[serial] = fw
-                firmware_version = self._firmware_cache[serial]
+                firmware_version = await _local_firmware_version(
+                    self._firmware_cache,
+                    self._firmware_read_attempts,
+                    serial,
+                    transport,
+                )
 
                 if not mid_device.has_data:
                     raise TransportReadError(
@@ -1459,6 +1621,7 @@ class LocalTransportMixin(_MixinBase):
                 # (or fall back to the direct check for the deprecated single-
                 # device path which doesn't set _include_params_this_cycle).
                 include_params = getattr(self, "_include_params_this_cycle", False)
+                refresh_read = _RefreshParameterRead(inverter)
                 await inverter.refresh(include_parameters=include_params)
 
                 features: dict[str, Any] = {}
@@ -1475,7 +1638,7 @@ class LocalTransportMixin(_MixinBase):
                     # so it never fired (issue #243).
                     if include_params:
                         try:
-                            await inverter.detect_features()
+                            await detect_inverter_features(inverter)
                         except Exception as e:
                             _LOGGER.warning(
                                 "LOCAL: Could not detect features for %s: %s",
@@ -1507,18 +1670,25 @@ class LocalTransportMixin(_MixinBase):
                             features.get("supports_three_phase"),
                         )
 
-                if serial not in self._firmware_cache:
-                    fw = "Unknown"
-                    transport = inverter.transport
-                    read_fw = (
-                        getattr(transport, "read_firmware_version", None)
-                        if transport
-                        else None
-                    )
-                    if read_fw is not None:
-                        fw = await read_fw() or "Unknown"
-                    self._firmware_cache[serial] = fw
-                firmware_version = self._firmware_cache[serial]
+                firmware_version = await _local_firmware_version(
+                    self._firmware_cache,
+                    self._firmware_read_attempts,
+                    serial,
+                    inverter.transport,
+                )
+                answers = apply_firmware_rules(
+                    self._firmware_answers, serial, features, firmware_version
+                )
+                await self._confirm_type_code(
+                    config,
+                    self._endpoint_bus_registry.validate_capability(
+                        transport,
+                        serial=serial,
+                        expected_config=self._expected_bus_config(serial),
+                    ),
+                    features,
+                    firmware_version,
+                )
 
                 runtime_data = inverter.transport_runtime
                 energy_data = inverter.transport_energy
@@ -1575,14 +1745,15 @@ class LocalTransportMixin(_MixinBase):
                 }
 
                 if energy_data:
-                    family = (features or {}).get("inverter_family")
-                    operands = consumption_operand_keys(family)
+                    basis = local_consumption_basis(features, answers["two_pv_inputs"])
+                    operands = consumption_operand_keys(basis)
                     device_data["consumption_evidence"] = consumption_evidence(
                         energy_data
                     )
-                    energy_sensors = _build_energy_sensor_mapping(energy_data, family)
+                    energy_sensors = _build_energy_sensor_mapping(energy_data, basis)
+                    drop_missing_load_energy(energy_sensors, features)
                     device_data["sensors"].update(energy_sensors)
-                    device_data["consumption_basis"] = local_consumption_basis(family)
+                    device_data["consumption_basis"] = basis
                     device_data["energy_sample_times"] = local_daily_sample_times(
                         energy_sensors, energy_data, consumption_keys=operands
                     )
@@ -1754,7 +1925,10 @@ class LocalTransportMixin(_MixinBase):
                         param_data,
                         param_read_complete,
                     ) = await self._read_modbus_parameters(
-                        param_transport, device_data, device=inverter
+                        param_transport,
+                        device_data,
+                        device=inverter,
+                        earlier=refresh_read,
                     )
                     param_data = self._reconcile_parameter_read(
                         serial,
@@ -1909,7 +2083,7 @@ class LocalTransportMixin(_MixinBase):
                     ):
                         await inverter.refresh(force=False, include_parameters=True)
                     if hasattr(inverter, "detect_features"):
-                        await inverter.detect_features()
+                        await detect_inverter_features(inverter)
                     loaded += 1
                     _LOGGER.debug(
                         "LOCAL: Background parameter load complete for %s",
@@ -1961,6 +2135,95 @@ class LocalTransportMixin(_MixinBase):
             severity=ir.IssueSeverity.WARNING,
             translation_key="dongle_validation_disabled",
         )
+
+    async def _confirm_type_code(
+        self,
+        config: Mapping[str, Any],
+        transport: EndpointBusCapability | None,
+        features: Mapping[str, Any],
+        firmware: str,
+    ) -> None:
+        """Read the type code again if the entry stores another one, or no firmware.
+
+        Entries from version 1 store none, so their first refresh does not know
+        the family. A single wrong read must not be stored: it would decide
+        which entities exist from the next start on. The serial number shows that
+        the address still leads to the configured inverter.
+        """
+        serial = config.get("serial", "")
+        code = features.get("device_type_code")
+        needs_firmware = bool(
+            known_firmware_version({"firmware_version": firmware})
+        ) and not known_firmware_version(config)
+        if (
+            transport is None
+            or serial in self._type_code_refused
+            or family_to_store(code) is None
+            or (code == config.get("device_type_code") and not needs_firmware)
+            or self._confirmed_type_codes.get(serial) == (code, firmware)
+        ):
+            return
+        try:
+            again = await transport.read_device_type()
+            found = await transport.read_serial_number()
+        except Exception as err:
+            _LOGGER.debug("LOCAL: No second type code read for %s: %s", serial, err)
+            return
+        if again != code:
+            _LOGGER.log(
+                logging.DEBUG if serial in self._type_code_doubts else logging.WARNING,
+                "LOCAL: Type code of %s read as %s and then %s; not stored",
+                serial,
+                code,
+                again,
+            )
+            self._type_code_doubts.add(serial)
+            return
+        # Version 1 entries hold a serial that was typed by hand.
+        if found.strip().upper() != serial.strip().upper():
+            self._type_code_refused.add(serial)
+            _LOGGER.warning(
+                "LOCAL: The address of %s leads to %s; its type code is not stored",
+                serial,
+                found or "a device without a serial number",
+            )
+            return
+        self._confirmed_type_codes[serial] = (again, firmware)
+        self._type_codes_to_save = True
+
+    def _save_confirmed_type_codes(self) -> None:
+        """Store them for the next start. The running entry is not reloaded."""
+        if not self._type_codes_to_save:
+            return
+        self._type_codes_to_save = False
+        self.saved_entry_data = store_type_codes(
+            self.entry.data, self._confirmed_type_codes
+        )
+        _LOGGER.info(
+            "LOCAL: Storing the live device type codes: %s", self._confirmed_type_codes
+        )
+        self.hass.config_entries.async_update_entry(
+            self.entry, data=self.saved_entry_data
+        )
+
+    def _skip_removed_sensors(
+        self, sensors: dict[str, Any], serial: str, keys: frozenset[str]
+    ) -> None:
+        """Leave out ``keys`` if an earlier live reading removed them.
+
+        An entry whose type code can't be stored would otherwise create them
+        again at every start. Such an inverter has its other sensors in the
+        registry; a new one has none and gets them all.
+        """
+        registry = er.async_get(self.hass)
+
+        def known(key: str) -> bool:
+            unique_id = f"{serial}_{key}"
+            return registry.async_get_entity_id("sensor", DOMAIN, unique_id) is not None
+
+        if known("pv2_power") and not any(known(key) for key in keys):
+            for key in keys:
+                sensors.pop(key, None)
 
     def _build_static_local_data(self) -> dict[str, Any]:
         """Build device data from config entry metadata without register reads.
@@ -2018,6 +2281,22 @@ class LocalTransportMixin(_MixinBase):
                 if not is_gridboss
                 else {}
             )
+            answers = apply_firmware_rules(
+                self._firmware_answers, serial, features, firmware
+            )
+            if dtc == DEVICE_TYPE_CODE_LXP_LB or (
+                not dtc and features.get("inverter_family") == INVERTER_FAMILY_LXP
+            ):
+                # The stored version may be older than the last firmware update.
+                # These sensors would then be created and removed at every start,
+                # so they wait for the first live read.
+                features["no_eps_apparent_power_per_leg"] = True
+            if answers["two_pv_inputs"] is None and dtc:
+                # Without a stored firmware version, PV3 waits for the first
+                # live read. Sensors created here would stay.
+                features["pv_string_count"] = 2
+            elif answers["two_pv_inputs"] is None and not is_gridboss:
+                self._skip_removed_sensors(sensors, serial, PV3_SENSORS)
 
             if features.get("family_source") == "model_fallback":
                 # Behavior change for legacy UNKNOWN-family entries: the static
@@ -2042,7 +2321,7 @@ class LocalTransportMixin(_MixinBase):
 
             device_data: dict[str, Any] = {
                 "type": device_type,
-                "model": model or ("GridBOSS" if is_gridboss else "Unknown"),
+                "model": _static_model(config),
                 "serial": serial,
                 "firmware_version": firmware,
                 "identity_unavailable": True,
@@ -2324,6 +2603,7 @@ class LocalTransportMixin(_MixinBase):
         # sync their Repairs issues.  Runs BEFORE the all-failed check so a
         # full-outage cycle still raises/clears the issues (eg4-57g).
         self._sync_transport_link_state(processed)
+        self._save_confirmed_type_codes()
 
         # A failed endpoint can retain the previous device dict while a
         # sibling succeeds. Its identity cannot support a display selection.
@@ -2662,6 +2942,17 @@ class LocalTransportMixin(_MixinBase):
             blank_incomplete_group_energy(
                 group_sensors, [data.get("sensors", {}) for _, data in group_devices]
             )
+            if not stale_members:
+                # A group with an error-marked member is not published, so its
+                # carried values must not become rollover history (#779). A
+                # GridBOSS error, checked below, leaves member counters valid.
+                withhold_staggered_daily_resets(
+                    self._group_day_states.setdefault(
+                        f"parallel_group_{group_name.lower()}", GroupDayState()
+                    ),
+                    group_sensors,
+                    {serial: data.get("sensors", {}) for serial, data in group_devices},
+                )
             group_sample_times = aggregate_daily_sample_times(
                 group_sensors, (data for _, data in group_devices)
             )
@@ -2772,22 +3063,13 @@ class LocalTransportMixin(_MixinBase):
             if source != "inverter" and not has_mid_device:
                 group_sensors["consumption"] = None
                 group_sensors["consumption_lifetime"] = None
-            elif not has_mid_device:
-                # The group sums member consumption, so its series changes
-                # with any member's formula and waits for every member (#659).
-                member_bases = [
-                    member.get("consumption_basis") for _, member in group_devices
-                ]
-                basis = group_consumption_basis(member_bases)
-                pg_device_data["consumption_basis"] = basis
-                if (
-                    basis == CONSUMPTION_BASIS_UNRESOLVED
-                    and CONSUMPTION_BASIS_OFFGRID_LOAD in member_bases
-                ):
-                    # Never publish a sum mixing both formulas: it steps down
-                    # before the continuity decision can absorb the change.
-                    group_sensors["consumption"] = None
-                    group_sensors["consumption_lifetime"] = None
+            elif not has_mid_device and any(
+                member.get("consumption_basis") == BASIS_LOAD_SIDE
+                for _, member in group_devices
+            ):
+                # The group sums member consumption, so its lifetime series
+                # changed together with that of its 12000XPs (#659).
+                pg_device_data["consumption_basis"] = BASIS_LOAD_SIDE
 
             if stale_members:
                 # Error key -> all PG sensor entities go unavailable

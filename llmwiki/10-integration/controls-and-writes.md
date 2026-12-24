@@ -10,8 +10,10 @@ canonical-for:
   - optimistic state, retention, and the 300s TTL coupling
   - post-write refresh judged by data-object identity
   - control write error surfacing
+  - the two lock layers - logical control-transaction locks and the endpoint bus owner (gate turns, admission classes, reentrancy, transaction / poll_transaction / control_admission, deadlines, the battery-bridge exception)
 sources:
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/737
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/817
   - resource: tests/test_issue_724_link_down_cloud_params.py
   - resource: custom_components/eg4_web_monitor/utils.py
   - resource: custom_components/eg4_web_monitor/base_entity.py
@@ -28,12 +30,18 @@ sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/425
   - resource: custom_components/eg4_web_monitor/control_discovery.py
   - resource: memory/cloud-raw-register-write-broken.md
+  - resource: custom_components/eg4_web_monitor/endpoint_bus.py
+  - resource: custom_components/eg4_web_monitor/clock_discipline.py
+  - resource: custom_components/eg4_web_monitor/battery_bus.py
+  - resource: custom_components/eg4_web_monitor/_config_flow/battery.py
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/789
   - resource: memory/issue-476-green-mode-bit14.md
   - resource: memory/battery-control-mode-soc-vs-voltage.md
   - resource: eg4_web_monitor issues #310, #328, #362, #476, #485
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/657
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/569
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/570
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/766
 verified-against:
   # Beta.4 changes only: d5ce6bf with pylxpweb fe501a3.
   # #745 Quick Charge only, eg4_web_monitor 4b05642 and pylxpweb 0.10.0b19. Other claims retain their pins.
@@ -69,7 +77,13 @@ verified-against:
 # Base: ce50c2509d1cb689a2e90eefc907c1a3a5ae2d7e; change provenance: https://github.com/joyfulhouse/eg4_web_monitor/pull/707.
 # Only those claims use this change-set reference; other claims retain their pins above.
 # Section 8 only, at the inline pins below.
-last-verified: 2026-12-15
+# #766 H68 exception in the section 1 local_write_blocked_reason row: base 392d303 plus the #766 change set. Other claims retain their pins.
+# #789, re-verified at 6689c0a on 2026-12-18: the section 3 _write_with_local_transport row and
+# all of section 3.1 (both lock-layer rows, the endpoint-bus semantics rows and the derived
+# caller sets). Rechecked unchanged against fa8b644 (#790 merge) the same day. Other claims
+# retain their pins.
+# "AC charge power on off-grid models" only: added 2026-12-22, checked at 08913e8 and pylxpweb e27a880.
+last-verified: 2026-12-18
 see-also:
   - ../40-hardware/registers.md
   - ../60-history/open-contradictions.md
@@ -201,6 +215,8 @@ local transport attached?  (coordinator.has_local_transport(serial))
 │      → await local_write()
 │           on HomeAssistantError → cloud_write()  [only if a cloud client exists]
 │           no cloud client       → the local error propagates UNCHANGED
+│           pylxpweb's WrongDeviceKindError in the cause chain
+│                                 → raise, never the cloud (#827)
 ├── yes, but coordinator.is_transport_link_down(serial)
 │      → skip local entirely, log WARNING, go straight to cloud
 └── no
@@ -210,12 +226,24 @@ after a cloud write while a local transport is attached:
     coordinator.note_parameters_written(serial, local_values)   # local-raw seed
 ```
 
+The `WrongDeviceKindError` branch is `verified-against-code` in the
+[#827](https://github.com/joyfulhouse/eg4_web_monitor/issues/827) change set. pylxpweb raises the
+error since 0.10.0b26. The branch does not protect writes that go straight to the cloud, such as the
+GridBOSS smart port mode in hybrid mode, cloud-only controls and every write while the local link is
+known to be down.
+
+The guard itself checks only writes by name, and only registers where a GridBOSS has a setting of its own. It does not
+check writes by register address: PV Input Mode (H20), the schedule times, Start Charge Power Threshold
+(H117) and the smart port options in `coordinator.write_midbox_options`. Names outside the GridBOSS's own
+registers, such as Battery Backup (H21) and PV Start Voltage (H22), pass as well. When an address leads to
+the wrong device, those are still written ([#846](https://github.com/joyfulhouse/eg4_web_monitor/issues/846)).
+
 | Parameter | Meaning |
 |---|---|
 | `local_write` | Coroutine factory performing the local register write |
 | `cloud_write` | Coroutine factory for the equivalent cloud write, or `None` when the action has no cloud path (raw-register-only controls) — then local errors propagate unchanged |
 | `local_values` | The written parameters **in the LOCAL-RAW representation** the attached-transport cache uses. Merged into the parameter cache when the write landed via cloud. The cache may then hold cloud strings from a link-down refill beside these ints; decoders read each value by its type ([#724](https://github.com/joyfulhouse/eg4_web_monitor/issues/724)). A setting whose cloud form has another name may also carry that form as a `str` (schedule hour/minute, Start Discharge Power) or a `DualFormSeed` (AC Charge reg 71, whose local name is also window 2's cloud end minute). Every merge point — the acknowledgement, read reconciliation and the publish overlay — applies `coordinator.resolve_parameter_seed`: a `str` seed only over a cloud `str`, an int seed on a `PARAMETER_KEYS_WITH_TWO_MEANINGS` name only over an int, so a refill during or after the write cannot turn a window-1 seed into window 2's hour |
-| `local_write_blocked_reason` | When not `None`, routes the write CLOUD-ONLY (tree above). Supplied by `number.py` → `_offgrid_cloud_only_reason` and (r5) an equivalent inline check in `time.py`, both of which **fail closed**: EG4_OFFGRID, a missing family and UNKNOWN all block the local path; only `is_positively_non_offgrid_family` permits it. The #570 evidence sweep applies it to every scalar register the number platform can write on a possibly-off-grid unit — the off-grid-created set (66, 158–161, 74, 101, 102, 105, 125, 202, 227, 228, 169, 100, 22) plus (r5) the fail-open-created grid-tied scalars reachable before family resolution (67, 82, 83, 103, 116; raw 117 is refused outright, having no cloud path) and, since [#592](https://github.com/joyfulhouse/eg4_web_monitor/issues/592), the daily peak-shaving scalars created in the same fail-open branch (206, 207, 208, 218, 219, 232; H206 added by [#707](https://github.com/joyfulhouse/eg4_web_monitor/pull/707), `verified-against-code` in the [PR #707 change set](https://github.com/joyfulhouse/eg4_web_monitor/pull/707), `number.py` → `PeakShavingNumber.async_set_native_value`) — and (r5) to the schedule time entities' packed `write_register` path. Derivation and blind spots live in `_offgrid_cloud_only_reason`'s docstring; per-register evidence grades are the keeper's ([`40-hardware/registers.md`](../40-hardware/registers.md)). It is a hand-maintained list: no mechanism consults ledger grades, and bit-level switch/select writes and direct library calls remain outside it. The Quick Charge Duration live reg-234 adjust is also outside this router but carries its own fail-closed `is_positively_non_offgrid_family` gate at the entity (#570 adversarial round 1 — on off-grid the live-active check is cloud-routed, so no local H233 rejection gated it) |
+| `local_write_blocked_reason` | When not `None`, routes the write CLOUD-ONLY (tree above). Supplied by `number.py` → `_offgrid_cloud_only_reason`, (r5) `time.py`, and `switch.py` → `EG4InverterSwitch`. All ask `control_families.py` → `local_write_allowed`, which **fails closed**: only a family that the control's row lists under `local_write` permits the local path. No schedule or number lists EG4_OFFGRID there; seven switches do, without a recorded off-grid test, as [#570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570) left them. A missing family and UNKNOWN never pass. The #570 evidence sweep applies it to every scalar register the number platform can write on a possibly-off-grid unit — the off-grid-created set (66, 158–161, 74, 101, 102, 105, 125, 202, 227, 228, 169, 100, 22) plus (r5) the fail-open-created grid-tied scalars reachable before family resolution (67, 82, 83, 103, 116; raw 117 is refused outright, having no cloud path) and, since [#592](https://github.com/joyfulhouse/eg4_web_monitor/issues/592), the daily peak-shaving scalars created in the same fail-open branch (206, 207, 208, 218, 219, 232; H206 added by [#707](https://github.com/joyfulhouse/eg4_web_monitor/pull/707), `verified-against-code` in the [PR #707 change set](https://github.com/joyfulhouse/eg4_web_monitor/pull/707), `number.py` → `PeakShavingNumber.async_set_native_value`) — and (r5) to the schedule time entities' packed `write_register` path. That path has one exception ([#766](https://github.com/joyfulhouse/eg4_web_monitor/issues/766)). On a pure-LOCAL entry, `time.py` → `EG4ScheduleTimeEntity._local_write_proven` leaves the AC Charge window-1 start (H68) unblocked when `utils.py` → `ac_charge_start_1_local_allowed` passes its cached pre-check for the one tested 12000XP 15 kW unit. The write then goes through `coordinator.py` → `write_ac_charge_start_1_verified` rather than `write_register`. That method rejects any value that is not a packed time. It resolves the attachment with `ac_charge_start_1_capability`, which mirrors `quick_charge_dongle`. Inside the bus transaction it re-reads the serial, H19, H0-H1 and the raw H7-H10 words, and it rechecks the attachment before and after those reads. It raises if the write is not acknowledged. The cached model and firmware strings are therefore never the last check. The keeper's schedule write evidence boundary owns that scope and its grades. This exception is `verified-against-code` in the #766 change set. Derivation and blind spots live in `_offgrid_cloud_only_reason`'s docstring; per-register evidence grades are the keeper's ([`40-hardware/registers.md`](../40-hardware/registers.md)). It is a hand-maintained list: no mechanism consults ledger grades, and bit-level switch/select writes and direct library calls remain outside it. The Quick Charge Duration live reg-234 adjust is also outside this router but carries its own fail-closed `is_positively_non_offgrid_family` gate at the entity (#570 adversarial round 1 — on off-grid the live-active check is cloud-routed, so no local H233 rejection gated it) |
 
 ### 1.1 Why a known-down link skips local entirely
 
@@ -454,7 +482,7 @@ evidence sweep that derived the full protected set is issue **#570**.
 | `write_named_parameter(param, value, serial)` | `transport.write_named_parameters({p: v})` | The default local write | `coordinator.py:1664-1710` |
 | `write_raw_parameter(address, value, serial)` | `transport.write_parameters({addr: val})` | Registers with **no name AND no cloud param** (e.g. reg 117) | `coordinator.py:1712-1750` |
 | `write_register(register, value, serial)` | same call | Packed schedule registers (FC06) | `coordinator.py:1752-1794` |
-| `_write_with_local_transport(...)` | shared shell | Acquire endpoint lock, reconnect if needed, write, translate errors to `HomeAssistantError` | `coordinator.py:1553-1594` |
+| `_write_with_local_transport(...)` | shared shell | Validate the owner-issued capability, take its bus `transaction()` (§3.1), reconnect if needed, recheck the control target, write, translate errors to `HomeAssistantError` | `coordinator.py` → `_write_with_local_transport` (`verified-against-code` at `6689c0a`; the other rows keep the page pin) |
 | `async_write_battery_control_mode` | two-bit reg-179 transaction under `control_transaction_lock` | Battery charge/discharge regime | `coordinator.py:1844-1943` |
 
 All rows: `verified-against-code`.
@@ -466,10 +494,39 @@ explicitly says "do not merge them piecemeal" (`verified-against-code` — `coor
 
 | Lock | Scope | Why | Cite |
 |---|---|---|---|
-| **Logical transaction locks** | module level, keyed `(serial, control)` | A config-entry reload must not hand out a fresh lock mid-write | `coordinator.py:151`, `:1798-1810` |
-| **Endpoint locks** | pylxpweb's `_op_lock` rebound to a HA-scoped, **task-reentrant** `EndpointOperationLock`, keyed by physical `host:port` or tty | pylxpweb's named-parameter read-modify-write **nests** the op lock; a plain `asyncio.Lock` deadlocks | `coordinator.py:1596-1636`, `transport_serialization.py:26-57` |
+| **Logical transaction locks** | Module-level `asyncio.Lock`s in `_CONTROL_TRANSACTION_LOCKS`, keyed `(serial, control)` and handed out by `control_transaction_lock` | The bus serializes single operations but cannot stop another service call from interleaving between the calls of one multi-call control (a schedule's hour/minute writes, the battery regime's charge/discharge writes). The locks are module level because a config-entry reload must not hand out a fresh lock while the old coordinator's write still holds the previous one | `coordinator.py` → `_CONTROL_TRANSACTION_LOCKS`, `control_transaction_lock`, and the reload-safety comment in `EG4DataUpdateCoordinator.__init__` that names `_CONTROL_TRANSACTION_LOCKS` |
+| **Endpoint bus owner** | One HA-scoped `EndpointBusRegistry` (`get_endpoint_bus_registry`, stored in `hass.data`, shared across config entries) keeps one `_EndpointBusOwner` per `physical_endpoint_key`. Inverter and GridBOSS capabilities from `create_capability` / `create_discovery_capability` sit behind it. The battery bridge does not (below) | Wire operations on one physical adapter must not interleave, whichever logical device or config entry issues them | `endpoint_bus.py` → `EndpointBusRegistry.create_capability`, `get_endpoint_bus_registry`, `physical_endpoint_key`, `_EndpointBusOwner` |
 
-All rows: `verified-against-code`.
+Both rows: `verified-against-code` at `6689c0a`. The claims below define the endpoint row's
+semantics. Each is `verified-against-code` at `6689c0a`.
+
+| Claim | Cite |
+|---|---|
+| **What takes a gate turn.** `_EndpointBusOwner.invoke`, `transaction` and `poll_transaction` call `_TaskReentrantGate.acquire`. `shutdown` acquires with `deadline=False`, or holds the gate through `hold_if_locked` when the capability's wire tasks are still in flight. Nothing else acquires: capability properties (`get_property` / `set_property`), `status`, the snapshot accessors, `begin_shutdown`, and `check_link` on a raw transport that lacks it (that returns `True` without a turn). A capability method takes a turn (or, through `shutdown`, a hold) exactly when it reaches one of those four owner methods | `endpoint_bus.py` → `_EndpointBusOwner.invoke` / `transaction` / `poll_transaction` / `shutdown`, `EndpointBusCapability.check_link` |
+| **Three admission classes, set in `invoke`.** Write class (`priority=True`): a method in `_WRITE_OPERATIONS`, or a method in `_POLL_OPERATIONS` while `control_admission()` is active. Poll class (`poll=True`): a method in `_POLL_OPERATIONS` otherwise. Ordinary class (both `False`): every other method routed through `invoke`; at this pin that is `connect`, `disconnect`, `check_link` and the identity reads `read_device_type`, `read_firmware_version`, `read_parallel_config`, `read_serial_number`. The two sets are the code's; read them there rather than from this page. How the gate orders the classes is owned by [data-flow-by-mode.md](data-flow-by-mode.md) §3 | `endpoint_bus.py` → `_EndpointBusOwner.invoke`, `_POLL_OPERATIONS`, `_WRITE_OPERATIONS` |
+| **Task reentrancy.** If the task that holds the gate acquires again, `acquire` only increments a depth counter, whatever class it asks for. A multi-call `transaction()` therefore cannot deadlock itself | `endpoint_bus.py` → `_TaskReentrantGate.acquire` / `release` |
+| **`transaction()`** acquires with `priority=True`. `_write_with_local_transport` holds it across the reconnect check, the control-target recheck and the write. `write_quick_charge_dongle` takes `dongle.transaction()` directly, outside that shell | `endpoint_bus.py` → `_EndpointBusOwner.transaction`; `coordinator.py` → `_write_with_local_transport`, `write_quick_charge_dongle` |
+| **`poll_transaction()`** hardcodes `acquire(poll=True)`. It never takes write priority, and `control_admission()` does not change it | `endpoint_bus.py` → `_EndpointBusOwner.poll_transaction` |
+| **`control_admission()`** is a `@contextmanager` that sets the private `ContextVar` `_CONTROL_ADMISSION`. The only reader that changes admission is `invoke`, which promotes `_POLL_OPERATIONS` methods to the write class. Tasks created inside the block inherit the flag | `endpoint_bus.py` → `control_admission`, `_CONTROL_ADMISSION`, `_EndpointBusOwner.invoke` |
+| **Deadlines.** Only a `deadline=True` acquire that has to queue is bounded. It raises `EndpointAdmissionError` at once if `MAX_ENDPOINT_WAITERS` (`64`) are already queued, otherwise after `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS` (`10.0`). Each time a turn completes and releases the gate, each still-queued poll-class waiter's deadline is renewed, at most twice per waiter; a single turn that holds the gate past the deadline therefore still expires the waiters behind it. Write-class and ordinary-class waiters are never renewed. `shutdown`'s `deadline=False` acquire has no timeout and ignores the waiter cap | `endpoint_bus.py` → `MAX_ENDPOINT_WAITERS`, `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`, `_TaskReentrantGate.acquire` / `_release_if_idle` |
+| **Exception: the battery bridge.** `battery_bus.py` → `BatteryBusCoordinator.__init__` and `_config_flow/battery.py` construct `BatteryModbusTransport` directly and run it outside any owner, serialized by `BatteryBusCoordinator._poll_lock` in steady state. They only call `EndpointBusRegistry.reserve_external_endpoint`, which keeps inverter and discovery owners off that endpoint (and refuses a reservation an owner already holds) | `battery_bus.py` → `BatteryBusCoordinator`; `_config_flow/battery.py`; `endpoint_bus.py` → `EndpointBusRegistry.reserve_external_endpoint` |
+
+**Derived caller sets.** The lists below come from `git grep` over `custom_components/` at
+`6689c0a`. **Blind spot:** no code guard limits these callers, so a new call site changes the
+set without touching this page. Re-run the grep before relying on it.
+
+| Grep at `6689c0a` | Production callers |
+|---|---|
+| `poll_transaction` | `clock_discipline.py` → `EndpointBusClockPort.read_words` (the #728 clock read) |
+| `\.transaction()` | `coordinator.py` → `_write_with_local_transport`, `write_quick_charge_dongle`; `clock_discipline.py` → `EndpointBusClockPort.transaction`, a `pylxpweb.clock.ClockPort` hook for the later write phase. The class docstring says Phase 0 never runs it, and `write_words` refuses every write |
+| `control_admission` | `coordinator_mixins.py` → `_refresh_device_parameters`, only when `control_readback=True`, around the awaited `_fetch_parameters`; `clock_discipline.py` → `_admitted`, a bare `with control_admission(): yield` adapter behind `EndpointBusClockPort.readback_admission`, which has **no production caller** (only `tests/test_clock_discipline.py` calls it) |
+| `control_readback=True` | `coordinator_mixins.py` → `async_refresh_device_parameters`. Its own callers settle a control write. Some run inline after the write (entity verification in `base_entity.py`, `number.py`, `select.py`, `switch.py`, `time.py`; the schedule clear in `button.py`). One runs deferred: `coordinator.py` → `_schedule_seed_settle_recheck` → `_recheck_refresh`, a one-shot `async_call_later` timer after a disagreeing post-write read |
+
+The endpoint row replaces an earlier one that described pylxpweb's `_op_lock` rebound to an
+`EndpointOperationLock` in `transport_serialization.py`. #582 (`86428c0`) deleted that file
+and the rebinding, so that row had cited a missing symbol at every pin since (#789).
+pylxpweb's own per-transport locks still run beneath the gate on the wire.
+[`20-pylxpweb/transports.md`](../20-pylxpweb/transports.md) owns them.
 
 ### 3.2 Routing convention
 
@@ -595,7 +652,7 @@ confirmation. `verified-against-code` at `bb1de17`:
 | **Number** | `optimistic_value_context()` publishes the optimistic value; the body sets `write.refresh_ok`; the exit either clears or arms retention | `_write_parameter` and `_write_voltage_register` both go through the shared router with `local_values=` seeding. `_refresh_related_entities()` returns a bool and **never raises** | `base_entity.py:984-1026`; `number.py:438-489`, `:491-536`, `:538-555` |
 | **Voltage registers** | Local writes by **name**; cloud writes by **raw register address** | Asymmetric on purpose. **Exception ([#592](https://github.com/joyfulhouse/eg4_web_monitor/issues/592)):** the peak-shaving voltage rows H208/H219 do **not** use `_write_voltage_register` — their pylxpweb name carries a DIV_10 transport scaling, so they go through `_write_parameter` with plain volts and the cloud named writer (§10 #10) | `number.py:513-525`; `PeakShavingNumber.async_set_native_value` |
 | **Time** | **Explicit** optimistic management — no `finally`-clearing context manager | Because a successful write with a failed refresh must **retain**. LOCAL/HYBRID on a positively resolved non-off-grid family write one packed FC06 register; off-grid/unresolved families are blocked fail-closed onto the cloud paths with the local-raw cache seeded under the register's alias keys (#570 r5/r6, PR #600 change set); CLOUD uses `write_time_parameter` (writeTime families) or separate `*_HOUR` + `*_MINUTE` writes | `base_entity.py:1109-1114`; `time.py` module docstring |
-| **Select** | `EG4BaseSelect._cache_state()` masks the optimistic option **synchronously** | | `base_entity.py:1220-1233` |
+| **Select** | `EG4BaseSelect._cache_state()` masks the optimistic option **synchronously** | **Exception (#798):** `EG4PVInputModeSelect` writes H20 locally only over a WiFi dongle, only to models `utils.py` → `pv_input_mode_local_refusal` allows, and only after a same-lease read shows a known mode. A mode shown through `displayed_pv_input_mode` (LXP-LB-BR) doesn't count as known. EG4 off-grid inverters are refused on every route (#815). LOCAL/HYBRID have no cloud fallback. Other cloud-only entries read H20 from the portal, then send one write (`single_attempt=True`). Only a matching same-lease readback is success; anything else raises and is never retried | `base_entity.py:1220-1233` |
 | **Switch** | Full envelope, §4 | | `base_entity.py:1440-1541` |
 
 All rows: `verified-against-code`.
@@ -697,6 +754,18 @@ Platform route signatures: `number.py` → `_number_route_signature`,
 | 8 | A seed may only be superseded when a read **observes a concrete value for that field** (`seed.at <= now AND observed[field] is not None`) — not merely because a read started. Otherwise a partial range-read returning `None` clears the seed and reverts a just-written state | `verified-against-code` — seed supersede logic, `coordinator.py:1273-1347` |
 | 9 | Only a **delta test** (write → readback → restore) demonstrates that a write path carries values at all. A no-op write proves format acceptance, not targeting. pylxpweb's cloud `write_parameters({reg: raw})` form-encoded a dict that aiohttp serialised as `data=<key>&data=<key>`, dropping every value while looking successful | Split by what the pin can actually show. The **fix is present**: the named cloud write applies the canonical `ScaleFactor` — `verified-against-code` at pylxpweb `204b95d`, `endpoints/control.py` → `write_parameters` (`:282`, scaling at `:420-431`). The **historical form-encoding defect is not verifiable from a tree in which it is fixed** — `asserted-unverified` (`memory/cloud-raw-register-write-broken.md`), as is "broken since inception". The delta test is `verified-against-code` for the **code path** only; what the write did **physically** stays `asserted-unverified`, because a readback confirms storage and transport |
 | 10 | **A DIV_10-scaled pylxpweb name must be written in engineering units on BOTH paths.** For `_12K_HOLD_GRID_PEAK_SHAVING_{POWER_2,VOLT,VOLT_2}` the transport's named read divides the raw register by 10 and its named write multiplies back (`LOCAL_PARAM_SCALE_DIV10`), so an entity that pre-scales (decivolts via `_write_voltage_register`, or `int(value)` from `_write_parameter`'s default) lands raw ×100 (52.0 V → 5200) or truncates (4.5 kW → 4). The cloud readback for these rows must compare as floats within half a step — the int-truncating comparison reads 4 for a 4.5 write and fails a write that landed | `verified-against-code` — pylxpweb `c78ab7e` `transports/protocol.py` read scaling and `write_named_parameters`; eg4 `PeakShavingNumber` + `_write_cloud_named_parameter` (`_FLOAT_READBACK_TOLERANCE`), [#592](https://github.com/joyfulhouse/eg4_web_monitor/issues/592) change set; tests `TestPeakShavingLocalWrites` / `TestPeakShavingCloudWrites` |
+
+### AC charge power on off-grid models (#817)
+
+`number.py` -> `ACChargePowerNumber` shows kilowatts on every family, and stops at 10 kW unless the
+model is known not to be off-grid (`verified-against-code` at `08913e8`). On the 12000XP and 6000XP
+the register is probably a percentage, so the number shown there may be wrong. Off-grid writes go
+through the portal only, and pylxpweb `set_ac_charge_power` sends the number as typed. If the setting
+is a percentage, "5 kW" probably sets 5 % (not tested; it depends on how the portal stores it). With a
+local read, a raw 50 is shown as 5 kW. Cloud-only, a portal value above 10 is outside the control's
+range, so it shows no value. The unit's evidence is in the
+[register keeper](../40-hardware/registers.md#units-that-differ-between-families). Don't change the
+control before [#817](https://github.com/joyfulhouse/eg4_web_monitor/issues/817) has an answer from an owner.
 
 ### AC charge rejection guidance (#668)
 

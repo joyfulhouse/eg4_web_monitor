@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "EG4 웹 모니터 설정",
-        "description": "GridBOSS, 빠른 충전, 펌웨어 업데이트 등 모든 기능을 사용하려면 EG4 클라우드 계정에 연결하세요. 나중에 더 빠른 폴링을 위해 로컬 장치를 추가할 수 있습니다.",
+        "description": "GridBOSS, 빠른 충전, 펌웨어 업데이트 등 모든 기능을 사용하려면 EG4 또는 Luxpower 클라우드 계정에 연결하세요. 나중에 더 빠른 폴링을 위해 로컬 장치를 추가할 수 있습니다.",
         "menu_options": {
           "cloud_credentials": "클라우드 계정 연결",
           "local_device_type": "건너뛰기 — 로컬 전용",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "{brand_name} 웹 모니터 계정 사용자 이름",
           "password": "{brand_name} 웹 모니터 계정 비밀번호",
-          "base_url": "{brand_name} 웹 모니터 API의 기본 URL",
+          "base_url": "{brand_name} 웹 모니터 API의 기본 URL. Luxpower 사용자는 monitor.eg4electronics.com을 본인의 서버(예: us.luxpowertek.com 또는 eu.luxpowertek.com)로 바꾸세요.",
           "verify_ssl": "보안 연결을 위한 SSL 인증서 확인 활성화",
           "dst_sync": "Home Assistant 시간대에 따라 인버터에 일광 절약 시간 설정을 자동으로 동기화"
         }
@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "클라우드 연결 제거",
           "reconfigure_cloud_add": "클라우드 자격 증명 추가",
           "reconfigure_address": "기기 IP 주소 변경",
+          "reconfigure_phase": "계통 유형(상) 변경",
           "reconfigure_devices": "로컬 장치 관리"
         }
       },
@@ -212,7 +213,7 @@
         "data_description": {
           "username": "{brand_name} 웹 모니터 계정 사용자 이름",
           "password": "{brand_name} 웹 모니터 계정 비밀번호",
-          "base_url": "{brand_name} 웹 모니터 API의 기본 URL",
+          "base_url": "{brand_name} 웹 모니터 API의 기본 URL. Luxpower 사용자는 monitor.eg4electronics.com을 본인의 서버(예: us.luxpowertek.com 또는 eu.luxpowertek.com)로 바꾸세요.",
           "verify_ssl": "보안 연결을 위한 SSL 인증서 확인 활성화",
           "dst_sync": "일광 절약 시간 설정 자동 동기화"
         }
@@ -230,7 +231,7 @@
         "data_description": {
           "username": "{brand_name} 웹 모니터 계정 사용자 이름",
           "password": "{brand_name} 웹 모니터 계정 비밀번호",
-          "base_url": "{brand_name} 웹 모니터 API의 기본 URL",
+          "base_url": "{brand_name} 웹 모니터 API의 기본 URL. Luxpower 사용자는 monitor.eg4electronics.com을 본인의 서버(예: us.luxpowertek.com 또는 eu.luxpowertek.com)로 바꾸세요.",
           "verify_ssl": "보안 연결을 위한 SSL 인증서 확인 활성화",
           "dst_sync": "일광 절약 시간 설정 자동 동기화"
         }
@@ -255,6 +256,23 @@
         "data": {
           "device": "장치",
           "host": "새 IP 주소"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "계통 유형(상) 변경",
+        "description": "인버터를 선택하세요.",
+        "data": {
+          "device": "장치"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "계통 유형(상) 변경",
+        "description": "**{device}**\n\n아래에 선택된 항목이 없으면 계통 유형이 아직 설정되지 않은 것입니다. 이 설정은 Home Assistant에 표시되는 센서만 결정합니다. 인버터에는 아무것도 전송되지 않습니다.",
+        "data": {
+          "grid_type": "계통 유형"
+        },
+        "data_description": {
+          "grid_type": "US 120V/240V (L1/L2)용 스플릿 페이즈, 브라질 220V 또는 EU 230V용 단상, R/S/T 시스템용 삼상"
         }
       },
       "reconfigure_devices": {
@@ -844,6 +862,15 @@
       },
       "quick_charge_remaining": {
         "name": "급속 충전 잔여 시간"
+      },
+      "register_99_charge_voltage_reference": {
+        "name": "Charge Voltage Reference (Register 99)"
+      },
+      "reported_pv_start_voltage": {
+        "name": "PV Start Voltage (Reported)"
+      },
+      "inverter_clock_offset": {
+        "name": "Inverter Clock Offset"
       }
     },
     "switch": {
@@ -1096,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "데이터 새로 고침",
-      "description": "일반 폴링 간격을 무시하고 EG4 API에서 장치 데이터를 즉시 새로 고칩니다.",
+      "description": "일반 폴링 간격을 무시하고 EG4 또는 Luxpower API에서 장치 데이터를 즉시 새로 고칩니다.",
       "fields": {
         "entry_id": {
           "name": "구성 항목 ID",
@@ -1106,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "에너지 이력 조정",
-      "description": "EG4 클라우드 API에서 누락된 에너지 통계를 보충합니다. 이 서비스는 과거 에너지 데이터를 가져와 에너지 센서 이력의 공백에 대해 Home Assistant의 통계 데이터베이스로 가져옵니다. 클라우드 자격 증명이 필요합니다 (HTTP 또는 하이브리드 연결 모드).",
+      "description": "EG4 또는 Luxpower 클라우드 API에서 누락된 에너지 통계를 보충합니다. 이 서비스는 과거 에너지 데이터를 가져와 에너지 센서 이력의 공백에 대해 Home Assistant의 통계 데이터베이스로 가져옵니다. 클라우드 자격 증명이 필요합니다 (HTTP 또는 하이브리드 연결 모드).",
       "fields": {
         "lookback_hours": {
           "name": "조회 시간",
@@ -1128,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "과거 데이터 가져오기",
-      "description": "플랜트 수준의 일별 에너지 기록(PV 발전량, 소비량, 그리드 수입/수출, 배터리 충전/방전)을 EG4 클라우드에서 Home Assistant 장기 통계로 가져옵니다. 데이터는 에너지 대시보드에서 선택할 수 있는 별도의 외부 통계로 기록되며, 기존 센서 기록은 절대 수정되지 않습니다. 동일하거나 겹치는 기간을 다시 실행해도 안전합니다.",
+      "description": "플랜트 수준의 일별 에너지 기록(PV 발전량, 소비량, 그리드 수입/수출, 배터리 충전/방전)을 EG4 또는 Luxpower 클라우드에서 Home Assistant 장기 통계로 가져옵니다. 데이터는 에너지 대시보드에서 선택할 수 있는 별도의 외부 통계로 기록되며, 기존 센서 기록은 절대 수정되지 않습니다. 동일하거나 겹치는 기간을 다시 실행해도 안전합니다.",
       "fields": {
         "config_entry": {
           "name": "구성 항목",
@@ -1163,6 +1190,16 @@
         "count": {
           "name": "이벤트 수",
           "description": "장치당 반환할 최대 이벤트 수(기본값: 30)입니다."
+        }
+      }
+    },
+    "capture_evidence": {
+      "name": "증거 수집",
+      "description": "버그 보고용으로 가려진 증거 묶음을 반환합니다: 로컬 연결의 최신 원시 레지스터 프레임, 각 설정을 제공한 읽기 경로(로컬 또는 클라우드), 매개변수 새로 고침 시각, 일일 에너지 보호 기록, 병렬 그룹 구성원, 같은 장치를 사용하는 다른 항목. 이미 메모리에 있는 데이터로 만들며 장치나 포털에서 읽거나 쓰지 않습니다. 같은 묶음이 진단 다운로드에도 포함됩니다.",
+      "fields": {
+        "config_entry": {
+          "name": "구성 항목",
+          "description": "증거를 수집할 EG4 Web Monitor 구성 항목입니다."
         }
       }
     }
@@ -1256,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "{entity} 펌웨어 업데이트 실패",
-      "description": "{entity} 펌웨어 업데이트에 실패했습니다. 다시 시도하기 전에 EG4 포털에서 업데이트 상태를 확인하세요."
+      "description": "{entity} 펌웨어 업데이트에 실패했습니다. 다시 시도하기 전에 EG4 또는 Luxpower 포털에서 업데이트 상태를 확인하세요."
     },
     "overlapping_entries": {
       "title": "여러 EG4 항목에서 같은 기기를 사용합니다",
@@ -1286,6 +1323,10 @@
       "title": "{model} {serial}에서 EPS 피상 전력 센서가 제거되었습니다",
       "description": "**EPS 피상 전력 L1** 및 **EPS 피상 전력 L2** 센서가 **{serial}**({model})에서 제거되었습니다.\n\n펌웨어 분석 결과 EG4 하이브리드 인버터에서 해당 레지스터는 피상 전력 측정값이 아닙니다. 레지스터 132는 임계값으로 작동하는 영구 이벤트 카운터이고, 레지스터 131은 부호에 따라 분리된 방향성 전력 필드입니다. 이를 VA 측정값으로 게시하면 장기 통계가 손상됩니다.\n\n집계 **EPS 피상 전력** 센서는 영향을 받지 않습니다. 동일한 레지스터가 실제 측정값인 EG4 오프그리드 인버터에서는 상별 센서를 계속 사용할 수 있습니다.\n\n제거된 엔터티를 참조하던 자동화나 대시보드를 업데이트하세요. 펌웨어 근거는 issue #548을 참조하세요."
     },
+    "pv3_sensors_removed": {
+      "title": "{model} {serial}에서 PV3 센서가 제거되었습니다",
+      "description": "**{serial}** ({model})에서 **PV3** 센서 5개(전압, 전력, 전류, 발전량, 누적 발전량)가 제거되었습니다.\n\n12000XP에는 PV 입력이 두 개뿐이므로 이 센서들은 항상 0을 표시했습니다. PV1, PV2 및 PV 합계는 변경되지 않으며 기록된 이력은 삭제되지 않습니다.\n\n제거된 엔터티를 참조하던 자동화나 대시보드를 업데이트하세요. issue #821을 참조하세요."
+    },
     "dongle_validation_disabled": {
       "title": "WiFi dongle 데이터 검증 권장",
       "description": "WiFi dongle이 구성되어 있지만 **데이터 검증**이 비활성화되어 있습니다. WiFi dongle은 Modbus 버스를 공유하며, 동시 읽기로 인해 레지스터 데이터가 손상될 수 있습니다(예: 에너지 스파이크).\n\n수정하려면 **설정 > 기기 및 서비스 > EG4 Web Monitor > 구성**으로 이동하여 **데이터 검증**을 활성화하세요."
@@ -1308,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "AC 충전 스위치가 {model} {serial}에서 제거됨",

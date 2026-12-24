@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "EG4 Web Monitor Setup",
-        "description": "Connect your EG4 cloud account for full access to all features including GridBOSS, Quick Charge, and firmware updates. You can add local devices later for faster polling.",
+        "description": "Connect your EG4 or Luxpower cloud account for full access to all features including GridBOSS, Quick Charge, and firmware updates. You can add local devices later for faster polling.",
         "menu_options": {
           "cloud_credentials": "Connect Cloud Account",
           "local_device_type": "Skip — Local Only",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Your {brand_name} Web Monitor account username",
           "password": "Your {brand_name} Web Monitor account password",
-          "base_url": "The base URL for the {brand_name} Web Monitor API",
+          "base_url": "The base URL for the {brand_name} Web Monitor API. Luxpower owners: replace monitor.eg4electronics.com with your own server, for example us.luxpowertek.com or eu.luxpowertek.com.",
           "verify_ssl": "Enable SSL certificate verification for secure connections",
           "dst_sync": "Automatically synchronize Daylight Saving Time settings to your inverter based on your Home Assistant timezone"
         }
@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Remove Cloud Connection",
           "reconfigure_cloud_add": "Add Cloud Credentials",
           "reconfigure_address": "Change Device IP Address",
+          "reconfigure_phase": "Change Grid Type (Phase)",
           "reconfigure_devices": "Manage Local Devices"
         }
       },
@@ -212,7 +213,7 @@
         "data_description": {
           "username": "Your {brand_name} Web Monitor account username",
           "password": "Your {brand_name} Web Monitor account password",
-          "base_url": "The base URL for the {brand_name} Web Monitor API",
+          "base_url": "The base URL for the {brand_name} Web Monitor API. Luxpower owners: replace monitor.eg4electronics.com with your own server, for example us.luxpowertek.com or eu.luxpowertek.com.",
           "verify_ssl": "Enable SSL certificate verification for secure connections",
           "dst_sync": "Automatically synchronize Daylight Saving Time settings"
         }
@@ -230,7 +231,7 @@
         "data_description": {
           "username": "Your {brand_name} Web Monitor account username",
           "password": "Your {brand_name} Web Monitor account password",
-          "base_url": "The base URL for the {brand_name} Web Monitor API",
+          "base_url": "The base URL for the {brand_name} Web Monitor API. Luxpower owners: replace monitor.eg4electronics.com with your own server, for example us.luxpowertek.com or eu.luxpowertek.com.",
           "verify_ssl": "Enable SSL certificate verification for secure connections",
           "dst_sync": "Automatically synchronize Daylight Saving Time settings"
         }
@@ -255,6 +256,23 @@
         "data": {
           "device": "Device",
           "host": "New IP address"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Change Grid Type (Phase)",
+        "description": "Choose the inverter.",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Change Grid Type (Phase)",
+        "description": "**{device}**\n\nIf nothing is selected below, no grid type has been set yet. It only decides which sensors Home Assistant shows. Nothing is sent to the inverter.",
+        "data": {
+          "grid_type": "Grid Type"
+        },
+        "data_description": {
+          "grid_type": "Split Phase for US 120V/240V (L1/L2), Single Phase for Brazil 220V or EU 230V, Three Phase for R/S/T systems"
         }
       },
       "reconfigure_devices": {
@@ -844,6 +862,15 @@
       },
       "quick_charge_remaining": {
         "name": "Quick Charge Remaining"
+      },
+      "register_99_charge_voltage_reference": {
+        "name": "Charge Voltage Reference (Register 99)"
+      },
+      "reported_pv_start_voltage": {
+        "name": "PV Start Voltage (Reported)"
+      },
+      "inverter_clock_offset": {
+        "name": "Inverter Clock Offset"
       }
     },
     "switch": {
@@ -1096,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "Refresh Data",
-      "description": "Force an immediate refresh of device data from the EG4 API, bypassing the normal polling interval.",
+      "description": "Force an immediate refresh of device data from the EG4 or Luxpower API, bypassing the normal polling interval.",
       "fields": {
         "entry_id": {
           "name": "Configuration Entry ID",
@@ -1106,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "Reconcile Energy History",
-      "description": "Backfill missing energy statistics from the EG4 cloud API. This service fetches historical energy data and imports it into Home Assistant's statistics database for any gaps in your energy sensor history. Requires cloud credentials (HTTP or Hybrid connection mode).",
+      "description": "Backfill missing energy statistics from the EG4 or Luxpower cloud API. This service fetches historical energy data and imports it into Home Assistant's statistics database for any gaps in your energy sensor history. Requires cloud credentials (HTTP or Hybrid connection mode).",
       "fields": {
         "lookback_hours": {
           "name": "Lookback Hours",
@@ -1128,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "Import Historical Data",
-      "description": "Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 cloud into Home Assistant long-term statistics. Data is written as separate external statistics that can be selected in the Energy dashboard; existing sensor history is never modified. Re-running the same or overlapping ranges is safe.",
+      "description": "Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 or Luxpower cloud into Home Assistant long-term statistics. Data is written as separate external statistics that can be selected in the Energy dashboard; existing sensor history is never modified. Re-running the same or overlapping ranges is safe.",
       "fields": {
         "config_entry": {
           "name": "Config Entry",
@@ -1163,6 +1190,16 @@
         "count": {
           "name": "Event Count",
           "description": "Maximum number of events to return per device (default: 30)."
+        }
+      }
+    },
+    "capture_evidence": {
+      "name": "Capture Evidence",
+      "description": "Return one redacted evidence bundle for a bug report: the latest raw register frames from local connections, which reader (local or cloud) supplied each setting, parameter refresh timing, the daily energy guard trace, parallel group membership and other entries claiming the same devices. Built from data already in memory; it never reads from or writes to a device or the portal. The same bundle is in the diagnostics download.",
+      "fields": {
+        "config_entry": {
+          "name": "Config Entry",
+          "description": "The EG4 Web Monitor configuration entry to capture evidence for."
         }
       }
     }
@@ -1256,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "Firmware update failed for {entity}",
-      "description": "The firmware update for {entity} failed. Check the update status in the EG4 portal before retrying."
+      "description": "The firmware update for {entity} failed. Check the update status in the EG4 or Luxpower portal before retrying."
     },
     "overlapping_entries": {
       "title": "Multiple EG4 entries claim the same device",
@@ -1286,6 +1323,10 @@
       "title": "EPS apparent-power sensors removed from {model} {serial}",
       "description": "The **EPS Apparent Power L1** and **EPS Apparent Power L2** sensors have been removed from **{serial}** ({model}).\n\nFirmware analysis proves their backing registers are not apparent-power measurements on EG4 hybrid inverters: register 132 is a persistent threshold-gated event counter, and register 131 is a directional power field split by sign. Publishing either as a VA measurement corrupts long-term statistics.\n\nThe aggregate **EPS Apparent Power** sensor is unaffected, and the per-leg sensors remain available on EG4 off-grid inverters, where the same registers are genuine measurements.\n\nUpdate any automation or dashboard that referenced the removed entities. See issue #548 for the firmware evidence."
     },
+    "pv3_sensors_removed": {
+      "title": "PV3 sensors removed from {model} {serial}",
+      "description": "The five **PV3** sensors (voltage, power, current, yield and lifetime yield) have been removed from **{serial}** ({model}).\n\nThe 12000XP has only two PV inputs, so these sensors always showed 0. PV1, PV2 and the PV totals do not change, and the recorded history is not deleted.\n\nUpdate any automation or dashboard that referenced the removed entities. See issue #821."
+    },
     "dongle_validation_disabled": {
       "title": "Data validation recommended for WiFi dongle",
       "description": "A WiFi dongle is configured but **Data Validation** is disabled. WiFi dongles share a Modbus bus, and concurrent reads can cause corrupt register data (e.g., energy spikes).\n\nTo fix, go to **Settings > Devices & Services > EG4 Web Monitor > Configure** and enable **Data Validation**."
@@ -1308,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "AC Charge switch removed from {model} {serial}",

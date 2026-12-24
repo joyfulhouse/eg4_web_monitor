@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configuracion de EG4 Web Monitor",
-        "description": "Conecte su cuenta en la nube de EG4 para acceso completo a todas las funciones, incluyendo GridBOSS, Carga Rapida y actualizaciones de firmware. Puede agregar dispositivos locales despues para un sondeo mas rapido.",
+        "description": "Conecte su cuenta en la nube de EG4 o Luxpower para acceso completo a todas las funciones, incluyendo GridBOSS, Carga Rapida y actualizaciones de firmware. Puede agregar dispositivos locales despues para un sondeo mas rapido.",
         "menu_options": {
           "cloud_credentials": "Conectar Cuenta en la Nube",
           "local_device_type": "Omitir - Solo Local",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Su nombre de usuario de la cuenta {brand_name} Web Monitor",
           "password": "Su contrasena de la cuenta {brand_name} Web Monitor",
-          "base_url": "La URL base para la API de {brand_name} Web Monitor",
+          "base_url": "La URL base para la API de {brand_name} Web Monitor. Para cuentas de Luxpower: sustituya monitor.eg4electronics.com por su propio servidor, por ejemplo us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificacion de certificado SSL para conexiones seguras",
           "dst_sync": "Sincronizar automaticamente la configuracion de horario de verano con su inversor segun la zona horaria de Home Assistant"
         }
@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Eliminar Conexion de Nube",
           "reconfigure_cloud_add": "Agregar Credenciales de Nube",
           "reconfigure_address": "Cambiar la dirección IP del dispositivo",
+          "reconfigure_phase": "Cambiar el tipo de red (fases)",
           "reconfigure_devices": "Administrar Dispositivos Locales"
         }
       },
@@ -212,7 +213,7 @@
         "data_description": {
           "username": "Su nombre de usuario de la cuenta {brand_name} Web Monitor",
           "password": "Su contrasena de la cuenta {brand_name} Web Monitor",
-          "base_url": "La URL base para la API de {brand_name} Web Monitor",
+          "base_url": "La URL base para la API de {brand_name} Web Monitor. Para cuentas de Luxpower: sustituya monitor.eg4electronics.com por su propio servidor, por ejemplo us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificacion de certificado SSL para conexiones seguras",
           "dst_sync": "Sincronizar automaticamente la configuracion de horario de verano"
         }
@@ -230,7 +231,7 @@
         "data_description": {
           "username": "Su nombre de usuario de la cuenta {brand_name} Web Monitor",
           "password": "Su contrasena de la cuenta {brand_name} Web Monitor",
-          "base_url": "La URL base para la API de {brand_name} Web Monitor",
+          "base_url": "La URL base para la API de {brand_name} Web Monitor. Para cuentas de Luxpower: sustituya monitor.eg4electronics.com por su propio servidor, por ejemplo us.luxpowertek.com o eu.luxpowertek.com.",
           "verify_ssl": "Habilitar verificacion de certificado SSL para conexiones seguras",
           "dst_sync": "Sincronizar automaticamente la configuracion de horario de verano"
         }
@@ -255,6 +256,23 @@
         "data": {
           "device": "Dispositivo",
           "host": "Nueva dirección IP"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Cambiar el tipo de red (fases)",
+        "description": "Elija el inversor.",
+        "data": {
+          "device": "Dispositivo"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Cambiar el tipo de red (fases)",
+        "description": "**{device}**\n\nSi abajo no hay nada seleccionado, todavía no se ha definido el tipo de red. Solo determina qué sensores muestra Home Assistant. No se envía nada al inversor.",
+        "data": {
+          "grid_type": "Tipo de Red"
+        },
+        "data_description": {
+          "grid_type": "Split Phase para US 120V/240V (L1/L2), Monofasico para Brasil 220V o EU 230V, Trifasico para sistemas R/S/T"
         }
       },
       "reconfigure_devices": {
@@ -844,6 +862,15 @@
       },
       "quick_charge_remaining": {
         "name": "Carga rápida restante"
+      },
+      "register_99_charge_voltage_reference": {
+        "name": "Charge Voltage Reference (Register 99)"
+      },
+      "reported_pv_start_voltage": {
+        "name": "PV Start Voltage (Reported)"
+      },
+      "inverter_clock_offset": {
+        "name": "Inverter Clock Offset"
       }
     },
     "switch": {
@@ -1096,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "Actualizar Datos",
-      "description": "Forzar una actualizacion inmediata de los datos del dispositivo desde la API de EG4, omitiendo el intervalo de sondeo normal.",
+      "description": "Forzar una actualizacion inmediata de los datos del dispositivo desde la API de EG4 o Luxpower, omitiendo el intervalo de sondeo normal.",
       "fields": {
         "entry_id": {
           "name": "ID de Entrada de Configuracion",
@@ -1106,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "Conciliar historial de energía",
-      "description": "Rellenar estadísticas de energía faltantes desde la API en la nube de EG4. Este servicio obtiene datos históricos de energía y los importa en la base de datos de estadísticas de Home Assistant para cualquier brecha en el historial de sus sensores de energía. Requiere credenciales de la nube (modo de conexión HTTP o híbrido).",
+      "description": "Rellenar estadísticas de energía faltantes desde la API en la nube de EG4 o Luxpower. Este servicio obtiene datos históricos de energía y los importa en la base de datos de estadísticas de Home Assistant para cualquier brecha en el historial de sus sensores de energía. Requiere credenciales de la nube (modo de conexión HTTP o híbrido).",
       "fields": {
         "lookback_hours": {
           "name": "Horas de retrospectiva",
@@ -1128,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "Importar datos históricos",
-      "description": "Importa el historial diario de energía a nivel de planta (producción FV, consumo, importación/exportación de red, carga/descarga de batería) desde la nube de EG4 a las estadísticas a largo plazo de Home Assistant. Los datos se escriben como estadísticas externas separadas que pueden seleccionarse en el panel de Energía; el historial de sensores existente nunca se modifica. Repetir rangos iguales o solapados es seguro.",
+      "description": "Importa el historial diario de energía a nivel de planta (producción FV, consumo, importación/exportación de red, carga/descarga de batería) desde la nube de EG4 o Luxpower a las estadísticas a largo plazo de Home Assistant. Los datos se escriben como estadísticas externas separadas que pueden seleccionarse en el panel de Energía; el historial de sensores existente nunca se modifica. Repetir rangos iguales o solapados es seguro.",
       "fields": {
         "config_entry": {
           "name": "Entrada de configuración",
@@ -1163,6 +1190,16 @@
         "count": {
           "name": "Número de eventos",
           "description": "Número máximo de eventos a devolver por dispositivo (por defecto: 30)."
+        }
+      }
+    },
+    "capture_evidence": {
+      "name": "Capturar evidencias",
+      "description": "Devuelve un paquete de evidencias censurado para un informe de error: los últimos marcos de registros sin procesar de las conexiones locales, qué lector (local o nube) proporcionó cada ajuste, los tiempos de actualización de parámetros, el registro de la protección de energía diaria, los miembros de los grupos paralelos y otras entradas que reclaman los mismos dispositivos. Se construye con datos ya en memoria; nunca lee ni escribe en un dispositivo o en el portal. El mismo paquete está en la descarga de diagnósticos.",
+      "fields": {
+        "config_entry": {
+          "name": "Entrada de configuración",
+          "description": "La entrada de configuración de EG4 Web Monitor para la que capturar evidencias."
         }
       }
     }
@@ -1256,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "Error al actualizar el firmware de {entity}",
-      "description": "No se pudo actualizar el firmware de {entity}. Consulta el estado de la actualización en el portal de EG4 antes de volver a intentarlo."
+      "description": "No se pudo actualizar el firmware de {entity}. Consulta el estado de la actualización en el portal de EG4 o Luxpower antes de volver a intentarlo."
     },
     "overlapping_entries": {
       "title": "Varias entradas de EG4 usan el mismo dispositivo",
@@ -1286,6 +1323,10 @@
       "title": "Sensores de potencia aparente EPS eliminados de {model} {serial}",
       "description": "Los sensores **Potencia aparente EPS L1** y **Potencia aparente EPS L2** se han eliminado de **{serial}** ({model}).\n\nEl análisis del firmware demuestra que sus registros no son mediciones de potencia aparente en los inversores híbridos EG4: el registro 132 es un contador de eventos persistente activado por umbral, y el registro 131 es un campo de potencia direccional dividido por signo. Publicarlos como mediciones en VA corrompe las estadísticas a largo plazo.\n\nEl sensor agregado **Potencia aparente EPS** no se ve afectado. Los sensores por fase siguen disponibles en los inversores aislados EG4, donde esos mismos registros sí son mediciones reales.\n\nActualice las automatizaciones o paneles que hacían referencia a las entidades eliminadas. Consulte el issue #548 para ver las pruebas del firmware."
     },
+    "pv3_sensors_removed": {
+      "title": "Sensores PV3 eliminados de {model} {serial}",
+      "description": "Los cinco sensores **PV3** (tensión, potencia, corriente, producción y producción total) se han eliminado de **{serial}** ({model}).\n\nEl 12000XP solo tiene dos entradas FV, por lo que estos sensores siempre mostraban 0. PV1, PV2 y los totales FV no cambian, y el historial registrado no se elimina.\n\nActualice las automatizaciones o paneles que hacían referencia a las entidades eliminadas. Consulte el issue #821."
+    },
     "dongle_validation_disabled": {
       "title": "Validación de datos recomendada para WiFi dongle",
       "description": "Un WiFi dongle está configurado pero la **Validación de datos** está desactivada. Los WiFi dongles comparten un bus Modbus, y las lecturas simultáneas pueden causar datos de registro corruptos (p. ej., picos de energía).\n\nPara solucionarlo, vaya a **Ajustes > Dispositivos y servicios > EG4 Web Monitor > Configurar** y active la **Validación de datos**."
@@ -1308,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "Interruptor de carga AC eliminado de {model} {serial}",

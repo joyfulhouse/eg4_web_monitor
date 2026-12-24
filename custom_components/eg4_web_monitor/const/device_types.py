@@ -27,8 +27,6 @@ from .config_keys import CONTROL_MODE_SOC, CONTROL_MODE_VOLTAGE
 
 DEVICE_TYPE_INVERTER = "inverter"
 DEVICE_TYPE_GRIDBOSS = "gridboss"
-DEVICE_TYPE_BATTERY = "battery"
-DEVICE_TYPE_STATION = "station"
 
 # =============================================================================
 # Inverter Family Constants
@@ -50,12 +48,9 @@ INVERTER_FAMILY_LXP = "LXP"  # Luxpower (LXP-EU, LXP-LB-BR, LXP-LV)
 # WITHOUT raising when the parameter fetch leaves ``parameters`` unavailable —
 # so this truthy string is the value the pipeline actually emits for a device
 # whose family could not be determined, not an absent key.  Never treat it as
-# "family known": ``is_offgrid_family`` and ``is_family_control_supported``
+# "family known": ``is_offgrid_family`` and ``is_supported_control_model``
 # both classify it as unresolved.
 INVERTER_FAMILY_UNKNOWN = "UNKNOWN"
-
-# Single-phase EPS evidence only (#760). No control family assignment.
-DEVICE_TYPE_CODE_SNA_PRO_EU = 0x4006
 
 # =============================================================================
 # Deprecated Legacy Aliases
@@ -115,12 +110,12 @@ MODEL_NAME_FAMILY_FALLBACK: dict[str, str] = {
     "12KPV": INVERTER_FAMILY_EG4_HYBRID,
 }
 
-# Mapping from inverter family to default model for entity compatibility checks
-# Used when inverter_model is not provided in config entry (Modbus/Dongle modes)
+# Model name shown when neither the config entry nor the device gives one.
+# Controls depend on the detected family, never on this name.
 INVERTER_FAMILY_DEFAULT_MODELS: dict[str, str] = {
-    "EG4_HYBRID": "18kPV",  # Matches "18kpv" in SUPPORTED_INVERTER_MODELS
-    "EG4_OFFGRID": "12000XP",  # Matches "xp" in SUPPORTED_INVERTER_MODELS
-    "LXP": "LXP",  # Luxpower models - matches "lxp" in SUPPORTED_INVERTER_MODELS
+    "EG4_HYBRID": "18kPV",
+    "EG4_OFFGRID": "12000XP",
+    "LXP": "LXP",
     # Legacy keys for backwards compatibility
     "PV_SERIES": "18kPV",
     "SNA": "12000XP",
@@ -293,6 +288,9 @@ HYBRID_EXCLUDED_SENSORS: frozenset[str] = frozenset(
     }
 )
 
+# Input registers 171-173. The 12000XP firmware ceaa-0709 does not have them (#818).
+LOAD_ENERGY_SENSORS: frozenset[str] = frozenset({"load_energy", "load_energy_lifetime"})
+
 # Control (switch) unique-ID keys excluded on EG4_OFFGRID — the switch-domain
 # counterpart of the sensor sets above, consumed by the family-excluded
 # registry cleanup in __init__.py.
@@ -302,7 +300,7 @@ HYBRID_EXCLUDED_SENSORS: frozenset[str] = frozenset(
 # and no master toggle, and the off-grid firmware RE session graded H21 b7
 # firmware-proven-inert (stored and readback-visible, never consumed by the
 # ARM→DSP mapper or charge logic), so the switch was a provable no-op. The
-# suppression itself lives in FAMILY_UNSUPPORTED_CONTROL_PARAMS (utils.py);
+# suppression itself lives in SWITCH_FAMILIES (control_families.py);
 # this set drives the one-shot registry purge + Repairs notice for users who
 # already had the switch registered.
 #
@@ -326,6 +324,18 @@ OFFGRID_EXCLUDED_SWITCHES: frozenset[str] = frozenset(
     {
         "ac_charge",
         "func_ac_charge",  # pre-v3.1.8 shape — see the history note above
+    }
+)
+
+# Sensors of the third PV input, which a 12000XP does not have (#821). They are not
+# created because its pv_string_count is 2; this set removes existing ones.
+PV3_SENSORS: frozenset[str] = frozenset(
+    {
+        "pv3_voltage",
+        "pv3_power",
+        "pv3_current",
+        "pv3_yield",
+        "pv3_yield_lifetime",
     }
 )
 

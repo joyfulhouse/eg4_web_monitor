@@ -56,6 +56,12 @@ from custom_components.eg4_web_monitor.endpoint_bus import (
 )
 
 
+#: Upper bound on waiting for a condition a test expects to happen. A passing
+#: test never comes near it; it only turns a regression's hang into a failure,
+#: so a loaded host cannot make a correct run fail (#785).
+_HANG_GUARD_SECONDS = 30.0
+
+
 class _WireProbe:
     """Deterministic endpoint-wide concurrency and operation recorder."""
 
@@ -240,6 +246,8 @@ def _poll_coordinator(transport: Any) -> tuple[Any, Any]:
         _align_inverter_cache_ttls=lambda *args: None,
         _local_parameters_loaded=True,
         _firmware_cache={},
+        _firmware_read_attempts={},
+        _firmware_answers={},
         _build_local_device_data=lambda **kwargs: {},
         _read_modbus_parameters=AsyncMock(return_value=({}, True)),
         _parameter_write_generation=0,
@@ -605,12 +613,18 @@ async def test_terminal_shutdown_interrupts_nonreturning_wire_operation() -> Non
     await probe.started.wait()
 
     closing = asyncio.create_task(capability.async_shutdown())
-    done, _ = await asyncio.wait({closing}, timeout=0.05)
+    # The probe is not released while shutdown runs, so the wire operation can
+    # only end by being interrupted: shutdown completing at all is the condition
+    # under test, with no wall-clock budget (#785). The guard only bounds a
+    # regression's hang; asyncio.wait does not cancel ``closing`` when it expires.
+    done, _ = await asyncio.wait({closing}, timeout=_HANG_GUARD_SECONDS)
+    probe.release.set()
     if not done:
-        probe.release.set()
         await closing
 
-    assert done == {closing}
+    assert done == {closing}, "terminal shutdown did not interrupt the wire read"
+    assert probe.cancelled == 1  # the wire operation was interrupted
+    assert probe.in_flight == 0
     assert raw_transports[0].shutdown_calls == 1
     with pytest.raises(asyncio.CancelledError):
         await read
@@ -841,8 +855,12 @@ async def test_expired_endpoint_waiter_never_reaches_wire_and_slot_recovers(
     active = asyncio.create_task(active_capability.read_runtime())
     await probe.started.wait()
 
+    # The admission deadline (patched to 0.01 s) is what expires the waiter;
+    # the outer guard is only a hang bound, not a budget it must beat (#785).
     with pytest.raises(endpoint_bus.EndpointAdmissionError):
-        await asyncio.wait_for(waiting_capability.read_energy(), timeout=0.1)
+        await asyncio.wait_for(
+            waiting_capability.read_energy(), timeout=_HANG_GUARD_SECONDS
+        )
 
     probe.release.set()
     await active
@@ -2412,3 +2430,105 @@ def test_dedicated_battery_io_exception_does_not_allow_inverter_escape():
                 source, owner_module=False, reserved_battery_io=allowed
             )
         )
+
+
+# ---------------------------------------------------------------------------
+# #728 clock observation over a real owner-issued capability
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_poll_transaction_is_poll_class_and_nested_reads_reenter() -> None:
+    from custom_components.eg4_web_monitor.clock_discipline import (
+        EndpointBusClockPort,
+    )
+
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    capability = registry.create_capability(_config("SYNTH00001"))
+    await capability.connect()
+    gate = capability._owner._gate
+    calls: list[dict[str, Any]] = []
+    real_acquire = gate.acquire
+
+    async def spy(**kwargs: Any) -> None:
+        calls.append(kwargs)
+        await real_acquire(**kwargs)
+
+    gate.acquire = spy  # type: ignore[method-assign]
+    raw = await EndpointBusClockPort(lambda: capability).read_words()
+    assert raw.words == (0, 0, 0)
+    # One poll-class turn, then the nested read re-enters it (same task).
+    assert calls[0] == {"poll": True}
+    assert all(not call.get("priority") for call in calls)
+    assert probe.operations[-1] == ("read_parameters", (12, 3))
+
+
+@pytest.mark.asyncio
+async def test_queued_clock_read_never_takes_a_waiting_writes_priority_turn() -> None:
+    """Indep #3: with ``transaction()`` (priority) the clock read would be
+    granted ahead of a user write queued behind the same poll."""
+    from custom_components.eg4_web_monitor.clock_discipline import (
+        EndpointBusClockPort,
+    )
+
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    poller = registry.create_capability(_config("SYNTH00001"))
+    control = registry.create_capability(_config("SYNTH00002"))
+    await poller.connect()
+    await control.connect()
+    probe.operations.clear()
+    probe.release.clear()
+    poll = asyncio.create_task(poller.read_runtime())
+    await probe.started.wait()
+    clock = asyncio.create_task(EndpointBusClockPort(lambda: poller).read_words())
+    await asyncio.sleep(0)
+    write = asyncio.create_task(control.write_parameters({21: 1}))
+    await asyncio.sleep(0)
+    probe.release.set()
+    await asyncio.gather(poll, clock, write)
+    names = [name for name, _ in probe.operations]
+    assert names == ["read_runtime", "write_parameters", "read_parameters"]
+
+
+@pytest.mark.asyncio
+async def test_clock_read_refuses_disconnected_closed_and_rejected_capabilities() -> (
+    None
+):
+    from pylxpweb.clock import ClockUnavailable
+
+    from custom_components.eg4_web_monitor.clock_discipline import (
+        EndpointBusClockPort,
+    )
+
+    probe = _WireProbe()
+    registry = _registry({"gateway.example.invalid": probe})
+    config = _config("SYNTH00001")
+    capability = registry.create_capability(config)
+
+    # Never connected: refused without any wire operation (no reconnect).
+    with pytest.raises(ClockUnavailable, match="not connected"):
+        await EndpointBusClockPort(lambda: capability).read_words()
+    assert probe.operations == []
+
+    # A capability for another endpoint is rejected by validate_capability.
+    other = _config("SYNTH00001", host="other.example.invalid")
+    assert (
+        registry.validate_capability(
+            capability, serial="SYNTH00001", expected_config=other
+        )
+        is None
+    )
+
+    await capability.connect()
+    await registry.async_shutdown_capabilities((capability,))
+    # Closed: is_connected itself raises; the port contains it.
+    with pytest.raises(ClockUnavailable, match="bus refused"):
+        await EndpointBusClockPort(lambda: capability).read_words()
+    assert (
+        registry.validate_capability(
+            capability, serial="SYNTH00001", expected_config=config
+        )
+        is None
+    )

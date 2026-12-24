@@ -13,6 +13,8 @@ from homeassistant.const import CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
+from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_PRO_EU
+
 from ..const import (
     BRAND_NAME,
     CONF_CLOUD_DEVICE_SERIALS,
@@ -30,8 +32,10 @@ from ..const import (
     CONNECTION_TYPE_LOCAL,
     DEFAULT_INVERTER_FAMILY,
     DOMAIN,
+    INVERTER_FAMILY_UNKNOWN,
     LEGACY_FAMILY_MAP,
 )
+from ..utils import known_firmware_version
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -221,13 +225,14 @@ def migrate_legacy_entry(data: dict[str, Any]) -> dict[str, Any]:
 
     migrated = dict(data)
     serial = migrated.pop(CONF_INVERTER_SERIAL, "")
-    family = migrated.pop(CONF_INVERTER_FAMILY, "EG4_HYBRID")
+    # Picked by hand in version 1, often left at the default. The integration
+    # stores the family of the live type code instead (store_type_codes).
+    migrated.pop(CONF_INVERTER_FAMILY, None)
 
     if connection_type == "modbus":
         transport: dict[str, Any] = {
             "transport_type": "modbus_tcp",
             "serial": serial,
-            "family": family,
             "host": migrated.pop(CONF_MODBUS_HOST, ""),
             "port": migrated.pop(CONF_MODBUS_PORT, 502),
             "unit_id": migrated.pop(CONF_MODBUS_UNIT_ID, 1),
@@ -237,7 +242,6 @@ def migrate_legacy_entry(data: dict[str, Any]) -> dict[str, Any]:
         transport = {
             "transport_type": "wifi_dongle",
             "serial": serial,
-            "family": family,
             "host": migrated.pop(CONF_DONGLE_HOST, ""),
             "port": migrated.pop(CONF_DONGLE_PORT, 8000),
             "dongle_serial": migrated.pop(CONF_DONGLE_SERIAL, ""),
@@ -278,6 +282,45 @@ def family_from_device_type_code(device_type_code: Any) -> str | None:
 
     family = DEVICE_TYPE_CODE_TO_FAMILY.get(device_type_code)
     return None if family is None else str(family.value)
+
+
+def family_to_store(device_type_code: Any) -> str | None:
+    """Return the family to store with a live type code, or None to store neither.
+
+    Only codes that are known to belong to an inverter count: 0, a GridBOSS and
+    codes that pylxpweb does not know must never replace a stored code.
+    """
+    if device_type_code == DEVICE_TYPE_CODE_SNA_PRO_EU:
+        return INVERTER_FAMILY_UNKNOWN  # known, but without a family on purpose
+    return family_from_device_type_code(device_type_code)
+
+
+def store_type_codes(
+    data: Mapping[str, Any], type_codes: Mapping[str, tuple[int, str]]
+) -> dict[str, Any]:
+    """Return entry data with these live type codes and their families.
+
+    Each comes with the live firmware version, because some rules need both. An
+    older version stays only if the live one is unknown and the code is the same.
+    """
+    transports = []
+    for transport in data.get(CONF_LOCAL_TRANSPORTS, []):
+        code, firmware = type_codes.get(str(transport.get("serial", "")), (None, ""))
+        family = family_to_store(code)
+        if family is not None and not transport.get("is_gridboss"):
+            other_device = transport.get("device_type_code") not in (None, 0, code)
+            transport = {
+                **transport,
+                "device_type_code": code,
+                CONF_INVERTER_FAMILY: family,
+            }
+            transport.pop("family", None)  # an unused key of older migrations
+            if known_firmware_version({"firmware_version": firmware}):
+                transport["firmware_version"] = firmware
+            elif other_device:
+                transport.pop("firmware_version", None)
+        transports.append(transport)
+    return {**data, CONF_LOCAL_TRANSPORTS: transports}
 
 
 def correct_stored_inverter_families(

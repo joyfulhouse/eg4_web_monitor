@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "EG4 Web Monitor Installatie",
-        "description": "Verbind uw EG4-cloudaccount voor volledige toegang tot alle functies, waaronder GridBOSS, Snel Laden en firmware-updates. U kunt later lokale apparaten toevoegen voor snellere polling.",
+        "description": "Verbind uw EG4- of Luxpower-cloudaccount voor volledige toegang tot alle functies, waaronder GridBOSS, Snel Laden en firmware-updates. U kunt later lokale apparaten toevoegen voor snellere polling.",
         "menu_options": {
           "cloud_credentials": "Cloudaccount verbinden",
           "local_device_type": "Overslaan — Alleen lokaal",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "Uw {brand_name} Web Monitor-accountgebruikersnaam",
           "password": "Uw {brand_name} Web Monitor-accountwachtwoord",
-          "base_url": "De basis-URL voor de {brand_name} Web Monitor API",
+          "base_url": "De basis-URL voor de {brand_name} Web Monitor API. Voor Luxpower-accounts: vervang monitor.eg4electronics.com door uw eigen server, bijvoorbeeld us.luxpowertek.com of eu.luxpowertek.com.",
           "verify_ssl": "SSL-certificaatverificatie inschakelen voor beveiligde verbindingen",
           "dst_sync": "Zomertijdinstellingen automatisch synchroniseren met uw omvormer op basis van uw Home Assistant-tijdzone"
         }
@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "Cloudverbinding verwijderen",
           "reconfigure_cloud_add": "Cloudinloggegevens toevoegen",
           "reconfigure_address": "IP-adres van apparaat wijzigen",
+          "reconfigure_phase": "Nettype (fasen) wijzigen",
           "reconfigure_devices": "Lokale apparaten beheren"
         }
       },
@@ -212,7 +213,7 @@
         "data_description": {
           "username": "Uw {brand_name} Web Monitor-accountgebruikersnaam",
           "password": "Uw {brand_name} Web Monitor-accountwachtwoord",
-          "base_url": "De basis-URL voor de {brand_name} Web Monitor API",
+          "base_url": "De basis-URL voor de {brand_name} Web Monitor API. Voor Luxpower-accounts: vervang monitor.eg4electronics.com door uw eigen server, bijvoorbeeld us.luxpowertek.com of eu.luxpowertek.com.",
           "verify_ssl": "SSL-certificaatverificatie inschakelen voor beveiligde verbindingen",
           "dst_sync": "Zomertijdinstellingen automatisch synchroniseren"
         }
@@ -230,7 +231,7 @@
         "data_description": {
           "username": "Uw {brand_name} Web Monitor-accountgebruikersnaam",
           "password": "Uw {brand_name} Web Monitor-accountwachtwoord",
-          "base_url": "De basis-URL voor de {brand_name} Web Monitor API",
+          "base_url": "De basis-URL voor de {brand_name} Web Monitor API. Voor Luxpower-accounts: vervang monitor.eg4electronics.com door uw eigen server, bijvoorbeeld us.luxpowertek.com of eu.luxpowertek.com.",
           "verify_ssl": "SSL-certificaatverificatie inschakelen voor beveiligde verbindingen",
           "dst_sync": "Zomertijdinstellingen automatisch synchroniseren"
         }
@@ -255,6 +256,23 @@
         "data": {
           "device": "Apparaat",
           "host": "Nieuw IP-adres"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "Nettype (fasen) wijzigen",
+        "description": "Kies de omvormer.",
+        "data": {
+          "device": "Apparaat"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "Nettype (fasen) wijzigen",
+        "description": "**{device}**\n\nAls hieronder niets is geselecteerd, is er nog geen nettype ingesteld. Het bepaalt alleen welke sensoren Home Assistant toont. Er wordt niets naar de omvormer gestuurd.",
+        "data": {
+          "grid_type": "Nettype"
+        },
+        "data_description": {
+          "grid_type": "Split Phase voor US 120V/240V (L1/L2), Enkelfasig voor Brazilie 220V of EU 230V, Driefasig voor R/S/T-systemen"
         }
       },
       "reconfigure_devices": {
@@ -844,6 +862,15 @@
       },
       "quick_charge_remaining": {
         "name": "Snelladen resterend"
+      },
+      "register_99_charge_voltage_reference": {
+        "name": "Charge Voltage Reference (Register 99)"
+      },
+      "reported_pv_start_voltage": {
+        "name": "PV Start Voltage (Reported)"
+      },
+      "inverter_clock_offset": {
+        "name": "Inverter Clock Offset"
       }
     },
     "switch": {
@@ -1096,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "Gegevens vernieuwen",
-      "description": "Forceer een onmiddellijke vernieuwing van apparaatgegevens van de EG4 API, waarbij het normale polling-interval wordt overgeslagen.",
+      "description": "Forceer een onmiddellijke vernieuwing van apparaatgegevens van de EG4- of Luxpower-API, waarbij het normale polling-interval wordt overgeslagen.",
       "fields": {
         "entry_id": {
           "name": "Configuratie-invoer-ID",
@@ -1106,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "Energiegeschiedenis afstemmen",
-      "description": "Ontbrekende energiestatistieken aanvullen vanuit de EG4 cloud-API. Deze service haalt historische energiegegevens op en importeert ze in de statistiekendatabase van Home Assistant voor eventuele hiaten in uw energiesensorgeschiedenis. Vereist cloud-inloggegevens (HTTP- of hybride verbindingsmodus).",
+      "description": "Ontbrekende energiestatistieken aanvullen vanuit de EG4- of Luxpower-cloud-API. Deze service haalt historische energiegegevens op en importeert ze in de statistiekendatabase van Home Assistant voor eventuele hiaten in uw energiesensorgeschiedenis. Vereist cloud-inloggegevens (HTTP- of hybride verbindingsmodus).",
       "fields": {
         "lookback_hours": {
           "name": "Terugkijkuren",
@@ -1128,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "Historische gegevens importeren",
-      "description": "Importeert de dagelijkse energiegeschiedenis op installatieniveau (PV-opbrengst, verbruik, netimport/-export, batterijladen/-ontladen) uit de EG4-cloud naar de langetermijnstatistieken van Home Assistant. De gegevens worden weggeschreven als afzonderlijke externe statistieken die in het Energiedashboard te selecteren zijn; bestaande sensorgeschiedenis wordt nooit gewijzigd. Dezelfde of overlappende periodes opnieuw uitvoeren is veilig.",
+      "description": "Importeert de dagelijkse energiegeschiedenis op installatieniveau (PV-opbrengst, verbruik, netimport/-export, batterijladen/-ontladen) uit de EG4- of Luxpower-cloud naar de langetermijnstatistieken van Home Assistant. De gegevens worden weggeschreven als afzonderlijke externe statistieken die in het Energiedashboard te selecteren zijn; bestaande sensorgeschiedenis wordt nooit gewijzigd. Dezelfde of overlappende periodes opnieuw uitvoeren is veilig.",
       "fields": {
         "config_entry": {
           "name": "Configuratie-item",
@@ -1163,6 +1190,16 @@
         "count": {
           "name": "Aantal gebeurtenissen",
           "description": "Maximumaantal gebeurtenissen dat per apparaat wordt teruggegeven (standaard: 30)."
+        }
+      }
+    },
+    "capture_evidence": {
+      "name": "Bewijs vastleggen",
+      "description": "Geeft één geanonimiseerd bewijspakket voor een foutmelding terug: de laatste ruwe registerframes van lokale verbindingen, welke bron (lokaal of cloud) elke instelling leverde, tijdstippen van parameterverversing, het spoor van de dagelijkse energiebeveiliging, de leden van parallelle groepen en andere vermeldingen die dezelfde apparaten claimen. Opgebouwd uit gegevens die al in het geheugen staan; er wordt nooit van een apparaat of het portaal gelezen of ernaar geschreven. Hetzelfde pakket staat in de diagnosedownload.",
+      "fields": {
+        "config_entry": {
+          "name": "Configuratie-item",
+          "description": "Het EG4 Web Monitor-configuratie-item waarvoor bewijs wordt vastgelegd."
         }
       }
     }
@@ -1256,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "Firmware-update van {entity} mislukt",
-      "description": "De firmware-update van {entity} is mislukt. Controleer de status van de update in het EG4-portaal voordat je het opnieuw probeert."
+      "description": "De firmware-update van {entity} is mislukt. Controleer de status van de update in het EG4- of Luxpower-portaal voordat je het opnieuw probeert."
     },
     "overlapping_entries": {
       "title": "Meerdere EG4-configuraties gebruiken hetzelfde apparaat",
@@ -1286,6 +1323,10 @@
       "title": "EPS-schijnvermogenssensoren verwijderd van {model} {serial}",
       "description": "De sensoren **EPS-schijnvermogen L1** en **EPS-schijnvermogen L2** zijn verwijderd van **{serial}** ({model}).\n\nFirmwareanalyse bewijst dat de onderliggende registers op EG4-hybride omvormers geen schijnvermogen meten: register 132 is een blijvende, drempelgestuurde gebeurtenisteller en register 131 is een op teken gesplitst directioneel vermogensveld. Publicatie als VA-meting vervuilt de langetermijnstatistieken.\n\nDe samengevoegde sensor **EPS-schijnvermogen** blijft ongewijzigd. Op EG4-off-gridomvormers blijven de sensoren per fase beschikbaar, omdat dezelfde registers daar echte metingen zijn.\n\nWerk automatiseringen of dashboards bij die de verwijderde entiteiten gebruikten. Zie issue #548 voor het firmwarebewijs."
     },
+    "pv3_sensors_removed": {
+      "title": "PV3-sensoren verwijderd van {model} {serial}",
+      "description": "De vijf **PV3**-sensoren (spanning, vermogen, stroom, opbrengst en totale opbrengst) zijn verwijderd van **{serial}** ({model}).\n\nDe 12000XP heeft maar twee PV-ingangen, dus deze sensoren toonden altijd 0. PV1, PV2 en de PV-totalen veranderen niet en de opgeslagen geschiedenis wordt niet verwijderd.\n\nWerk automatiseringen of dashboards bij die de verwijderde entiteiten gebruikten. Zie issue #821."
+    },
     "dongle_validation_disabled": {
       "title": "Datavalidatie aanbevolen voor WiFi dongle",
       "description": "Een WiFi dongle is geconfigureerd maar **Datavalidatie** is uitgeschakeld. WiFi dongles delen een Modbus-bus, en gelijktijdig lezen kan corrupte registerdata veroorzaken (bijv. energiepieken).\n\nGa naar **Instellingen > Apparaten & diensten > EG4 Web Monitor > Configureren** en schakel **Datavalidatie** in."
@@ -1308,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "AC-laadschakelaar verwijderd van {model} {serial}",

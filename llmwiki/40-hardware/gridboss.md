@@ -1,10 +1,11 @@
 ---
 type: Reference
 title: "GridBOSS / POWER_HUB UART map"
-description: "GridBOSS specifics, including the smart-port mode register."
+description: "GridBOSS specifics, including the smart-port mode register and the generator remote-start boundary."
 canonical-for:
   - "GridBOSS POWER_HUB UART map"
   - "GridBOSS smart-port mode packing and reported mode-write side effects"
+  - "GridBOSS generator settings GB-H194-H198 and GB-H224-H228, and the remote-start control boundary (#705)"
 sources:
   - resource: docs/reference/firmware/FIRMWARE_ACQUISITION.md
   - resource: docs/CONFIGURATION.md
@@ -12,12 +13,40 @@ sources:
   - resource: docs/audits/2026-08-02-register-race-performance-audit.md
   - resource: memory/gridboss-powerhub-uart-map.md
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/629
-verified-against: 9f6d6e2
-# Only the reported #629 side-effect section and postmortem link were rechecked
-# at 8289d6f4558e1aa8779a0a49e6c21816f337ee29. No firmware/portal grade promotion.
-# The GB-H229 pointer in that section is verified against the smart port
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/705
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/pull/709
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/397
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/468
+  - resource: https://github.com/joyfulhouse/pylxpweb/pull/454
+  - resource: docs/api/PORTAL_ENDPOINTS.md
+  - resource: docs/api/openapi.yaml
+  - resource: "pylxpweb@fe501a3:docs/inverters/GridBoss_43XXXXXX85.md"
+  - resource: "pylxpweb@fe501a3:docs/inverters/GridBoss_44xxxxxx64.md"
+  - resource: "pylxpweb@fe501a3:docs/inverters/GridBoss_52XXXXXX23.md"
+  - resource: "pylxpweb@fe501a3:docs/inverters/GridBoss_example.md"
+  - resource: "pylxpweb@fe501a3:src/pylxpweb/devices/mid_device.py"
+  - resource: "pylxpweb@fe501a3:src/pylxpweb/constants/registers.py"
+  - resource: custom_components/eg4_web_monitor/generator_charge.py
+  - resource: custom_components/eg4_web_monitor/const/midbox.py
+  - resource: custom_components/eg4_web_monitor/coordinator.py
+  - resource: custom_components/eg4_web_monitor/coordinator_http.py
+  - resource: custom_components/eg4_web_monitor/coordinator_mixins.py
+  - resource: custom_components/eg4_web_monitor/button.py
+  - resource: custom_components/eg4_web_monitor/select.py
+  - resource: custom_components/eg4_web_monitor/number.py
+  - resource: custom_components/eg4_web_monitor/parallel_firmware.py
+  - resource: "pylxpweb@fe501a3:src/pylxpweb/devices/station.py"
+verified-against:
+  eg4_web_monitor: 98b63cad36646cc690c12b269cdd2f223c2fff47
+  pylxpweb: fe501a32f485e8f10e4a87f7380408a53a2da302
+# Only the "Generator settings and remote start (#705)" section was checked at
+# these pins (pylxpweb fe501a3 is v0.10.0b20, the manifest pin at 98b63ca). Older sections
+# retain their original scope: eg4_web_monitor 9f6d6e2, with the reported #629
+# side-effect section and postmortem link rechecked at
+# 8289d6f4558e1aa8779a0a49e6c21816f337ee29. No firmware/portal grade promotion.
+# The GB-H229 pointer in the #629 section is verified against the smart port
 # options branch (#639), not yet a merged pin.
-last-verified: 2026-10-14
+last-verified: 2026-12-18
 ---
 
 # GridBOSS / POWER_HUB UART map
@@ -57,6 +86,18 @@ The function/ISR addresses above are the analysis labels preserved with the iden
 | Exact MCU/package topology beyond the decoded application behavior | `asserted-unverified` | [`FIRMWARE_ACQUISITION.md`](../../docs/reference/firmware/FIRMWARE_ACQUISITION.md) records only the image family; settlement requires part marking, schematic, and a validated full image/load map. |
 
 Do not use UART4 dormancy to infer an inverter-side UART map. The reviewed finding is specific to GridBOSS/POWER_HUB. The inverter↔dongle external bus is separately documented as 19,200 8N1 half-duplex RS485 in [`CONFIGURATION.md`](../../docs/CONFIGURATION.md), but no reviewed source establishes the inverter ARM MCU’s internal USART pins. Evidence: `lineage-inferred` for the external wiring; `asserted-unverified` for inverter MCU routing.
+
+## A separate register set
+
+**Never reuse an inverter register on a GridBOSS, or the other way round, because the number matches.** The full address list is in pylxpweb's [`FAMILIES.md`](https://github.com/joyfulhouse/pylxpweb/blob/b0d667a303463f4246d6961323ac49e8005b79a3/docs/registers/FAMILIES.md#gridboss).
+
+| Claim | Evidence | Basis and limits |
+|---|---|---|
+| The GridBOSS has its own setting at 51 holding addresses where the hybrid map has another entry: H20 and most of H224-H280. | `portal-correlated` | Portal dumps of four GridBOSS units, compared with those of nine inverters. The names come from the portal. |
+| GB-H20 holds four smart-port modes. On an inverter H20 is the PV input mode. | `firmware-proven` for the split | [`FIRMWARE.md`](https://github.com/joyfulhouse/pylxpweb/blob/f634bdfde672148efedb9ddfd77592e66db04430/docs/registers/live/FIRMWARE.md#h20-location-encoding-and-meaning): IAAB-16 accepts 0-255, write handler `0x0800FD8C`. The packing keeps [its own grade](#smart-port-mode-register-owner). |
+| None of the 74 input addresses that the library defines for both devices has the same name. | `verified-against-code` | pylxpweb `e27a880`, `registers/gridboss.py` and `registers/inverter_input.py`. |
+| The lower holding addresses line up with the inverter map: 111 of 149 write limits equal those of FAAB-27. | `firmware-proven` | Same source. It does not show that these settings do anything on a GridBOSS. |
+| The portal prints inverter names for a GridBOSS too, mostly with the value 0. | `portal-correlated` | The dumps above. A portal name is no proof that the device has the setting. |
 
 ## Smart-port mode register owner
 
@@ -100,3 +141,35 @@ grade.
 
 The software root cause, guard, and remaining limitations belong to
 [the #629 postmortem](../60-history/bug-postmortems.md#629-mode-verification-misses-independent-enable-state).
+
+## Generator settings and remote start (#705)
+
+The portal's "Grid Boss Generator Charge" panel ([#705](https://github.com/joyfulhouse/eg4_web_monitor/issues/705)) corresponds to the GridBOSS holding registers below. The table carries two separately graded claims:
+
+- **Address → cloud name.** The cloud range read reports each name at that address. The three device dumps in pylxpweb `docs/inverters/` at `fe501a3` (`GridBoss_43XXXXXX85.md`, `GridBoss_44xxxxxx64.md`, `GridBoss_52XXXXXX23.md`) agree, and so does `GridBoss_example.md`, which describes itself as a sanitized example map rather than real device data. This is a claim about what the portal reports. A dump shows how the cloud decodes a value, not how the GridBOSS stores it locally or what the firmware does with it.
+- **Cloud name → portal label.** This correspondence comes from the maintainer's mapping in [comment 6508610189](https://github.com/joyfulhouse/eg4_web_monitor/issues/705#issuecomment-6508610189) and the reporter's panel-versus-diagnostic table in [comment 6883268803](https://github.com/joyfulhouse/eg4_web_monitor/issues/705#issuecomment-6883268803). Neither is a capture of the portal page binding a label to a parameter.
+
+| Register | Cloud parameter name | Address → name grade | Portal label | Name → label grade |
+|---|---|---|---|---|
+| GB-H194 / H195 | `OFF_GRID_HOLD_GEN_CHG_START_VOLT` / `_END_VOLT` | `portal-correlated` | Charge Start / End Volt | `asserted-unverified` |
+| GB-H196 / H197 | `OFF_GRID_HOLD_GEN_CHG_START_SOC` / `_END_SOC` | `portal-correlated` | Charge Start / End SOC | `asserted-unverified` |
+| GB-H198 | `OFF_GRID_HOLD_MAX_GEN_CHG_BAT_CURR` | `portal-correlated` | Batt Charge Current Limit | `asserted-unverified` |
+| GB-H224 | `MIDBOX_HOLD_GEN_VOLT_SOC_ENABLE` | `portal-correlated` | Generator SOC/Vbat Enable | `asserted-unverified` |
+| GB-H225 | `MIDBOX_HOLD_GEN_REMOTE_CTRL` | `portal-correlated` | Remote Turn On/Off | `asserted-unverified` |
+| GB-H226 | `MIDBOX_HOLD_GEN_WARN_UP_TIME`, which shares the word with `FUNC_*` bit names in all four maps | `portal-correlated` | Warm Up Time | `asserted-unverified` |
+| GB-H227 | `MIDBOX_HOLD_GEN_COOL_DOWN_TIME` | `portal-correlated` | Cool Down Time; the reporter says it is absent from the GridBOSS panel | `asserted-unverified` |
+| GB-H228 | `MIDBOX_HOLD_GEN_REMOTE_TURN_OFF_TIME` | `portal-correlated` | Remote Auto Turn off time | `asserted-unverified` |
+
+| Claim | Grade | Durable basis and boundary |
+|---|---|---|
+| The integration exposes these ten registers only as raw words in read-only diagnostics, which are disabled by default and require a configured local transport. | `verified-against-code` | `generator_charge.py` → `create_generator_charge_entities` (gated on `has_configured_local_transport`) and `GeneratorChargeRawSensor`; `const/midbox.py` → `MIDBOX_GENERATOR_RAW_FIELDS`. |
+| No integration path writes them, in any mode. | `verified-against-code` | Derived from repo-wide greps of `custom_components/` at the pin. The GridBOSS option writer `coordinator.py` → `EG4DataUpdateCoordinator.write_midbox_options` resolves names through `const/midbox.py` → `MIDBOX_OPTION_FIELDS`. That table is built by `_build_fields()` and excludes `MIDBOX_GENERATOR_RAW_FIELDS`, so a generator name fails the lookup. The generic paths are `EG4DataUpdateCoordinator.write_named_parameter` (which `select.py` also uses on GridBOSS, for GB-H20 only), `write_raw_parameter`, `write_register`, and direct `client.api.control.write_parameter` calls. Each call site passes a fixed inverter, schedule, or GB-H20 name or register. Outside `const/midbox.py`, where they are defined, only the read-only `generator_charge.py` references the `*_RAW` names. The un-suffixed `OFF_GRID_HOLD_GEN_*` / `MIDBOX_HOLD_GEN_*` names appear nowhere. The only literal hits for addresses 194-198 / 224-228 are inverter registers (227 System Charge SOC Limit, 228 `REG_SYSTEM_CHARGE_VOLT_LIMIT`), a local read-block bound in `const/midbox.py`, and comments. No integration code calls pylxpweb's `set_generator_*` setters. Blind spot: this derivation covers today's call sites and literal names, so a new writer, or a name or register assembled at runtime, must be checked against it. |
+| HTTP (cloud-only) mode never reads these registers. | `verified-against-code` | Derived from a repo-wide grep of `client.api.control.read_parameters` at the pin, plus the parameter-refresh entry points. Of the four cloud call sites, three read inverter registers: `parallel_firmware.py` (reg 21), `number.py` → `_require_peak_shaving_mode_on` (reg 179), and the verify readback in `number.py` → `_write_cloud_named_parameter`, whose parameter keys come from inverter number specs. The fourth is the only cloud GridBOSS holding read, GB-H229, in `coordinator_mixins.py` → `DeviceProcessingMixin._cloud_smart_load_enables`. The refresh entry points are all limited to inverters. `coordinator_http.py` → `HTTPUpdateMixin._process_station_data` fetches parameters only through `station.all_inverters`. `coordinator_mixins.py` → `ParameterManagementMixin._hourly_parameter_refresh` and `refresh_all_device_parameters` select `type == "inverter"`. `_refresh_device_parameters` resolves through `get_inverter_object`, whose cache holds only inverters. The Refresh button (`button.py` → `EG4RefreshButton`) force-refreshes parameters only for `inverter` devices, and pylxpweb `fe501a3` `devices/station.py` → `Station._warm_parameter_cache` iterates `all_inverters`. `coordinator_http.py` → `HTTPUpdateMixin._update_midbox_smart_port_options` reads GridBOSS options only through an attached local transport, and skips GridBOSS devices without one. In pylxpweb `fe501a3`, `devices/mid_device.py` → `MIDDevice.refresh` / `_refresh_via_http` fetch only `getMidboxRuntime` (`api.devices.get_midbox_runtime`), with no cloud parameter read. Blind spot: a parameter read inside pylxpweb that the integration reaches without a literal `read_parameters` call, other than the inverter refreshes named here, is outside this grep. |
+| pylxpweb has bounded cloud setters for H194-H197 and H228, and deliberately has no setter for H225. | `verified-against-code` | pylxpweb `fe501a3` `src/pylxpweb/devices/mid_device.py` → `MIDDevice._set_generator_parameter`, the `set_generator_*` setters, and the comment after `set_generator_remote_auto_turn_off_time`. |
+| pylxpweb has no local name map for any of these registers. | `verified-against-code` | pylxpweb `fe501a3` `src/pylxpweb/constants/registers.py` → `MIDBOX_REGISTER_TO_PARAM_KEYS` maps only register 20. History: pylxpweb `4304f1a` added 11 entries (177, 194-198, 224-228), `f138f98` removed 226, and `da810b9` removed the remaining ten. |
+| Local raw scale is 1:1 for H196-H198, H226 and H228, and ×10 for H194/H195. H224 and H225 follow the portal Off/On state. H227's scale is unknown. | `asserted-unverified` | The only support is the reporter's portal/LCD versus diagnostic table ([comment 6883268803](https://github.com/joyfulhouse/eg4_web_monitor/issues/705#issuecomment-6883268803)). In it, start SOC 20 → 25, end SOC 50 → 55, current 60 → 40, warm-up 120 → 90 and auto-off 20 → 5 matched the raw values, and volts 40 / 56 read raw 400 / 560. H224/H225 diagnostic values were reported as Off/On, not raw words. The GridBOSS panel does not show cool-down, so H227's raw 120 has no portal value to compare against. Nothing here reproduces any of this, and no H194/H195 change was made. |
+| Turning Remote Turn On/Off on in the portal starts the generator. It runs until the auto turn-off time plus cool-down expires, or until it is toggled off. | `asserted-unverified` | Reporter statements in comments [6883268803](https://github.com/joyfulhouse/eg4_web_monitor/issues/705#issuecomment-6883268803) and [7749963615](https://github.com/joyfulhouse/eg4_web_monitor/issues/705#issuecomment-7749963615). This is evidence of behaviour, not of the request the portal sends. |
+| **The portal request behind Remote Turn On/Off is unknown.** | `asserted-unverified` | At least two portal mechanisms are candidates. One is `POST /WManage/web/maintain/remoteSet/write` with `holdParam=MIDBOX_HOLD_GEN_REMOTE_CTRL`: that name is the cloud *read* key for H225, and no captured write uses it. The other is the dedicated GridBOSS endpoints, as [`PORTAL_ENDPOINTS.md`](../../docs/api/PORTAL_ENDPOINTS.md) lists them: `POST /WManage/api/midbox/genQuickStart` (WRITE, params `-`), `GET /WManage/api/midbox/genStatus` (READ, `serialNum`) and `POST /WManage/api/midbox/genStop` (WRITE, `clientType,serialNum`). These three rows are `NEW` with blank Live cells: they come from frontend source only and were never invoked or validated. The catalogue live-validated only 23 other READ endpoints. None of the three is in `docs/api/openapi.yaml`, and pylxpweb `fe501a3` has no client for them. The catalogue lists the `remoteSetMidbox` page route but does not record which page calls these endpoints, so nothing durable connects the toggle to either path. |
+| Generator SOC/Vbat Enable gates a grid-down, SOC/voltage-driven start. | `asserted-unverified` | Reporter description in [comment 7749963615](https://github.com/joyfulhouse/eg4_web_monitor/issues/705#issuecomment-7749963615). They report it untested with the grid down, and it overlaps the open #670 threshold-regime question. |
+
+**Control boundary.** These are requirements on future code, not claims about it. No integration path may write H225. A cloud remote-start control needs a captured portal request that names the exact endpoint, parameters and on/off values. Even then it must be cloud-only, disabled by default and confirmation-gated, and must show state only from a readback, with no optimistic state. A local H225 write needs register-level hardware evidence on top of that. A readback cannot supply it, because a wrong-but-writable register also reads back what was written. The evidence that would settle the request name is listed in [open-questions.md](open-questions.md#required-unresolved-list).

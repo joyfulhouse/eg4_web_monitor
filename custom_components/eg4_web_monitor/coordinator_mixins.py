@@ -28,6 +28,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
+from pylxpweb.constants import DEVICE_TYPE_CODE_GRIDBOSS
 from pylxpweb.exceptions import LuxpowerConnectionError
 from pylxpweb.models import MidboxData
 
@@ -57,6 +58,7 @@ from .const import (
 )
 from .const.midbox import MIDBOX_REG_SMART_PORT_FUNCTIONS, SMART_PORT_NUMBERS
 from .cloud_requests import (
+    ApiBlockedObservation,
     CloudRequestLimiter,
     SharedCloudRequestBudget,
     SharedFirmwareStatusFlight,
@@ -75,13 +77,15 @@ from .energy_evidence import (
     reconcile_daily_evidence,
 )
 from .energy_provenance import (
-    OFFGRID_LOAD_KEYS,
+    BASIS_BALANCE,
+    BASIS_LOAD_SIDE,
     consumption_operand_keys,
     local_consumption_basis,
     local_daily_sample_times,
     mapped_daily_sample_times,
     same_day_sample_time,
 )
+from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .coordinator_mappings import (
     CLOUD_SUPPLEMENTAL_LOST_KEYS,
     SMART_PORT_READ_KEY,
@@ -92,7 +96,7 @@ from .coordinator_mappings import (
     _build_energy_sensor_mapping,
     _build_readonly_runtime_diagnostic_mapping,
     _energy_balance,
-    offgrid_load_consumption,
+    load_side_consumption,
     _features_dict_from_inverter_features,
     _safe_float,
     _supports_three_phase_context,
@@ -108,8 +112,11 @@ from .coordinator_mappings import (
     smart_port_device_identifier,
 )
 from .utils import (
+    apply_firmware_rules,
+    drop_missing_load_energy,
     _resolve_chart_day_timezone,
     clean_battery_display_name,
+    known_firmware_version,
     uses_h233_quick_charge,
     normalize_event_row,
     uses_h234_quick_charge,
@@ -195,11 +202,6 @@ CLOUD_PARAM_STORE_FETCH_TIMEOUT = 30.0
 # spacing instead of on every ~20-30 s poll: the same trade the parameter
 # refresh makes with _PARAMETER_RETRY_INTERVAL (#282), and the same value.
 CLOUD_PARAM_STORE_RETRY_FLOOR = 120.0
-
-# Historical names, kept because they are the ones the AC-couple tests and
-# earlier review threads refer to.
-AC_COUPLE_SOC_FETCH_INTERVAL = CLOUD_PARAM_STORE_FETCH_INTERVAL
-AC_COUPLE_SOC_FETCH_TIMEOUT = CLOUD_PARAM_STORE_FETCH_TIMEOUT
 
 # ── Shared connectivity breaker for supplemental cloud side-fetches (#511) ──
 # Every guarded side-fetch (quick-charge status, per-string PV energy, event
@@ -463,6 +465,13 @@ class ParameterBackoff:
 # How often a setup wait for the first parameter read rechecks whether the
 # loader has stored every inverter's parameters.
 _PARAMETER_WAIT_POLL_SECONDS = 0.25
+
+# Consecutive failed automatic reads after which an inverter whose stored
+# parameter block is INCOMPLETE stops getting targeted early retries and waits
+# for the periodic refresh (#765). Each retry is also spaced by the #734
+# per-leg backoff, so on the local leg this is ~10 minutes of retries and on
+# the cloud leg (doubling) roughly one parameter interval.
+_INCOMPLETE_PARAMETER_RETRY_LIMIT = 5
 
 # Eviction bound for once-published batteries served from cache (#258 review).
 # The carry-forward and the LOCAL round-robin re-serve absorb seconds-to-
@@ -991,6 +1000,64 @@ def compute_total_inverter_power_kw(
     return total_kw
 
 
+def _cached_h19_identity(inverter: Any) -> int | None:
+    """Return a usable HOLD_DEVICE_TYPE_CODE from the parameter cache, or None.
+
+    0 means no type code is available. 0xFFFF is a blank register word, and 50
+    is a GridBOSS, which cannot identify an inverter object.
+    """
+    params = getattr(inverter, "parameters", None)
+    if not isinstance(params, dict):
+        return None
+    code = params.get("HOLD_DEVICE_TYPE_CODE")
+    if isinstance(code, str) and code.isdecimal():
+        code = int(code)
+    if (
+        type(code) is not int
+        or not 0 < code < 0xFFFF
+        or code == DEVICE_TYPE_CODE_GRIDBOSS
+    ):
+        return None
+    return code
+
+
+# A detection that cached either value had no type code to resolve (#767).
+_UNIDENTIFIED_CODES: tuple[None, int] = (None, 0)
+_NO_CACHED_CODE = object()
+
+
+async def detect_inverter_features(inverter: "BaseInverter") -> None:
+    """Detect features, retrying once if the first detection had no type code (#767).
+
+    pylxpweb caches its first detection for the session. If HOLD_DEVICE_TYPE_CODE
+    (H19) was unavailable then, the cache holds code 0 (or ``None`` when the key
+    was present with no value) and family UNKNOWN. That happens when the LOCAL
+    creation read of H19 fails, or when the first parameter read loses registers
+    0-124. ``detect_features()`` then returns the cache forever, so controls stay
+    closed until a restart even after a later parameter read returns H19.
+
+    When the cached code is 0 or ``None`` and the parameter cache now holds a usable H19,
+    detection runs again from that value. It uses the same H19-to-family table
+    that a restart would use, so it cannot enable controls on weaker evidence
+    than a restart. A unit whose H19 actually reads 0 stays UNKNOWN, and its
+    controls stay closed.
+    """
+    await inverter.detect_features()
+    cached = getattr(inverter, "device_type_code", _NO_CACHED_CODE)
+    if cached is _NO_CACHED_CODE or cached not in _UNIDENTIFIED_CODES:
+        return
+    code = _cached_h19_identity(inverter)
+    if code is None:
+        return
+    _LOGGER.info(
+        "Re-detecting features for %s: detection had no device type code, "
+        "parameters now report %d",
+        getattr(inverter, "serial_number", "?"),
+        code,
+    )
+    await inverter.detect_features(force=True)
+
+
 def is_transport_link_down(device: Any) -> bool:
     """Check whether a device's attached local transport link is down.
 
@@ -1035,8 +1102,16 @@ if TYPE_CHECKING:
 
         # ── Coordinator private attributes ──
         _inverter_cache: dict[str, BaseInverter]
+        _group_day_states: dict[str, GroupDayState]
         _mid_device_cache: dict[str, Any]
         _firmware_cache: dict[str, str]
+        _firmware_read_attempts: dict[str, float]
+        _firmware_answers: dict[str, dict[str, bool]]
+        _confirmed_type_codes: dict[str, tuple[int, str]]
+        _type_codes_to_save: bool
+        _type_code_doubts: set[str]
+        _type_code_refused: set[str]
+        saved_entry_data: dict[str, Any] | None
         _pv_string_lifetime_year_counts: dict[tuple[str, int], int]
         _pv_string_lifetime_floors: dict[tuple[str, int], float]
         _pv_string_lifetime_store: Store[dict[str, list[float | int]]]
@@ -1153,6 +1228,8 @@ if TYPE_CHECKING:
             self, serial: str | None
         ) -> TransportConfig | None: ...
 
+        def has_configured_local_transport(self, serial: str) -> bool: ...
+
         # ── DeviceProcessingMixin methods ──
         @staticmethod
         def _get_mid_device_property_map() -> dict[str, str]: ...
@@ -1212,6 +1289,9 @@ if TYPE_CHECKING:
         def _schedule_missing_parameter_refresh(
             self, inverter_serials: list[str], processed_data: dict[str, Any]
         ) -> asyncio.Task[None] | None: ...
+        def _inverters_needing_parameter_load(
+            self, processed: dict[str, Any]
+        ) -> tuple[list[str], list[str]]: ...
 
         # ── BackgroundTaskMixin methods ──
         def _remove_task_from_set(self, task: asyncio.Task[Any]) -> None: ...
@@ -2893,7 +2973,7 @@ class DeviceProcessingMixin(_MixinBase):
         features: dict[str, Any] = {}
         try:
             if hasattr(inverter, "detect_features"):
-                await inverter.detect_features()
+                await detect_inverter_features(inverter)
                 features = self._extract_inverter_features(inverter)
                 _LOGGER.debug(
                     "Detected features for inverter %s: family=%s, split_phase=%s, "
@@ -2919,6 +2999,12 @@ class DeviceProcessingMixin(_MixinBase):
         # Get model and firmware from properties
         model = getattr(inverter, "model", "Unknown")
         firmware_version = getattr(inverter, "firmware_version", "1.0.0")
+        answers = apply_firmware_rules(
+            self._firmware_answers, inverter.serial_number, features, firmware_version
+        )
+        if not self.has_configured_local_transport(inverter.serial_number):
+            # The portal does have these counters.
+            features.pop("no_local_load_energy", None)
 
         # Check for firmware updates (pylxpweb 0.3.7+)
         firmware_update_info = await self._poll_firmware_update_info(inverter)
@@ -3037,6 +3123,9 @@ class DeviceProcessingMixin(_MixinBase):
         processed["sensors"]["load_energy_lifetime"] = getattr(
             inverter, "energy_lifetime_usage", None
         )
+        # Not even the portal's values: they would add the whole total to the
+        # statistics of an entity that recorded 0 (#818).
+        drop_missing_load_energy(processed["sensors"], features)
 
         # Override `consumption` with the energy balance when transport data is
         # present.  The property map above set `consumption` from
@@ -3046,30 +3135,27 @@ class DeviceProcessingMixin(_MixinBase):
         # (pv + discharge + import − charge − export) is an approximation and
         # can decrease on GridBOSS systems (#648); it is not a monotonic meter.
         # It mirrors consumption_power in pylxpweb.  (Eload itself is
-        # still surfaced verbatim as `load_energy` above.)
+        # still surfaced verbatim as `load_energy` above.)  A 12000XP uses its
+        # load-side counters instead (#659).
         #
         # Note: GridBOSS uses a different aggregation strategy — CT summation
         # (L1 + L2) via _safe_sum() in MIDRuntimePropertiesMixin, not energy
         # balance.  See pylxpweb _mid_runtime_properties.py for details.
-        family = features.get("inverter_family")
-        consumption_keys = consumption_operand_keys(family)
-        offgrid_load = (
-            inverter.transport is not None and consumption_keys is OFFGRID_LOAD_KEYS
-        )
+        basis = None
         if inverter.transport is not None:
-            # Cloud-only records carry no basis: their usage series never
-            # changed, so they never receive a continuity offset (#659).
-            processed["consumption_basis"] = local_consumption_basis(family)
-        if offgrid_load:
-            # EG4_OFFGRID load-side counters from the SAME snapshot LOCAL maps
-            # (#659); the EPS/inverter/AC-charge overlay below runs too late.
-            # A local energy gap leaves the snapshot absent -> unknown.
+            # Cloud-only records carry no basis: the portal's own counters never
+            # changed (#659).
+            basis = local_consumption_basis(features, answers["two_pv_inputs"])
+            processed["consumption_basis"] = basis
+        load_side = basis == BASIS_LOAD_SIDE
+        if inverter.transport is not None and basis != BASIS_BALANCE:
+            # From the same snapshot that LOCAL maps, because the EPS, inverter
+            # and AC charge counters are only added to the sensors below.
+            usage: tuple[float | None, float | None] = (None, None)
+            if load_side and transport_energy is not None and not local_energy_gap:
+                usage = load_side_consumption(transport_energy)
             sensors = processed["sensors"]
-            sensors["consumption"], sensors["consumption_lifetime"] = (
-                offgrid_load_consumption(transport_energy)
-                if transport_energy is not None and not local_energy_gap
-                else (None, None)
-            )
+            sensors["consumption"], sensors["consumption_lifetime"] = usage
         elif inverter.transport is not None:
             sensors = processed["sensors"]
             sensors["consumption"] = _energy_balance(
@@ -3159,27 +3245,31 @@ class DeviceProcessingMixin(_MixinBase):
             processed["sensors"],
             inverter.energy_provenance,
             {**property_map, "energy_today_usage": "load_energy"},
-            balance=inverter.transport is not None and not offgrid_load,
+            balance=inverter.transport is not None and not load_side,
         )
         processed["energy_evidence"] = mapped_daily_evidence(
             processed["sensors"],
             inverter.energy_provenance,
             property_map,
-            balance=inverter.transport is not None and not offgrid_load,
+            balance=inverter.transport is not None and not load_side,
         )
-        if offgrid_load:
+        if load_side:
             # The property map has no EPS/inverter/AC-charge operands; take the
             # consumption lineage from the snapshot that produced the value.
             consumption = {"consumption": processed["sensors"].get("consumption")}
             processed["energy_sample_times"].pop("consumption", None)
             processed["energy_sample_times"].update(
                 local_daily_sample_times(
-                    consumption, transport_energy, consumption_keys=consumption_keys
+                    consumption,
+                    transport_energy,
+                    consumption_keys=consumption_operand_keys(basis),
                 )
             )
             processed["energy_evidence"].update(
                 local_daily_evidence(
-                    consumption, transport_energy, consumption_keys=consumption_keys
+                    consumption,
+                    transport_energy,
+                    consumption_keys=consumption_operand_keys(basis),
                 )
             )
         processed["energy_evidence"].update(
@@ -3377,10 +3467,9 @@ class DeviceProcessingMixin(_MixinBase):
                 cloud_count,
             )
 
-        # Compute battery bank charge/discharge rate percentages.
-        # At this point sensors dict has battery_bank_current (from battery
-        # bank data) and max_charge_current / max_discharge_current (from
-        # _map_device_properties).
+        # Compute the battery bank charge/discharge rate from
+        # battery_bank_current and battery_bank_full_capacity, which the
+        # battery bank data above has put in the sensors dict.
         compute_bank_charge_rate(processed["sensors"])
 
         # Cloud reports the inverter lost (dongle link down): the portal keeps
@@ -3847,15 +3936,30 @@ class DeviceProcessingMixin(_MixinBase):
         if local_energy_gap or not provenance:
             _blank_energy_measurements(processed)
         elif any(record.source == "derived" for record in provenance.values()):
-            blank_incomplete_group_energy(
-                processed["sensors"],
-                [
+            member_sensors = {
+                getattr(inv, "serial_number", str(index)): (
                     _build_energy_sensor_mapping(snapshot)
                     if snapshot is not None
                     else {}
-                    for snapshot in snapshots
-                ],
+                )
+                for index, (inv, snapshot) in enumerate(
+                    zip(group.inverters, snapshots, strict=True)
+                )
+            }
+            blank_incomplete_group_energy(
+                processed["sensors"], list(member_sensors.values())
             )
+            if not any(getattr(inv, "is_lost", False) for inv in group.inverters):
+                # A lost member blanks the group below, so its values must not
+                # become rollover history (#779).
+                withhold_staggered_daily_resets(
+                    self._group_day_states.setdefault(
+                        f"parallel_group_{(getattr(group, 'name', '') or '').lower()}",
+                        GroupDayState(),
+                    ),
+                    processed["sensors"],
+                    member_sensors,
+                )
 
         processed["energy_sample_times"] = mapped_daily_sample_times(
             processed["sensors"], provenance, property_map, balance=has_transport_energy
@@ -4484,8 +4588,13 @@ class DeviceInfoMixin(_MixinBase):
             setattr(self, attr, cache)
         return cache
 
-    def via_device_link(self, parent_identifier: str) -> DeviceInfo:
-        """Return the DeviceInfo keys linking a device to its parent device.
+    def via_device_link(self, parent_identifier: str) -> dict[str, Any]:
+        """Return the DeviceInfo fields linking a device to its parent device.
+
+        A plain ``dict`` of constructor keywords: pass it as
+        ``DeviceInfo(..., **link)``. HA 2026.12 deprecates the mapping methods
+        of ``DeviceInfo`` (``update()``, ``[]`` reads and writes), which are
+        removed in 2027.12 (#796), so never merge it into a built DeviceInfo.
 
         ``{"via_device_id": ...}`` on HA that supports it, else the legacy
         ``{"via_device": (DOMAIN, parent_identifier)}``.  Empty when the parent
@@ -4496,18 +4605,15 @@ class DeviceInfoMixin(_MixinBase):
         parents registered first.
         """
         if _get_device_id_by_identifier is None:
-            return cast(DeviceInfo, {"via_device": (DOMAIN, parent_identifier)})
+            return {"via_device": (DOMAIN, parent_identifier)}
         try:
-            return cast(
-                DeviceInfo,
-                {
-                    "via_device_id": _get_device_id_by_identifier(
-                        self.hass,
-                        (DOMAIN, parent_identifier),
-                        config_entry_id=self.entry.entry_id,
-                    )
-                },
-            )
+            return {
+                "via_device_id": _get_device_id_by_identifier(
+                    self.hass,
+                    (DOMAIN, parent_identifier),
+                    config_entry_id=self.entry.entry_id,
+                )
+            }
         except ValueError:
             warned: set[str] = self.__dict__.setdefault("_unlinked_parents", set())
             if parent_identifier not in warned:
@@ -4517,14 +4623,14 @@ class DeviceInfoMixin(_MixinBase):
                     "is created without a parent link",
                     parent_identifier,
                 )
-            return DeviceInfo()
+            return {}
 
     def get_device_info(self, serial: str) -> DeviceInfo | None:
         """Get device information for a specific serial number."""
         cache = self._get_cache("_device_info_cache")
         if serial in cache:
             cached = cache[serial]
-            if cached.get("model_id") in {
+            if cached.model_id in {
                 GRIDBOSS_GROUP_MODEL_ID,
                 INVERTER_GROUP_MODEL_ID,
             }:
@@ -4558,7 +4664,9 @@ class DeviceInfoMixin(_MixinBase):
         else:
             device_name = f"{model} {serial}"
 
-        device_info = {
+        # Build the constructor keywords, then one DeviceInfo: HA 2026.12
+        # deprecates DeviceInfo's mapping methods (#796).
+        device_info: dict[str, Any] = {
             "identifiers": {(DOMAIN, serial)},
             "name": device_name,
             "manufacturer": MANUFACTURER,
@@ -4586,10 +4694,9 @@ class DeviceInfoMixin(_MixinBase):
 
         if device_type != "parallel_group":
             device_info["serial_number"] = serial
-            sw_version = "1.0.0"
-            if device_type in ["gridboss", "inverter"]:
-                sw_version = device_data.get("firmware_version", "1.0.0")
-            device_info["sw_version"] = sw_version
+            # Without the key, the device page keeps the version it has.
+            if version := known_firmware_version(device_data):
+                device_info["sw_version"] = version
 
         linked = True
         if device_type in ["inverter", "gridboss"]:
@@ -4597,9 +4704,9 @@ class DeviceInfoMixin(_MixinBase):
             if parallel_group_serial:
                 link = self.via_device_link(parallel_group_serial)
                 device_info.update(link)
-                linked = bool(link.keys())
+                linked = bool(link)
 
-        result = cast(DeviceInfo, device_info)
+        result = DeviceInfo(**device_info)
         if linked:
             cache[serial] = result
         return result
@@ -4658,26 +4765,27 @@ class DeviceInfoMixin(_MixinBase):
         battery_bank_identifier = f"{serial}_battery_bank"
 
         link = self.via_device_link(battery_bank_identifier)
+        name = f"Battery {clean_battery_name}"
         device_info = DeviceInfo(
             identifiers={(DOMAIN, battery_key)},
-            name=f"Battery {clean_battery_name}",
+            name=name,
             manufacturer=MANUFACTURER,
             model=model,
             sw_version=battery_firmware,
+            **link,
         )
-        device_info.update(link)
 
         _LOGGER.debug(
             "Created battery device_info for %s: name='%s', model='%s', "
             "identifier='%s', via_device=%s",
             battery_key,
-            device_info["name"],
+            name,
             model,
             battery_key,
             battery_bank_identifier,
         )
 
-        if link.keys():
+        if link:
             cache[cache_key] = device_info
         return device_info
 
@@ -4713,25 +4821,27 @@ class DeviceInfoMixin(_MixinBase):
         model = device_data.get("model", "Unknown")
 
         link = self.via_device_link(serial)
+        name = f"Battery Bank {serial}"
+        bank_model = f"{model} Battery Bank"
         device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{serial}_battery_bank")},
-            name=f"Battery Bank {serial}",
+            name=name,
             manufacturer=MANUFACTURER,
-            model=f"{model} Battery Bank",
+            model=bank_model,
+            **link,
         )
-        device_info.update(link)
 
         _LOGGER.debug(
             "Created battery_bank device_info for %s: name='%s', model='%s', "
             "battery_count=%d, via_device=%s",
             serial,
-            device_info["name"],
-            device_info["model"],
+            name,
+            bank_model,
             battery_count,
             serial,
         )
 
-        if link.keys():
+        if link:
             cache[serial] = device_info
         return device_info
 
@@ -4753,8 +4863,8 @@ class DeviceInfoMixin(_MixinBase):
             name=f"Smart Port {port} {serial}",
             manufacturer=MANUFACTURER,
             model=f"{model} Smart Port",
+            **self.via_device_link(serial),
         )
-        device_info.update(self.via_device_link(serial))
         return device_info
 
     def get_station_device_info(self) -> DeviceInfo | None:
@@ -4774,7 +4884,7 @@ class DeviceInfoMixin(_MixinBase):
 
         # Add configuration URL if HTTP client is available
         if self.client is not None:
-            device_info["configuration_url"] = (
+            device_info.configuration_url = (
                 f"{self.client.base_url}/WManage/web/config/plant/edit/{self.plant_id}"
             )
 
@@ -4789,12 +4899,15 @@ class ParameterManagementMixin(_MixinBase):
         serials: Collection[str] | None = None,
         *,
         outcomes: dict[str, bool] | None = None,
+        background: bool = False,
     ) -> bool:
         """Refresh parameters for all inverter devices when any parameter changes.
 
         ``serials`` limits the refresh to those inverters (the periodic
         refresh passes the ones outside their #734 failure backoff), and
         ``outcomes`` receives True for each inverter whose read completed.
+        ``background`` marks automatic reads, whose failures each inverter's
+        own read records against the leg it used (#734, #765).
 
         Returns:
             True when every inverter's refresh completed; False when any of
@@ -4828,7 +4941,7 @@ class ParameterManagementMixin(_MixinBase):
 
             refresh_tasks = []
             for serial in inverter_serials:
-                task = self._refresh_device_parameters(serial)
+                task = self._refresh_device_parameters(serial, background=background)
                 refresh_tasks.append(task)
 
             results = await asyncio.gather(*refresh_tasks, return_exceptions=True)
@@ -5018,8 +5131,20 @@ class ParameterManagementMixin(_MixinBase):
         *,
         include_runtime_data: bool = False,
         control_readback: bool = False,
+        background: bool = False,
     ) -> bool:
         """Refresh parameters for a specific device using device object.
+
+        This method is the single owner of the #734 per-leg backoff record
+        for a read (#765). A complete read clears the backoff of the leg it
+        actually used, whoever asked for it. A failed read is recorded only
+        when ``background`` marks it automatic; explicit and post-write reads
+        are never gated and never add failures. The leg comes from post-read
+        evidence (:meth:`_parameter_read_leg`), never a pre-read guess:
+        pylxpweb decides local or cloud inside the read, and a concurrent
+        runtime probe can take the link down in between. The record is made
+        with no ``await`` after the read, so it is ordered with the serial's
+        parameter lock and a newer read's result is never overwritten.
 
         ``control_readback`` admits only the awaited local parameter read in
         the endpoint's write class (#738). Reconciliation, publication and any
@@ -5043,6 +5168,12 @@ class ParameterManagementMixin(_MixinBase):
             ("True means the refresh completed") breaks where it matters
             (#485).
         """
+        inverter: Any = None
+        api_blocked: ApiBlockedObservation | None = None
+        fresh_read: Any = None
+        read_succeeded = False
+        link_down_before: bool | None = None
+        cancelled = False
         try:
             inverter = self.get_inverter_object(serial)
             if not inverter:
@@ -5070,6 +5201,9 @@ class ParameterManagementMixin(_MixinBase):
                     current_generation if isinstance(current_generation, int) else 0
                 )
 
+                # Link state as the read starts; the record compares it with
+                # the state after, to attribute a read that left no trace.
+                link_down_before = is_transport_link_down(inverter)
                 with observe_api_blocked() as api_blocked:
                     if include_runtime_data:
                         # The explicit device Refresh button promises a full refresh;
@@ -5096,7 +5230,6 @@ class ParameterManagementMixin(_MixinBase):
                     self.data["parameters"] = {}
 
                 freshness = freshness_snapshot(inverter)
-                fresh_read: Any = None
                 read_complete = (
                     getattr(inverter, "parameters_complete", True) is not False
                 )
@@ -5157,6 +5290,7 @@ class ParameterManagementMixin(_MixinBase):
                     # sibling's success or a cloud runtime request (Refresh
                     # Data) does not (#734 review).
                     self._note_parameter_reads_unblocked(serial)
+                read_succeeded = read_complete
                 return True
 
             if api_blocked.blocked:
@@ -5172,9 +5306,199 @@ class ParameterManagementMixin(_MixinBase):
             )
             return False
 
+        except asyncio.CancelledError:
+            # Cancelled while queued on the lock or mid-read: no outcome was
+            # observed, so nothing is recorded (#765 review).
+            cancelled = True
+            raise
         except Exception as e:
             _LOGGER.error("Failed to refresh parameters for device %s: %s", serial, e)
             raise
+        finally:
+            # Synchronous: no await separates the read from this record.
+            if not cancelled:
+                try:
+                    self._record_parameter_read(
+                        serial,
+                        inverter,
+                        api_blocked,
+                        fresh_read,
+                        succeeded=read_succeeded,
+                        background=background,
+                        link_down_before=link_down_before,
+                    )
+                except Exception:
+                    # Bookkeeping must never replace the read's own outcome
+                    # or exception.
+                    _LOGGER.debug(
+                        "Could not record the parameter read outcome for %s",
+                        serial,
+                        exc_info=True,
+                    )
+
+    def _parameter_read_leg(
+        self,
+        inverter: Any,
+        observation: ApiBlockedObservation,
+        fresh_read: Any,
+        *,
+        link_down_before: bool | None,
+    ) -> bool:
+        """Whether a finished read used the cloud leg, from post-read evidence.
+
+        In order of strength:
+
+        1. pylxpweb's record of the read that installed values names its
+           reader exactly.
+        2. Any cloud parameter request (or refusal) seen at the limiter means
+           the cloud leg ran.
+        3. A read that left neither trace: the cloud leg when the inverter has
+           no transport, or when its link was down both before and after the
+           read and a cloud fallback exists. That is how pylxpweb routes it,
+           and the cloud leg can fail before any parameter request is sent,
+           for example in ``_ensure_authenticated``. Otherwise the local leg.
+           A link that changed state during the read stays local; that leg's
+           flat retry floor bounds the cost of a wrong guess.
+        """
+        source = getattr(fresh_read, "source", None)
+        if source == "cloud":
+            return True
+        if source == "local":
+            return False
+        if observation.blocked or observation.parameter_attempts:
+            return True
+        if getattr(inverter, "transport", None) is None:
+            return True
+        return bool(
+            link_down_before
+            and is_transport_link_down(inverter)
+            and self._inverter_has_cloud_fallback(inverter)
+        )
+
+    def _inverter_has_cloud_fallback(self, inverter: Any) -> bool:
+        """Whether pylxpweb can fall back to cloud parameter reads.
+
+        Reads the library's own routing predicate when it is a real bool,
+        otherwise whether this entry has a cloud client.
+        """
+        fallback = getattr(inverter, "_cloud_fallback_available", None)
+        if isinstance(fallback, bool):
+            return fallback
+        return self.client is not None
+
+    def _record_parameter_read(
+        self,
+        serial: str,
+        inverter: Any,
+        observation: ApiBlockedObservation | None,
+        fresh_read: Any,
+        *,
+        succeeded: bool,
+        background: bool,
+        link_down_before: bool | None = None,
+    ) -> None:
+        """Record one finished parameter read in the #734 per-leg backoff.
+
+        Success clears only the leg used. A cloud success also needs the
+        inverter's own successful cloud parameter request, the same evidence
+        the apiBlocked unblock uses; without it neither leg changes. Failures
+        are recorded for automatic reads only.
+        """
+        if observation is None:
+            # No read ran (unknown inverter, or it raised first). Keep the
+            # #734 attribution for an automatic attempt, from the inverter
+            # already looked up: looking it up again could raise here.
+            if background:
+                self._note_background_parameter_result(
+                    serial, ok=False, cloud=self._inverter_read_uses_cloud(inverter)
+                )
+            return
+        cloud = self._parameter_read_leg(
+            inverter, observation, fresh_read, link_down_before=link_down_before
+        )
+        if succeeded and not observation.blocked:
+            if cloud and not observation.parameter_successes:
+                return
+            self._note_background_parameter_result(serial, ok=True, cloud=cloud)
+        elif background:
+            self._note_background_parameter_result(serial, ok=False, cloud=cloud)
+
+    def _parameter_block_incomplete(self, serial: str) -> bool:
+        """Whether pylxpweb reports ``serial``'s last parameter read partial.
+
+        A partial read still installs the ranges that succeeded, so the
+        serial HAS a parameter block — just not all of it. On a first read
+        there is nothing to carry forward, so every key of a failed range is
+        simply absent (#765).
+        """
+        inverter = self.get_inverter_object(serial)
+        return (
+            inverter is not None
+            and getattr(inverter, "parameters_complete", True) is False
+        )
+
+    def _periodic_parameter_refresh_pending(self) -> bool:
+        """Whether the periodic refresh is due, or already retrying early.
+
+        True while ``_last_parameter_refresh`` is unset or older than the
+        parameter interval. In that state ``_should_refresh_parameters``
+        keeps re-running the periodic refresh on the #282 floor, so a
+        targeted retry would only duplicate it.
+        """
+        stamp = self._last_parameter_refresh
+        return (
+            stamp is None
+            or dt_util.utcnow() - stamp >= self._parameter_refresh_interval
+        )
+
+    def _parameter_read_failures(self, serial: str) -> int:
+        """Consecutive failed automatic reads on the leg ``serial`` would use."""
+        backoff = getattr(self, "_parameter_backoff", None)
+        record = backoff.get(serial) if isinstance(backoff, dict) else None
+        if not isinstance(record, ParameterBackoff):
+            return 0
+        leg = record.cloud if self._parameter_read_uses_cloud(serial) else record.local
+        return leg.failures if leg is not None else 0
+
+    def _inverters_needing_parameter_load(
+        self, processed: dict[str, Any]
+    ) -> tuple[list[str], list[str]]:
+        """Split inverters the missing-parameter loader should read (#653, #765).
+
+        Returns ``(missing, incomplete)``:
+
+        * ``missing`` — no parameter block at all (the #653 loader's
+          original remit).
+        * ``incomplete`` — a block exists but pylxpweb reports the read that
+          produced it as partial. Before #765 such a serial counted as
+          loaded, and when the periodic refresh had already been stamped the
+          missing ranges stayed absent until the next periodic refresh
+          (default 60 min). Only offered while the periodic refresh is NOT
+          pending (it retries everyone itself then) and for at most
+          ``_INCOMPLETE_PARAMETER_RETRY_LIMIT`` consecutive failures, so the
+          retry is bounded. It is a read only, and only for that serial:
+          healthy peers are never re-read by it.
+
+        Both lists are still filtered by the #734 per-leg backoff in
+        :meth:`_schedule_missing_parameter_refresh`.
+        """
+        parameters = processed.get("parameters") or {}
+        retry_incomplete = not self._periodic_parameter_refresh_pending()
+        missing: list[str] = []
+        incomplete: list[str] = []
+        for serial, device_data in processed.get("devices", {}).items():
+            if device_data.get("type") != "inverter":
+                continue
+            if serial not in parameters:
+                missing.append(serial)
+            elif (
+                retry_incomplete
+                and self._parameter_block_incomplete(serial)
+                and self._parameter_read_failures(serial)
+                < _INCOMPLETE_PARAMETER_RETRY_LIMIT
+            ):
+                incomplete.append(serial)
+        return missing, incomplete
 
     async def _refresh_missing_parameters(
         self, inverter_serials: list[str], processed_data: dict[str, Any]
@@ -5188,13 +5512,32 @@ class ParameterManagementMixin(_MixinBase):
         request-refresh cooldown then became the cloud polling rate,
         bypassing the configured interval indefinitely (#734).  A failed
         inverter instead backs off (see ``_note_background_parameter_result``).
+
+        A read that installs only part of the block (``parameters_complete``
+        False) is published but recorded as a failed read (#765), so the
+        inverter keeps its backoff-spaced targeted retry instead of counting
+        as loaded. Success is judged from what THIS read did: a False return
+        from ``_refresh_device_parameters`` (or a raise) installed nothing,
+        so a block already in the cache never makes it a success.
+
+        A changed block is published at once in one batched, scoped dispatch.
+        This does no I/O and requests no coordinator refresh. Without it, a
+        retry that recovered some keys but is still partial reached entities
+        only on the next poll.
         """
         try:
             loaded_any = False
+            changed: list[str] = []
             for serial in inverter_serials:
-                cloud = self._parameter_read_uses_cloud(serial)
+                previous = (self.data or {}).get("parameters", {}).get(serial)
+                was_present = previous is not None
+                before = dict(previous) if isinstance(previous, dict) else None
+                refreshed = False
                 try:
-                    await self._refresh_device_parameters(serial)
+                    # The read records its own backoff outcome (#765).
+                    refreshed = await self._refresh_device_parameters(
+                        serial, background=True
+                    )
                 except Exception as e:
                     _LOGGER.error(
                         "Failed to refresh missing parameters for %s: %s", serial, e
@@ -5204,13 +5547,25 @@ class ParameterManagementMixin(_MixinBase):
                     and "parameters" in self.data
                     and serial in self.data["parameters"]
                 )
+                gained = refreshed is True and loaded
+                complete = gained and not self._parameter_block_incomplete(serial)
                 if loaded:
                     processed_data["parameters"][serial] = self.data["parameters"][
                         serial
                     ]
-                    loaded_any = True
-                self._note_background_parameter_result(serial, ok=loaded, cloud=cloud)
+                if gained:
+                    if complete or not was_present:
+                        loaded_any = True
+                    if self.data["parameters"][serial] != before:
+                        changed.append(serial)
+                    if not complete:
+                        _LOGGER.debug(
+                            "Parameter block for %s is incomplete; publishing "
+                            "the ranges read and retrying with backoff",
+                            serial,
+                        )
 
+            self._publish_parameter_updates(changed)
             if loaded_any:
                 await self.async_request_refresh()
         except Exception as e:
@@ -5230,12 +5585,32 @@ class ParameterManagementMixin(_MixinBase):
         """Whether an automatic parameter read for ``serial`` would go to the cloud.
 
         Mirrors pylxpweb's ``_fetch_parameters`` routing: no attached local
-        transport, or one whose link is down, means the cloud leg.
+        transport, or a down link with a cloud fallback, means the cloud leg.
+        A down link without a fallback skips the read, which
+        :meth:`_parameter_read_leg` records on the local leg, so the gate
+        reads that leg too.
+        """
+        return self._inverter_read_uses_cloud(self.get_inverter_object(serial))
+
+    def _inverter_read_uses_cloud(self, inverter: Any) -> bool:
+        """:meth:`_parameter_read_uses_cloud` for an inverter already in hand."""
+        if inverter is None or getattr(inverter, "transport", None) is None:
+            return True
+        return is_transport_link_down(inverter) and self._inverter_has_cloud_fallback(
+            inverter
+        )
+
+    def _parameter_read_goes_local(self, serial: str) -> bool:
+        """Whether a parameter read for ``serial`` would run on its local link.
+
+        True only with a transport attached and its link up. This is what
+        link-recovery verification needs: a down link without a cloud
+        fallback is backed off on the local leg, but it verifies nothing.
         """
         inverter = self.get_inverter_object(serial)
         if inverter is None or getattr(inverter, "transport", None) is None:
-            return True
-        return is_transport_link_down(inverter)
+            return False
+        return not is_transport_link_down(inverter)
 
     def _note_background_parameter_result(
         self, serial: str, *, ok: bool, cloud: bool
@@ -5309,7 +5684,7 @@ class ParameterManagementMixin(_MixinBase):
         blocked.add(serial)
         if first:
             _LOGGER.warning(
-                "The EG4 cloud refused parameter reads for plant %s "
+                "The EG4 or Luxpower cloud refused parameter reads for plant %s "
                 "(apiBlocked, inverter %s). Parameter-based controls stay "
                 "unavailable; retrying with backoff up to every %d minutes. "
                 "If this persists, check that the cloud account used here "
@@ -5469,29 +5844,24 @@ class ParameterManagementMixin(_MixinBase):
             # out; their incomplete flag keeps the refresh re-arming on the
             # #282 floor, so they rejoin as soon as their own delay elapses.
             due: list[str] = []
-            cloud_legs: dict[str, bool] = {}
             for serial, device_data in (self.data or {}).get("devices", {}).items():
                 if device_data.get("type") != "inverter":
                     continue
                 if self._background_parameter_read_due(serial):
-                    cloud = self._parameter_read_uses_cloud(serial)
+                    local = self._parameter_read_goes_local(serial)
                     if verification_only and (
-                        cloud or serial not in self._verify_on_link_recovery
+                        not local or serial not in self._verify_on_link_recovery
                     ):
                         continue
-                    if not cloud:
+                    if local:
                         self._verify_on_link_recovery.discard(serial)
                     due.append(serial)
-                    cloud_legs[serial] = cloud
             if due:
-                outcomes: dict[str, bool] = {}
-                await self.refresh_all_device_parameters(due, outcomes=outcomes)
-                for serial in due:
-                    self._note_background_parameter_result(
-                        serial,
-                        ok=outcomes.get(serial, False),
-                        cloud=cloud_legs[serial],
-                    )
+                # Each inverter's read records its own backoff outcome against
+                # the leg it used, as soon as it finishes (#765). Recording
+                # here after the whole batch would overwrite a newer read of a
+                # fast-finishing inverter with this batch's older result.
+                await self.refresh_all_device_parameters(due, background=True)
             self._last_parameter_attempt = dt_util.utcnow()
             if verification_only:
                 return
@@ -5545,7 +5915,7 @@ class ParameterManagementMixin(_MixinBase):
         return any(
             (self.data or {}).get("devices", {}).get(serial, {}).get("type")
             == "inverter"
-            and not self._parameter_read_uses_cloud(serial)
+            and self._parameter_read_goes_local(serial)
             and self._background_parameter_read_due(serial)
             for serial in self._verify_on_link_recovery
         )
@@ -5611,7 +5981,19 @@ class DSTSyncMixin(_MixinBase):
                     err,
                 )
 
+            flag_before = self.station.daylight_saving_time
             sync_result = await self.station.sync_dst_setting()
+            # #728 HYBRID hint: only a real change of the cloud flag extends
+            # the clock observer's DST grace, never a no-op verification.
+            if sync_result and self.station.daylight_saving_time != flag_before:
+                clock_observer = getattr(self, "_clock_observer", None)
+                if clock_observer is not None:
+                    try:
+                        clock_observer.note_cloud_dst_flip()
+                    except Exception:  # noqa: BLE001 - the cloud sync already succeeded
+                        _LOGGER.debug(
+                            "Inverter clock DST hint not recorded", exc_info=True
+                        )
             if sync_result:
                 _LOGGER.debug(
                     "DST setting verified/synchronized for station %s (actual DST: %s)",
@@ -5710,6 +6092,10 @@ class BackgroundTaskMixin(_MixinBase):
 
         # 3. Cancel our background tasks (parameter loads, DST sync, etc.)
         await self._cancel_background_tasks()
+        # Persist any clock-observation state the cancelled tick left dirty.
+        clock_observer = getattr(self, "_clock_observer", None)
+        if clock_observer is not None:
+            await clock_observer.async_shutdown()
         self._release_shared_cloud_request_budget()
         await self._release_shared_firmware_status()
 

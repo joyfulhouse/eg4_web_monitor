@@ -6,7 +6,9 @@ from types import SimpleNamespace
 from typing import Any, NoReturn
 from unittest.mock import AsyncMock, MagicMock, create_autospec, patch
 
+import aiohttp
 import pytest
+from aiohttp.helpers import is_ip_address
 from homeassistant.exceptions import HomeAssistantError
 from pylxpweb.client import LuxpowerClient
 from pylxpweb.devices import HybridInverter, MIDDevice
@@ -16,6 +18,8 @@ from pylxpweb.transports.data import (
     InverterRuntimeData,
     MidboxRuntimeData,
 )
+from yarl import URL
+
 from custom_components.eg4_web_monitor.bus_eligibility import LocalBusProvenance
 
 
@@ -57,6 +61,30 @@ def stub_cloud_client() -> SimpleNamespace:
 
 _cloud_attempts: list[str] = []
 
+
+def recorded_cloud_attempts() -> list[str]:
+    """What the teardown check would report for the current test so far."""
+    return list(_cloud_attempts)
+
+
+@pytest.fixture
+def dns_lookups(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Host names aiohttp tried to look up. Every lookup fails."""
+    hosts: list[str] = []
+
+    real_resolve = aiohttp.TCPConnector._resolve_host
+
+    async def resolve(self: Any, host: str, port: int, traces: Any = None) -> Any:
+        # aiohttp also calls this for addresses, which need no lookup.
+        if is_ip_address(host):
+            return await real_resolve(self, host, port, traces)
+        hosts.append(host)
+        raise OSError(f"test refused to look up {host}")
+
+    monkeypatch.setattr(aiohttp.TCPConnector, "_resolve_host", resolve)
+    return hosts
+
+
 # The production signature, captured before patching, so a test can prove the
 # stand-in still mirrors it rather than merely being non-permissive.
 PRODUCTION_REQUEST_SIGNATURE = inspect.signature(LuxpowerClient._request)
@@ -71,6 +99,7 @@ async def _refuse_request(
     data: dict[str, Any] | None = None,
     cache_key: str | None = None,
     cache_endpoint: str | None = None,
+    single_attempt: bool = False,
     _retry_count: int = 0,
 ) -> NoReturn:
     """Stand-in for ``LuxpowerClient._request`` — records, then refuses."""
@@ -82,6 +111,63 @@ async def _refuse_session(self: LuxpowerClient) -> NoReturn:
     """Stand-in for ``LuxpowerClient._get_session`` — records, then refuses."""
     _cloud_attempts.append("_get_session")
     raise CloudRequestInTest(_REFUSAL_MESSAGE)
+
+
+class _OneServerConnector(aiohttp.TCPConnector):
+    """Connects to one server only; anything else is recorded and refused.
+
+    aiohttp calls ``connect`` for every request on a session, including each
+    redirect it follows, and before it looks up a host name. pylxpweb's
+    single-attempt requests replace the session's middlewares, so a middleware
+    could not enforce this.
+    """
+
+    def __init__(self, server: URL) -> None:
+        super().__init__()
+        self._server = server.origin()
+
+    async def connect(
+        self, req: aiohttp.ClientRequest, *args: Any, **kwargs: Any
+    ) -> Any:
+        origin = req.url.origin()
+        if origin != self._server or req.proxy is not None:
+            _cloud_attempts.append(
+                f"connect {origin}{' through a proxy' if req.proxy else ''}"
+            )
+            raise CloudRequestInTest(_REFUSAL_MESSAGE)
+        return await super().connect(req, *args, **kwargs)
+
+
+class LoopbackCloudClient(LuxpowerClient):
+    """The production client for a test server on this machine, nothing else.
+
+    It keeps the real request code that ``_start_cloud_refusal`` replaces, so a
+    test can count what is sent. Its session connects only to the server given
+    here (same scheme, address and port), also when a reply redirects it or a
+    test calls the session directly. Any other attempt is recorded, so
+    ``refuse_real_cloud_requests`` fails the test even if the error is caught.
+    """
+
+    def __init__(self, base_url: str) -> None:
+        self._server = URL(base_url)
+        if self._server.host != "127.0.0.1":
+            _cloud_attempts.append(f"client for {self._server.origin()}")
+            raise CloudRequestInTest(_REFUSAL_MESSAGE)
+        super().__init__("user", "pass", base_url=base_url)
+
+    # Captured here, before pytest_configure patches the base class.
+    _request = LuxpowerClient._request
+
+    async def _get_session(self) -> aiohttp.ClientSession:
+        """Like production's, but with the connector that enforces the limit."""
+        if self._session is None or self._session.closed:
+            self._session = aiohttp.ClientSession(
+                connector=_OneServerConnector(self._server), timeout=self.timeout
+            )
+        elif not isinstance(self._session.connector, _OneServerConnector):
+            _cloud_attempts.append("_get_session")
+            raise CloudRequestInTest(_REFUSAL_MESSAGE)
+        return self._session
 
 
 _cloud_patchers: list[Any] = []

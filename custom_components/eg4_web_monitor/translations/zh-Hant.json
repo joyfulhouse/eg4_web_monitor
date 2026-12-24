@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "EG4 Web Monitor 設定",
-        "description": "連接您的 EG4 雲端帳戶以獲取所有功能，包括 GridBOSS、快速充電和韌體更新。您可以稍後新增本機裝置以實現更快的輪詢。",
+        "description": "連接您的 EG4 或 Luxpower 雲端帳戶以獲取所有功能，包括 GridBOSS、快速充電和韌體更新。您可以稍後新增本機裝置以實現更快的輪詢。",
         "menu_options": {
           "cloud_credentials": "連接雲端帳戶",
           "local_device_type": "略過 — 僅本機",
@@ -23,7 +23,7 @@
         "data_description": {
           "username": "您的 {brand_name} Web Monitor 帳戶使用者名稱",
           "password": "您的 {brand_name} Web Monitor 帳戶密碼",
-          "base_url": "{brand_name} Web Monitor API 的基礎 URL",
+          "base_url": "{brand_name} Web Monitor API 的基礎 URL。Luxpower 使用者：請將 monitor.eg4electronics.com 替換為您自己的伺服器，例如 us.luxpowertek.com 或 eu.luxpowertek.com。",
           "verify_ssl": "啟用 SSL 憑證驗證以確保安全連線",
           "dst_sync": "根據您的 Home Assistant 時區自動同步逆變器的夏令時間設定"
         }
@@ -196,6 +196,7 @@
           "reconfigure_cloud_remove": "移除雲端連線",
           "reconfigure_cloud_add": "新增雲端憑證",
           "reconfigure_address": "變更裝置 IP 位址",
+          "reconfigure_phase": "變更電網類型（相位）",
           "reconfigure_devices": "管理本機裝置"
         }
       },
@@ -212,7 +213,7 @@
         "data_description": {
           "username": "您的 {brand_name} Web Monitor 帳戶使用者名稱",
           "password": "您的 {brand_name} Web Monitor 帳戶密碼",
-          "base_url": "{brand_name} Web Monitor API 的基礎 URL",
+          "base_url": "{brand_name} Web Monitor API 的基礎 URL。Luxpower 使用者：請將 monitor.eg4electronics.com 替換為您自己的伺服器，例如 us.luxpowertek.com 或 eu.luxpowertek.com。",
           "verify_ssl": "啟用 SSL 憑證驗證以確保安全連線",
           "dst_sync": "自動同步夏令時間設定"
         }
@@ -230,7 +231,7 @@
         "data_description": {
           "username": "您的 {brand_name} Web Monitor 帳戶使用者名稱",
           "password": "您的 {brand_name} Web Monitor 帳戶密碼",
-          "base_url": "{brand_name} Web Monitor API 的基礎 URL",
+          "base_url": "{brand_name} Web Monitor API 的基礎 URL。Luxpower 使用者：請將 monitor.eg4electronics.com 替換為您自己的伺服器，例如 us.luxpowertek.com 或 eu.luxpowertek.com。",
           "verify_ssl": "啟用 SSL 憑證驗證以確保安全連線",
           "dst_sync": "自動同步夏令時間設定"
         }
@@ -255,6 +256,23 @@
         "data": {
           "device": "裝置",
           "host": "新 IP 位址"
+        }
+      },
+      "reconfigure_phase": {
+        "title": "變更電網類型（相位）",
+        "description": "選擇逆變器。",
+        "data": {
+          "device": "裝置"
+        }
+      },
+      "reconfigure_phase_type": {
+        "title": "變更電網類型（相位）",
+        "description": "**{device}**\n\n如果下方未選擇任何項目，則尚未設定電網類型。它只決定 Home Assistant 顯示哪些感測器，不會向逆變器傳送任何內容。",
+        "data": {
+          "grid_type": "電網類型"
+        },
+        "data_description": {
+          "grid_type": "分相用於美國120V/240V (L1/L2)，單相用於巴西220V或歐盟230V，三相用於R/S/T系統"
         }
       },
       "reconfigure_devices": {
@@ -844,6 +862,15 @@
       },
       "quick_charge_remaining": {
         "name": "快速充電剩餘時間"
+      },
+      "register_99_charge_voltage_reference": {
+        "name": "Charge Voltage Reference (Register 99)"
+      },
+      "reported_pv_start_voltage": {
+        "name": "PV Start Voltage (Reported)"
+      },
+      "inverter_clock_offset": {
+        "name": "Inverter Clock Offset"
       }
     },
     "switch": {
@@ -1096,7 +1123,7 @@
   "services": {
     "refresh_data": {
       "name": "重新整理資料",
-      "description": "強制立即從 EG4 API 重新整理裝置資料，略過正常輪詢間隔。",
+      "description": "強制立即從 EG4 或 Luxpower API 重新整理裝置資料，略過正常輪詢間隔。",
       "fields": {
         "entry_id": {
           "name": "設定項目 ID",
@@ -1106,7 +1133,7 @@
     },
     "reconcile_history": {
       "name": "核對能源歷史",
-      "description": "從EG4雲端API補充缺失的能源統計資料。此服務擷取歷史能源資料並將其匯入Home Assistant的統計資料庫，以填補能源感測器歷史中的空白。需要雲端憑據（HTTP或混合連線模式）。",
+      "description": "從 EG4 或 Luxpower 雲端 API 補充缺失的能源統計資料。此服務擷取歷史能源資料並將其匯入Home Assistant的統計資料庫，以填補能源感測器歷史中的空白。需要雲端憑據（HTTP或混合連線模式）。",
       "fields": {
         "lookback_hours": {
           "name": "回溯小時數",
@@ -1128,7 +1155,7 @@
     },
     "import_historical_data": {
       "name": "匯入歷史資料",
-      "description": "將電站層級的每日能源歷史（太陽能發電、用電量、電網買電/賣電、電池充電/放電）從 EG4 雲端匯入 Home Assistant 長期統計。資料會寫入為可在能源儀表板中選取的獨立外部統計；現有感測器歷史絕不會被修改。重複執行相同或重疊的範圍是安全的。",
+      "description": "將電站層級的每日能源歷史（太陽能發電、用電量、電網買電/賣電、電池充電/放電）從 EG4 或 Luxpower 雲端匯入 Home Assistant 長期統計。資料會寫入為可在能源儀表板中選取的獨立外部統計；現有感測器歷史絕不會被修改。重複執行相同或重疊的範圍是安全的。",
       "fields": {
         "config_entry": {
           "name": "設定項目",
@@ -1163,6 +1190,16 @@
         "count": {
           "name": "事件數量",
           "description": "每個裝置傳回的最大事件數（預設：30）。"
+        }
+      }
+    },
+    "capture_evidence": {
+      "name": "擷取證據",
+      "description": "傳回一份用於錯誤回報的去識別化證據包：本機連線的最新原始暫存器框架、每項設定的讀取來源（本機或雲端）、參數重新整理時間、每日電量保護記錄、並聯群組成員，以及宣告相同裝置的其他項目。僅使用記憶體中既有的資料產生；絕不會讀取或寫入裝置或入口網站。診斷下載中也包含同一證據包。",
+      "fields": {
+        "config_entry": {
+          "name": "設定項目",
+          "description": "要擷取證據的 EG4 Web Monitor 設定項目。"
         }
       }
     }
@@ -1256,7 +1293,7 @@
     },
     "parallel_firmware_failed": {
       "title": "{entity} 的韌體更新失敗",
-      "description": "{entity} 的韌體更新失敗。請先到 EG4 入口網站查看更新狀態，再重試。"
+      "description": "{entity} 的韌體更新失敗。請先到 EG4 或 Luxpower 入口網站查看更新狀態，再重試。"
     },
     "overlapping_entries": {
       "title": "多個 EG4 設定項目使用同一裝置",
@@ -1286,6 +1323,10 @@
       "title": "已從 {model} {serial} 移除 EPS 視在功率感測器",
       "description": "已從 **{serial}** ({model}) 移除 **EPS 視在功率 L1** 與 **EPS 視在功率 L2** 感測器。\n\n韌體分析證明，在 EG4 混合型逆變器上，底層暫存器並非視在功率測量值：暫存器 132 是由閾值觸發的持久事件計數器，暫存器 131 是依正負號分割的有向功率欄位。將它們發布為 VA 測量值會污染長期統計資料。\n\n彙總的 **EPS 視在功率** 感測器不受影響。在 EG4 離網逆變器上，這些分相感測器仍可使用，因為相同暫存器在該系列上是真實測量值。\n\n請更新參照已移除實體的自動化或儀表板。韌體證據請參閱 issue #548。"
     },
+    "pv3_sensors_removed": {
+      "title": "已從 {model} {serial} 移除 PV3 感測器",
+      "description": "已從 **{serial}** ({model}) 移除五個 **PV3** 感測器（電壓、功率、電流、發電量和累計發電量）。\n\n12000XP 只有兩路 PV 輸入，因此這些感測器一直顯示 0。PV1、PV2 和 PV 總計不變，已記錄的歷史不會被刪除。\n\n請更新參照已移除實體的自動化或儀表板。請參閱 issue #821。"
+    },
     "dongle_validation_disabled": {
       "title": "建議為 WiFi dongle 啟用資料驗證",
       "description": "已設定 WiFi dongle，但**資料驗證**已停用。WiFi dongle 共用 Modbus 匯流排，同時讀取可能導致暫存器資料損壞（例如能量尖峰）。\n\n若要修正，請前往**設定 > 裝置與服務 > EG4 Web Monitor > 設定**，然後啟用**資料驗證**。"
@@ -1308,7 +1349,7 @@
     },
     "duplicate_cloud_entry": {
       "title": "Duplicate cloud configuration could not be migrated",
-      "description": "The config entry **{entry_title}** targets the same EG4 cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
+      "description": "The config entry **{entry_title}** targets the same EG4 or Luxpower cloud account and plant as **{owner_title}** ({unique_id}). Only one entry per cloud plant is supported, so this duplicate entry no longer loads.\n\nTo resolve: remove **{entry_title}** from Settings → Devices & Services. If it carried local device connections (Modbus/dongle), add them to **{owner_title}** via its Reconfigure flow instead."
     },
     "offgrid_ac_charge_switch_removed": {
       "title": "交流充電開關已從 {model} {serial} 移除",

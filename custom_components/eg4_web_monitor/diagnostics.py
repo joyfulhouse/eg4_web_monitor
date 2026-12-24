@@ -16,9 +16,11 @@ are added or removed between downloads.
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
+import json
+import logging
+import re
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -33,8 +35,11 @@ from .const import (
     CONF_PLANT_NAME,
 )
 from .coordinator import EG4DataUpdateCoordinator
-from .model_selection import presentation, selections
 from .battery_bus import BatteryBusCoordinator
+from .evidence import EVIDENCE_SCHEMA, build_evidence, scrub_register_words
+from .model_selection import presentation, selections
+
+_LOGGER = logging.getLogger(__name__)
 
 TO_REDACT = {
     "username",
@@ -219,6 +224,141 @@ def _jsonable(obj: Any, *, preserve_datetimes: bool = False) -> Any:
     return f"<{type(obj).__name__}>"
 
 
+def _coordinator_for(
+    entry: ConfigEntry,
+) -> EG4DataUpdateCoordinator | BatteryBusCoordinator | None:
+    candidate = getattr(entry, "runtime_data", None)
+    return (
+        candidate
+        if isinstance(candidate, (EG4DataUpdateCoordinator, BatteryBusCoordinator))
+        else None
+    )
+
+
+class _Redactor:
+    """The single redaction pipeline shared by diagnostics and evidence."""
+
+    def __init__(
+        self,
+        entry: ConfigEntry,
+        coordinator: EG4DataUpdateCoordinator | BatteryBusCoordinator | None,
+    ) -> None:
+        self.serials = _collect_serials(coordinator, entry)
+        self.aliases = {
+            serial.upper(): f"SN_{index}"
+            for index, serial in enumerate(self.serials, start=1)
+        }
+        plant_id = entry.data.get(CONF_PLANT_ID)
+        if plant_id:
+            self.aliases[str(plant_id).upper()] = "PLANT_1"
+        self._pattern = _build_alias_pattern(self.aliases)
+
+    def clean(self, obj: Any) -> Any:
+        # Keep typed timestamps out of substring aliasing: a plant ID can
+        # coincide with a year or fractional second. Ordinary strings still alias.
+        return _jsonable(
+            _alias_serials(
+                async_redact_data(_jsonable(obj, preserve_datetimes=True), TO_REDACT),
+                self.aliases,
+                self._pattern,
+            )
+        )
+
+
+def _inverter_clock(
+    coordinator: EG4DataUpdateCoordinator, redactor: _Redactor
+) -> dict[str, Any] | None:
+    """The observe-only clock section (#728), redacted, raw readings attached.
+
+    The observer aliases every serial it places in the section with this
+    redactor's aliases, and passes its free text through ``redactor.clean``.
+    The rest is identifier-free by construction, so the section skips the
+    substring aliasing pass, which would rewrite a year equal to a numeric
+    plant id inside its many timestamps. As a backstop, if any known serial
+    still appears in the section, the shared pass runs anyway. The raw H12-H14
+    words and naive inverter wall times are attached afterwards, for the same
+    reason as the raw register section.
+    """
+    observer = getattr(coordinator, "_clock_observer", None)
+    if observer is None:
+        return None
+    try:
+        section, raw = observer.diagnostics(
+            lambda serial: redactor.aliases.get(serial.upper()),
+            lambda text: str(redactor.clean(text)),
+        )
+    except Exception as err:  # noqa: BLE001 - never cost the download
+        return {"available": False, "reason": f"<{type(err).__name__}>"}
+    cleaned: dict[str, Any] = _jsonable(section)
+    dump = json.dumps(cleaned).upper()
+    if any(serial.upper() in dump for serial in redactor.serials):
+        cleaned = redactor.clean(section)
+    cleaned["raw_readings"] = _jsonable(raw)
+    return cleaned
+
+
+def _redacted_evidence(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    coordinator: EG4DataUpdateCoordinator,
+    redactor: _Redactor,
+) -> dict[str, Any]:
+    """Redact the evidence bundle, then attach the scrubbed raw section.
+
+    The raw register section bypasses serial/plant aliasing on purpose: its
+    block metadata and words are integers, and a value equal to a numeric
+    plant id would otherwise be rewritten to ``PLANT_1`` (corrupting the
+    layout and the scrub that depends on it). Its keys are already aliased;
+    its words are scrubbed of any known serial carried as ASCII, against the
+    unredacted layout (``evidence.scrub_register_words``).
+    """
+    bundle, raw_section, words = build_evidence(
+        hass, entry, coordinator, lambda serial: redactor.aliases.get(serial.upper())
+    )
+    cleaned: dict[str, Any] = redactor.clean(bundle)
+    for key, block_words in words.items():
+        record = raw_section.get(key)
+        if not isinstance(record, dict) or "blocks" not in record:
+            continue
+        scrubbed, blanked = scrub_register_words(
+            record["blocks"], block_words, redactor.serials
+        )
+        for block, values in zip(record["blocks"], scrubbed, strict=True):
+            block["words"] = values
+        record["words_blanked_for_serials"] = blanked
+    cleaned["raw_registers"] = _jsonable(raw_section)
+    cleaned["inverter_clock"] = _inverter_clock(coordinator, redactor)
+    return cleaned
+
+
+async def async_capture_evidence(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> dict[str, Any]:
+    """Return the redacted evidence bundle for ``capture_evidence``."""
+    coordinator = _coordinator_for(entry)
+    if not isinstance(coordinator, EG4DataUpdateCoordinator):
+        return {
+            "schema": EVIDENCE_SCHEMA,
+            "captured_at": dt_util.utcnow().isoformat(),
+            "available": False,
+            "reason": "battery_bus_entry"
+            if isinstance(coordinator, BatteryBusCoordinator)
+            else "entry_not_running",
+        }
+    return _redacted_evidence(hass, entry, coordinator, _Redactor(entry, coordinator))
+
+
+def _master_reconstruction(coordinator: BatteryBusCoordinator) -> dict[str, Any] | None:
+    """Copy the latest outcome so the download never aliases coordinator state."""
+    snapshot = coordinator.master_reconstruction
+    if snapshot is None:
+        return None
+    return {
+        "outcome": snapshot["outcome"],
+        "missing_units": list(snapshot["missing_units"]),
+    }
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
@@ -234,34 +374,10 @@ async def async_get_config_entry_diagnostics(
     except PackageNotFoundError:
         pylxpweb_version = "unknown"
 
-    coordinator_candidate = getattr(entry, "runtime_data", None)
-    coordinator: EG4DataUpdateCoordinator | BatteryBusCoordinator | None = (
-        coordinator_candidate
-        if isinstance(
-            coordinator_candidate, (EG4DataUpdateCoordinator, BatteryBusCoordinator)
-        )
-        else None
-    )
-
-    serials = _collect_serials(coordinator, entry)
-    aliases = {
-        serial.upper(): f"SN_{index}" for index, serial in enumerate(serials, start=1)
-    }
-    plant_id = entry.data.get(CONF_PLANT_ID)
-    if plant_id:
-        aliases[str(plant_id).upper()] = "PLANT_1"
-    pattern = _build_alias_pattern(aliases)
-
-    def _clean(obj: Any) -> Any:
-        # Keep typed timestamps out of substring aliasing: a plant ID can
-        # coincide with a year or fractional second. Ordinary strings still alias.
-        return _jsonable(
-            _alias_serials(
-                async_redact_data(_jsonable(obj, preserve_datetimes=True), TO_REDACT),
-                aliases,
-                pattern,
-            )
-        )
+    coordinator = _coordinator_for(entry)
+    redactor = _Redactor(entry, coordinator)
+    aliases = redactor.aliases
+    _clean = redactor.clean
 
     base_url = entry.data.get("base_url")
     entry_data = dict(entry.data)
@@ -285,6 +401,8 @@ async def async_get_config_entry_diagnostics(
             "last_update_success": coordinator.last_update_success,
             "update_interval": str(coordinator.update_interval),
             "data": _clean(coordinator.data or {}),
+            # Diagnostic only: the integration never attests topology_complete.
+            "master_reconstruction": _master_reconstruction(coordinator),
         }
         return result
 
@@ -309,5 +427,17 @@ async def async_get_config_entry_diagnostics(
             "provenance": coordinator._bus_owner_eligibility.provenance.value,
         },
         "data": _clean(coordinator.data or {}),
+        "inverter_clock": _inverter_clock(coordinator, redactor),
     }
+    try:
+        result["evidence"] = _redacted_evidence(hass, entry, coordinator, redactor)
+    except Exception as err:  # noqa: BLE001 - the download must survive evidence bugs
+        # The evidence bundle is an addition; it must never cost a reporter
+        # the diagnostics download that worked without it.
+        _LOGGER.warning("Evidence bundle failed: %s", type(err).__name__)
+        result["evidence"] = {
+            "schema": EVIDENCE_SCHEMA,
+            "available": False,
+            "reason": f"<{type(err).__name__}>",
+        }
     return result

@@ -351,6 +351,17 @@ def _guard_total_increasing(
     return raw_value, new_val
 
 
+def _finite_number(value: Any) -> float | None:
+    """Return ``value`` as a finite float, or None for anything else."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def _apply_sensor_config(
     entity: Any,
     sensor_key: str,
@@ -500,6 +511,14 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
 
     _attr_suggested_display_precision: int | None = None
     _last_energy_sample_at: datetime | None = None
+    # Daily-counter publication phase for the evidence trace (#666, #702):
+    # "numeric" (raw value published), "pinned" (dip guard holding the
+    # baseline), "withheld" (no numeric value), "unavailable". None before
+    # the first publication, so the first value never reads as a transition.
+    _trace_phase: str | None = None
+    _trace_phase_since: datetime | None = None
+    _trace_phase_count: int = 0
+    _trace_last_numeric: float | None = None
 
     def __init__(
         self,
@@ -596,6 +615,8 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
             baseline,
         )
         if update_baseline:
+            if self._resets_daily:
+                self._trace_daily_publication(raw_value, value, sample_at)
             self._last_reported_value = baseline
             if sample_at is not None and value == raw_value:
                 if (
@@ -607,6 +628,98 @@ class EG4BaseSensor(EG4DeviceEntity, _EG4RestoredSensor):
                     )
                 self._last_energy_sample_at = sample_at
         return value
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Trace a daily counter becoming unavailable before HA publishes it.
+
+        HA does not evaluate ``native_value`` for an unavailable entity, so a
+        LOCAL link-down (device marked with ``error``) would otherwise leave
+        no trace entry; the recovery is then recorded by the next
+        publication (#702). Only a device-scoped loss is traced (the device is
+        missing or carries ``error``): a coordinator-wide update failure would
+        write two entries per daily sensor per blip and push the pinned, drop
+        and midnight entries out of the bounded trace, and HA already records
+        that availability change.
+        """
+        if self._resets_daily and self.coordinator.last_update_success:
+            device = (self.coordinator.data or {}).get("devices", {}).get(self._serial)
+            if device is None or "error" in device:
+                self._trace_phase_change("unavailable", None, None, None)
+        super()._handle_coordinator_update()
+
+    def _trace_daily_publication(
+        self, raw_value: Any, value: Any, sample_at: datetime | None
+    ) -> None:
+        """Record phase changes of a published daily counter (#666, #702).
+
+        Phases: ``numeric`` (raw value published), ``pinned`` (the dip guard
+        published its baseline instead), ``withheld`` (no numeric value) and
+        ``unavailable`` (set from the coordinator update hook). Only
+        transitions are recorded, so a value pinned or withheld for hours
+        costs two entries (enter and leave) rather than one per poll, plus
+        every published decrease (a reset or a republished stale value). The
+        trace observes publication; it never feeds back into the guard.
+        """
+        numeric = _finite_number(value)
+        raw_numeric = _finite_number(raw_value)
+        if numeric is None:
+            phase = "withheld"
+        elif raw_numeric is not None and numeric != raw_numeric:
+            phase = "pinned"
+        else:
+            phase = "numeric"
+        self._trace_phase_change(phase, numeric, raw_numeric, sample_at)
+
+    def _trace_phase_change(
+        self,
+        phase: str,
+        numeric: float | None,
+        raw_numeric: float | None,
+        sample_at: datetime | None,
+    ) -> None:
+        previous_phase = self._trace_phase
+        now = dt_util.utcnow()
+        last = self._trace_last_numeric
+        # A published drop the guard let through is either a genuine reset
+        # (midnight) or a republished stale value (#702's failure shape);
+        # both are rare and both belong in the trace.
+        dropped = (
+            phase == previous_phase == "numeric"
+            and numeric is not None
+            and last is not None
+            and numeric < last
+        )
+        if phase == previous_phase and not dropped:
+            self._trace_phase_count += 1
+            if numeric is not None:
+                self._trace_last_numeric = numeric
+            return
+        event: dict[str, Any] | None = None
+        if previous_phase is not None:
+            event = {
+                "kind": "drop" if dropped else "phase_change",
+                "sensor_key": self._sensor_key,
+                "at": now,
+                "sample_at": dt_util.as_local(sample_at)
+                if sample_at is not None
+                else None,
+                "from_phase": previous_phase,
+                "to_phase": phase,
+                "previous_phase_since": self._trace_phase_since,
+                "previous_phase_evaluations": self._trace_phase_count,
+                "last_published_value": last,
+                "published_value": numeric,
+                "raw_value": raw_numeric,
+            }
+        self._trace_phase = phase
+        self._trace_phase_since = now
+        self._trace_phase_count = 1
+        if numeric is not None:
+            self._trace_last_numeric = numeric
+        trace = getattr(self.coordinator, "daily_guard_trace", None)
+        if event is not None and trace is not None:
+            trace.append((self._serial, event))
 
     def _record_daily_expiration(
         self, previous_value: float, sample_at: datetime, sample_value: float
@@ -804,8 +917,8 @@ class EG4BatteryBankEntity(EG4DeviceEntity, _EG4RestoredSensor):
                 name=f"Battery Bank ({self._serial})",
                 manufacturer=MANUFACTURER,
                 model="Battery Bank",
+                **self.coordinator.via_device_link(self._serial),
             )
-            fallback.update(self.coordinator.via_device_link(self._serial))
             return fallback
         return device_info
 
@@ -1811,6 +1924,13 @@ class EG4BaseSwitch(EG4OptimisticEntity, SwitchEntity):
             refresh_after_write=refresh_after_write,
         )
 
+    def _local_write_blocked_reason(self, action_name: str) -> str | None:
+        """Return why only the cloud may write, or None if a local write may go.
+
+        The text is the error if there is no cloud connection.
+        """
+        return None
+
     async def _execute_local_with_fallback(
         self,
         action_name: str,
@@ -1938,6 +2058,9 @@ class EG4BaseSwitch(EG4OptimisticEntity, SwitchEntity):
                 action_name,
                 local_write=local_write,
                 cloud_write=cloud_write if cloud_available else None,
+                local_write_blocked_reason=self._local_write_blocked_reason(
+                    action_name
+                ),
             )
         except HomeAssistantError:
             # A revoked cloud retry never enters the cloud write envelope.

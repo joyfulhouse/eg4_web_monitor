@@ -1,7 +1,7 @@
 """EG4 Web Monitor integration for Home Assistant."""
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 import logging
 from time import monotonic
@@ -22,6 +22,7 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.storage import Store
 
 from . import repair_registry as ir
@@ -46,6 +47,7 @@ from .const import (
     DEFAULT_SENSOR_UPDATE_INTERVAL_HTTP,
     DOMAIN,
     HYBRID_EXCLUDED_SENSORS,
+    PV3_SENSORS,
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
     INVERTER_FAMILY_UNKNOWN,
@@ -54,6 +56,7 @@ from .const import (
     OFFGRID_EXCLUDED_SENSORS,
     OFFGRID_EXCLUDED_SWITCHES,
 )
+from .clock_discipline import async_remove_clock_store
 from .coordinator import (
     PV_STRING_LIFETIME_STORAGE_KEY,
     PV_STRING_LIFETIME_STORAGE_VERSION,
@@ -83,12 +86,15 @@ from .smart_port_devices import (
     set_deferred_port_sensors,
 )
 from .services import (
+    CAPTURE_EVIDENCE_SCHEMA,
     FETCH_EVENTS_SCHEMA,
+    async_capture_evidence_service,
     async_fetch_events,
     async_reconcile_history,
 )
 
 from .gridboss_topology import is_registered_gridboss
+from .utils import is_type_44_with_faab_27, known_firmware_version
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -164,6 +170,7 @@ _DEPRECATED_DUPLICATE_SENSOR_SUFFIXES: frozenset[str] = frozenset(
 SERVICE_REFRESH_DATA = "refresh_data"
 SERVICE_RECONCILE_HISTORY = "reconcile_history"
 SERVICE_FETCH_EVENTS = "fetch_events"
+SERVICE_CAPTURE_EVIDENCE = "capture_evidence"
 
 REFRESH_DATA_SCHEMA = probatio.Schema(
     {
@@ -478,6 +485,23 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
         supports_response=SupportsResponse.ONLY,
     )
 
+    # Register capture_evidence — one redacted, read-only evidence bundle a
+    # reporter can attach (raw register frames, parameter sources, guard
+    # trace, group membership, entry overlap). Never touches a device.
+    async def handle_capture_evidence(call: ServiceCall) -> ServiceResponse:
+        """Handle capture_evidence service call."""
+        return await async_capture_evidence_service(hass, call)
+
+    # Admin-only, like the diagnostics download that carries the same bundle.
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        SERVICE_CAPTURE_EVIDENCE,
+        handle_capture_evidence,
+        schema=CAPTURE_EVIDENCE_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+
     return True
 
 
@@ -621,7 +645,7 @@ async def _async_update_device_registry(
             continue
 
         # Get firmware version from device data
-        firmware_version = device_data.get("firmware_version")
+        firmware_version = known_firmware_version(device_data)
         if not firmware_version:
             continue
 
@@ -931,10 +955,35 @@ def _is_device_control_uid(unique_id: str, serial: str, keys: Iterable[str]) -> 
     return any(uid == f"{serial_prefix}{key}" for key in keys)
 
 
+def _is_resolved_family(family: str) -> Callable[[dict[str, Any]], bool]:
+    """Match inverters whose family was detected as ``family``."""
+    return lambda device: (
+        (device.get("features") or {}).get("inverter_family") == family
+    )
+
+
+def _is_12000xp(device: dict[str, Any]) -> bool:
+    """Match inverters that are known to have only two PV inputs (#821)."""
+    return bool((device.get("features") or {}).get("two_pv_inputs"))
+
+
+def _has_no_eps_apparent_power_per_leg(device: dict[str, Any]) -> bool:
+    """Match EG4_HYBRID, and 18kPVs that report type code 44 (#548, #728).
+
+    The second case needs the firmware version of a live read: a stored one can
+    be older than the inverter's last update.
+    """
+    if _is_resolved_family(INVERTER_FAMILY_EG4_HYBRID)(device):
+        return True
+    return not device.get("identity_unavailable") and bool(
+        is_type_44_with_faab_27(device.get("features"), device.get("firmware_version"))
+    )
+
+
 def _resolved_family_signature(
     coordinator: EG4DataUpdateCoordinator,
-) -> tuple[tuple[str, str], ...]:
-    """Return the (serial, family) set that drives the family-excluded purge.
+) -> tuple[tuple[str, str, bool, bool], ...]:
+    """Return what drives the purge: serial, family and the firmware rules.
 
     Tracks ONLY what ``_async_cleanup_family_excluded_entities`` reads, so a
     runtime/energy value change never triggers a registry sweep: which
@@ -948,6 +997,8 @@ def _resolved_family_signature(
             (
                 str(serial),
                 str((device_data.get("features") or {}).get("inverter_family") or ""),
+                _is_12000xp(device_data),
+                _has_no_eps_apparent_power_per_leg(device_data),
             )
             for serial, device_data in devices.items()
             if device_data.get("type") == "inverter"
@@ -974,9 +1025,9 @@ def _async_cleanup_family_excluded_entities(
     entity_registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(entity_registry, entry.entry_id)
 
-    for family, domain, excluded_keys, issue_key, log_message in (
+    for applies, domain, excluded_keys, issue_key, log_message in (
         (
-            INVERTER_FAMILY_EG4_OFFGRID,
+            _is_resolved_family(INVERTER_FAMILY_EG4_OFFGRID),
             "sensor",
             OFFGRID_EXCLUDED_SENSORS,
             "offgrid_generator_sensors_removed",
@@ -984,14 +1035,21 @@ def _async_cleanup_family_excluded_entities(
             "register (#544): %s",
         ),
         (
-            INVERTER_FAMILY_EG4_HYBRID,
+            _is_12000xp,
+            "sensor",
+            PV3_SENSORS,
+            "pv3_sensors_removed",
+            "Removed PV3 sensor of a 12000XP, which has two PV inputs (#821): %s",
+        ),
+        (
+            _has_no_eps_apparent_power_per_leg,
             "sensor",
             HYBRID_EXCLUDED_SENSORS,
             "hybrid_eps_apparent_power_sensors_removed",
-            "Removed mislabelled EG4_HYBRID EPS apparent-power sensor (#548): %s",
+            "Removed mislabelled EPS apparent-power sensor (#548): %s",
         ),
         (
-            INVERTER_FAMILY_EG4_OFFGRID,
+            _is_resolved_family(INVERTER_FAMILY_EG4_OFFGRID),
             "switch",
             OFFGRID_EXCLUDED_SWITCHES,
             "offgrid_ac_charge_switch_removed",
@@ -1001,8 +1059,7 @@ def _async_cleanup_family_excluded_entities(
         family_models = {
             serial: str(device_data.get("model") or "Unknown")
             for serial, device_data in devices.items()
-            if device_data.get("type") == "inverter"
-            and (device_data.get("features") or {}).get("inverter_family") == family
+            if device_data.get("type") == "inverter" and applies(device_data)
         }
         removed_serials: set[str] = set()
         for entity in entities:
@@ -1470,7 +1527,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> bool
 
     # Conditional cleanup for entities excluded on a resolved inverter family
     # (#544 off-grid generator sensors, #548 hybrid EPS apparent-power sensors,
-    # #563 off-grid AC Charge switch).
+    # #563 off-grid AC Charge switch), and for the PV3 sensors of a 12000XP (#821).
     _async_cleanup_family_excluded_entities(hass, entry, coordinator)
 
     # The family can stay UNKNOWN at first refresh (a failed parameter fetch)
@@ -1588,8 +1645,18 @@ async def _async_setup_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> bool
     previous_labels = entry.options.get(MODEL_LABELS)
 
     async def options_changed(hass: HomeAssistant, updated: EG4ConfigEntry) -> None:
-        nonlocal previous_labels
+        nonlocal original_data, previous_labels
         labels = updated.options.get(MODEL_LABELS)
+        if updated.data != original_data and (
+            updated.data == coordinator.saved_entry_data
+        ):
+            # The coordinator stored a type code for the next start.
+            original_data = updated.data
+            if (
+                previous_labels == labels
+                and with_selections(updated, {}) == original_options
+            ):
+                return
         if (
             previous_labels != labels
             and updated.data == original_data
@@ -1703,6 +1770,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> None
         PV_STRING_LIFETIME_STORAGE_VERSION,
         f"{PV_STRING_LIFETIME_STORAGE_KEY}_{entry.entry_id}",
     ).async_remove()
+    await async_remove_clock_store(hass, entry.entry_id)
 
     # Removing the losing entry is the recovery this entry's duplicate Repair
     # asks the user to perform, so clear that Repair here (no-op when none exists).

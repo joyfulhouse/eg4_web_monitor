@@ -32,6 +32,12 @@ sources:
   - resource: memory/queue-cleanup-2026-07-26.md
   - resource: eg4_web_monitor issues #550, #253, #256, #261, #479
   - resource: eg4_web_monitor PRs #566, #571
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/765
+  - resource: tests/test_issue_765_missing_parameter_block.py
+  - resource: custom_components/eg4_web_monitor/switch.py
+  - resource: custom_components/eg4_web_monitor/select.py
+  - resource: custom_components/eg4_web_monitor/clock_discipline.py
+  - resource: tests/test_clock_discipline.py
 verified-against:
   pylxpweb: 79be983
   eg4_web_monitor: e42ed86
@@ -50,7 +56,15 @@ verified-against:
 # Only that claim uses this change-set reference; other claims retain their pins above.
 # Only the cloud Smart Load binary sensor row rechecked in #729 on base f3c01b9.
 # Quick Charge only rechecked against 4b05642 for #745. Other pins retained.
-last-verified: 2026-12-15
+# Reported-setting sensor subsection and table row added 2026-12-18 in the #626/#617 change set. Other pins retained.
+# Inverter clock offset subsection, tree line and table row added 2026-12-18 in the #728 Phase 0 change set (base a12d55e, pylxpweb 9a760c5). Other pins retained.
+# Clock offset observer scope (CLOCK_FAMILIES) re-verified 2026-12-21 against PR #800 (https://github.com/joyfulhouse/eg4_web_monitor/pull/800), which adds CLOCK_FAMILIES to clock_discipline.py. Other pins retained.
+# Only the section 2.4 absent-state paragraph is verified in the #765 change set
+# (PR #777) on base e8be518; other pins retained.
+# Only the device-info construction paragraph after the device identity table is verified in
+# PR #801 (https://github.com/joyfulhouse/eg4_web_monitor/pull/801, #796) against Home Assistant
+# homeassistant/helpers/device_registry.py at tags 2026.11.0, 2026.11.1 and 2026.12.3; other pins retained.
+last-verified: 2026-12-18
 see-also:
   - ../60-history/open-contradictions.md
   - data-semantics.md
@@ -75,6 +89,8 @@ CoordinatorEntity
 │   │   └── EG4InverterSensor                  sensor.py:683
 │   │       ├── EG4LastEventSensor             sensor.py:696
 │   │       └── EG4QuickChargeRemainingSensor  sensor.py:731
+│   ├── EG4ReportedSettingSensor               sensor.py (#626/#617; not an EG4BaseSensor)
+│   ├── EG4InverterClockOffsetSensor           sensor.py (#728; not an EG4BaseSensor)
 │   ├── EG4BatteryBankEntity                   base_entity.py:600
 │   │   └── EG4BatteryBankSensor               sensor.py:755
 │   ├── EG4OffGridBinarySensor                 binary_sensor.py:55
@@ -131,6 +147,31 @@ repeated discovery, conflicting generic data, and reuse of an existing renamed
 HA registry entry without duplicate-ID warnings. This is software evidence
 (`verified-against-code`), not a live quick-charge activation test.
 
+### Read-only reported-setting sensors (#626, #617)
+
+`EG4ReportedSettingSensor` derives from `EG4DeviceEntity` directly, not from
+`EG4BaseSensor`. It therefore has no `SENSOR_TYPES` entry, restore baseline or dip
+guard. `_create_reported_setting_sensors` creates one per `REPORTED_SETTING_SPECS`
+entry on every inverter, at setup and in late device discovery. Each is diagnostic and
+`entity_registry_enabled_default=False`, and is named by `translation_key`. Unique IDs
+are `{serial}_register_99_charge_voltage_reference` and
+`{serial}_reported_pv_start_voltage`. The value comes from
+`data["parameters"][serial]` through `parameter_settings.setting_source` and
+`read_setting`. The source is pylxpweb's freshness record for the register, else
+the cache content plus `params_are_local_raw`. A cloud value must be a string, so
+a raw write seed over a cloud-sourced value is never read as cloud volts. With
+freshness, superseded keys and keys without recorded provenance are skipped.
+Cloud register 99 has no captured format and is always unavailable. Unlike the
+`EG4BaseSensor` rule in §2.1, a value that does not decode makes the entity
+**unavailable**, not unknown. The class has no write method. All of this is
+`verified-against-code`, including the #724 rig's real-coordinator seed sequence
+(`tests/test_reported_register_settings.py`, offline; no live hardware). It
+proves what the decoder accepts, not that every reported value is right.
+
+### Inverter clock offset sensor (#728 Phase 0)
+
+`EG4InverterClockOffsetSensor` also derives from `EG4DeviceEntity` directly. `_create_clock_offset_sensors` creates it at setup and in late device discovery, but only where `coordinator.has_local_register_path(serial) is True`. The identity test matters: a mock's truthy return creates nothing. It is diagnostic, `entity_registry_enabled_default=False`, and named by `translation_key` `inverter_clock_offset`. Its unique ID is `{serial}_inverter_clock_offset`. The value is `ClockObserver.member_view(serial)["offset_s"]` from the observer's own timed read of H12-H14, never from the parameter cache. A failed read keeps the last good reading. A reading older than `READING_MAX_AGE` (3 h, measured on the monotonic clock), or an inverter outside the observer's scope (a family not in `clock_discipline.py` → `CLOCK_FAMILIES`, which holds `EG4_HYBRID`, `LXP` and `EG4_OFFGRID` since #728's LXP fix; a missing or `UNKNOWN` family is never read), makes the entity **unavailable**. The entity subscribes to `ClockObserver.async_add_listener`, because ticks run after the coordinator update, and arms a timer for the reading's expiry. The class has no write method. `verified-against-code` (`sensor.py`, `clock_discipline.py`, `tests/test_clock_discipline.py`, offline).
+
 ## 2. Availability semantics DIFFER per base class
 
 This is the single most-cited non-obvious mechanic in this codebase. There is **no** shared
@@ -157,6 +198,8 @@ availability rule.
 | `EG4OptimisticEntity._control_device_available()` — a **helper**, not an `available` property; called by `EG4BaseNumber` / `EG4BaseTime` / `EG4BaseSwitch` | success + `_control_discovery_supported` + device exists + `device["type"] == expected_type` (**defaults** to `"inverter"`; see §2.4) | Yes | **Deliberately No** | No | `base_entity.py:762-778` |
 | `EG4OffGridBinarySensor` | mirrors `EG4BaseSensor` on purpose (calls the same helper) | Yes | Yes | No | `binary_sensor.py:90-100` |
 | `EG4FirmwareUpdateEntity` | `last_update_success` + serial present | Yes | No | No | `update.py:184-190` |
+| `EG4ReportedSettingSensor` | `device_present_and_healthy()` **and** a value that decodes for its register | Yes | Yes | **Yes (parameter key, in the representation its source implies)** | `sensor.py` → `EG4ReportedSettingSensor.available`; `reported_settings.py` → `decode_reported_setting` |
+| `EG4InverterClockOffsetSensor` | `device_present_and_healthy()` **and** a fresh observer reading with an offset | Yes | Yes | **Yes (observer reading, at most 3 h old)** | `sensor.py` → `EG4InverterClockOffsetSensor.available`; `clock_discipline.py` → `ClockObserver.member_view` |
 
 Every row: `verified-against-code`.
 
@@ -268,6 +311,22 @@ above is derived — not hand-listed — by the rule in the next paragraph (8 co
 `custom_components/eg4_web_monitor/`, then for each hit read whether the body delegates to a base
 (`super().available`, `_control_device_available()`) or adds a condition. Only the latter belong
 in this table.
+
+**Absent parameter state reads unknown, not a default value (#765).** Availability and state are
+separate. A control can stay available and still report `unknown`.
+
+| Control | Absent-state behavior | Symbol (`switch.py` / `select.py`) |
+|---|---|---|
+| EPS Battery Backup | `None` while neither the cloud `battery_backup_status.enabled` nor `FUNC_EPS_EN` is present; a stored `False` is still `False` | `switch.py` → `EG4BatteryBackupSwitch.is_on` |
+| Working-mode switches | A key that is absent or stored as `None` counts as no state: `is_on` returns `None`. Modes flagged `requires_known_state` also go unavailable for an absent or `None` key; the other modes stay available. A present value that fails to decode also returns `None`, but availability only checks key presence, so in that case every mode stays available with an unknown state | `switch.py` → `EG4WorkingModeSwitch._state_key_present`, `.available`, `.is_on` |
+| Operating Mode | `None` instead of `"Normal"` while `FUNC_SET_TO_STANDBY` is absent | `select.py` → `EG4OperatingModeSelect.current_option` |
+
+Before #765 these fell back to OFF or Normal, so a missing or partial parameter block read as a
+confident state. Grade: `verified-against-code` in the #765 change set (PR #777) on base
+`e8be518`, using the symbols in the table; `tests/test_issue_765_missing_parameter_block.py`
+exercises each one. Derivation for future audits: grep the control platforms for a parameter
+read with a non-`None` default (`.get(<key>, False)`, a literal fallback after the read) and ask
+whether absence reaches it.
 
 ## 3. Value pipeline for sensors
 
@@ -463,6 +522,17 @@ integration (a UI entity-ID rename re-add), which drops the entity until the ent
 This table and paragraph were re-verified in the change that introduced `via_device_link`
 ([#631](https://github.com/joyfulhouse/eg4_web_monitor/pull/631), squash-merged as `4683d58`); the rest of the page stays pinned at `e42ed86`.
 ² Added and verified with the smart-port devices change (branch `feat/smart-port-devices`).
+
+**Every row is a real `DeviceInfo` built by constructor keywords and read by attribute**
+(`verified-against-code` in [PR #801](https://github.com/joyfulhouse/eg4_web_monitor/pull/801), 2026-12-21; see the scoped pin in the front matter).
+`via_device_link` returns a plain `dict` of keywords that callers unpack into the
+constructor (`DeviceInfo(..., **link)`), and `get_station_device_info` sets
+`configuration_url` as an attribute. HA 2026.12 deprecates the `DeviceInfo` mapping methods
+(`update()`, `[]` reads and writes, `in`, `get()`, `keys()`, `items()`) and removes them in
+2027.12; HA 2026.11, the `hacs.json` minimum, already has the dataclass with a silent mapping
+layer, so the attribute form works on both. `tests/test_device_info_attribute_access.py` makes
+every mapping method raise and builds each device info above, plus the battery-bank entity's
+fallback (`base_entity.py` → `EG4BatteryBankEntity.device_info`).
 
 Because of the parent chain, the `SENSOR` platform must be forwarded **before** every other
 platform — it creates the parent devices, and on HA ≥ 2026.8 an unregistered parent leaves the

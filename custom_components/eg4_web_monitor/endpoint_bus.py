@@ -7,12 +7,12 @@ from builtins import BaseExceptionGroup
 from collections.abc import AsyncIterator, Callable, Collection, Coroutine, Iterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager
 from contextvars import ContextVar, Token
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 import logging
 import time
 from typing import Any, Protocol, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pylxpweb.transports import (
     RegisterObservation,
@@ -84,9 +84,11 @@ class EndpointBusStatus:
 class _RawLocalTransport(Protocol):
     """Required raw surface consumed only inside this ownership module.
 
-    Optional operations (currently ``check_link``) are deliberately not
-    members: they are probed at runtime via ``_EndpointBusOwner.supports()``
-    and forwarded through ``invoke()`` only when the raw transport has them.
+    Optional operations (``check_link`` and ``read_all_input_data``) are
+    deliberately not members. ``check_link`` is probed per call via
+    ``_EndpointBusOwner.supports()``; ``read_all_input_data`` support is
+    decided once when the capability is issued (#790). Both are forwarded
+    through ``invoke()`` only when the raw transport has them.
     """
 
     serial: str
@@ -189,6 +191,7 @@ _POLL_OPERATIONS = frozenset(
         "read_runtime",
         "read_energy",
         "read_battery",
+        "read_all_input_data",
         "read_midbox_runtime",
         "read_parameters",
         "read_named_parameters",
@@ -196,6 +199,9 @@ _POLL_OPERATIONS = frozenset(
 )
 
 _WRITE_OPERATIONS = frozenset({"write_parameters", "write_named_parameters"})
+# How long a write without an answer may still reach the inverter. A gateway can
+# deliver a frame late (pylxpweb #453); this is a generous limit, not a measured one.
+LATE_WRITE_SECONDS = 60
 
 _CONTROL_ADMISSION: ContextVar[bool] = ContextVar(
     "eg4_control_admission", default=False
@@ -334,8 +340,11 @@ class _TaskReentrantGate:
         if self._depth == 0 and self._wire_holds == 0 and self._owner is not None:
             self._owner = None
             self._grant_next()
-            # Runtime, energy and battery fan out together. Let two completed
-            # siblings renew a poll's budget, but never renew a write or probe.
+            # Poll reads can queue behind each other: a midbox read, parameter
+            # blocks gathered beside the combined input read, and runtime,
+            # energy and battery when a raw transport has no combined read
+            # (#790). Let two completed siblings renew a poll's budget, but
+            # never renew a write or probe.
             now = asyncio.get_running_loop().time()
             for waiter in self._waiters:
                 if waiter.poll and waiter.renewals < 2 and not waiter.ready.done():
@@ -366,6 +375,22 @@ class _UnitSnapshotState:
     active_attempt: _SnapshotAttempt | None = None
 
 
+_BMS_DATA_FIRST = 80
+_BMS_DATA_LAST = 112
+
+
+def _covers_bms_data(observations: Collection[RegisterObservation]) -> bool:
+    """Whether the observed INPUT segments include every bms_data register."""
+    covered: set[int] = set()
+    for observation in observations:
+        if observation.register_space is not RegisterSpace.INPUT:
+            continue
+        for segment in observation.segments:
+            start = segment.start_address
+            covered.update(range(start, start + len(segment.words)))
+    return covered.issuperset(range(_BMS_DATA_FIRST, _BMS_DATA_LAST + 1))
+
+
 @dataclass(slots=True)
 class _SnapshotAttempt:
     """Bounded mutable state visible only during one owner refresh."""
@@ -375,6 +400,8 @@ class _SnapshotAttempt:
     observer_errors_before: int
     invocations: dict[int, bool | None]
     observed: dict[int, list[RegisterObservation]]
+    # Invocations that must observe the whole bms_data group (#790).
+    requires_bms_coverage: set[int] = field(default_factory=set)
     ended: float | None = None
     aborted: bool = False
     overflow: bool = False
@@ -408,6 +435,8 @@ class _EndpointBusOwner:
         self._next_token = 0
         self._wire_tasks: dict[asyncio.Task[Any], int] = {}
         self._epoch = uuid4()
+        self._writes_admitted = 0
+        self._write_failed_at: float | None = None
         self._snapshot_states: dict[int, _UnitSnapshotState] = {}
         # Generation is allocated owner-globally once per successful
         # publication so (owner_epoch, generation) never repeats within this
@@ -464,7 +493,12 @@ class _EndpointBusOwner:
         if enabled:
             self._attach_snapshot_observer(token, record)
         self._records[token] = record
-        return EndpointBusCapability(self, token, raw.serial)
+        return EndpointBusCapability(
+            self,
+            token,
+            raw.serial,
+            combined_input_read=callable(getattr(raw, "read_all_input_data", None)),
+        )
 
     def _attach_snapshot_observer(self, token: int, record: _CapabilityRecord) -> None:
         """Attach the owner observation callback through the public control seam.
@@ -644,12 +678,24 @@ class _EndpointBusOwner:
         # false publication of the second).  Every capability read method
         # notifies on success in the wheel, so no other read can complete
         # unobserved.
+        #
+        # The combined read (#790) breaks that "emission means contributed"
+        # rule.  pylxpweb ``read_all_input_data`` treats a failed or short
+        # bms_data group (input 80-112) as non-fatal: it still notifies the
+        # observer with the other groups and returns a None battery, so it
+        # emits on its degraded path too.  Its frame is therefore complete
+        # only if the observed INPUT segments cover the whole bms_data group;
+        # every bms-ok path, battery-less units included, reads that span.
         complete = (
             succeeded
             and bool(attempt.invocations)
             and None not in attempt.invocations.values()
             and set(attempt.observed) == set(attempt.invocations)
             and all(attempt.observed.values())
+            and all(
+                _covers_bms_data(attempt.observed.get(invocation, ()))
+                for invocation in attempt.requires_bms_coverage
+            )
             and not observer_error
             and not attempt.aborted
             and not attempt.overflow
@@ -822,6 +868,24 @@ class _EndpointBusOwner:
             raise EndpointOwnerClosingError("Endpoint owner is closing")
         return record
 
+    @property
+    def write_mark(self) -> tuple[UUID, int] | None:
+        """This owner's epoch and how many writes it has admitted.
+
+        None for a while after a failed write, which may still arrive.
+        """
+        if (
+            self._write_failed_at is not None
+            and time.monotonic() - self._write_failed_at < LATE_WRITE_SECONDS
+        ):
+            return None
+        return self._epoch, self._writes_admitted
+
+    def _note_failed_write(self, wire_task: asyncio.Task[Any]) -> None:
+        """Remember when a write ended without an answer."""
+        if wire_task.cancelled() or wire_task.exception() is not None:
+            self._write_failed_at = time.monotonic()
+
     async def invoke(
         self,
         token: int,
@@ -835,6 +899,8 @@ class _EndpointBusOwner:
         await self._gate.acquire(priority=priority, poll=poll and not priority)
         try:
             record = self._open_record(token)
+            if method in _WRITE_OPERATIONS:
+                self._writes_admitted += 1
             operation = cast(
                 Callable[..., Coroutine[Any, Any, Any]], getattr(record.raw, method)
             )
@@ -852,6 +918,8 @@ class _EndpointBusOwner:
                 else:
                     invocation = len(attempt.invocations) + 1
                     attempt.invocations[invocation] = None
+                    if method == "read_all_input_data":
+                        attempt.requires_bms_coverage.add(invocation)
                     read_context_token = _SNAPSHOT_READ_CONTEXT.set(invocation)
             try:
                 wire_task = asyncio.create_task(operation(*args))
@@ -860,6 +928,8 @@ class _EndpointBusOwner:
                     _SNAPSHOT_READ_CONTEXT.reset(read_context_token)
             self._wire_tasks[wire_task] = token
             wire_task.add_done_callback(self._wire_tasks.pop)
+            if method in _WRITE_OPERATIONS:
+                wire_task.add_done_callback(self._note_failed_write)
             self._gate.hold_for_wire_task(wire_task)
             result = await asyncio.shield(wire_task)
             if read_context_token is not None and attempt is not None:
@@ -879,6 +949,23 @@ class _EndpointBusOwner:
         """Keep nested capability operations in one indivisible transaction."""
         self._open_record(token)
         await self._gate.acquire(priority=True)
+        try:
+            self._open_record(token)
+            yield
+        finally:
+            self._gate.release()
+
+    @asynccontextmanager
+    async def poll_transaction(self, token: int) -> AsyncIterator[None]:
+        """Hold one poll-class turn across nested reads.
+
+        Admitted like a poll read (ordinary class, poll deadline renewals),
+        never with the write/control priority ``transaction()`` takes. Nested
+        operations by the holding task are reentrant, so code inside can time a
+        read without counting its queueing (#728 clock observation).
+        """
+        self._open_record(token)
+        await self._gate.acquire(poll=True)
         try:
             self._open_record(token)
             yield
@@ -994,10 +1081,17 @@ class EndpointBusCapability:
         owner: _EndpointBusOwner,
         token: int,
         serial: str,
+        *,
+        combined_input_read: bool = False,
     ) -> None:
         self._owner = owner
         self._token = token
         self._serial = serial
+        # Fixed at issue from the immutable raw transport, never re-probed:
+        # pylxpweb looks the method up twice per refresh, and a closing
+        # capability must fail through invoke() rather than flip to the
+        # three-read fan-out (#790).
+        self._combined_input_read = combined_input_read
         self._shutdown_task: asyncio.Task[None] | None = None
 
     @property
@@ -1086,9 +1180,23 @@ class EndpointBusCapability:
     def is_midbox_device(self) -> bool:
         return bool(self._owner.get_property(self._token, "is_midbox_device"))
 
+    @property
+    def write_mark(self) -> tuple[UUID, int] | None:
+        """Mark that changes with every write this endpoint lets onto the wire.
+
+        Reads and writes take turns, so while the mark stays the same, no value
+        read here has been overwritten through this endpoint. None means that a
+        failed write may still arrive, so nothing can be said.
+        """
+        return self._owner.write_mark
+
     def transaction(self) -> Any:
         """Return an async context for an indivisible nested operation."""
         return self._owner.transaction(self._token)
+
+    def poll_transaction(self) -> Any:
+        """Return an async context holding one poll-class turn (reads only)."""
+        return self._owner.poll_transaction(self._token)
 
     async def connect(self) -> None:
         await self._owner.invoke(self._token, "connect")
@@ -1180,6 +1288,31 @@ class EndpointBusCapability:
 
     async def read_midbox_runtime(self) -> Any:
         return await self._owner.invoke(self._token, "read_midbox_runtime")
+
+    @property
+    def read_all_input_data(self) -> Callable[[], Coroutine[Any, Any, Any]] | None:
+        """Forward the raw transport's combined input read, when it has one (#790).
+
+        ``BaseInverter.refresh()`` probes ``getattr(transport,
+        "read_all_input_data", None)``. Without the combined read it fans out
+        runtime, energy and battery as three tracked reads that queue on this
+        endpoint's admission gate. When the first read stalls on a dongle
+        reconnect, the queued siblings exceed their admission deadline, so one
+        peer reset counts as three link-health failures and trips link-down in
+        a single cycle. The combined read is one gate turn and one tracked read
+        per cycle, which is how the raw transports behaved before the endpoint
+        bus (#582).
+
+        Support is decided once, when the capability is issued. ``None`` means
+        the raw transport has no combined read, so ``refresh()`` keeps its
+        individual path. A supported capability always returns the forwarder,
+        including after it closes: the call then fails through ``invoke()`` as
+        one failed read, instead of the fan-out counting three.
+        """
+        return self._read_all_input_data if self._combined_input_read else None
+
+    async def _read_all_input_data(self) -> Any:
+        return await self._owner.invoke(self._token, "read_all_input_data")
 
     async def check_link(self) -> bool:
         """Forward pylxpweb's cheap link-down probe (#587) through the gate.

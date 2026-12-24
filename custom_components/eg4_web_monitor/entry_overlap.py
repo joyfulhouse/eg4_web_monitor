@@ -133,3 +133,9 @@ def async_watch_entry_overlap(hass: HomeAssistant) -> None:
 
     async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, entry_changed)
     reconcile()
+
+
+# Read-only views for the evidence bundle (evidence.py), which reports the
+# same claims this watcher compares without creating or deleting issues.
+local_claims = _local_claims
+station_claims = _station_claims

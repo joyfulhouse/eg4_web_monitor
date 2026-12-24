@@ -1,6 +1,8 @@
 """Select platform for EG4 Web Monitor integration."""
 
+import asyncio
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.const import EntityCategory
@@ -13,20 +15,30 @@ from pylxpweb import OperatingMode
 from . import EG4ConfigEntry
 from .const import (
     DEVICE_TYPE_GRIDBOSS,
+    INVERTER_FAMILY_EG4_OFFGRID,
     PARAM_FUNC_BAT_CHARGE_CONTROL,
     PARAM_FUNC_BAT_DISCHARGE_CONTROL,
     PARAM_HOLD_PV_INPUT_MODE,
 )
 from .control_discovery import setup_control_entity_discovery
+from .control_families import SELECT_FAMILIES, control_shown
 from .coordinator import EG4DataUpdateCoordinator
 from .base_entity import EG4BaseSelect, _get_model_from_coordinator
 from .smart_port_devices import PORT_MODE_SELECT_NAME, note_port_mode_written
 from .smart_port_options import create_port_option_entities
 from .utils import (
+    PVInputModeObservation,
     async_write_with_cloud_fallback,
+    PV_INPUT_MODE_OFFGRID_REFUSAL,
+    PORTAL,
+    PV_INPUT_MODE_PORTAL_HINT,
+    PV_INPUT_MODE_REGISTER,
+    PV_INPUT_MODE_UNKNOWN_OUTCOME,
+    control_target,
+    decode_pv_input_mode,
+    displayed_pv_input_mode,
     create_device_info,
     generate_unique_id,
-    is_supported_control_model,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,6 +73,17 @@ PV_INPUT_MODE_OPTIONS = [
 # Bidirectional mapping: label <-> register value
 PV_INPUT_MODE_TO_VALUE = {label: idx for idx, label in enumerate(PV_INPUT_MODE_OPTIONS)}
 PV_INPUT_VALUE_TO_MODE = {idx: label for idx, label in enumerate(PV_INPUT_MODE_OPTIONS)}
+
+# Off-grid inverters, display only. 4 means two separate inputs in Luxpower's list
+# for two-input models and in the 12000XP's menu. The other names are the 12000XP's own
+# (firmware CEAA); 1 and 2 have none. See PV_INPUT_MODE_OFFGRID_REFUSAL.
+PV_INPUT_OFFGRID_VALUE_TO_MODE = {4: "PV1 & PV2"}
+PV_INPUT_12000XP_VALUE_TO_MODE = {
+    0: "DC source input",
+    3: "Same for 2 MPPTs",
+    4: "PV1 & PV2",
+}
+
 
 # Smart Port mode options (GridBOSS holding register 20, bit-packed 2 bits per port)
 SMART_PORT_MODE_OPTIONS = ["Unused", "Smart Load", "AC Couple"]
@@ -102,35 +125,11 @@ def _create_select_entities(
                 (device_data.get("features") or {}).get("inverter_family"),
             )
 
-            # Matches by model-name substring or, for cloud deviceTypeText
-            # variants the substrings miss (e.g. "SNA-US 15K", #259), by the
-            # detected inverter family.
-            if is_supported_control_model(device_data):
-                # Add operating mode select
-                entities.append(
-                    EG4OperatingModeSelect(coordinator, serial, device_data)
-                )
-                # Add PV input mode select
-                entities.append(EG4PVInputModeSelect(coordinator, serial, device_data))
-                # Add battery charge/discharge control mode selects (SOC vs Voltage)
-                entities.append(
-                    EG4BatteryChargeControlSelect(coordinator, serial, device_data)
-                )
-                entities.append(
-                    EG4BatteryDischargeControlSelect(coordinator, serial, device_data)
-                )
-                _LOGGER.debug(
-                    "Added operating mode, PV input mode, and battery control "
-                    "selects for device %s (%s)",
-                    serial,
-                    model,
-                )
-            else:
-                _LOGGER.debug(
-                    "Skipping select for device %s (%s) - unsupported model",
-                    serial,
-                    model,
-                )
+            entities.extend(
+                control(coordinator, serial, device_data)
+                for key, control in _INVERTER_SELECTS.items()
+                if control_shown(SELECT_FAMILIES[key], device_data)
+            )
         elif device_type == DEVICE_TYPE_GRIDBOSS:
             for port in range(1, 5):
                 entities.append(
@@ -213,8 +212,9 @@ class EG4OperatingModeSelect(EG4BaseSelect):
                 # FUNC_SET_TO_STANDBY true = Normal, false = Standby
                 return "Normal" if standby_status else "Standby"
 
-        # Default to Normal if we don't have status information
-        return "Normal"
+        # Unknown until FUNC_SET_TO_STANDBY has been read (#765): a missing
+        # or partial parameter block must not present a confident "Normal".
+        return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -299,7 +299,38 @@ class EG4PVInputModeSelect(EG4BaseSelect):
 
     Controls holding register 20 (HOLD_PV_INPUT_MODE), values 0-7.
     Model-dependent — not all inverters have 3 MPPT channels.
-    Supports both local Modbus and cloud API write paths.
+    Written over a WiFi dongle, or through the portal on cloud-only installs.
+    Never written on EG4 off-grid inverters, whose values mean other things
+    (``PV_INPUT_MODE_OFFGRID_REFUSAL``); they show only names known to be right.
+
+    Fail-closed (#798). A write replaces the whole register, and on some
+    units (LXP-LB-BR) the register holds values outside 0-7 whose layout is
+    undocumented, so:
+
+    - an unrecognized or unread value shows as unknown (ahead of any
+      optimistic value), exposes the raw word as attributes, and blocks
+      every write, local and cloud;
+    - with a local transport configured (LOCAL or HYBRID) the mode is
+      written ONLY locally, over a WiFi dongle, which sends each write once
+      (Modbus connections are refused), and only to models whose register
+      layout is known (``pv_input_mode_local_refusal``). Each local write re-reads the register on its bus lease right before writing, so
+      no cached or displayed value ever authorizes a write;
+    - there is no cloud fallback: a portal read of the raw word is not shown
+      to be current when the inverter's local link has just failed, and only
+      a current raw word may authorize a write;
+    - the local write is verified by a readback on that lease, never by the
+      shared parameter cache; anything but a match raises, and is never
+      retried;
+    - an unrecognized word from a local read (a poll or a write's own
+      read) is kept for display and the pre-check until a newer local read
+      returns a known mode; a cloud read never clears it. This is display
+      and early refusal only: it can lag (a refresh that sampled the
+      register before the write may install after it), which is why it
+      never authorizes anything;
+    - cloud-only installs write through the portal, which encodes the
+      register itself. The portal is asked for the current mode first, which
+      also renews an expired session, and then gets exactly one write request.
+      If that fails, the outcome is unknown and it is not repeated.
     """
 
     def __init__(
@@ -322,36 +353,289 @@ class EG4PVInputModeSelect(EG4BaseSelect):
         self._attr_name = "PV Input Mode"
         self._attr_entity_category = EntityCategory.CONFIG
         self._attr_icon = "mdi:solar-panel"
-        self._attr_options = PV_INPUT_MODE_OPTIONS
 
         # Device info for grouping using consolidated utility
         self._attr_device_info = create_device_info(serial, self._model)
 
+        # Unrecognized word from a same-lease read, and the newest local
+        # parameter read generation when it was seen (0: none known).
+        self._live_unknown_raw: int | None = None
+        self._live_unknown_generation = 0
+        # Where the kept word came from: "poll" (a local parameter read) or
+        # "write_read" (a write's own same-lease read or readback).
+        self._live_unknown_source = "poll"
+
+    def _device(self) -> dict[str, Any]:
+        """This inverter's current coordinator data."""
+        devices = (self.coordinator.data or {}).get("devices") or {}
+        return devices.get(self._serial) or {}
+
+    def _is_off_grid(self) -> bool:
+        """Whether this is an EG4 off-grid inverter, by its detected family."""
+        features = self._device().get("features") or {}
+        return bool(features.get("inverter_family") == INVERTER_FAMILY_EG4_OFFGRID)
+
+    def _labels(self) -> dict[int, str]:
+        """The register values with a known name on this inverter."""
+        if not self._is_off_grid():
+            return PV_INPUT_VALUE_TO_MODE
+        if str(self._device().get("firmware_version")).upper().startswith("CEAA-"):
+            return PV_INPUT_12000XP_VALUE_TO_MODE
+        return PV_INPUT_OFFGRID_VALUE_TO_MODE
+
+    @property
+    def options(self) -> list[str]:
+        """The names this inverter's values can have."""
+        return list(self._labels().values())
+
+    def _raw_mode_value(self) -> Any:
+        """Return the cached raw HOLD_PV_INPUT_MODE value, or None."""
+        if self.coordinator.data and "parameters" in self.coordinator.data:
+            device_params = self.coordinator.data["parameters"].get(self._serial) or {}
+            return device_params.get(PARAM_HOLD_PV_INPUT_MODE)
+        return None
+
+    def _local_read_generation(self) -> int | None:
+        """Generation of a current, local-sourced cached H20, or None.
+
+        Uses pylxpweb's parameter freshness, which vouches only for the dict
+        the library installed (None once anything else changed it). A read
+        flagged ``write_during_read`` may predate a write, so it does not
+        count.
+        """
+        freshness_of = getattr(self.coordinator, "parameter_freshness", None)
+        freshness: Any = freshness_of(self._serial) if callable(freshness_of) else None
+        observe = getattr(freshness, "observation", None)
+        if not callable(observe):
+            return None
+        observation = observe(PARAM_HOLD_PV_INPUT_MODE)
+        if observation is None or getattr(observation, "source", None) != "local":
+            return None
+        if not freshness.is_current(PARAM_HOLD_PV_INPUT_MODE):
+            return None
+        generation = getattr(observation, "generation", None)
+        last = freshness.last_read
+        if type(generation) is not int or (
+            last.generation == generation and last.write_during_read
+        ):
+            return None
+        return generation
+
+    def _note_live_unknown(self, raw: int) -> None:
+        """Keep an unrecognized same-lease word until a newer local read."""
+        self._live_unknown_raw = raw
+        self._live_unknown_source = "write_read"
+        self._live_unknown_generation = self._local_read_generation() or 0
+
+    def _live_unknown(self) -> int | None:
+        """The kept unrecognized local word, until a newer local known mode.
+
+        A current local read that is itself unrecognized (a poll as well as
+        a write's own read) becomes the kept word. Only a newer local read
+        with a known mode clears it; cloud reads are ignored.
+        """
+        generation = self._local_read_generation()
+        if generation is not None and generation > self._live_unknown_generation:
+            raw = self._raw_mode_value()
+            if decode_pv_input_mode(raw) is None:
+                if type(raw) is int:
+                    self._live_unknown_raw = raw
+                    self._live_unknown_source = "poll"
+                    self._live_unknown_generation = generation
+            else:
+                self._live_unknown_raw = None
+                self._live_unknown_generation = generation
+        return self._live_unknown_raw
+
+    def _unknown_raw(self) -> tuple[bool, Any]:
+        """``(True, raw)`` when the current value is unknown, else (False, raw)."""
+        live = self._live_unknown()
+        if live is not None:
+            return True, live
+        raw = self._raw_mode_value()
+        return decode_pv_input_mode(raw) is None, raw
+
+    def _displayed_mode(self, raw: Any) -> int | None:
+        """The mode to show for an unrecognized word, or None."""
+        return displayed_pv_input_mode(
+            raw,
+            control_target(self.coordinator, self._serial),
+            self._device().get("firmware_version"),
+        )
+
     @property
     def current_option(self) -> str | None:
-        """Return the current PV input mode."""
+        """Return the current PV input mode (None when unrecognized).
+
+        A word that blocks writes can still have a known mode for display
+        (``displayed_pv_input_mode``). The word may be an older local read that
+        cloud reads don't clear, so its mode is shown only while the cached
+        value agrees: the mode can have been changed in the portal since.
+
+        An unknown device value takes precedence over an optimistic option:
+        the pre-write check saw a recognized value, so an unknown one now
+        came from a read after it.
+        """
+        unknown, raw = self._unknown_raw()
+        if unknown:
+            shown = self._displayed_mode(raw)
+            cached = self._raw_mode_value()
+            cached_mode = decode_pv_input_mode(cached)
+            if cached_mode is None:
+                cached_mode = self._displayed_mode(cached)
+            if shown is None or shown != cached_mode:
+                return None
+            return PV_INPUT_VALUE_TO_MODE[shown]
         if self._optimistic_state is not None:
             return self._optimistic_state
+        mode = decode_pv_input_mode(raw)
+        return None if mode is None else self._labels().get(mode)
 
-        if self.coordinator.data and "parameters" in self.coordinator.data:
-            device_params = self.coordinator.data["parameters"].get(self._serial, {})
-            mode_value = device_params.get(PARAM_HOLD_PV_INPUT_MODE)
-            if mode_value is not None:
-                return PV_INPUT_VALUE_TO_MODE.get(int(mode_value))
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose the raw word so an unknown state is diagnosable.
 
-        return None
+        ``raw_value_recognized`` is about the whole word, so it stays False
+        for one whose mode is known but whose other bits are not.
+
+        None when nothing has been read. ``raw_value_source`` says whether
+        the word is the cached parameter or a write's own same-lease read.
+        """
+        live = self._live_unknown()
+        raw = live if live is not None else self._raw_mode_value()
+        if raw is None:
+            return None
+        attributes: dict[str, Any] = {
+            "raw_value": raw,
+            "raw_value_recognized": decode_pv_input_mode(raw) in self._labels(),
+            "raw_value_source": (
+                self._live_unknown_source if live is not None else "cache"
+            ),
+        }
+        if type(raw) is int:
+            attributes["raw_value_hex"] = f"0x{raw & 0xFFFF:04X}"
+        return attributes
 
     @property
     def available(self) -> bool:
         """Return if entity is available."""
         return self._control_device_available()
 
+    def _refusal(self, option: str, raw: Any) -> HomeAssistantError:
+        """Log and build the fail-closed refusal for an unknown current value."""
+        if raw is None:
+            reason = "its current value has not been read yet"
+        elif self._displayed_mode(raw) is not None:
+            reason = (
+                f"register 20 holds {raw} (0x{raw:04X}), the mode plus a value "
+                "whose meaning is not known"
+            )
+        else:
+            reason = (
+                f"register 20 holds unrecognized raw value {raw!r} "
+                "(not a known mode 0-7)"
+            )
+        _LOGGER.warning(
+            "Refusing to set PV input mode to %s for device %s: %s; writes "
+            "stay blocked until the value is understood (#798)",
+            option,
+            self._serial,
+            reason,
+        )
+        return HomeAssistantError(
+            f"PV input mode not changed: {reason}. Writing would replace the "
+            "whole register and could overwrite settings this integration "
+            f"does not understand. {PV_INPUT_MODE_PORTAL_HINT}"
+        )
+
+    def _refuse_off_grid(self) -> None:
+        """Raise on an off-grid inverter: no route may change its mode."""
+        if self._is_off_grid():
+            raise HomeAssistantError(
+                f"PV input mode not changed: {PV_INPUT_MODE_OFFGRID_REFUSAL}. "
+                f"{PV_INPUT_MODE_PORTAL_HINT}"
+            )
+
+    def _local_configured(self) -> bool:
+        """Whether this inverter has a local transport, attached or configured."""
+        return bool(
+            self.coordinator.has_local_transport(self._serial)
+            or self.coordinator.has_configured_local_transport(self._serial)
+        )
+
+    def _abandon_optimism(self) -> None:
+        """Drop the optimistic option and publish the device's value."""
+        self._end_retention()
+        self.async_write_ha_state()
+
+    async def _settle(
+        self, option: str, pre_write_state: str | None, *, verified: bool = False
+    ) -> None:
+        """Post-write refresh, claiming no more than ``verified`` established.
+
+        ``verified`` means the write's own readback matched. A failed refresh
+        then leaves only other values stale, and the log must not question the
+        write. Otherwise the portal accepted the write but nothing confirmed it;
+        the shared
+        ``_settle_acknowledged_write`` would log "the write itself succeeded",
+        which is not established here. An
+        unknown value after the refresh clears any optimism; a completed
+        refresh publishes device data; otherwise the requested option is
+        retained (bounded TTL) as acknowledged-but-unconfirmed.
+        """
+        action = f"PV input mode to {option}"
+        try:
+            refreshed = (
+                await self.coordinator.async_refresh_device_parameters(self._serial)
+            ) is True
+        except Exception as err:  # noqa: BLE001 - never fail an acked write
+            refreshed = False
+            _LOGGER.warning(
+                "Parameter refresh after %s for device %s failed: %s",
+                action,
+                self._serial,
+                err,
+            )
+        if self._unknown_raw()[0]:
+            self._abandon_optimism()
+            return
+        if refreshed:
+            self._clear_optimistic()
+        else:
+            _LOGGER.warning(
+                "Parameter refresh after %s for device %s did not complete; %s",
+                action,
+                self._serial,
+                "the new mode was read back, but other values may be out of date"
+                if verified
+                else "the write was acknowledged but is not confirmed",
+            )
+            self._arm_retention(action, pre_write_state)
+        self.async_write_ha_state()
+
     async def async_select_option(self, option: str) -> None:
-        """Change the PV input mode via local Modbus or cloud API."""
+        """Change the PV input mode over a WiFi dongle or through the portal."""
+        self._refuse_off_grid()
         if option not in PV_INPUT_MODE_TO_VALUE:
             raise HomeAssistantError(f"Invalid PV input mode: {option}")
 
         int_value = PV_INPUT_MODE_TO_VALUE[option]
+
+        # Cheap pre-check on the kept and cached values; the local path
+        # re-checks a fresh read under the bus lease, the cloud path
+        # re-checks here again.
+        unknown, current_raw = self._unknown_raw()
+        if unknown:
+            raise self._refusal(option, current_raw)
+
+        if self._local_configured() and not self.coordinator.has_local_transport(
+            self._serial
+        ):
+            raise HomeAssistantError(
+                "PV input mode can only be changed over this inverter's local "
+                "connection, which is not attached right now. "
+                f"{PV_INPUT_MODE_PORTAL_HINT}"
+            )
 
         _LOGGER.info(
             "Setting PV input mode to %s (%d) for device %s",
@@ -362,54 +646,140 @@ class EG4PVInputModeSelect(EG4BaseSelect):
 
         # Set optimistic state immediately for UI responsiveness
         pre_write_state = self._begin_optimistic_write(option)
+        try:
+            await self._write_and_verify(option, int_value, pre_write_state)
+        except asyncio.CancelledError:
+            # Retention is only armed by a completed settle; a cancelled call
+            # would otherwise leave an optimistic option nothing clears.
+            self._abandon_optimism()
+            raise
+
+    async def _write_and_verify(
+        self, option: str, int_value: int, pre_write_state: str | None
+    ) -> None:
+        """Route the write, then verify or settle it (see the class doc)."""
+        observation = PVInputModeObservation()
+        cloud_written = False
+        local_configured = self._local_configured()
+
+        async def _local_write() -> None:
+            await self.coordinator.write_pv_input_mode_verified(
+                self._serial, int_value, observation
+            )
+
+        async def _cloud_write() -> None:
+            nonlocal cloud_written
+            if observation.refused:
+                raise self._refusal(option, observation.before)
+            if observation.dispatched:
+                # The frame went out; without an acknowledgement the
+                # inverter may still have applied it. Never write twice.
+                raise HomeAssistantError(PV_INPUT_MODE_UNKNOWN_OUTCOME)
+            # A refresh during a failed local attempt may have published an
+            # unrecognized value since the pre-check.
+            unknown, latest_raw = self._unknown_raw()
+            if unknown:
+                raise self._refusal(option, latest_raw)
+            client = self.coordinator.require_client()
+            # A single-attempt write does not log in again when the portal
+            # rejects the session, so this read comes first: it does.
+            try:
+                current = await client.api.control.read_parameters(
+                    self._serial, PV_INPUT_MODE_REGISTER, 1, use_cache=False
+                )
+            except Exception as err:
+                raise HomeAssistantError(
+                    "PV input mode not changed: its current value could not be "
+                    f"read from the portal ({err})"
+                ) from err
+            current_raw = current.parameters.get(PARAM_HOLD_PV_INPUT_MODE)
+            if decode_pv_input_mode(current_raw) is None:
+                raise self._refusal(option, current_raw)
+            # The family may have been detected during that read.
+            self._refuse_off_grid()
+            try:
+                result = await client.api.control.write_parameter(
+                    self._serial,
+                    PARAM_HOLD_PV_INPUT_MODE,
+                    str(int_value),
+                    single_attempt=True,
+                )
+            except Exception as err:
+                raise HomeAssistantError(
+                    f"{PV_INPUT_MODE_UNKNOWN_OUTCOME} ({err})"
+                ) from err
+            if not result.success:
+                raise HomeAssistantError(PV_INPUT_MODE_UNKNOWN_OUTCOME)
+            cloud_written = True
 
         try:
-
-            async def _local_write() -> None:
-                # Local Modbus: write register value directly
-                await self.coordinator.write_named_parameter(
-                    PARAM_HOLD_PV_INPUT_MODE, int_value, serial=self._serial
-                )
-
-            async def _cloud_write() -> None:
-                # Cloud API: write via generic parameter write
-                client = self.coordinator.require_client()
-                result = await client.api.control.write_parameter(
-                    self._serial, "HOLD_PV_INPUT_MODE", str(int_value)
-                )
-                if not result.success:
-                    raise HomeAssistantError(f"Failed to set PV input mode to {option}")
-
+            # No ``local_values``: a cloud fallback must not seed the shared
+            # cache with the written value, where it could mask a fresh local
+            # read of an unrecognized word during the seed settle window.
             await async_write_with_cloud_fallback(
                 self.coordinator,
                 self._serial,
                 f"PV input mode to {option}",
                 local_write=_local_write,
-                cloud_write=_cloud_write,
-                local_values={PARAM_HOLD_PV_INPUT_MODE: int_value},
+                # LOCAL/HYBRID: no cloud fallback (see the class doc).
+                cloud_write=None if local_configured else _cloud_write,
             )
         except Exception as e:
+            if (
+                observation.refused
+                and observation.before is not None
+                and decode_pv_input_mode(observation.before) is None
+            ):
+                self._note_live_unknown(observation.before)
             _LOGGER.error(
                 "Failed to set PV input mode to %s for device %s: %s",
                 option,
                 self._serial,
                 e,
             )
-            # Revert optimistic state on error
-            self._end_retention()
-            self.async_write_ha_state()
+            self._abandon_optimism()
             raise
 
+        if cloud_written:
+            # The portal acknowledged the edit. It encodes the register
+            # itself, and nothing local was read on this route.
+            _LOGGER.info(
+                "Cloud API accepted PV input mode %s for device %s",
+                option,
+                self._serial,
+            )
+            await self._settle(option, pre_write_state)
+            return
+
+        # Only a matching readback is success on an enumerated select: no
+        # quiet firmware clamp (#798), and no trust in the acknowledgement.
+        readback = observation.after
+        if readback is None or decode_pv_input_mode(readback) != int_value:
+            if readback is not None and decode_pv_input_mode(readback) is None:
+                self._note_live_unknown(readback)
+            self._abandon_optimism()
+            message = (
+                PV_INPUT_MODE_UNKNOWN_OUTCOME
+                if readback is None
+                else f"PV input mode not applied: wrote {int_value} ({option}) but "
+                f"register 20 reads back {readback!r}"
+            )
+            _LOGGER.warning("Device %s: %s", self._serial, message)
+            # Best effort: publish the device's actual value.
+            try:
+                await self.coordinator.async_refresh_device_parameters(self._serial)
+            except Exception as err:  # noqa: BLE001 - must not hide the outcome
+                _LOGGER.debug("Refresh for %s failed: %s", self._serial, err)
+            self.async_write_ha_state()
+            raise HomeAssistantError(message)
+
         _LOGGER.info(
-            "Successfully set PV input mode to %s for device %s",
+            "Successfully set PV input mode to %s for device %s (read back %d)",
             option,
             self._serial,
+            readback,
         )
-        await self._settle_acknowledged_write(
-            f"PV input mode to {option}",
-            pre_write_state,
-            lambda: self.coordinator.async_refresh_device_parameters(self._serial),
-        )
+        await self._settle(option, pre_write_state, verified=True)
 
 
 class EG4SmartPortModeSelect(EG4BaseSelect):
@@ -495,12 +865,12 @@ class EG4SmartPortModeSelect(EG4BaseSelect):
             enable_control = (
                 "the port device's Smart Load Enable switch"
                 if self.coordinator.has_configured_local_transport(self._serial)
-                else "the EG4 portal"
+                else "the same portal"
             )
             raise HomeAssistantError(
                 f"Cannot set smart port {self._port} to Unused: this can clear "
                 "the port's separate Smart Load Enable flag, which changing "
-                "back to Smart Load does not restore. Use the EG4 portal for "
+                f"back to Smart Load does not restore. Use the {PORTAL} for "
                 f"Unused configuration and {enable_control} to turn the load "
                 "on or off; the mode select is not a load pause/resume control."
             )
@@ -723,3 +1093,14 @@ class EG4BatteryDischargeControlSelect(EG4BatteryControlModeSelect):
     _param_key = PARAM_FUNC_BAT_DISCHARGE_CONTROL
     _control_name = "Battery Discharge Control"
     _id_suffix = "battery_discharge_control"
+
+
+# By the key at the end of the unique ID, in the order in which they are created.
+_INVERTER_SELECTS: dict[
+    str, Callable[[EG4DataUpdateCoordinator, str, dict[str, Any]], EG4BaseSelect]
+] = {
+    "operating_mode": EG4OperatingModeSelect,
+    "pv_input_mode": EG4PVInputModeSelect,
+    "battery_charge_control": EG4BatteryChargeControlSelect,
+    "battery_discharge_control": EG4BatteryDischargeControlSelect,
+}

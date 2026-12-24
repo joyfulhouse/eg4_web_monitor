@@ -93,5 +93,5 @@ def test_parallel_group_member_link(monkeypatch: pytest.MonkeyPatch) -> None:
     }
     info = mixin.get_device_info(SERIAL)
     assert info is not None
-    assert dict(info).get("via_device_id") == "id-of-parallel_group_a"
-    assert "via_device" not in info
+    assert info.as_dict().get("via_device_id") == "id-of-parallel_group_a"
+    assert "via_device" not in info.as_dict()

@@ -24,19 +24,738 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-24
+
+### ingest | A 12000XP's consumption comes from load-side counters (#659)
+
+The energy balance counts conversion and standby losses. Inverter + EPS + import − export − AC charge gives
+the portal's `totalUsage` to 0.1 kWh on three 12000XP units: the December diagnostics in #659, and two units in
+#730, where one Home Assistant read them locally and through the portal at the same time. Earlier entries
+looked at EPS alone, so they found no substitute for the balance. The formula applies only to units recognized
+as a 12000XP, because no 6000XP or SNA PRO-EU was compared with the portal.
+[data-semantics.md](10-integration/data-semantics.md#433-a-12000xps-consumption-uses-load-side-counters-659)
+also has the one-time lifetime offset, which stops Home Assistant from taking the lower value for a meter reset.
+A first version of the offset (PR #776 before the merge of 3.5.2) added it to the old balance while the model
+was not known yet, and gave up on units with much loss and little load. Not run on hardware.
+
+## 2026-12-23
+
+### ingest | 3.5.2 is the stable release of the 3.5.2 betas, on pylxpweb 0.10.0
+
+New since beta.11: Smart Load Power on hybrid entries (#858), the firmware retry (#850) and the device name of
+old local entries. [data-flow-by-mode.md](10-integration/data-flow-by-mode.md) said that only the off-grid
+family has the backup-output split; the other families have `smart_load_power`, and that value stood still on
+hybrid entries. pylxpweb 0.10.0 refuses a redirect to another server, so the test for #861 now expects no
+connection attempt. The upgrade from v3.5.1 and the way back were tested with simulated inverters only. One
+hybrid system ran beta.11; nothing newer was tried on hardware.
+
+### ingest | Extra pins in the test constraints
+
+pymodbus 3.17.0 renamed a class that Home Assistant's modbus integration imports, so a fresh test
+environment failed until #860 pinned the version that Home Assistant pins.
+[quality-gates.md](50-operations/quality-gates.md) named only two of the five extra pins; it now names
+all of them and the tests that check them. `docs/DEVELOPMENT.md`, `AGENTS.md` and `tests/run_tests.py`
+installed the test requirements without a constraints file, so they missed every pin.
+[dev-environment.md](50-operations/dev-environment.md) called the procedure in `docs/DEVELOPMENT.md`
+historical; both now give the same commands.
+
+### ingest | 3.5.2-beta.11 ships the family clean-up on pylxpweb 0.10.0b26
+
+#845 had already moved the library pin, so the release change is the integration version, the changelog and
+this entry. Visible changes since beta.10: #847 (old local entries, phase step), #840 (PV3 of the 12000XP),
+#848 (type code 44 with FAAB-27), #849 (12000XP load energy), #845 (settings that can be unknown), #823 (PV
+input mode of the LXP-LB-BR), #826 (firmware version) and #831 (hourly read of local entries). The other
+changes leave every snapshot in `tests/fixtures/product_baseline` as it was. Nothing was tried on hardware.
+
+## 2026-12-22
+
+### ingest | Load Energy is not available locally on ceaa-0709 (#818)
+
+I171-I173 are missing in that firmware, but the inverter answers 0, and the integration showed it. The rule
+is in `utils.py` → `FIRMWARE_RULES`, and it covers HYBRID too. A test with a real recorder shows why the
+portal's total is not used there: after a recorded 0.0, Home Assistant adds all of it to the statistics, even
+after a gap. [registers.md](40-hardware/registers.md) said that Load Energy shows 0.0 kWh; corrected.
+
+### ingest | Type code 44 with FAAB-27 has no EPS apparent power per leg (#728)
+
+Some 18kPVs report code 44, so their family is `LXP`, but their FAAB-27 image fills I131 and I132 like every
+FAAB-27 hybrid: a directional power and a counter (#548). `utils.py` → `FIRMWARE_RULES` now holds the rules
+that need type code and firmware together: this one and the two PV inputs of the 12000XP. The registry cleanup
+needs a firmware version from a live read, because nothing refreshes the version in the config entry. For the
+same reason a local unit with code 44 gets the two sensors only after its first live read. Not covered:
+FAAB-25, which nobody has decoded.
+
+### ingest | A 12000XP has two PV inputs (#821)
+
+`utils.py` → `has_two_pv_inputs` recognizes it by type code 54 or 2102 plus CEAA firmware, and the features
+then say `pv_string_count` 2 instead of pylxpweb's fallback of 3. The type code alone is not enough: 54 may
+cover other units. The 6000XP (CCAA) keeps PV3, because only its spec sheet says two. The coordinator
+remembers the answer for each serial, starting from the config entry, and only a type code and a firmware
+version that were both read replace it. While nothing is known PV3 stays, except before the first live read
+of a local entry, when it waits.
+
+### ingest | Old local entries store the live type code
+
+A version 1 local entry never had a type code, so its first refresh after every start built the sensors of
+every model. `coordinator_local.py` → `_confirm_type_code` now stores the code after a second matching read,
+with its family and the firmware version. [data-semantics.md](10-integration/data-semantics.md) §2.1.2 said
+that such entries are left alone. They have no phase setting either, and the phase of an existing inverter
+could not be changed: Reconfigure has a step for it now.
+
+### ingest | pylxpweb 0.10.0b26 and settings that can be unknown (#827, #833)
+
+pylxpweb now reports a setting that is missing from the portal's answer as missing, not as 0, off or 10 %.
+`tests/test_missing_settings.py` covers the seven entities that can therefore show unknown. The library also
+refuses a named write for the wrong kind of device, and `utils.py` imports that error instead of looking it
+up; [controls-and-writes.md](10-integration/controls-and-writes.md) said the branch has no effect yet. It now
+also lists what the guard does not check: writes by register address.
+
+### ingest | Every inverter control is in the table of families
+
+The four selects were the last ones. Their rows decide who gets them; their write paths keep their own
+checks, and tests compare the two. [data-semantics.md](10-integration/data-semantics.md),
+[architecture.md](10-integration/architecture.md) and [README.md](README.md) no longer speak of controls
+without a row, except for GridBOSS.
+
+### ingest | The clear-schedule buttons are in the table of families
+
+Same change as for the schedules, numbers and switches, for the two buttons in `button.py`. Selects are
+the only inverter controls left without rows. [data-semantics.md](10-integration/data-semantics.md) and
+[architecture.md](10-integration/architecture.md) say so.
+
+### ingest | The families of the inverter switches are in the same table
+
+`is_family_control_supported`, `supports_grid_sellback` and `_supports_eps_battery_backup` are gone; their
+rules and reasons are now rows in `control_families.py`. Two of them kept a control when the family was
+unknown, and one guessed from the model name, but no such device ever got that far: it gets no controls.
+[data-semantics.md](10-integration/data-semantics.md) and [README.md](README.md) still warned that an
+unidentified device gets every control, which has been wrong since `is_supported_control_model` fails
+closed. [controls-and-writes.md](10-integration/controls-and-writes.md) and
+[architecture.md](10-integration/architecture.md) name the new place. No switch or write changed.
+
+### ingest | The families of the numbers are in the same table
+
+`number.py` no longer decides by itself which family gets a number or may write it locally; each number has
+a row in `control_families.py`. [data-semantics.md](10-integration/data-semantics.md),
+[controls-and-writes.md](10-integration/controls-and-writes.md) and
+[architecture.md](10-integration/architecture.md) now point there. No family gained or lost a number or a write.
+
+### ingest | The families of the schedules are in one table
+
+`ScheduleTimeSpec.gate` is gone. `control_families.py` now says which families get a schedule and which
+may write it locally; [data-semantics.md](10-integration/data-semantics.md) has it in the gate inventory,
+and [controls-and-writes.md](10-integration/controls-and-writes.md) and
+[architecture.md](10-integration/architecture.md) name it. No family gained or lost a schedule or a write.
+
+### ingest | The write router stops at pylxpweb's wrong-device error (#827)
+
+[controls-and-writes.md](10-integration/controls-and-writes.md) said that every `HomeAssistantError`
+from a local write leads to the cloud write. One no longer does: pylxpweb's refusal of a setting that
+belongs to the other kind of device (GridBOSS or inverter), because that setting is wrong on every
+route. The page also says what this does not cover: writes that go straight to the cloud, such as the
+GridBOSS smart port mode in hybrid mode.
+
+### ingest | LXP-LB-BR on EAAB-2A2B: the select shows H20's low byte as the mode (#798)
+
+`utils.py` → `displayed_pv_input_mode` gives the select a mode for raw 0x0200-0x0207 on type code 44
+with firmware EAAB-2A2B, and for nothing else. It is for display only: every write check still uses
+`decode_pv_input_mode` on the whole word, so local writes stay refused, and cloud-only entries see
+the portal's plain value. The conditions are where this was seen, not a cause: one unit went through
+all eight modes and a second one at the site reads 0x0200. In hybrid mode the select keeps an
+unrecognized local word until a newer local read, so its mode is shown only while the cached value
+agrees; a mode changed in the portal gives unknown, not the old mode.
+
+Follow-up to the 2026-12-22 entry on this site's low byte, which said nothing about other firmware.
+The older diagnostics in #603 show the same two units on EAAB-2728 with a plain 0 in H20 and the
+same parallel and phase settings. So the firmware update is the likely source of the 0x02, not the
+wiring. That is not proven: battery sharing (on to off) and H180 (100 to 0) changed the same way on
+both units, and several charge and discharge settings changed too.
+
+### lint | Two 3.5.2-beta.10 statements were too broad
+
+The 2026-12-22 entry on the beta.10 release says the dongle write path has not been tried on
+hardware. The reporter of #798 did use an earlier version of it on a real LXP-LB-BR with beta.8
+(wrote 0, read back 512). What is untested is beta.10's verified write. The changelog also said
+betas up to beta.9 allowed off-grid changes without the limits beta.9 already had: only over a WiFi
+dongle or on a cloud-only entry. The changelog is corrected.
+
+### ingest | Constants that nothing used are gone from the module table
+
+[architecture.md](10-integration/architecture.md) listed `ENTITY_PREFIX` as something `const/brand.py`
+provides. No code read it: Home Assistant builds the entity IDs. It was removed, with other unused names.
+
+### ingest | The model families share register addresses, not limits, units or names (pylxpweb #468, #454)
+
+The pages said "all" or "supported" for several registers whose evidence came from EG4 hybrids only,
+and the refuted-claims table said H66 is not a percentage without naming a family. **On off-grid
+models percent fits H66 better**: portals show 100 there and the XP images refuse 101 and above. It
+is still open ([#817](https://github.com/joyfulhouse/eg4_web_monitor/issues/817)). I171-I173 were scoped
+to all inverters, but the decoded 12000XP image does not have them (nor I30 and I44-I45) and the unit answers 0
+([#818](https://github.com/joyfulhouse/eg4_web_monitor/issues/818)).
+
+[registers.md](40-hardware/registers.md#what-the-model-families-share) now has the shared addresses,
+the units and value names that differ, H20 per model, and the registers the XP images can't write. It
+links to pylxpweb's `FAMILIES.md` for the full lists. The LXP-LB-BR high byte `0x02` is not
+fixed for the model: the same two units read 0 on older firmware, so it came with the update or a
+setting changed since. LXP-EU 12K units follow the hybrid scales in six registers,
+and LXP-LB 10K units in five.
+[gridboss.md](40-hardware/gridboss.md#a-separate-register-set) says that the GridBOSS has its own
+register set. [firmware-re.md](40-hardware/firmware-re.md) no longer says that no 6000XP image was
+decoded. [models-and-scaling.md](20-pylxpweb/models-and-scaling.md) and
+[controls-and-writes.md](10-integration/controls-and-writes.md) warn that the library and the AC
+charge power control use one unit for every family.
+
+The counted ledger keeps its claims and grades. Outside it, the 6000XP ARM image went to
+`firmware-proven` in firmware-re.md, because it has been decoded. Limits: one or two firmware versions
+per model, no LXP image, no trace of what the DSP does with H20 or H66, and no XP tested live.
+
+### ingest | H20 on EG4 off-grid inverters: hybrid mode names don't fit the 12000XP, so no writes (#815)
+
+The 2026-12-21 entry let off-grid units take 0, 1, 2 and 4 locally, because Luxpower's protocol
+lists them as no PV, PV1, PV2 and two separate inputs. **That was wrong for the 12000XP, and
+probably for the 6000XP.** The list is Luxpower's general one and names no XP. Static analysis
+(pylxpweb #454 `FIRMWARE.md`) of one 12000XP image (CEAA-05) shows its own menu, indexed by H20: 0
+"DC source input", 1 and 2 "NULL", 3 "Same for 2 MPPTs", 4 "PV1,PV2,independent". It and one 6000XP
+image (CCAA-xx15) accept 0-4 over Modbus, refuse 5 and above, and have a settings check that turns 1
+or 2 into 4, so a readback right after writing 1 or 2 would have matched and then stopped being
+true. Cloud-only entries had no per-model limit and could send any of the eight.
+
+`verified-against-code`: `select.py` → `EG4PVInputModeSelect._refuse_off_grid` refuses every change
+on the family, local and cloud; `utils.py` → `pv_input_mode_local_refusal` refuses again on the bus.
+Names shown: the menu's for CEAA firmware, otherwise only 4, on which that menu and Luxpower's list
+for two-input models agree. 4 was read raw on 12000XPs (#730) and an SNA PRO-EU (#760). Limits: one
+12000XP and one 6000XP firmware version, no text in the 6000XP image (so its names are inferred),
+nothing known about the DSP, no other SNA firmware read (the PRO-EU's included), and no XP was
+tested.
+
+### ingest | 3.5.2-beta.10 ships #812, #816 and #819 on pylxpweb 0.10.0b25
+
+#812 had already moved the library pin from 0.10.0b24 to 0.10.0b25 in `manifest.json` and
+`tests/requirements-test.txt`, after the published package was verified, so the release change is
+the integration version, the changelog and this entry. 0.10.0b25 declares the same `requires_dist`
+and `requires_python` as 0.10.0b24. Runtime changes since beta.9 are all in #812, #816 and #819;
+#806, #808, #810, #811 and #813 are CI, comments and wiki. Pages that cite an earlier library pin
+record what was checked at that pin and are not repinned. Hardware evidence: one 18KPV, H20 written
+through the cloud portal only (pylxpweb #454 `LIVE-WRITES.md`). The dongle write path has not been
+tried on hardware.
+
+#819 repaired what #812's pin move broke: 0.10.0b25 always passes `single_attempt` to
+`client._request`, and the coordinator's `CloudRequestLimiter.request`, which replaces that method,
+listed its options and lacked this one. Every portal `write_parameter` raised `TypeError` and sent
+nothing. #812's tests missed it because their client had no limiter, or `write_parameter` was
+mocked. They now use the limiter, and a test sends every option of the installed `_request` through
+it. No published version had the bug.
+
+### ingest | H20 on one LXP-LB-BR site: the low byte is the mode, 0x02 above it is unexplained (#798)
+
+The reporter set all eight modes in the portal and read raw 0x0200-0x0207 back through the integration,
+the low digit matching the mode each time (reported in #798; the attached diagnostics show 512 on one
+unit and 519 on the other). Both units report type code 44 and firmware EAAB-2A2B, and run in parallel.
+This answers what the 2026-12-21 entry left open for the low byte at this site; the report doesn't
+say whether both units went through all eight modes. It doesn't explain the 0x02, which stayed
+constant, so nothing shows that writing it back unchanged is right, or that other wiring or models
+have it. The reporter's two cloud-only units show the portal's decoded value,
+which can't tell. Their screenshot of the portal's list for this model reads 0 NO PV, 1 PV1, 2 PV2,
+3 PV3, 4 PV1&2, 5 PV1&3, 6 PV2&3, 7 PV1&2&3: the "12K hybrid" list of the three in the 2026-12-21
+entry. That ties a list to this model in the portal; it doesn't show what the firmware does with it. Decoding and the local-write refusal are unchanged.
+
+## 2026-12-21
+
+### ingest | H20 writes: Modbus stays refused, LXP needs FAAB-27, portal writes are sent once (#798)
+
+Follow-up to today's entry on H20 reading 512. pylxpweb #453 tried a single-attempt Modbus
+write so that Modbus-connected inverters could be allowed. Review showed a buffered frame can
+still leave after the call has ended (serial output paused, on both backends), so #453 is an
+unmerged draft and Modbus TCP/RS485 stay refused. That replaces "until pylxpweb offers a
+single-attempt write" as the condition: it must also not send late.
+
+Local writes now depend on the model (`verified-against-code`: `utils.py` →
+`pv_input_mode_local_refusal`). LXP is refused unless the firmware read in the same transaction is
+`FAAB-27xx`: static analysis of one FAAB application 0x27 image shows H20 there is exactly 0-7
+(pylxpweb #454 `FIRMWARE.md`; that image only). That keeps 18kPVs that report type code 44 (#728,
+`fAAB-2727`). Elsewhere on LXP the value's meaning is open: BR units read 512, and three published
+lists disagree (two-string, "12K hybrid", three-phase TriP) with nothing tying one to a type code.
+US units can't be told from BR ones, because the portal labels a BR unit "LXP-LB-US 10K" too (#798).
+Off-grid models accept 0, 1, 2 and 4, the two-string values whose meaning matches the labels.
+**Correction to how pylxpweb's `LXPUS810K_43XXXXXX94` capture reads:** its masked serial is the
+one in pylxpweb #121, whose owner calls the unit an LXP-LB-BR, so it is not evidence about US
+units. Its H20 of 0 is the portal's decoded value, not a raw word. In #798 the portal shows "No PV"
+while the raw word is 512, so that 0 says nothing about the layout on its firmware.
+
+**A dongle reply does not identify its request.** pylxpweb 0.10.0b24 resent a request on the same
+socket after a mismatched reply, so one stray frame made replies lag, and an H20 reply from one call
+could pass for the next call's read or readback (reproduced offline in #812's review). An earlier
+version of #812 opened a new connection for each write; review showed that was not enough, because
+the lag can start within the call and another transport can keep the old socket open. pylxpweb #465
+fixes it at the source: no request is sent on a socket that still owes a reply. This assumes that the
+dongle does not answer on a new socket what was asked on the old one, and that no stray arrives for
+the same serial, function and register. Neither was checked on hardware.
+
+**Portal writes (cloud-only entries).** pylxpweb repeats a portal write after a transient error by
+default, although the first may have been applied. H20 now uses `single_attempt=True`. That call does
+not log in again when the portal rejects the session, so an uncached read of H20 comes first: it
+renews the session, and its value must be a known mode. It is the portal's decoded value, so on
+LXP-LB-BR it can read 0 while the raw word is 512; as before, that does not block a portal write,
+because the portal encodes the register itself.
+
+A matching same-lease readback is the only success; a lost acknowledgement or readback raises as
+an unknown outcome. There is still no cloud fallback on HYBRID entries. The portal can return raw
+register words, but their freshness was shown on one 18kPV with its dongle online, and a dongle
+that fails locally is usually the portal's path to the inverter too.
+
+### ingest | pylxpweb's consolidated register map is linked from the keeper
+
+pylxpweb #457 (`42aafa1`) merged two independent register maps and two sets of live, read-only
+observations into one graded map. [registers](40-hardware/registers.md) now links it and says how to
+use it: as leads, with its own grade vocabulary, and never as proof that a write is safe. No row or
+grade on the keeper changed, and the two have not been compared row by row.
+
+### ingest | 3.5.2-beta.9 ships #799, #800, #801 and #802 on pylxpweb 0.10.0b24
+
+The prerelease moves the library pin from 0.10.0b23 to 0.10.0b24 in `manifest.json` and `tests/requirements-test.txt` together. 0.10.0b24 declares the same `requires_dist` and `requires_python` as 0.10.0b23, so no other requirement moved. Its user-visible library fixes are pylxpweb #441 (BMS-derived runtime fields carried from the last accepted runtime when the 80-112 group fails) and #442 (a request racing `LuxpowerClient.close()` raises `LuxpowerSessionClosedError`, a `LuxpowerConnectionError` subclass, so existing connection-error handling covers it). Integration changes since beta.8: #799 (PV Input Mode fails closed, #798), #800 (clock observer families, #728), #801 (DeviceInfo attribute access, #796), #802 (#785/#786 tests and register accounting) and #803 (temporary habluetooth CI pin). Pages that cite "pylxpweb v0.10.0b23 (9a760c5)" record what was checked at that pin and are intentionally not repinned by this release. Nothing was captured on hardware for this release.
+
+### ingest | #796 device infos are built and read by attribute
+
+HA 2026.12 logs a deprecation warning for each mapping-style `DeviceInfo` access, and the
+integration used `update()`, `[]` reads and a `[]` write in `coordinator_mixins.py` (#796,
+reported by ivanfmartinez). `via_device_link` now returns plain constructor keywords and
+`get_device_info` returns a real `DeviceInfo` instead of a dict cast to one. The rule and its
+test are recorded in [entities-identity-availability](10-integration/entities-identity-availability.md).
+
+### lint | registers.md accounting is now test-gated (#786)
+
+#786 reported the "Audited result" banner at 348 while the page's own `awk` audit printed
+456-457. The 2026-12-18 #766 correction and the #728 H12-H14 rows had already recomputed it:
+at `88e1985` the audit prints 459 claims, 45 proven (33 `firmware-proven`, 12
+`hardware-toggle-proven`, 277 `portal-correlated`, 135 `lineage-inferred`, 2 `inferred`),
+which matches both the banner and the accounting table, so no number changed. What was wrong
+is that nothing tied the hand-copied totals to the ledger. The new
+`tests/test_llmwiki_register_accounting.py` sums the ledger exactly as the `awk` command does
+and fails when the banner or the table drifts. Updated [registers](40-hardware/registers.md).
+
+### ingest | H20 (PV input mode) reads 512 on two LXP-LB-BR units; the select now fails closed (#798)
+
+Issue #798's diagnostics show `HOLD_PV_INPUT_MODE` = 512 (0x0200) read locally from two
+LXP-LB units (device type code 44, firmware `EAAB-2A2B`) whose portal shows "No PV". A local
+write of 0 was ACKed and read back 512, and pylxpweb's diagnostic-only readback accepted
+it. Grade: `asserted-unverified` (issue #798, reporter's diagnostics and log). No source in
+this repo or pylxpweb documents a per-model layout for register 20, so H20 stays without a
+ledger row and the high byte is **not** decoded or masked: 512 versus "No PV" fits several
+layouts, and picking one would be a guess. The PV Input Mode select now fails closed
+(`verified-against-code`, `select.py` → `EG4PVInputModeSelect` and `coordinator.py` →
+`write_pv_input_mode_verified`). With a local transport configured, H20 is written only
+locally, with no cloud fallback, and only over a WiFi dongle. The dongle transport sends each
+FC06 once, with no request-level resend (`verified-against-code`: pylxpweb 0.10.0b23
+`transports/dongle.py`, `max_retries=0` on writes). The Modbus TCP/serial transports pass
+`pymodbus_retries` to pymodbus, which can resend an unacknowledged FC06 within one call
+(`verified-against-code`: `transports/modbus.py` → `_dial_pymodbus`). So Modbus-connected
+inverters are refused until pylxpweb offers a single-attempt write. Each dongle write re-reads
+H20 inside the same endpoint transaction, re-checks the control target after that read,
+refuses over an unrecognized word, and judges success by a same-transaction readback rather
+than the shared parameter cache. So no cached or displayed value authorizes a write. The
+select keeps the last unrecognized local word (from a poll or a write's own read) for display
+and early refusal until a newer local read returns a known mode; cloud reads never clear it.
+That kept value can lag (a refresh that sampled H20 before a write may install after it), so
+it doesn't authorize anything. Cloud-only installs write through the portal, with no seed for
+H20. Write routing is owned by [controls and writes](10-integration/controls-and-writes.md).
+Per the readback rule in `AGENTS.md`, a matching readback proves storage, not what the inverter
+does with the mode.
+
+### ingest | #728 clock observer reads LXP and EG4_OFFGRID inverters too
+
+The Phase 0 observer gated on `is_hybrid_family()`, so an 18kPV reported as family `LXP`
+(device type code 44, firmware `fAAB-2727`, local dongle) got `scopes: []` and never
+ticked (#728, reported by pjv). The scope is now `clock_discipline.py` → `CLOCK_FAMILIES`:
+`EG4_HYBRID`, `LXP` and `EG4_OFFGRID`, derived from the 13 portal parameter dumps under
+`pylxpweb@9a760c5:docs/inverters/`. Every inverter dump names start 12, count 3 as
+`HOLD_TIME` (codes 2092 and 10284 hybrid, 12 and 44 LXP, 54 off-grid); the GridBOSS dumps
+do too, but GridBOSS is not an inverter scope. Codes in those families without a dump
+(off-grid 38 and 2102, LXP 20) are admitted at family level, so the clock reading on those
+units is unverified until it is compared with the unit's display or the portal. A
+missing or `UNKNOWN` family stays excluded. Still observe-only: no write path changed. Updated
+[entities-identity-availability](10-integration/entities-identity-availability.md); the H12-H14
+rows in [registers](40-hardware/registers.md) make no family-scope claim and are unchanged.
+
 ## 2026-12-18
 
-### ingest | Off-grid consumption continuity review (#659)
+### ingest | 3.5.2-beta.8 ships #792 (#790 dongle reset recovery) on the unchanged pylxpweb 0.10.0b23 pin
 
-Review of PR #776 found the continuity state machine read the family from
-`sensors`, where LOCAL records never put it. It also let a LOCAL group decide
-before a member resolved and froze the baseline while old values grew. A restore
-snapshot could decide, and cloud-only records were eligible on family alone. An
-unknown shutdown state left no baseline. The
-[off-grid section](10-integration/data-semantics.md#433-eg4_offgrid-consumption-uses-load-side-counters-659)
-now owns the explicit `consumption_basis` state machine. Its baseline fallback is
-the recorder's latest short-term statistic, which the compiler itself compares
-against. The earlier text graded rules the code did not implement.
+The prerelease contains one code change since 3.5.2-beta.7: #792, which forwards the combined input read through the endpoint bus so one dongle reset costs one failed poll again (#790; [data flow by mode](10-integration/data-flow-by-mode.md)). #793 is wiki-only. Besides this entry, the release commit changes only `manifest.json` and `CHANGELOG.md`. The fix is tested offline only; nothing was captured on hardware.
+
+### lint | Five pages cited the deleted transport_serialization.py; the endpoint lock row described a superseded lock (#789)
+
+#582 (`86428c0`) deleted `custom_components/eg4_web_monitor/transport_serialization.py`
+and the integration's rebinding of pylxpweb's `_op_lock` to its `EndpointOperationLock`.
+Five pages still cited the file. The serious case was the endpoint-lock row in
+[controls-and-writes](10-integration/controls-and-writes.md) §3.1. It graded the removed
+lock `verified-against-code`, and its symbol was missing at the page's own mainline pin
+`1a2c24e`. §3.1 is rewritten against `endpoint_bus.py` at `6689c0a` as per-claim rows:
+- which owner methods take a gate turn and which capability calls do not
+- the three admission classes set in `_EndpointBusOwner.invoke` (write, poll, ordinary)
+- task reentrancy and `transaction()` (`priority=True`), including
+  `write_quick_charge_dongle`, which takes it outside `_write_with_local_transport`
+- `poll_transaction()`, which hardcodes `poll=True`
+- `control_admission()`, a `@contextmanager` over the private `_CONTROL_ADMISSION`
+  ContextVar that only `invoke` consults for admission
+- the deadline rules, which bind only `deadline=True` acquires (`MAX_ENDPOINT_WAITERS`,
+  `ENDPOINT_ACQUIRE_TIMEOUT_SECONDS`, poll-only renewal)
+- the battery-bridge exception: `battery_bus.py` runs `BatteryModbusTransport` outside any
+  owner and only calls `reserve_external_endpoint`
+
+Caller sets are now `git grep` derivations with their blind spot (no guard limits new
+callers). The first version of this entry said `control_admission()`'s two callers wrap
+only a post-write readback. That is wrong at `6689c0a`. The clock caller is a hook
+(`EndpointBusClockPort.readback_admission`) that has no production caller. The coordinator
+caller (`async_refresh_device_parameters`) also runs deferred, from the seed-settle
+recheck timer, and not only inline after a write.
+The first version also said every local operation passes the owner, which the battery
+bridge disproves (#793 review).
+`canonical-for:` now names the lock layers on controls-and-writes and the admission order
+on [data-flow-by-mode](10-integration/data-flow-by-mode.md), with matching index "Owns:" text.
+[architecture](10-integration/architecture.md) §2.2,
+[repo-map](00-orientation/repo-map.md),
+data-flow-by-mode §3.2 and
+[dongle-emulation](40-hardware/dongle-emulation.md) §1 now cite
+`endpoint_bus.py` → `physical_endpoint_key`. Each re-pin is scoped to its row. The
+repo-map row had also been wrong before the deletion: the module serialized operations
+per endpoint and never did payload (de)serialisation. The dongle-emulation row also
+cited `coordinator.py` → `_endpoint_operation_lock_for_transport`, which #582 removed too.
+data-flow-by-mode §3's admission paragraph now points to controls-and-writes §3.1 for the
+deadline and renewal rules instead of restating them. Its old wording ("renew on two
+completions") read as unconditional. The rows were rechecked against `fa8b644` (#790 merge);
+the new `read_all_input_data` property takes no gate turn, and its forwarder enters `invoke`
+in the poll class, so no claim changed.
+Two adjacent descriptions of an "endpoint lock" were also brought in line: the
+`_write_with_local_transport` row in controls-and-writes §3 and the `coordinator.py` row in
+architecture §2.2.
+Lint for other #582 deletions: `git show --diff-filter=D 86428c0` lists only
+`transport_serialization.py`. A grep of `llmwiki/` for every function, class and
+module-level name #582 removed (`_ENDPOINT_OPERATION_LOCKS_DATA`,
+`_LOCAL_REGISTER_TRANSPORTS` among them) found no citation except the two above. No code
+was changed.
+
+### ingest | #790 combined local input read through the endpoint bus
+
+[Data flow by mode](10-integration/data-flow-by-mode.md) gains the #790 note. From
+#582 until this fix, `EndpointBusCapability` did not expose `read_all_input_data`,
+so pylxpweb `refresh()` fanned runtime, energy and battery out as three tracked
+reads on the endpoint gate. Discussion #746 offered two causes: the endpoint-bus
+admission rework, or a slower re-dial. An offline loopback dongle (reset, then 40 s
+mute) on v3.5.1 and on v3.5.2-beta.7 (`6689c0a`, pylxpweb 0.10.0b23) supports the
+first and not the second: the two extra failures are `EndpointAdmissionError`
+raised in the queue, not wire errors. v3.5.0 under the same fake stayed at one
+failure per cycle. The same queueing explains a battery bank that never comes back
+after link-down, but only on a slow dongle: the runtime read has to outlast the
+10 s admission deadline while all three cache clocks are due, so energy and battery
+starve every cycle. That condition reproduced offline at 1.5 s per frame; that the
+reporter's dongle meets it, and that it stays mute after its reset, are both
+`inferred` from the reported log. Nothing was captured on hardware.
+
+Review round 1 added two rules the first version missed. The combined read emits
+observer segments even when its `bms_data` group fails, so a raw-snapshot frame
+now publishes only if it covers input 80-112. Combined-read support is decided once
+when the capability is issued, because a closed capability that hid the method
+fell back to the three-read fan-out. The note also records the trade-off of one
+longer gate turn and three combined-path deltas from the fan-out. One of them puts
+`battery_current` and `bt_temperature` to unknown for a cycle when `bms_data`
+fails.
+
+Review round 2 corrected the trade-off note. A queued poll's deadline is renewed
+only when another turn completes, so a parameter read queued behind one combined
+read that runs past 10 s gets no renewal. The method paragraph now names the
+offline harness, which is in PR #792 commit `d503011` and was removed before merge.
+
+### ingest | 3.5.2-beta.7 ships #788 (inverter clock observation) on pylxpweb 0.10.0b23
+
+The prerelease contains one change since 3.5.2-beta.6: #788, Phase 0 of #728. It observes the inverter clock in holding registers 12-14 and never writes it. It moves the pylxpweb pin to 0.10.0b23, which carries the observe-only `pylxpweb.clock` package (pylxpweb #439). Besides this entry, the release commit changes only `manifest.json` and `CHANGELOG.md`; the page-level facts were filed by #788's own log entry on this date.
+
+### ingest | H12-H14 inverter clock keeper rows for #728 Phase 0 (observe only)
+
+The [keeper](40-hardware/registers.md) gains two H12-H14 rows. The `HOLD_TIME`
+field claim is `portal-correlated`: all 13 portal parameter dumps in pylxpweb
+`docs/inverters/` at `9a760c5` (v0.10.0b23) name start 12, count 3. The byte
+packing is `inferred`: raw words were checked against independently recorded
+capture times in two firmware-RE probe documents and the #760 CHAA-0606 table.
+The live probe document had proposed `firmware_build_number` for H12 and
+`hardware_version` ("packed 12.13") for H13. Under the packing those words are
+the probe's own date and time, so the rows record those names as not adopted
+rather than inheriting them. The packing is not promoted: no raw capture yet
+shows an hour of 13 or later, or a date rollover. Accounting goes from 457 to
+459 claims; the proven count is unchanged.
+
+The code change is observe only: an optional `(12, 3)` evidence range, timed
+reads in `clock_discipline.py` and a disabled-by-default offset sensor, whose
+identity and availability rule are filed in
+[entities-identity-availability](10-integration/entities-identity-availability.md).
+No row claims anything about write semantics. A readback could not establish
+them anyway (#476, #558).
+
+### ingest | 3.5.2-beta.6 ships #783, #777 and #769 on the unchanged pylxpweb 0.10.0b22 pin
+
+The prerelease bundles three changes merged after 3.5.2-beta.5: the battery-bridge `master_reconstruction` diagnostics (#783, pylxpweb #384), the unknown-state and partial-block retry fix for missing inverter parameters (#777, #765), and the display-verified local H68 write on one 12000XP 15 kW firmware build (#769, #766). Each was adversarially re-reviewed on its final head and merged with green CI. The pylxpweb pin and the test requirements are unchanged from beta.5, so no library claim in this wiki moves. Besides this entry, the release commit changes only `manifest.json` and `CHANGELOG.md`; the page-level facts were filed by each PR's own log entry on this date.
+
+### ingest | Local H68 write on one 12000XP 15 kW unit (#766)
+
+A reporter captured two things on an `EG4_OFFGRID` 12000XP, 15 kW revision
+(shown in HA as `EG4-15KXP`, raw H7-H10 `0x6563 0x6161 0x0700 0x0109`). First, a
+display edit of AC charge start time 1 moved raw H68 `0x000F` → `0x1E0E` →
+`0x000F`; only H68 was read. Second, one guarded local FC06 write of H68 showed
+14:30 on the unit's own display before it was restored. The
+[keeper](40-hardware/registers.md) now has an H68 tested-unit row at
+`hardware-toggle-proven` for the binding and the packing. The local write is
+`asserted-unverified`: it was our write, not a vendor control, and a front panel
+is not the portal or app that `portal-correlated` requires.
+
+On the ladder this is rung 2, not rung 1. Rung 1 needs an observed physical
+change and a complete raw delta. Here charging was never observed, and the
+capture read H68 alone. An earlier revision of this PR called it rung 1 by
+treating the stored time as the intended state. That locally weakened the
+ladder, and review rejected it. Rung 2 holds: pylxpweb's schedule definition
+(`SCHEDULE_CONFIGS` base 68, `pack_time`) agrees with the capture. pylxpweb's
+per-register H68 row (`ac_charge_start_hour_1`, 0..23) contradicts it, and the
+keeper records that. #745 is not a precedent for the evidence: it diffed H0-H399
+and observed battery power move. Only the gate's shape is shared.
+
+The fail-closed schedule routing gained one gated exception, for H68 on a
+pure-LOCAL entry ([controls](10-integration/controls-and-writes.md)). A cached
+pre-check rejects config-only and errored frames. The write accepts only packed
+times. It resolves the attachment the way #745 does, and inside the bus
+transaction it re-reads serial, H19, H0-H1 and the raw H7-H10 words. Those are
+compared exactly, because the string decode drops two bytes. It rechecks the
+attachment after the reads and raises on an unacknowledged write. H69-H73, other
+units, other firmware and HYBRID are unchanged. The H69 "matches HA" observation
+is recorded as circular, because LOCAL HA decodes it with the same packing.
+
+Rebased onto the 0.10.0b22 pin. Every pylxpweb symbol the #766 rows cite is unchanged
+from `fe501a3` to `v0.10.0b22` (`767a08b`), so the pins stand. A one-value
+`write_parameters` still reaches `write_register` (FC06) once. The b22 request settler lets
+a request keep running after its caller is cancelled, and it never retries.
+
+Correction: the keeper's audited accounting header still read 348 / 41 proven
+while its own `awk` command printed 456 / 11 `hardware-toggle-proven` at
+`cca5e00`. Rows had been added without the header following. It is recomputed
+from the command after this row: 457 claims, 45 proven.
+
+### ingest | Missing parameter state and partial-block retry (#765)
+
+After a restart, a HYBRID 18kPV showed EPS off with no `func_eps_en`
+attribute. A later read showed the flag was true. The switch's fallback read
+absence as OFF, and two sibling controls defaulted the same way. The
+[entities owner](10-integration/entities-identity-availability.md) now records
+that absent parameter state reads unknown. The
+[data-flow owner](10-integration/data-flow-by-mode.md) records the bounded
+targeted retry for a partial block. Previously a partial first read counted as
+loaded until the next periodic refresh. Review of PR #777 tightened this.
+A read that installed nothing is now a failure even with a block cached, and
+a changed block is published at once. Each read now records its own backoff
+outcome as it finishes, against the leg pylxpweb actually used. The first
+review round cleared by a leg guessed before the read. That guess can be
+wrong: the link can drop between the guess and the library's check, or come
+back while a queued read waits for the lock. Recording a batch's outcomes
+after the fact also let an older failure overwrite a newer success. A
+third round found that a cloud read failing before any parameter request
+(in authentication) was recorded on the local leg, bypassing the cloud
+backoff. A link down both before and after the read now attributes such a
+read to the cloud. Cancellation no longer records a failure, and the record
+can no longer replace the read's own exception. The entities paragraph now
+cites the symbols it grades. Why the block was missing in the report is not established. A
+partial read of registers 0-124 is a hypothesis from the code, not proven.
+Rebased onto 260ea10 (pylxpweb 0.10.0b22), then e8be518. The library behaviour the
+backoff attribution relies on still holds at v0.10.0b22: `_fetch_parameters`
+routing, `_cloud_fallback_available`, `transport_link_down`, and
+`ControlEndpoints.read_parameters` authenticating before its request. The
+data-flow pins now cite that tag.
+A fourth round found the pre-read leg gate still treated a down link
+without a cloud fallback as cloud, while the record put that skipped read on
+the local leg. The gate now applies the same fallback check. Link-recovery
+verification keeps its own transport-and-link-up predicate, so a skipped read
+cannot discard a pending verification. New tests pin each half of the
+link-state guard and the library fallback predicate.
+
+### ingest | Battery-bridge master reconstruction diagnostics (pylxpweb #384)
+
+pylxpweb 0.10.0b22 (`v0.10.0b22`, `767a08b`) reports why the EG4 master's own SOC
+and remaining capacity were recovered or withheld. PR #783 copies that outcome and
+its missing units into the battery-bridge diagnostics. It still does **not** pass
+`topology_complete=True`. The configured unit list is a polling list with a
+default of `1,2,3`, and nothing asks the installer to confirm the physical
+inventory, so claiming completeness needs a product decision first.
+
+Review of the first draft found a false `verified-against-code` claim: it said
+`missing_units` names silent units under both `not_attested` and `no_master`.
+The library empties it whenever no master answered. The draft had read the
+contract's "whenever a master answered" sentence as covering every outcome. The
+[data-semantics](10-integration/data-semantics.md#master-values-and-remaining-acceptance)
+claim is corrected. It also now separates a poll that raises (`null`) from one
+that returns no units (`no_master`). A test that drives the real library
+`read_all()` now locks both outcomes. No master value is un-suppressed.
+
+### repin | Evidence bundle section after the #778 merge
+
+[Diagnostics, Repairs, and device removal](10-integration/diagnostics-repairs.md)
+§1.1 was licensed by its PR #778 citation until merge, as the page said. #778
+merged as `fb6d0bd`; every cited symbol (`build_evidence`, `_parameter_section`,
+`scrub_register_words`, `_trace_daily_publication`, `_handle_coordinator_update`,
+`_LOCAL_TRANSPORT_LINK_DOWN_ERROR`) exists there. Claims unchanged; only the
+scope note moved.
+
+### ingest | 3.5.2-beta.5 moves the pylxpweb pin to 0.10.0b22
+
+The 3.5.2-beta.5 release PR moves `manifest.json` and `tests/requirements-test.txt` to
+pylxpweb 0.10.0b22. This skips 0.10.0b21, which carried only PR #427 (`873c53c`, End
+SOC 101 accepted by `set_inverter_ac_couple_end_soc`). With this pin, the #768 version
+gate in `number.py` admits End SOC 101.
+
+0.10.0b22 adds the transport work merged after b21:
+- #428 (#345): the owned-link release gate is removed in favour of a request settler.
+- #430: battery master-reconstruction diagnostics.
+- #431: transport timing counters.
+- #432: `BatteryModbusTransport(unit_factory=...)`.
+- #434 and #435: bound the settler's wait.
+
+#428 raises the floors of the optional `modbus-connection` extra to `tmodbus>=1.1.0` and
+`modbus-connection[tmodbus]>=4.12.7`. The manifest does not request that extra.
+Home Assistant core's `components/modbus/manifest.json` pins 4.12.7 with tmodbus 1.1.0
+at 2026.11.0 and 2026.11.1, and 4.12.8 at 2026.12.2, so the supported minimum meets the
+floors.
+
+Two checks ran against this pin:
+- **Consumer suite.** Before publication, this repo's full suite at `f61d7fb` passed
+  on pylxpweb main `b5885f8`, the source of `v0.10.0b22` (4951 passed, 10 skipped).
+  After publication, the full suite on the release tree, rebased on `ad28a83`, passed
+  with the PyPI 0.10.0b22 wheel on HA 2026.11.1 (4979 passed, 10 skipped).
+- **Publish and smoke.** Release run 50359213476 first ended `UNCERTAIN`. The verifier
+  read PyPI about 35 s after the upload, and the remote bytes already matched the sealed
+  digests. The runbook rerun of `prepare-pypi` reclassified PyPI as `EXACT_COMPLETE`
+  and skipped the publisher. A clean venv then installed the PyPI wheel (sha256
+  `cc75bbb2de55f3f0e5a3144c51b9dc26793e24d774c77e9a69071b41bafbf689`; sdist
+  `c59db9198c968003c609167caaff3d1333bf7e0871309f45eadee7ff3ec238ca`) and imported
+  it from site-packages. Offline, its setter sent 101 and 255 and raised `ValueError` for
+  102.
+
+Both are consumer checks under the
+[release process](50-operations/release-process.md), not hardware evidence for any
+transport or for 101.
+
+The [GridBOSS](40-hardware/gridboss.md) pin comment called 0.10.0b20 "the manifest
+pin". It is now scoped to the commit where that was true.
+
+### ingest | Staggered parallel member resets at midnight (#779)
+
+A read-only look at production on 3.5.2-beta.4 found the group's daily
+charging and discharging published one mixed-day value at each of three
+midnights. HA saw one member's counters at 0 while the other still showed its
+previous-day total. That added 10–14 kWh per sensor to the recorder sum each night.
+[Data semantics](10-integration/data-semantics.md) assumed missing members were
+the only way a group sum could be wrong: `blank_incomplete_group_energy` checks
+for `None` and nothing else. The page now records the production observation,
+graded `asserted-unverified` against #779. It also records the withholding
+rule and its blind spots, graded `verified-against-code`. Review of #780 showed
+that a per-counter reference missed rollovers on groups whose members carry
+different flows, and forgot a member that reset and then counted up. The rule
+therefore tracks resets per member. A second review round found that one
+counter stepping down blanked the group, and that a 30-minute bound turned a
+misread into a long blackout. A member now resets only when all its sizeable
+counters drop, the hold is bounded at 3 minutes, and readings expire after 15
+minutes. No reset timezone or reset order is inferred.
+
+### ingest | SNA PRO-EU holding captures and control evidence bar (#760)
+
+Two reporter captures on CHAA-0606 are now in the [register
+keeper](40-hardware/registers.md#sna-pro-eu-65k-holding-evidence-760). The
+2026-12-15 schedule capture supplies the missing raw H152-H157 sample and the packed
+H68-H73 layout. Its portal 23:05 change and restore of H68/H152 meets the
+`hardware-toggle-proven` minimum for the minute byte of both words on that unit. It
+changed both settings at once, so which setting maps to which word stays
+`portal-correlated`. The 2026-12-18 H0-H255 dump binds AC charge current to H168 and
+shows that the H120 word decodes under pylxpweb's five-subfield layout. The
+[evidence checklist](40-hardware/open-questions.md#sna-pro-eu-control-evidence-760)
+explains why 16390 is not mapped to `EG4_OFFGRID` and what each control still needs.
+No code changed, and H19 16390 stays read-only.
+
+### ingest | Review of #781: no guessed or seed-derived reported values
+
+The first H99/H22 sensor version accepted an `int` as cloud form. An
+acknowledged cloud-fallback write seeds raw 1400 into a cloud-sourced
+`HOLD_START_PV_VOLT`, so it showed 1400 V. It also scaled cloud H99 by
+an uncaptured convention. The decoder now uses `setting_source`/`read_setting`:
+cloud is string-only, superseded or unobserved keys are skipped, and cloud
+H99 is unavailable. LOCAL reads H99 as an optional `(99, 1)` range, so a
+rejection cannot fail H100-H103 or trigger the #282 retry floor. Updated
+[registers](40-hardware/registers.md) and
+[entities](10-integration/entities-identity-availability.md).
+
+### ingest | Read-only reported register sensors (#626 H99, #617 H22)
+
+Two disabled diagnostic sensors show holding registers as reported, decoded by
+the source of each register's newest read. The [register keeper](40-hardware/registers.md)
+gains an `asserted-unverified` H99 row that contributes zero claims. pylxpweb's
+`charge_voltage_ref` definition is the only basis for its meaning, and the
+portal "Charge Voltage Limitation" association stays unproven. The H22 row now
+notes that the stored value is visible outside the number's 90–500 V window
+without bit masking. [Entities](10-integration/entities-identity-availability.md)
+records that these sensors become unavailable, not unknown, when no value
+decodes. Before this, a 65 V reg-22 value was invisible, and LOCAL never read H99.
+
+### ingest | #778 review: raw frame integers bypass aliasing; unavailable is traced
+
+Independent review of #778 reproduced that the first revision ran the raw
+register section through serial/plant aliasing before scrubbing it, so a plant
+id equal to a block start, count or unit became `PLANT_1`; with plant id `4`
+the whole diagnostics download raised. The section now bypasses aliasing and is
+scrubbed against the unredacted layout, a bundle failure no longer costs the
+download, and the service is admin-only like the download.
+[Diagnostics, Repairs, and device removal](10-integration/diagnostics-repairs.md)
+§1.1 also gains the `unavailable` trace phase: the first revision's "link-down"
+replay fed `None` to a healthy device, but a real LOCAL link-down marks the device
+with `error`, HA then never evaluates the value, and nothing was traced. The
+second review noted that tracing every coordinator-wide blip would evict the
+entries that matter, so only a device-scoped loss is traced.
+
+### ingest | Evidence bundle, capture_evidence service and daily guard trace
+
+Filed the evidence-capture change set into `10-integration/diagnostics-repairs.md`
+§1.1 and the services table. Sixteen open threads (#694, #619, #702, #666, #724,
+#729, #730, #574, #612, #728, #658, #626, #623, #617, #670, #176) were each asking
+reporters for a different slice of the same in-memory state, and two kinds of
+evidence had no output at all: the endpoint-bus raw snapshot frames were built but
+never surfaced, and the dip guard recorded expirations but not a pinned or
+withheld daily value, so the exact #666 failure (a new-day reading pinned to
+yesterday) and a #702-shaped republish would have left no trace. The section is
+licensed by its PR citation until merge. Raw register words bypass serial
+aliasing (a word can equal a numeric plant id) and are scrubbed of ASCII serials
+instead; that path inherits the §3.1 collection limit, which the page states.
+
+### ingest | GridBOSS generator remote start: request unknown, no control (#705)
+
+The #705 reporter (18kPV + GridBOSS, HYBRID) mainly needs to start the generator from
+Home Assistant. They report that the portal's Remote Turn On/Off does this. The
+question was whether a cloud control could ship. It cannot yet. `MIDBOX_HOLD_GEN_REMOTE_CTRL`
+is only the cloud *read* key for GB-H225. The frontend catalogue
+(`docs/api/PORTAL_ENDPOINTS.md`) also lists dedicated `api/midbox/genQuickStart`,
+`genStop` and `genStatus` endpoints, and no capture shows which path the toggle
+uses. A control built on the read name would be a guess at a write that starts an
+engine. Recorded the registers, the integration's read-only boundary, the
+reporter's scale table and behaviour reports (all `asserted-unverified`), and
+the safety requirements for any future control in a new owner section of
+[gridboss.md](40-hardware/gridboss.md#generator-settings-and-remote-start-705).
+Also added a zero-count ledger row in [registers.md](40-hardware/registers.md#gridboss-register-ledger)
+and the evidence request in [open-questions.md](40-hardware/open-questions.md#required-unresolved-list).
+Cloud read-only exposure was not added: HTTP mode does not read these registers today,
+so it would be a new cloud read, not reuse of data already fetched. No code changed.
+Review of PR #773 pinned the page to both repositories (it had cited post-9f6d6e2
+files and an unpinned pylxpweb). It also graded the address → cloud-name mapping
+(`portal-correlated`) separately from the name → portal-label correspondence
+(`asserted-unverified`), cited the enforcing symbols for the no-write and
+no-cloud-read claims, and copied the `genStatus` method (GET) from the catalogue
+exactly.
+The #773 re-review then scoped the "never invoked" note to the three generator
+endpoints (23 other catalogue READs were live-validated), stated the grep
+derivations and blind spots behind the no-write and no-cloud-read claims,
+corrected the pylxpweb map history (`4304f1a` added 11 entries, `f138f98`
+removed 226, `da810b9` the rest), listed `openapi.yaml` in sources, and called
+`GridBoss_example.md` a sanitized example rather than a device dump. The page
+is re-pinned to eg4_web_monitor 98b63ca, where those greps ran.
 
 ### ingest | pylxpweb 0.10.0b21 carries the AC Couple End SOC 101 change
 
@@ -98,17 +817,18 @@ stated separately as unmeasured under #738.
 
 ## 2026-12-17
 
-### ingest | Off-grid consumption from load-side counters (#659)
+### ingest | H19 = 0 stays closed; a detection without H19 can recover (#767)
 
-The December 12000XP diagnostic paired cached cloud usage with local counters.
-Inverter + EPS + import − export − AC charge reproduced `totalUsage` and
-`todayUsage` exactly, and the October attachment matched the 4.37 MWh portal
-reading. The balance read 1.115× high both times. Earlier entries treated EPS
-alone as the candidate replacement, which is why no substitute was found. The
-[off-grid section](10-integration/data-semantics.md#433-eg4_offgrid-consumption-uses-load-side-counters-659)
-records the formula and grades. It also records the one-time lifetime offset
-that avoids HA's reset branch, which would otherwise add the full corrected
-value to statistics.
+The #767 LXP 3.6K reads H19 = 0 at discovery and on every parameter read. Its
+stored `EG4_HYBRID` is the default register map that discovery stores for unmapped
+codes, not an identification. Its controls had come only from the
+model-name substring that beta.4 removed. That is not a detection regression, so
+no fallback opens controls for it. The fallbacks considered and rejected were the
+stored family, the cloud name, the cloud `dtc` field and an LXP assumption.
+Separately, pylxpweb's first detection was cached for the session even without an
+H19 value, including a missing or `None` value. `detect_inverter_features` now
+retries once from fresh H19 (PR #771). See
+[data semantics §2.1.3](10-integration/data-semantics.md#213-h19--0-and-the-session-detection-cache-767).
 
 ### ingest | AC Couple End SOC accepts 101 (#768)
 

@@ -47,14 +47,16 @@ restart HA or disable validation to address a transport outage.
 ### Inverter Consumption changes after adding a local connection
 
 Cloud-only inverter Consumption uses the portal's usage counters. A local
-connection on a grid-tied inverter uses a balance of five energy counters.
-These can differ even if the connection is healthy. Off-grid inverters
-(EG4_OFFGRID) use load-side counters that matched the portal in the 12000XP
-captures from #659. After an upgrade, an existing off-grid **Consumption
-(lifetime)** sensor keeps its earlier, higher level so the Energy dashboard
-does not record a reset; its growth follows the corrected counter. Compare the
-same inverter and period, not a parallel group, station card, or a different
-meter such as Load Energy.
+connection uses a balance of five energy counters, which includes the
+inverter's losses. These can differ even if the connection is healthy.
+Compare the same inverter and period, not a parallel group, station card, or
+a different meter such as Load Energy.
+
+A 12000XP with a local connection uses its load-side counters instead, which
+matched the portal (#659). If it had a local connection before that change, its
+**Consumption (Lifetime)** stays higher than the portal by a fixed amount, so
+that the Energy dashboard doesn't record a meter reset. It grows like the
+portal's number from then on.
 
 Download diagnostics while the difference is visible. Under
 `coordinator.data.devices.<inverter alias>.consumption_evidence`, compare:
@@ -101,46 +103,48 @@ warning remains dismissed. Resolve all conflicts to clear it.
 
 ### "Cannot connect to EG4 Web Monitor"
 
-**Possible causes:** internet down, EG4 servers temporarily unavailable, or a
-firewall blocking `monitor.eg4electronics.com`.
+**Possible causes:** internet down, the EG4 or Luxpower server temporarily
+unavailable, a wrong base URL, or a firewall blocking the server. EG4 owners use
+`monitor.eg4electronics.com`. Luxpower owners use their own server, for example
+`us.luxpowertek.com` or `eu.luxpowertek.com`.
 
 **Fixes:**
 
 1. Check your internet connection.
-2. Try opening [monitor.eg4electronics.com](https://monitor.eg4electronics.com)
-   in a browser.
-3. Confirm your firewall allows HTTPS to EG4's servers.
+2. Try opening your server in a browser.
+3. Confirm your firewall allows HTTPS to that server.
 4. Wait a few minutes — the integration retries automatically.
 
 ### "Invalid username or password"
 
-1. Verify your credentials in the EG4 Monitor app or website.
-2. Log out and back in to the EG4 Monitor app.
+1. Verify your credentials in the EG4 or Luxpower app or website. Luxpower
+   owners: also check that the base URL is your own server.
+2. Log out and back in to the app.
 3. Check for extra spaces in your username or password.
 4. If you recently changed your password, use **Reconfigure** to update it.
 
 ### "No solar stations/plants found"
 
 **Possible causes:** the account has no stations configured yet, or stations have
-not finished syncing to the EG4 cloud.
+not finished syncing to the cloud.
 
 **Fixes:**
 
-1. Confirm the station is visible in the EG4 Monitor app.
+1. Confirm the station is visible in the EG4 or Luxpower app.
 2. Make sure your inverter is online and uploading data.
 3. Wait 5–10 minutes for new stations to sync.
-4. Contact EG4 support if stations never appear in the app.
+4. Contact EG4 or Luxpower support if stations never appear in the app.
 
 ### "Entities show as unavailable"
 
-**Possible causes:** internet lost, EG4 API session expired, or the inverter is
+**Possible causes:** internet lost, cloud session expired, or the inverter is
 offline.
 
 **Fixes:**
 
 1. Check Home Assistant's internet connection.
 2. Wait 2–5 minutes — the integration reconnects automatically.
-3. Confirm the inverter is online in the EG4 Monitor app.
+3. Confirm the inverter is online in the EG4 or Luxpower app.
 4. Use the **Refresh Data** button to force a reconnection.
 5. If the problem persists, reload the integration.
 
@@ -153,7 +157,7 @@ generator. GridBOSS smart-port sensors exist for all four ports, but are disable
 while they don't serve the port's mode (see
 [GridBOSS smart port devices](CONFIGURATION.md#gridboss-smart-port-devices)).
 
-To verify, check which sensors appear in the EG4 Monitor app, confirm the
+To verify, check which sensors appear in the EG4 or Luxpower app, confirm the
 feature physically exists, and enable debug logging to inspect the data the API
 returns.
 
@@ -227,14 +231,16 @@ dongle: yes. Hybrid: sensor and battery data work locally, but cloud features
 **Does it control my inverter?** Yes, for supported features: quick charge,
 battery backup (EPS), operating mode, SOC and voltage limits, AC/PV charge power,
 charge/discharge currents, grid sell-back, and schedule windows. Cloud mode sends
-commands through EG4's cloud API; local modes write registers directly; hybrid
+commands through the EG4 or Luxpower cloud API; local modes write registers directly; hybrid
 writes locally and falls back to the cloud when the local link is down.
 
-**Is it secure?** Yes — encrypted HTTPS to EG4's servers, credentials stored in
-Home Assistant's encrypted storage, communication only with official EG4
-endpoints, and SSL certificate verification by default.
+**Is it secure?** With an `https://` base URL (the default), the connection to the EG4 or
+Luxpower server is encrypted, and its certificate is checked unless you turn that off. The
+only cloud server the integration is set up to contact is the one in your base URL. Home
+Assistant stores your username and password in its own configuration folder without encrypting
+them, so anyone who can read that folder or an unencrypted backup can read them.
 
-**What if my EG4 password changes?** Home Assistant detects the auth failure and
+**What if my EG4 or Luxpower password changes?** Home Assistant detects the auth failure and
 prompts you to re-enter credentials through the UI — no need to delete and re-add
 the integration.
 
@@ -277,6 +283,26 @@ logger:
 ```
 
 Then check **Settings → System → Logs**.
+
+## Capturing Evidence for a Report
+
+Many reports need the same facts: what the inverter's registers held, whether a
+setting came from the local connection or the portal, when parameters were last
+read, and what a daily energy counter did around an outage or midnight. The
+**Capture evidence** action collects them in one redacted bundle.
+
+1. Open **Developer tools > Actions** and choose **EG4 Web Monitor: Capture Evidence**.
+2. Select the EG4 entry and run the action, then copy the response.
+3. Attach the response, or a diagnostics download, which contains the same bundle
+   under `evidence`.
+
+The bundle is built from data the integration already holds. It never reads from
+or writes to a device or the portal, so it is safe to call from an automation,
+for example a few minutes before and after local midnight. Raw register frames
+appear only for local connections, and the energy guard trace covers the time
+since the integration was last loaded. The action requires an administrator account. Serials are replaced with aliases such as
+`SN_1`, and register words that contain a serial are blanked. Check the file
+before posting it publicly, as described below.
 
 ## Sharing Diagnostics Publicly
 

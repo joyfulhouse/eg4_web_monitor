@@ -247,7 +247,7 @@ class TestMigrateLegacyEntry:
         transport = result["local_transports"][0]
         assert transport["transport_type"] == "modbus_tcp"
         assert transport["serial"] == "1234567890"
-        assert transport["family"] == "EG4_HYBRID"
+        assert "family" not in transport
         assert transport["host"] == "192.168.1.100"
         assert transport["port"] == 502
         assert transport["unit_id"] == 1
@@ -283,7 +283,7 @@ class TestMigrateLegacyEntry:
         transport = result["local_transports"][0]
         assert transport["transport_type"] == "wifi_dongle"
         assert transport["serial"] == "9876543210"
-        assert transport["family"] == "LXP"
+        assert "family" not in transport
         assert transport["host"] == "192.168.1.200"
         assert transport["port"] == 8000
         assert transport["dongle_serial"] == "DONGLE123"
@@ -358,7 +358,7 @@ class TestMigrateLegacyEntry:
         result = migrate_legacy_entry(legacy_data)
 
         transport = result["local_transports"][0]
-        assert transport["family"] == "EG4_HYBRID"  # Default
+        assert "family" not in transport
         assert transport["host"] == ""  # Default empty
         assert transport["port"] == 502  # Default
         assert transport["unit_id"] == 1  # Default
@@ -373,7 +373,7 @@ class TestMigrateLegacyEntry:
         result = migrate_legacy_entry(legacy_data)
 
         transport = result["local_transports"][0]
-        assert transport["family"] == "EG4_HYBRID"  # Default
+        assert "family" not in transport
         assert transport["host"] == ""  # Default empty
         assert transport["port"] == 8000  # Default
         assert transport["dongle_serial"] == ""  # Default empty
