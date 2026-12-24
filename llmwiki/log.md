@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-24
 
+### ingest | The cloud forms ask for the server (#856)
+
+The address field was filled in with EG4's server, so a Luxpower owner who overlooked it sent their login to
+EG4, and an `http://` address was accepted without a warning.
+[config-flow.md](10-integration/config-flow.md) said nothing about the server; section 4.0 now does. Checked
+with the config flow tests; the form was not opened in a running Home Assistant.
+
 ### ingest | EPS energy per leg depends on the model (#852), midnight fix seen live (#779)
 
 [registers.md](40-hardware/registers.md) named I133-I138 as energy per leg on all models. That is right on the

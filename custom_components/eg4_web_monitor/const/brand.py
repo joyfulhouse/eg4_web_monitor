@@ -48,3 +48,14 @@ DEFAULT_BASE_URL = CURRENT_BRAND.default_base_url
 DEFAULT_VERIFY_SSL = CURRENT_BRAND.default_verify_ssl
 BRAND_NAME = CURRENT_BRAND.brand_name
 MANUFACTURER = CURRENT_BRAND.manufacturer
+
+# Shown on the cloud sign-in forms, which owners of both brands use. BRAND_NAME
+# is also in entry titles, so it stays as it is.
+CLOUD_BRAND_NAMES = "EG4 / Luxpower"
+
+# Servers offered on the cloud sign-in forms: address -> label
+CLOUD_SERVERS = {
+    "https://monitor.eg4electronics.com": "EG4 (monitor.eg4electronics.com)",
+    "https://us.luxpowertek.com": "Luxpower US (us.luxpowertek.com)",
+    "https://eu.luxpowertek.com": "Luxpower EU (eu.luxpowertek.com)",
+}

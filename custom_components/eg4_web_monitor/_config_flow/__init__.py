@@ -61,6 +61,7 @@ from .helpers import (
     find_serial_conflict,
     format_entry_title,
     get_ha_timezone,
+    https_server_address,
     migrate_legacy_entry,
     timezone_observes_dst,
 )
@@ -83,6 +84,7 @@ from ..cloud_session import async_close_client_session
 from ..endpoint_bus import EndpointOwnerInUseError, get_endpoint_bus_registry
 from ..const import (
     BRAND_NAME,
+    CLOUD_BRAND_NAMES,
     CONF_BASE_URL,
     CONF_CONNECTION_TYPE,
     CONF_CLOUD_DEVICE_SERIALS,
@@ -312,8 +314,7 @@ class EG4ConfigFlow(
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            self._store_cloud_input(user_input)
-            errors = await self._validate_cloud_credentials()
+            errors = await self._submit_cloud_input(user_input)
 
             if not errors:
                 assert self._plants is not None
@@ -330,7 +331,7 @@ class EG4ConfigFlow(
             step_id="cloud_credentials",
             data_schema=build_http_credentials_schema(dst_sync_default=dst_default),
             errors=errors,
-            description_placeholders={"brand_name": BRAND_NAME},
+            description_placeholders={"brand_name": CLOUD_BRAND_NAMES},
         )
 
     async def async_step_cloud_station(
@@ -970,14 +971,17 @@ class EG4ConfigFlow(
                 await self.hass.config_entries.async_reload(entry.entry_id)
                 return self.async_abort(
                     reason="reauth_successful",
-                    description_placeholders={"brand_name": BRAND_NAME},
+                    description_placeholders={"brand_name": CLOUD_BRAND_NAMES},
                 )
 
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=build_reauth_schema(),
             errors=errors,
-            description_placeholders={"brand_name": BRAND_NAME},
+            description_placeholders={
+                "brand_name": CLOUD_BRAND_NAMES,
+                "server": entry.data.get(CONF_BASE_URL, DEFAULT_BASE_URL),
+            },
         )
 
     # =========================================================================
@@ -1064,8 +1068,7 @@ class EG4ConfigFlow(
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            self._store_cloud_input(user_input)
-            errors = await self._validate_cloud_credentials()
+            errors = await self._submit_cloud_input(user_input)
 
             if not errors:
                 return self._update_entry()
@@ -1079,7 +1082,7 @@ class EG4ConfigFlow(
                 current_dst_sync=self._dst_sync,
             ),
             errors=errors,
-            description_placeholders={"brand_name": BRAND_NAME},
+            description_placeholders={"brand_name": CLOUD_BRAND_NAMES},
         )
 
     async def async_step_reconfigure_cloud_add(
@@ -1089,8 +1092,7 @@ class EG4ConfigFlow(
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            self._store_cloud_input(user_input)
-            errors = await self._validate_cloud_credentials()
+            errors = await self._submit_cloud_input(user_input)
 
             if not errors:
                 assert self._plants is not None
@@ -1105,7 +1107,7 @@ class EG4ConfigFlow(
             step_id="reconfigure_cloud_add",
             data_schema=build_http_credentials_schema(dst_sync_default=dst_default),
             errors=errors,
-            description_placeholders={"brand_name": BRAND_NAME},
+            description_placeholders={"brand_name": CLOUD_BRAND_NAMES},
         )
 
     async def async_step_reconfigure_cloud_station(
@@ -1725,14 +1727,32 @@ class EG4ConfigFlow(
         # Reconfigure context
         self._reconfigure_after_device = False
 
-    def _store_cloud_input(self, user_input: dict[str, Any]) -> None:
-        """Store cloud credential fields from user input."""
+    async def _submit_cloud_input(self, user_input: dict[str, Any]) -> dict[str, str]:
+        """Store the cloud form and test the login, unless the server isn't https."""
+        server: str = user_input[CONF_BASE_URL]
+        # The address an entry already uses is kept exactly as it is, also with
+        # http: refusing it would keep its owner from entering a new password.
+        if not self._is_stored_server(server):
+            https_server = https_server_address(server)
+            if https_server is None:
+                return {CONF_BASE_URL: "server_not_https"}
+            server = https_server
         self._username = user_input[CONF_USERNAME]
         self._password = user_input[CONF_PASSWORD]
-        self._base_url = user_input.get(CONF_BASE_URL, DEFAULT_BASE_URL)
+        self._base_url = server
         self._verify_ssl = user_input.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
         self._dst_sync = user_input.get(CONF_DST_SYNC, True)
         # library_debug moved to options flow; no longer in cloud credentials form
+        return await self._validate_cloud_credentials()
+
+    def _is_stored_server(self, server: str) -> bool:
+        """Check if the entry being reconfigured already signs in to this server."""
+        if not self._is_reconfigure_flow:
+            return False
+        entry = self.hass.config_entries.async_get_entry(
+            self.context.get("entry_id", "")
+        )
+        return entry is not None and entry.data.get(CONF_BASE_URL) == server
 
     async def _validate_cloud_credentials(self) -> dict[str, str]:
         """Test cloud credentials and return errors dict (empty on success)."""

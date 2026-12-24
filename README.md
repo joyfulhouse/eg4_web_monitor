@@ -136,10 +136,9 @@ and WiFi dongle setup, options (refresh intervals), and reconfiguration.
 1. Go to **Settings → Devices & Services → Add Integration**.
 2. Search for **EG4 Web Monitor** and select it.
 3. Choose a starting point:
-   - **Cloud (HTTP):** enter your EG4 or Luxpower credentials and select a station;
-     optionally add a local device to create a hybrid connection. Luxpower owners
-     replace `monitor.eg4electronics.com` in the base URL with their own server, for
-     example `us.luxpowertek.com` or `eu.luxpowertek.com`.
+   - **Cloud (HTTP):** enter your EG4 or Luxpower credentials, choose the server where
+     you have your account (EG4, Luxpower US, Luxpower EU, or type another address), and
+     select a station; optionally add a local device to create a hybrid connection.
    - **Local Device:** pick Modbus TCP, WiFi Dongle, or Serial (USB/RS485) and
      enter the connection details — the model and serial number are
      auto-detected.

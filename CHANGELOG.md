@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **You now choose the server when you sign in to the cloud:** EG4, Luxpower US, Luxpower EU, or another address that you type in (#856). Before, the field was filled in with EG4's address, so a Luxpower owner who overlooked it sent their login to EG4. This applies when you set up a new entry or add the cloud to a local one. Existing entries keep their server.
+- A new server address has to start with `https://`. With `http://`, your username and password would be sent unencrypted. An entry that already uses an `http://` address goes on working. To change it, use Reconfigure > Update Cloud Credentials.
+- When you have to sign in again, the form shows which server your password goes to.
+
 ### Documentation
 
 - The troubleshooting guide explains why the **EPS Energy** sensors for L1 and L2 show the same value on some inverters (18kPV, FlexBOSS21, LXP-LB-BR): each one repeats the energy of the whole inverter. Use EPS Energy there instead of adding them. On a 12000XP they are right: each one shows its own leg (#852).
