@@ -214,7 +214,10 @@ async def test_nonnumeric_state_after_midnight_then_reload(
     sensor.coordinator.last_update_success = True
     replacement, _ = sensor_factory(key, raw=13.5)
     await platform.async_add_entities([replacement])
-    expected = 14.3 if unavailable and key == "consumption_lifetime" else 13.5
+    # The lifetime consumption of an inverter also stores its last published value
+    # (#659), so an unknown state doesn't lose the baseline.
+    keeps_last = unavailable or isinstance(replacement, EG4InverterSensor)
+    expected = 14.3 if keeps_last and key == "consumption_lifetime" else 13.5
     assert replacement.native_value == expected
     assert hass.states.get(replacement.entity_id).state == str(expected)
 
