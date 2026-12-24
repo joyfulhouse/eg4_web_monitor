@@ -5,7 +5,7 @@
   "type_code": 38,
   "sources": {
     "holding": {"kind": "synthetic", "from": "12000XP words with type code 38; only the code (#739) and firmware (#219) are recorded"},
-    "input": {"kind": "synthetic", "from": "words of the LXP-LB in eg4_web_monitor#165"},
+    "input": {"kind": "synthetic", "from": "words of an 18kPV with type code 44 in eg4_web_monitor#165"},
     "portal": {"kind": "synthetic", "from": "12000XP values with type code 38"},
     "api": {"kind": "synthetic", "from": "18KPV responses, firmware text changed"},
     "batteries": {"kind": "synthetic", "from": "two battery rows of the FlexBOSS18 in eg4_web_monitor#169"}
