@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new server address has to start with `https://`. With `http://`, your username and password would be sent unencrypted. An entry that already uses an `http://` address goes on working. To change it, use Reconfigure > Update Cloud Credentials.
 - When you have to sign in again, the form shows which server your password goes to.
 
+### Fixed
+
+- An 18kPV with type code 44 could create EPS Apparent Power L1 and L2 at every start, remove them again and report that under Repairs. This happened only in an old local entry with the off-grid family and a serial number that doesn't match the inverter (#850).
+
 ### Documentation
 
 - The troubleshooting guide explains why the **EPS Energy** sensors for L1 and L2 show the same value on some inverters (18kPV, FlexBOSS21, LXP-LB-BR): each one repeats the energy of the whole inverter. Use EPS Energy there instead of adding them. On a 12000XP they are right: each one shows its own leg (#852).

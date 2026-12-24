@@ -32,6 +32,7 @@ from .const import (
     DEFAULT_MODBUS_PORT,
     DOMAIN,
     GRID_TYPE_SPLIT_PHASE,
+    HYBRID_EXCLUDED_SENSORS,
     INVERTER_FAMILY_DEFAULT_MODELS,
     INVERTER_FAMILY_LXP,
     MANUFACTURER,
@@ -2286,6 +2287,9 @@ class LocalTransportMixin(_MixinBase):
                 features["pv_string_count"] = 2
             elif answers["two_pv_inputs"] is None and not is_gridboss:
                 self._skip_removed_sensors(sensors, serial, PV3_SENSORS)
+            if not dtc and not is_gridboss:
+                # An off-grid family can hide an 18kPV with type code 44 (#850).
+                self._skip_removed_sensors(sensors, serial, HYBRID_EXCLUDED_SENSORS)
 
             if features.get("family_source") == "model_fallback":
                 # Behavior change for legacy UNKNOWN-family entries: the static
