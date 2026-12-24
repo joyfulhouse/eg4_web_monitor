@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **AC Charge Start Battery SOC for 18kPVs that report themselves as a Luxpower inverter** (type code 44, FAAB-27 firmware). The inverter starts charging from the grid below this battery level. The value is read locally or from the portal. Changing it needs the cloud: nobody has tested a local write on such an inverter yet, so an entry without the cloud shows the value and refuses a change. Other inverters with type code 44 don't get it (#859).
+- **AC Charge Start Battery SOC for 18kPVs that report themselves as a Luxpower inverter** (type code 44, FAAB-27 firmware). On other EG4 hybrids, the inverter starts charging from the grid below this battery level. The value is read locally or from the portal. Changing it needs the cloud: an entry without the cloud shows the value and refuses a change. Nobody has changed it from Home Assistant on such an inverter yet. The evidence is one inverter, where the local value and the portal's agree. Other inverters with type code 44 don't get it (#859).
 
 ## [3.5.2] - 2026-12-23
 

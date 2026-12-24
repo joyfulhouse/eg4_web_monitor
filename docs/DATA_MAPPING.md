@@ -892,8 +892,9 @@ per boundary). Cloud param names take the window suffix
 > - **Routing for both registers:** off-grid, missing and UNKNOWN families
 >   take the cloud-only named-parameter route, and so does H160 on the 18kPVs
 >   with type code 44, where no write was tested. A pure-LOCAL entry with such
->   a unit receives an error instead of attempting a local write. Only
->   `EG4_HYBRID` may use the local-first route. Local reads remain enabled.
+>   a unit receives an error instead of attempting a local write. Only H160 on
+>   `EG4_HYBRID` may use the local-first route; H161 has none. Local reads remain
+>   enabled.
 >
 > **Evidence is scoped to the claim and family.** The
 > [register keeper](../llmwiki/40-hardware/registers.md) owns the grades and
