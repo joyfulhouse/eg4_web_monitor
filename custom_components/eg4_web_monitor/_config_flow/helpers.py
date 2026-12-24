@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from yarl import URL
 
 from pylxpweb.constants import DEVICE_TYPE_CODE_SNA_PRO_EU
 
@@ -74,6 +75,18 @@ def get_ha_timezone(hass: HomeAssistant) -> str | None:
     # Typed local: hass.config.time_zone became Any-typed in HA 2026.1.
     time_zone: str | None = hass.config.time_zone
     return time_zone
+
+
+def https_server_address(address: str) -> str | None:
+    """Return a typed server address in its stored form, or None if it isn't https."""
+    address = address.strip()
+    if ":/" not in address:
+        address = f"https://{address}"
+    try:
+        url = URL(address)
+    except ValueError:
+        return None
+    return address.rstrip("/") if url.scheme == "https" and url.host else None
 
 
 def format_entry_title(_mode: str, name: str) -> str:

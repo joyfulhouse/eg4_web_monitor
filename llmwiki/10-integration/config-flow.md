@@ -9,6 +9,7 @@ canonical-for:
   - Modbus discovery error classification
   - unique-id construction, conflict detection, entry migration
   - adding a device to an existing installation (reconfigure vs new setup)
+  - cloud server choice and the https rule for its address
 sources:
   - resource: custom_components/eg4_web_monitor/battery_bus.py
   - resource: tests/test_battery_bus.py
@@ -21,7 +22,10 @@ sources:
   - resource: tests/test_config_flow.py
   - resource: tests/test_config_flow_scan.py
   - resource: tests/test_config_flow_existing_installation.py
+  - resource: tests/test_config_flow_schemas.py
+  - resource: tests/test_reconfigure_flow.py
   - resource: eg4_web_monitor issue #725
+  - resource: eg4_web_monitor issue #856
   - resource: eg4_web_monitor issue #275
   - resource: eg4_web_monitor issue #574
   - resource: custom_components/eg4_web_monitor/model_selection.py
@@ -33,7 +37,8 @@ verified-against: c411499
 # Direct battery sections verified against 7bbb0b2 on 2026-10-20.
 # Schema API row and paragraph verified against 9ae5cde on 2026-10-20.
 # Section 6.3 (existing installation, #725) verified in the #725 change set on cca5e00.
-last-verified: 2026-12-17
+# Section 4.0 (cloud server, #856) verified in the #856 change set on cb581df.
+last-verified: 2026-12-24
 see-also:
   - architecture.md
   - ../00-orientation/repo-map.md
@@ -164,6 +169,24 @@ Two #725 refinements to this graph (`verified-against-code` in the #725 change s
 `station_already_configured` when the chosen account+plant already has an entry, so
 `cloud_add_local` is never reached for it. `network_scan_empty` offers `local_modbus` /
 `local_dongle` only in new setup; in reconfigure it offers the reconfigure add steps (§6.3).
+
+### 4.0 The cloud forms ask for the server
+
+`cloud_credentials`, `reconfigure_cloud_add` and `reconfigure_cloud_update` offer the addresses
+of `const/brand.py` `CLOUD_SERVERS` (EG4, Luxpower US, Luxpower EU) in a dropdown that also takes a
+typed address (#856). `verified-against-code` in the #856 change set: `_config_flow/schemas.py`
+`CLOUD_SERVER_SELECTOR`, `_config_flow/__init__.py` `_submit_cloud_input`.
+
+- **No server is chosen beforehand** when the cloud is new to the entry, so a login is never sent
+  to a server that the user didn't pick. The schema field is required and has the suggested value
+  `""`. That the Home Assistant frontend shows this as an empty field is `asserted-unverified`: it
+  was read in the frontend's code, not seen in a running instance.
+- **A new address must be `https://`.** `_config_flow/helpers.py` `https_server_address` adds the
+  scheme when it is missing and removes a trailing slash. Anything else gives the form error
+  `server_not_https`, and no login is tried.
+- **A stored address is kept as it is**, also with `http://`, while its entry is reconfigured
+  (`_is_stored_server`). Refusing it would keep the owner from entering a new password.
+- `reauth_confirm` doesn't ask for the server; its text shows the stored one.
 
 ### 4.1 Modbus TCP discovery classifies a standalone battery explicitly
 

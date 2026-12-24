@@ -16,14 +16,14 @@
         "data": {
           "username": "Username",
           "password": "Password",
-          "base_url": "Base URL",
+          "base_url": "Server",
           "verify_ssl": "Verify SSL Certificate",
           "dst_sync": "DST Synchronization"
         },
         "data_description": {
           "username": "Your {brand_name} Web Monitor account username",
           "password": "Your {brand_name} Web Monitor account password",
-          "base_url": "The base URL for the {brand_name} Web Monitor API. Luxpower owners: replace monitor.eg4electronics.com with your own server, for example us.luxpowertek.com or eu.luxpowertek.com.",
+          "base_url": "The server where you sign in to your EG4 or Luxpower account. If yours isn't in the list, type its address, starting with https.",
           "verify_ssl": "Enable SSL certificate verification for secure connections",
           "dst_sync": "Automatically synchronize Daylight Saving Time settings to your inverter based on your Home Assistant timezone"
         }
@@ -180,7 +180,7 @@
       },
       "reauth_confirm": {
         "title": "Reauthenticate {brand_name}",
-        "description": "Your session has expired. Please re-enter your password to restore access.",
+        "description": "Your session has expired. Please re-enter your password to restore access. Server: {server}",
         "data": {
           "password": "Password"
         },
@@ -206,14 +206,14 @@
         "data": {
           "username": "Username",
           "password": "Password",
-          "base_url": "Base URL",
+          "base_url": "Server",
           "verify_ssl": "Verify SSL Certificate",
           "dst_sync": "DST Synchronization"
         },
         "data_description": {
           "username": "Your {brand_name} Web Monitor account username",
           "password": "Your {brand_name} Web Monitor account password",
-          "base_url": "The base URL for the {brand_name} Web Monitor API. Luxpower owners: replace monitor.eg4electronics.com with your own server, for example us.luxpowertek.com or eu.luxpowertek.com.",
+          "base_url": "The server where you sign in to your EG4 or Luxpower account. If yours isn't in the list, type its address, starting with https. An http address that is already set keeps working, but it sends your password unencrypted.",
           "verify_ssl": "Enable SSL certificate verification for secure connections",
           "dst_sync": "Automatically synchronize Daylight Saving Time settings"
         }
@@ -224,14 +224,14 @@
         "data": {
           "username": "Username",
           "password": "Password",
-          "base_url": "Base URL",
+          "base_url": "Server",
           "verify_ssl": "Verify SSL Certificate",
           "dst_sync": "DST Synchronization"
         },
         "data_description": {
           "username": "Your {brand_name} Web Monitor account username",
           "password": "Your {brand_name} Web Monitor account password",
-          "base_url": "The base URL for the {brand_name} Web Monitor API. Luxpower owners: replace monitor.eg4electronics.com with your own server, for example us.luxpowertek.com or eu.luxpowertek.com.",
+          "base_url": "The server where you sign in to your EG4 or Luxpower account. If yours isn't in the list, type its address, starting with https.",
           "verify_ssl": "Enable SSL certificate verification for secure connections",
           "dst_sync": "Automatically synchronize Daylight Saving Time settings"
         }
@@ -382,6 +382,7 @@
       "cannot_connect": "Unable to connect to {brand_name} Web Monitor. Please check your network connection and try again.",
       "endpoint_in_use": "This local endpoint is already in use by a loaded entry. Unload that entry before trying discovery again.",
       "invalid_auth": "Invalid username or password. Please check your credentials and try again.",
+      "server_not_https": "Enter a server address that starts with https. With http, your username and password would be sent unencrypted.",
       "unknown": "An unexpected error occurred. Please try again or check the logs for more details.",
       "no_plants": "No solar stations/plants found in your account. Please ensure you have at least one station configured in your {brand_name} Web Monitor account.",
       "invalid_plant": "The selected station/plant is no longer available. Please select a different station.",

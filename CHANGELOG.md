@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Share this model:** if your inverter is shown with a wrong name or wrong sensors, or we don't know its model yet, you can now send us what identifies it. Go to Settings > Devices & services > EG4 Web Monitor > Configure > Share this model. It opens a form on GitHub with the firmware version, the type code, the `HOLD_MODEL` value, the power rating, the number of PV inputs that the integration assumes, the connection type and the `pylxpweb` version already filled in. With a cloud connection, it also has the model name from the portal. Nothing is sent until you submit the form yourself. You need a GitHub account, and the form is public. The prefilled answers contain no serial number, password or station name.
+- **AC Charge Start Battery SOC for 18kPVs that report themselves as a Luxpower inverter** (type code 44, FAAB-27 firmware). On other EG4 hybrids, the inverter starts charging from the grid below this battery level. The value is read locally or from the portal. Changing it needs the cloud: an entry without the cloud shows the value and refuses a change. Nobody has changed it from Home Assistant on such an inverter yet. The evidence is one inverter, where the local value and the portal's agree. Other inverters with type code 44 don't get it (#859).
+
+### Changed
+
+- **You now choose the server when you sign in to the cloud:** EG4, Luxpower US, Luxpower EU, or another address that you type in (#856). Before, the field was filled in with EG4's address, so a Luxpower owner who overlooked it sent their login to EG4. This applies when you set up a new entry or add the cloud to a local one. Existing entries keep their server.
+- A new server address has to start with `https://`. With `http://`, your username and password would be sent unencrypted. An entry that already uses an `http://` address goes on working. To change it, use Reconfigure > Update Cloud Credentials.
+- When you have to sign in again, the form shows which server your password goes to.
+
+### Fixed
+
+- An 18kPV with type code 44 could create EPS Apparent Power L1 and L2 at every start, remove them again and report that under Repairs. This happened only in an old local entry with the off-grid family and a serial number that doesn't match the inverter (#850).
 
 ### Documentation
 

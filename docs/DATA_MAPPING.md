@@ -878,7 +878,9 @@ per boundary). Cloud param names take the window suffix
 > `ACChargeStartBatterySOCNumber`, `ACChargeEndBatterySOCNumber`, and
 > `EG4BaseNumberEntity._offgrid_cloud_only_reason`.
 >
-> - **H160 (Start)** is created for `EG4_OFFGRID` and `EG4_HYBRID`.
+> - **H160 (Start)** is created for `EG4_OFFGRID` and `EG4_HYBRID`, and for
+>   18kPVs that report type code 44 (family `LXP`) with FAAB-27 firmware
+>   ([#859](https://github.com/joyfulhouse/eg4_web_monitor/issues/859)).
 >   Off-grid or unresolved families use a 1% floor; positively resolved
 >   non-off-grid families retain 0%. The write ceiling is 90%; reads tolerate
 >   values through 100%. The hybrid creation gate fails closed for unknown
@@ -888,10 +890,11 @@ per boundary). Cloud param names take the window suffix
 >   non-off-grid families; the ceiling is 100%. Creation eligibility and the
 >   defensive write/read bounds are separate checks.
 > - **Routing for both registers:** off-grid, missing and UNKNOWN families
->   take the cloud-only named-parameter route. A pure-LOCAL entry in those
->   families receives an error instead of attempting a local write. Only a
->   positively resolved non-off-grid family may use the local-first route.
->   Local reads remain enabled.
+>   take the cloud-only named-parameter route, and so does H160 on the 18kPVs
+>   with type code 44, where no write was tested. A pure-LOCAL entry with such
+>   a unit receives an error instead of attempting a local write. Only H160 on
+>   `EG4_HYBRID` may use the local-first route; H161 has none. Local reads remain
+>   enabled.
 >
 > **Evidence is scoped to the claim and family.** The
 > [register keeper](../llmwiki/40-hardware/registers.md) owns the grades and

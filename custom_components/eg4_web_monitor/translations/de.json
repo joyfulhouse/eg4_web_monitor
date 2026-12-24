@@ -16,14 +16,14 @@
         "data": {
           "username": "Benutzername",
           "password": "Passwort",
-          "base_url": "Basis-URL",
+          "base_url": "Server",
           "verify_ssl": "SSL-Zertifikat überprüfen",
           "dst_sync": "Sommerzeit-Synchronisierung"
         },
         "data_description": {
           "username": "Ihr {brand_name} Web Monitor Kontoname",
           "password": "Ihr {brand_name} Web Monitor Kontopasswort",
-          "base_url": "Die Basis-URL für die {brand_name} Web Monitor API. Für Luxpower-Konten: Ersetzen Sie monitor.eg4electronics.com durch Ihren eigenen Server, zum Beispiel us.luxpowertek.com oder eu.luxpowertek.com.",
+          "base_url": "Der Server, auf dem Sie sich bei Ihrem EG4- oder Luxpower-Konto anmelden. Wenn Ihrer nicht in der Liste steht, geben Sie seine Adresse ein, beginnend mit https.",
           "verify_ssl": "SSL-Zertifikatsprüfung für sichere Verbindungen aktivieren",
           "dst_sync": "Sommerzeit-Einstellungen automatisch basierend auf Ihrer Home Assistant Zeitzone mit dem Wechselrichter synchronisieren"
         }
@@ -180,7 +180,7 @@
       },
       "reauth_confirm": {
         "title": "{brand_name} erneut authentifizieren",
-        "description": "Ihre Sitzung ist abgelaufen. Bitte geben Sie Ihr Passwort erneut ein, um den Zugang wiederherzustellen.",
+        "description": "Ihre Sitzung ist abgelaufen. Bitte geben Sie Ihr Passwort erneut ein, um den Zugang wiederherzustellen. Server: {server}",
         "data": {
           "password": "Passwort"
         },
@@ -206,14 +206,14 @@
         "data": {
           "username": "Benutzername",
           "password": "Passwort",
-          "base_url": "Basis-URL",
+          "base_url": "Server",
           "verify_ssl": "SSL-Zertifikat überprüfen",
           "dst_sync": "Sommerzeit-Synchronisierung"
         },
         "data_description": {
           "username": "Ihr {brand_name} Web Monitor Kontoname",
           "password": "Ihr {brand_name} Web Monitor Kontopasswort",
-          "base_url": "Die Basis-URL für die {brand_name} Web Monitor API. Für Luxpower-Konten: Ersetzen Sie monitor.eg4electronics.com durch Ihren eigenen Server, zum Beispiel us.luxpowertek.com oder eu.luxpowertek.com.",
+          "base_url": "Der Server, auf dem Sie sich bei Ihrem EG4- oder Luxpower-Konto anmelden. Wenn Ihrer nicht in der Liste steht, geben Sie seine Adresse ein, beginnend mit https. Eine bereits eingestellte http-Adresse funktioniert weiter, überträgt Ihr Passwort aber unverschlüsselt.",
           "verify_ssl": "SSL-Zertifikatsprüfung für sichere Verbindungen aktivieren",
           "dst_sync": "Sommerzeit-Einstellungen automatisch synchronisieren"
         }
@@ -224,14 +224,14 @@
         "data": {
           "username": "Benutzername",
           "password": "Passwort",
-          "base_url": "Basis-URL",
+          "base_url": "Server",
           "verify_ssl": "SSL-Zertifikat überprüfen",
           "dst_sync": "Sommerzeit-Synchronisierung"
         },
         "data_description": {
           "username": "Ihr {brand_name} Web Monitor Kontoname",
           "password": "Ihr {brand_name} Web Monitor Kontopasswort",
-          "base_url": "Die Basis-URL für die {brand_name} Web Monitor API. Für Luxpower-Konten: Ersetzen Sie monitor.eg4electronics.com durch Ihren eigenen Server, zum Beispiel us.luxpowertek.com oder eu.luxpowertek.com.",
+          "base_url": "Der Server, auf dem Sie sich bei Ihrem EG4- oder Luxpower-Konto anmelden. Wenn Ihrer nicht in der Liste steht, geben Sie seine Adresse ein, beginnend mit https.",
           "verify_ssl": "SSL-Zertifikatsprüfung für sichere Verbindungen aktivieren",
           "dst_sync": "Sommerzeit-Einstellungen automatisch synchronisieren"
         }
@@ -382,6 +382,7 @@
       "cannot_connect": "Verbindung zu {brand_name} Web Monitor nicht möglich. Bitte überprüfen Sie Ihre Netzwerkverbindung und versuchen Sie es erneut.",
       "endpoint_in_use": "Dieser lokale Endpunkt wird bereits von einem geladenen Eintrag verwendet. Entladen Sie diesen Eintrag, bevor Sie die Erkennung erneut versuchen.",
       "invalid_auth": "Ungültiger Benutzername oder Passwort. Bitte überprüfen Sie Ihre Zugangsdaten und versuchen Sie es erneut.",
+      "server_not_https": "Geben Sie eine Serveradresse ein, die mit https beginnt. Mit http würden Benutzername und Passwort unverschlüsselt übertragen.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut oder prüfen Sie die Protokolle für weitere Details.",
       "no_plants": "Keine Solarstationen/Anlagen in Ihrem Konto gefunden. Bitte stellen Sie sicher, dass mindestens eine Station in Ihrem {brand_name} Web Monitor Konto konfiguriert ist.",
       "invalid_plant": "Die ausgewählte Station/Anlage ist nicht mehr verfügbar. Bitte wählen Sie eine andere Station.",

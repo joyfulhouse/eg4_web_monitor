@@ -16,14 +16,14 @@
         "data": {
           "username": "Nome de usuário",
           "password": "Senha",
-          "base_url": "URL Base",
+          "base_url": "Servidor",
           "verify_ssl": "Verificar Certificado SSL",
           "dst_sync": "Sincronização de Horário de Verão"
         },
         "data_description": {
           "username": "Seu nome de usuário da conta {brand_name} Web Monitor",
           "password": "Sua senha da conta {brand_name} Web Monitor",
-          "base_url": "A URL base para a API {brand_name} Web Monitor. Para contas Luxpower: substitua monitor.eg4electronics.com pelo seu próprio servidor, por exemplo us.luxpowertek.com ou eu.luxpowertek.com.",
+          "base_url": "O servidor em que você entra na sua conta EG4 ou Luxpower. Se o seu não estiver na lista, digite o endereço dele, começando com https.",
           "verify_ssl": "Habilitar verificação de certificado SSL para conexões seguras",
           "dst_sync": "Sincronizar automaticamente as configurações de Horário de Verão com seu inversor baseado no fuso horário do Home Assistant"
         }
@@ -180,7 +180,7 @@
       },
       "reauth_confirm": {
         "title": "Reautenticar {brand_name}",
-        "description": "Sua sessão expirou. Por favor, insira sua senha novamente para restaurar o acesso.",
+        "description": "Sua sessão expirou. Por favor, insira sua senha novamente para restaurar o acesso. Servidor: {server}",
         "data": {
           "password": "Senha"
         },
@@ -206,14 +206,14 @@
         "data": {
           "username": "Nome de usuário",
           "password": "Senha",
-          "base_url": "URL Base",
+          "base_url": "Servidor",
           "verify_ssl": "Verificar Certificado SSL",
           "dst_sync": "Sincronização de Horário de Verão"
         },
         "data_description": {
           "username": "Seu nome de usuário da conta {brand_name} Web Monitor",
           "password": "Sua senha da conta {brand_name} Web Monitor",
-          "base_url": "A URL base para a API {brand_name} Web Monitor. Para contas Luxpower: substitua monitor.eg4electronics.com pelo seu próprio servidor, por exemplo us.luxpowertek.com ou eu.luxpowertek.com.",
+          "base_url": "O servidor em que você entra na sua conta EG4 ou Luxpower. Se o seu não estiver na lista, digite o endereço dele, começando com https. Um endereço http já configurado continua funcionando, mas envia sua senha sem criptografia.",
           "verify_ssl": "Habilitar verificação de certificado SSL para conexões seguras",
           "dst_sync": "Sincronizar automaticamente as configurações de Horário de Verão"
         }
@@ -224,14 +224,14 @@
         "data": {
           "username": "Nome de usuário",
           "password": "Senha",
-          "base_url": "URL Base",
+          "base_url": "Servidor",
           "verify_ssl": "Verificar Certificado SSL",
           "dst_sync": "Sincronização de Horário de Verão"
         },
         "data_description": {
           "username": "Seu nome de usuário da conta {brand_name} Web Monitor",
           "password": "Sua senha da conta {brand_name} Web Monitor",
-          "base_url": "A URL base para a API {brand_name} Web Monitor. Para contas Luxpower: substitua monitor.eg4electronics.com pelo seu próprio servidor, por exemplo us.luxpowertek.com ou eu.luxpowertek.com.",
+          "base_url": "O servidor em que você entra na sua conta EG4 ou Luxpower. Se o seu não estiver na lista, digite o endereço dele, começando com https.",
           "verify_ssl": "Habilitar verificação de certificado SSL para conexões seguras",
           "dst_sync": "Sincronizar automaticamente as configurações de Horário de Verão"
         }
@@ -382,6 +382,7 @@
       "cannot_connect": "Não foi possível conectar ao {brand_name} Web Monitor. Por favor, verifique sua conexão de rede e tente novamente.",
       "endpoint_in_use": "Este endpoint local já está sendo usado por uma entrada carregada. Descarregue essa entrada antes de tentar a descoberta novamente.",
       "invalid_auth": "Nome de usuário ou senha inválidos. Por favor, verifique suas credenciais e tente novamente.",
+      "server_not_https": "Digite um endereço de servidor que comece com https. Com http, seu nome de usuário e sua senha seriam enviados sem criptografia.",
       "unknown": "Ocorreu um erro inesperado. Por favor, tente novamente ou verifique os logs para mais detalhes.",
       "no_plants": "Nenhuma estação/usina solar encontrada na sua conta. Por favor, certifique-se de que você tem pelo menos uma estação configurada na sua conta {brand_name} Web Monitor.",
       "invalid_plant": "A estação/usina selecionada não está mais disponível. Por favor, selecione uma estação diferente.",

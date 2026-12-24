@@ -16,14 +16,14 @@
         "data": {
           "username": "Gebruikersnaam",
           "password": "Wachtwoord",
-          "base_url": "Basis-URL",
+          "base_url": "Server",
           "verify_ssl": "SSL-certificaat verifiëren",
           "dst_sync": "Zomertijd-synchronisatie"
         },
         "data_description": {
           "username": "Uw {brand_name} Web Monitor-accountgebruikersnaam",
           "password": "Uw {brand_name} Web Monitor-accountwachtwoord",
-          "base_url": "De basis-URL voor de {brand_name} Web Monitor API. Voor Luxpower-accounts: vervang monitor.eg4electronics.com door uw eigen server, bijvoorbeeld us.luxpowertek.com of eu.luxpowertek.com.",
+          "base_url": "De server waarop u inlogt met uw EG4- of Luxpower-account. Staat die van u niet in de lijst, typ dan het adres, beginnend met https.",
           "verify_ssl": "SSL-certificaatverificatie inschakelen voor beveiligde verbindingen",
           "dst_sync": "Zomertijdinstellingen automatisch synchroniseren met uw omvormer op basis van uw Home Assistant-tijdzone"
         }
@@ -180,7 +180,7 @@
       },
       "reauth_confirm": {
         "title": "{brand_name} opnieuw authenticeren",
-        "description": "Uw sessie is verlopen. Voer uw wachtwoord opnieuw in om de toegang te herstellen.",
+        "description": "Uw sessie is verlopen. Voer uw wachtwoord opnieuw in om de toegang te herstellen. Server: {server}",
         "data": {
           "password": "Wachtwoord"
         },
@@ -206,14 +206,14 @@
         "data": {
           "username": "Gebruikersnaam",
           "password": "Wachtwoord",
-          "base_url": "Basis-URL",
+          "base_url": "Server",
           "verify_ssl": "SSL-certificaat verifiëren",
           "dst_sync": "Zomertijd-synchronisatie"
         },
         "data_description": {
           "username": "Uw {brand_name} Web Monitor-accountgebruikersnaam",
           "password": "Uw {brand_name} Web Monitor-accountwachtwoord",
-          "base_url": "De basis-URL voor de {brand_name} Web Monitor API. Voor Luxpower-accounts: vervang monitor.eg4electronics.com door uw eigen server, bijvoorbeeld us.luxpowertek.com of eu.luxpowertek.com.",
+          "base_url": "De server waarop u inlogt met uw EG4- of Luxpower-account. Staat die van u niet in de lijst, typ dan het adres, beginnend met https. Een http-adres dat al is ingesteld blijft werken, maar verzendt uw wachtwoord onversleuteld.",
           "verify_ssl": "SSL-certificaatverificatie inschakelen voor beveiligde verbindingen",
           "dst_sync": "Zomertijdinstellingen automatisch synchroniseren"
         }
@@ -224,14 +224,14 @@
         "data": {
           "username": "Gebruikersnaam",
           "password": "Wachtwoord",
-          "base_url": "Basis-URL",
+          "base_url": "Server",
           "verify_ssl": "SSL-certificaat verifiëren",
           "dst_sync": "Zomertijd-synchronisatie"
         },
         "data_description": {
           "username": "Uw {brand_name} Web Monitor-accountgebruikersnaam",
           "password": "Uw {brand_name} Web Monitor-accountwachtwoord",
-          "base_url": "De basis-URL voor de {brand_name} Web Monitor API. Voor Luxpower-accounts: vervang monitor.eg4electronics.com door uw eigen server, bijvoorbeeld us.luxpowertek.com of eu.luxpowertek.com.",
+          "base_url": "De server waarop u inlogt met uw EG4- of Luxpower-account. Staat die van u niet in de lijst, typ dan het adres, beginnend met https.",
           "verify_ssl": "SSL-certificaatverificatie inschakelen voor beveiligde verbindingen",
           "dst_sync": "Zomertijdinstellingen automatisch synchroniseren"
         }
@@ -382,6 +382,7 @@
       "cannot_connect": "Kan geen verbinding maken met {brand_name} Web Monitor. Controleer uw netwerkverbinding en probeer het opnieuw.",
       "endpoint_in_use": "Dit lokale eindpunt wordt al gebruikt door een geladen invoer. Ontlaad die invoer voordat u de detectie opnieuw probeert.",
       "invalid_auth": "Ongeldige gebruikersnaam of wachtwoord. Controleer uw inloggegevens en probeer het opnieuw.",
+      "server_not_https": "Voer een serveradres in dat begint met https. Met http zouden uw gebruikersnaam en wachtwoord onversleuteld worden verzonden.",
       "unknown": "Er is een onverwachte fout opgetreden. Probeer het opnieuw of controleer de logboeken voor meer details.",
       "no_plants": "Geen zonnestations/installaties gevonden in uw account. Zorg ervoor dat u ten minste één station heeft geconfigureerd in uw {brand_name} Web Monitor-account.",
       "invalid_plant": "Het geselecteerde station/installatie is niet meer beschikbaar. Selecteer een ander station.",
