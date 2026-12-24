@@ -206,6 +206,10 @@ added to the sum each night. Grade: `asserted-unverified` (production state
 history and 5-minute statistics, recorded in
 [#779](https://github.com/joyfulhouse/eg4_web_monitor/issues/779)).
 
+On the same install, 3.5.2-beta.11 withheld the group's Charging, Discharging and Yield for 18 seconds at midnight
+of 2026-12-24, and the first hour's statistics had no false energy (charging 1.1 kWh, 15.1 the night before).
+One system, one night. Grade: `asserted-unverified`, same issue.
+
 LOCAL groups and locally derived HYBRID groups now track the rollover per
 member. Cloud group aggregates (`source == "http"`) are server-computed and
 unchanged. Grade: `verified-against-code` (`group_day_alignment.py` →

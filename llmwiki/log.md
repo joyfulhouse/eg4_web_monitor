@@ -40,6 +40,15 @@ whose entry changed between LOCAL and HYBRID, added false energy or stood still.
 and groups keep the balance in both modes. All three units run ceaa-0709 and exported nothing, so the export term
 is untested. Not run on hardware.
 
+### ingest | EPS energy per leg depends on the model (#852), midnight fix seen live (#779)
+
+[registers.md](40-hardware/registers.md) named I133-I138 as energy per leg on all models. That is right on the
+12000XP, where the legs add up to the whole-inverter counter. On two 18kPVs, a FlexBOSS21 and an LXP-LB-BR, each leg
+shows the whole output. The changelog of 3.5.2 said this of all inverters checked, because the 12000XP diagnostics
+already attached to older issues had not been looked at.
+[data-semantics.md](10-integration/data-semantics.md) now records one
+midnight on a live system with the #780 fix; until then only simulated inverters had shown that it works.
+
 ## 2026-12-23
 
 ### ingest | 3.5.2 is the stable release of the 3.5.2 betas, on pylxpweb 0.10.0

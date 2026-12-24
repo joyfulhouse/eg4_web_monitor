@@ -33,7 +33,7 @@ every one of these registers by name (pylxpweb
 which fixes the register → field assignment; byte order, scale and bit
 positions are pinned by controlled changes on a live unit.
 
-Evidence — GridBOSS 5044850330 (fw IAAB-1300), dongle reads of 20,
+Evidence — one GridBOSS (fw IAAB-1300), dongle reads of 20,
 229-317 and 2099-2104 on 2026-09-29, one read before and one after each
 portal or app change. Raw before → after pairs, with every register that
 changed in that step listed:
