@@ -9,12 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Consumption of a 12000XP with a local connection** no longer counts the inverter's own losses (#659). Until now it was 7 to 15 % higher than in the portal. It now adds up the inverter's own meters: inverter output + EPS output + grid import − grid export − battery charging from the grid. In the diagnostics of three 12000XPs, this gives the portal's number to within 0.1 kWh. This is calculated from recorded data; nobody has run the new version on a 12000XP yet.
+- **Consumption of a 12000XP with a local connection** no longer counts the inverter's own losses (#659). Until now it was 7 to 15 % higher than in the portal. It now adds up the inverter's own meters: inverter output + EPS output + grid import − grid export − battery charging from the grid. In the diagnostics of three 12000XPs, all with firmware ceaa-0709, this gives the portal's number to within 0.1 kWh. This is calculated from recorded data; nobody has run the new version on a 12000XP yet.
   - **Consumption (Lifetime) doesn't jump.** An existing sensor continues from its last value and from then on grows only by what your loads really use. So it stays higher than the portal by the losses counted so far (about 600 kWh in the reported system). A new sensor shows the portal's number.
   - **Consumption (today) steps down once, on the day of the update.** Home Assistant can count that day's consumption a second time, at most one day's worth.
   - Energy that is already in your statistics isn't corrected.
-  - Consumption is unknown until the inverter's model and firmware version have been read. If they are already stored, that is at once.
-  - **Not changed:** the 6000XP and all other models, inverters without a local connection, Consumption Power, and the parallel group of an entry that also uses the portal (its Consumption still includes the losses). In an entry with local connections only, the group follows its inverters. We compared no system with a generator or AC-coupled solar on the inverter.
+  - **Not changed:** the 6000XP and all other models, inverters without a local connection, Consumption Power, and parallel groups. With a local connection, the Consumption of a group of 12000XPs still includes the losses, so it is higher than its inverters' together.
+  - **Not checked:** grid export, a generator, and AC-coupled solar on the inverter. All three were 0 in the systems we compared.
 
 ## [3.5.2] - 2026-12-23
 

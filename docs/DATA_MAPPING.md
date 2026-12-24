@@ -488,10 +488,10 @@ inverter's Eload. There is **no single register** for it; it is derived per mode
   (regs 31/46-47, 35/54-55, 37/58-59, 36/56-57, 32/48-49). On three units this equalled the
   portal's `totalUsage` to 0.1 kWh, while the balance was 7 to 15 % higher. The 6000XP and the
   SNA PRO-EU keep the balance, because nobody compared them. The record's `consumption_basis`
-  names the formula (`load_side` or `balance`); while it is not known whether the inverter is a
-  12000XP, consumption is unknown. An existing lifetime entity keeps a one-time offset
-  (`consumption_continuity.py`), so that HA records no reset. A LOCAL parallel group sums its
-  members' consumption and does the same. The HYBRID group still uses the balance.
+  names the formula (`load_side` or `balance`). An existing lifetime entity keeps an offset
+  (`consumption_continuity.py`), so that HA records no reset. Parallel groups use the balance in
+  LOCAL and HYBRID, also with 12000XPs in them (`group_member_sensors()`). Grid export was 0 in
+  all captures, so that term is untested.
 
 > ⚠️ **The balance is an estimate, not a measured usage counter.** In one
 > 2026-06-02 comparison, per-inverter lifetime balances summed to ~10.6 MWh vs.

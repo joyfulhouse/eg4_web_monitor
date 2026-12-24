@@ -1047,34 +1047,41 @@ Describes PR #776, licensed per claim by its
 | The balance of the same captures is 7 to 15 % higher: 5865.8, 12591.0, 124.4, 4868.0. | `verified-against-code` for the arithmetic; that the excess is conversion and standby loss is `inferred` |
 | `eps_energy` is the counter of the whole inverter (I35, I54-I55), not a sum of the legs (I133-I138). | `verified-against-code` (`_ENERGY_OVERLAY`; [#852](https://github.com/joyfulhouse/eg4_web_monitor/issues/852)) |
 | It also holds for a 6000XP, an SNA PRO-EU, a generator, or an AC-coupled source. | Not established. No capture has the portal's counter beside the local ones. The generator voltage and AC couple power were 0 in the captures above |
+| Grid export has to be subtracted. | `inferred` from the meaning of the counter. It was 0 in every capture, so no comparison tests this term |
 
 The 12000XP is recognized by the `two_pv_inputs` rule in `utils.py` → `FIRMWARE_RULES` (type code 54 or 2102
-and CEAA firmware). While a unit of the off-grid or an unknown family has no answer and no other firmware
-prefix, `consumption_basis` is None and consumption is unknown. An LXP 3.6K, which never reports a type code
-(#767), keeps the balance because of its AAAA firmware. Publishing the balance until then would step the series up and down again.
+and CEAA firmware). Every other unit keeps the balance, also one without a known type code, like the LXP 3.6K
+(#767). The config entry normally has both values, so the formula is right from the first read. If they are read
+late or wrong, the formula changes later. Then the offset below keeps the lifetime series, but the daily counter
+steps, and HA can count up to one day's value again.
 
-**One-time lifetime offset.** HA's recorder takes a `total_increasing` value below 0.9× the previous one for a
+**Lifetime offset.** HA's recorder takes a `total_increasing` value below 0.9× the previous one for a
 reset and adds the whole new value (`homeassistant/components/sensor/recorder.py` → `reset_detected`):
 5259.4/5865.8 = 0.897 would add 5.26 MWh. The §4.2 dip guard would hold a smaller step for weeks.
 `consumption_continuity.py` therefore keeps one offset for each `consumption_lifetime` entity, in the native
-restore data as `eg4_consumption_continuity`.
+restore data as `eg4_consumption_continuity`, together with the formula (`basis`) and the last published value.
 
 | Case | Offset |
 |---|---|
 | Upgrade: restore data without a record | Last value − first load-side value. The last value is the larger of the restored one and the recorder's latest short-term statistic, which the compiler compares with, so an `unknown` at shutdown doesn't lose it |
-| New entity; formula unchanged (cloud-only, grid-tied, GridBOSS CT group); statistics disabled | 0 |
+| New entity; formula unchanged (cloud-only, other models); statistics disabled | 0 |
+| The formula changes between `load_side` and `balance` later | Last published value − first value of the new formula; it can be negative. Only the consumption between the two reads is missing |
+| The portal's counter takes over (entry changed to cloud-only) | Kept: this counter equals the load side |
 | Last value more than 1 % above the balance of the same counters | 0: the counters were reset. The balance only grows, so it tells a reset from the changed formula at any ratio between them |
-| Value unknown, unavailable entity, restore snapshot | Not decided yet; the last value is kept as `pending_baseline` |
+| Value unknown, unavailable entity, restore snapshot | Not changed; the record keeps the last published value |
 | Later drop of more than 10 % | Ends: the recorder starts over, so the offset would be false energy |
 | Rollback to v3.5.2 and a second upgrade | v3.5.2 writes no record, so the second upgrade starts from the last value v3.5.2 published |
 
-A LOCAL parallel group sums its members, so it has the same offset as soon as one member is a 12000XP, and it
-is unknown while a member is. The HYBRID group still uses the balance and stays above the sum of its members.
+Parallel groups keep the balance in LOCAL (`coordinator_mappings.py` → `group_member_sensors`) and HYBRID, so a
+group of 12000XPs stays above the sum of its members. Both modes use one entity; with different formulas, a
+change of the connection type would add false energy. A HYBRID group can't use the load side as things are: a
+member without a local snapshot has no EPS, inverter and AC charge counters there.
 The daily counter has no offset: on the day of the upgrade, HA can count that day's value a second time.
 
 Grade: `verified-against-code` (`sensor.py` → `EG4InverterSensor._get_raw_value`, `extra_restore_state_data`;
 `tests/test_issue_659_offgrid_consumption.py` → `test_upgrade_adds_only_real_consumption`: HA's statistics
-compiler adds 0.7 kWh with the offset and 5260.1 kWh without it). Upgraded entities stay above the portal by
+compiler adds 0.7 kWh with the offset and 5260.1 kWh without it; `test_one_wrong_start_adds_no_energy`;
+`test_group_is_the_same_in_local_and_hybrid`). Upgraded entities stay above the portal by
 the offset for good, 606.4 kWh in the #659 capture, and recorded statistics are not rewritten. This does not
 adjudicate C4 (GridBOSS group lifetime).
 

@@ -69,6 +69,7 @@ from .coordinator_mappings import (
     compute_bank_charge_rate,
     compute_parallel_group_charge_rate,
     compute_parallel_group_soc,
+    group_member_sensors,
 )
 from .energy_evidence import (
     consumption_evidence,
@@ -79,7 +80,6 @@ from .energy_evidence import (
 )
 from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .energy_provenance import (
-    BASIS_LOAD_SIDE,
     consumption_operand_keys,
     local_consumption_basis,
     local_daily_sample_times,
@@ -1108,9 +1108,7 @@ class LocalTransportMixin(_MixinBase):
         }
 
         if energy_data := inverter.transport_energy:
-            basis = local_consumption_basis(
-                features, answers["two_pv_inputs"], firmware_version
-            )
+            basis = local_consumption_basis(answers["two_pv_inputs"])
             operands = consumption_operand_keys(basis)
             device_data["consumption_evidence"] = consumption_evidence(energy_data)
             energy_sensors = _build_energy_sensor_mapping(energy_data, basis)
@@ -1747,9 +1745,7 @@ class LocalTransportMixin(_MixinBase):
                 }
 
                 if energy_data:
-                    basis = local_consumption_basis(
-                        features, answers["two_pv_inputs"], firmware_version
-                    )
+                    basis = local_consumption_basis(answers["two_pv_inputs"])
                     operands = consumption_operand_keys(basis)
                     device_data["consumption_evidence"] = consumption_evidence(
                         energy_data
@@ -2838,7 +2834,7 @@ class LocalTransportMixin(_MixinBase):
 
             for serial, device_data in group_devices:
                 device_count += 1
-                device_sensors = device_data.get("sensors", {})
+                device_sensors = group_member_sensors(device_data)
 
                 # Sum power sensors
                 for sensor_key in power_sensors:
@@ -2944,7 +2940,7 @@ class LocalTransportMixin(_MixinBase):
             compute_parallel_group_charge_rate(group_sensors)
 
             blank_incomplete_group_energy(
-                group_sensors, [data.get("sensors", {}) for _, data in group_devices]
+                group_sensors, [group_member_sensors(data) for _, data in group_devices]
             )
             if not stale_members:
                 # A group with an error-marked member is not published, so its
@@ -3067,13 +3063,6 @@ class LocalTransportMixin(_MixinBase):
             if source != "inverter" and not has_mid_device:
                 group_sensors["consumption"] = None
                 group_sensors["consumption_lifetime"] = None
-            elif not has_mid_device and any(
-                member.get("consumption_basis") == BASIS_LOAD_SIDE
-                for _, member in group_devices
-            ):
-                # The group sums member consumption, so its lifetime series
-                # changed together with that of its 12000XPs (#659).
-                pg_device_data["consumption_basis"] = BASIS_LOAD_SIDE
 
             if stale_members:
                 # Error key -> all PG sensor entities go unavailable

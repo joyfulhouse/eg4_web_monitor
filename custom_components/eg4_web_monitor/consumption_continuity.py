@@ -7,18 +7,15 @@ Assistant's recorder takes a drop of more than 10 % for a meter reset and adds
 the *entire* new value to the statistics, and the dip guard would hold a smaller
 one for weeks.
 
-So the first load-side value after the upgrade decides one fixed offset, the last
-recorded value minus the new one. It is kept in HA's restore data under
-``CONTINUITY_STORE_KEY``, as ``offset`` once decided and as ``pending_baseline``
-before that. v3.5.2 drops the key, so an upgrade after a rollback starts again
-from the last value that v3.5.2 published.
-
-A new entity, and a series whose formula did not change, get offset 0. The offset
-ends when the counters are reset, because the recorder then starts over as well.
+So the sensor adds a fixed offset: the last published value minus the first one
+of the new formula. The same happens when the formula changes later, because the
+type code or the firmware version was read late or wrong. Offset and formula are
+kept in HA's restore data under ``CONTINUITY_STORE_KEY``. v3.5.2 drops them, so
+an upgrade after a rollback starts again from the last value v3.5.2 published.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import logging
 from typing import Any, override
 
@@ -27,78 +24,84 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util.unit_conversion import EnergyConverter
 
-from .base_entity import _finite_number
+from .base_entity import _RESET_DETECTION_THRESHOLD, _finite_number
 from .coordinator_mappings import _energy_balance
-from .energy_provenance import BALANCE_KEYS, BASIS_LOAD_SIDE
+from .energy_provenance import BALANCE_KEYS, BASIS_BALANCE, BASIS_LOAD_SIDE
 
 _LOGGER = logging.getLogger(__name__)
 
 CONTINUITY_SENSOR_KEY = "consumption_lifetime"
 CONTINUITY_STORE_KEY = "eg4_consumption_continuity"
+BASIS_PORTAL = "portal"
+
+
+@dataclass(frozen=True)
+class Continuity:
+    """The offset of a series, and the formula it belongs to."""
+
+    offset: float = 0.0
+    # None until the first value is published.
+    basis: str | None = None
 
 
 @dataclass
 class ContinuityStoredData(SensorExtraStoredData):
-    """Native sensor restore data plus the continuity record."""
+    """Native sensor restore data plus the offset and the last published value."""
 
-    continuity: dict[str, float]
+    continuity: Continuity
+    last: float | None
 
     @override
     def as_dict(self) -> dict[str, Any]:
-        """Add the continuity record beside HA's native restore fields."""
-        return {**super().as_dict(), CONTINUITY_STORE_KEY: self.continuity}
-
-
-@dataclass(frozen=True)
-class RestoredContinuity:
-    """What the restore data says about the offset."""
-
-    offset: float = 0.0
-    pending: float | None = None
-    # A record exists, so the recorder must not replace its decision.
-    recorded: bool = False
+        """Add the record beside HA's native restore fields."""
+        record = {**asdict(self.continuity), "last": self.last}
+        return {**super().as_dict(), CONTINUITY_STORE_KEY: record}
 
 
 def restored_continuity(
-    data: Mapping[str, Any] | None, native_unit: str | None
-) -> RestoredContinuity:
-    """Read the continuity record, or the value that v3.5.2 or older published.
+    data: Mapping[str, Any] | None,
+) -> tuple[Continuity, float | None]:
+    """Read the record: the offset, and the last published value."""
+    record = (data or {}).get(CONTINUITY_STORE_KEY)
+    if not isinstance(record, Mapping):
+        return Continuity(), None
+    last = _finite_number(record.get("last"))
+    offset = _finite_number(record.get("offset"))
+    basis = record.get("basis")
+    if offset is None or basis not in (BASIS_LOAD_SIDE, BASIS_BALANCE, BASIS_PORTAL):
+        return Continuity(), last
+    return Continuity(offset, basis), last
 
-    A malformed record counts as decided without an offset: only a version that
-    already used the new formula can have written it.
+
+def next_continuity(
+    current: Continuity, device: Mapping[str, Any], raw: float, last: float | None
+) -> Continuity:
+    """Return the offset for the counter ``raw`` after the published ``last``."""
+    basis = device.get("consumption_basis")
+    offset = current.offset
+    if last is None:
+        pass  # A new entity, or one without statistics.
+    elif current.basis is None:
+        if basis == BASIS_LOAD_SIDE and raw < last and _same_counters(device, last):
+            offset = last - raw
+    elif {current.basis, basis} == {BASIS_LOAD_SIDE, BASIS_BALANCE}:
+        offset = last - raw
+    elif offset and raw + offset < _RESET_DETECTION_THRESHOLD * last:
+        # The counters were reset, and the recorder starts over with them.
+        offset = 0.0
+    # The portal's counter equals the load side, so it keeps the offset.
+    return Continuity(offset, basis or current.basis or BASIS_PORTAL)
+
+
+def _same_counters(device: Mapping[str, Any], last: float) -> bool:
+    """Whether v3.5.2 can have published ``last`` from the present counters.
+
+    Its balance only grows, so a higher value is from before a counter reset.
     """
-    if not data:
-        return RestoredContinuity()
-    stored = data.get(CONTINUITY_STORE_KEY)
-    if isinstance(stored, Mapping):
-        offset = _finite_number(stored.get("offset"))
-        if offset is not None and offset >= 0:
-            return RestoredContinuity(offset=offset, recorded=True)
-        return RestoredContinuity(
-            pending=_finite_number(stored.get("pending_baseline")), recorded=True
-        )
-    restored = SensorExtraStoredData.from_dict(dict(data))
-    if restored is None or restored.native_unit_of_measurement != native_unit:
-        return RestoredContinuity()
-    return RestoredContinuity(pending=_finite_number(restored.native_value))
-
-
-def decide_offset(device: Mapping[str, Any], raw: float, baseline: float) -> float:
-    """Return the offset that continues a series from ``baseline``.
-
-    The balance that v3.5.2 would publish now, from the same counters, tells a
-    changed formula from counters that were reset: the balance only grows, so a
-    baseline above it does not come from these counters.
-    """
-    if device.get("consumption_basis") != BASIS_LOAD_SIDE or raw >= baseline:
-        return 0.0
     sensors = device.get("sensors", {})
     counters = [sensors.get(f"{key}_lifetime") for key in BALANCE_KEYS]
-    if None not in counters:
-        balance = _energy_balance(*counters)
-        if balance is not None and baseline > 1.01 * balance:
-            return 0.0
-    return baseline - raw
+    balance = None if None in counters else _energy_balance(*counters)
+    return balance is None or last <= 1.01 * balance
 
 
 async def async_recorded_state(

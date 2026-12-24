@@ -7,8 +7,7 @@ from typing import Any, cast
 from homeassistant.util import dt as dt_util
 from pylxpweb.provenance import EnergyProvenance, derived_provenance
 
-from .const import INVERTER_FAMILY_EG4_OFFGRID, INVERTER_FAMILY_UNKNOWN, SENSOR_TYPES
-from .utils import known_firmware_version
+from .const import SENSOR_TYPES
 
 BALANCE_KEYS = ("yield", "discharging", "grid_import", "charging", "grid_export")
 # Load-side consumption of a 12000XP (#659): inverter output + EPS output +
@@ -27,40 +26,17 @@ BASIS_LOAD_SIDE = "load_side"
 BASIS_BALANCE = "balance"
 
 
-def local_consumption_basis(
-    features: Mapping[str, Any], is_12000xp: bool | None, firmware: str | None
-) -> str | None:
+def local_consumption_basis(is_12000xp: bool | None) -> str:
     """Return the formula for an inverter's locally derived consumption (#659).
 
     Only the 12000XP was compared with the portal. The 6000XP and the SNA PRO-EU
-    keep the balance until somebody has done that for them.
-
-    Returns:
-        None while it is not known whether the inverter is a 12000XP. Consumption
-        then stays unknown: the two formulas are about 10 % apart, and changing
-        from one to the other would add false energy to the statistics.
+    keep the balance until somebody has done that for them, and so does an
+    inverter that is not identified (yet).
     """
-    if is_12000xp:
-        return BASIS_LOAD_SIDE
-    # An LXP 3.6K never reports a type code (#767), but its firmware is not CEAA.
-    version = known_firmware_version({"firmware_version": firmware})
-    other_firmware = version is not None and not version.upper().startswith("CEAA-")
-    if (
-        is_12000xp is False
-        or other_firmware
-        or features.get("inverter_family")
-        not in (
-            None,
-            "",
-            INVERTER_FAMILY_UNKNOWN,
-            INVERTER_FAMILY_EG4_OFFGRID,
-        )
-    ):
-        return BASIS_BALANCE
-    return None
+    return BASIS_LOAD_SIDE if is_12000xp else BASIS_BALANCE
 
 
-def consumption_operand_keys(basis: str | None) -> tuple[str, ...]:
+def consumption_operand_keys(basis: str) -> tuple[str, ...]:
     """Return the daily operands behind locally derived inverter consumption."""
     return LOAD_SIDE_KEYS if basis == BASIS_LOAD_SIDE else BALANCE_KEYS
 

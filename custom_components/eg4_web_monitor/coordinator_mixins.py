@@ -77,9 +77,8 @@ from .energy_evidence import (
     reconcile_daily_evidence,
 )
 from .energy_provenance import (
-    BASIS_BALANCE,
     BASIS_LOAD_SIDE,
-    consumption_operand_keys,
+    LOAD_SIDE_KEYS,
     local_consumption_basis,
     local_daily_sample_times,
     mapped_daily_sample_times,
@@ -3141,20 +3140,17 @@ class DeviceProcessingMixin(_MixinBase):
         # Note: GridBOSS uses a different aggregation strategy — CT summation
         # (L1 + L2) via _safe_sum() in MIDRuntimePropertiesMixin, not energy
         # balance.  See pylxpweb _mid_runtime_properties.py for details.
-        basis = None
+        load_side = False
         if inverter.transport is not None:
-            # Cloud-only records carry no basis: the portal's own counters never
-            # changed (#659).
-            basis = local_consumption_basis(
-                features, answers["two_pv_inputs"], firmware_version
-            )
+            # Cloud-only records carry no basis: they show the portal's counters.
+            basis = local_consumption_basis(answers["two_pv_inputs"])
             processed["consumption_basis"] = basis
-        load_side = basis == BASIS_LOAD_SIDE
-        if inverter.transport is not None and basis != BASIS_BALANCE:
+            load_side = basis == BASIS_LOAD_SIDE
+        if load_side:
             # From the same snapshot that LOCAL maps, because the EPS, inverter
             # and AC charge counters are only added to the sensors below.
             usage: tuple[float | None, float | None] = (None, None)
-            if load_side and transport_energy is not None and not local_energy_gap:
+            if transport_energy is not None and not local_energy_gap:
                 usage = load_side_consumption(transport_energy)
             sensors = processed["sensors"]
             sensors["consumption"], sensors["consumption_lifetime"] = usage
@@ -3264,14 +3260,14 @@ class DeviceProcessingMixin(_MixinBase):
                 local_daily_sample_times(
                     consumption,
                     transport_energy,
-                    consumption_keys=consumption_operand_keys(basis),
+                    consumption_keys=LOAD_SIDE_KEYS,
                 )
             )
             processed["energy_evidence"].update(
                 local_daily_evidence(
                     consumption,
                     transport_energy,
-                    consumption_keys=consumption_operand_keys(basis),
+                    consumption_keys=LOAD_SIDE_KEYS,
                 )
             )
         processed["energy_evidence"].update(

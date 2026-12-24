@@ -1298,6 +1298,27 @@ def load_side_consumption(
     )
 
 
+def group_member_sensors(device_data: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Return a member's sensors for its group's sums.
+
+    A group's consumption is the energy balance in every connection mode, also
+    with 12000XPs in it (#659). Otherwise LOCAL and HYBRID, which use the same
+    group entity, would publish different totals.
+    """
+    sensors: Mapping[str, Any] = device_data.get("sensors", {})
+    if device_data.get("consumption_basis") != BASIS_LOAD_SIDE:
+        return sensors
+    return {
+        **sensors,
+        **{
+            f"consumption{suffix}": _energy_balance(
+                *(sensors.get(f"{key}{suffix}") for key in BALANCE_KEYS)
+            )
+            for suffix in ("", "_lifetime")
+        },
+    }
+
+
 def blank_incomplete_group_energy(
     sensors: dict[str, Any], members: list[Mapping[str, Any]]
 ) -> None:
@@ -1314,7 +1335,7 @@ def blank_incomplete_group_energy(
 
 
 def _build_energy_sensor_mapping(
-    energy_data: "InverterEnergyData", consumption_basis: str | None = BASIS_BALANCE
+    energy_data: "InverterEnergyData", consumption_basis: str = BASIS_BALANCE
 ) -> dict[str, Any]:
     """Build sensor mapping from energy data object.
 
@@ -1337,7 +1358,6 @@ def _build_energy_sensor_mapping(
     Args:
         energy_data: EnergyData object from pylxpweb transport.
         consumption_basis: Consumption formula, see ``local_consumption_basis``.
-            None leaves consumption unknown.
 
     Returns:
         Dictionary mapping sensor keys to values.
@@ -1404,11 +1424,9 @@ def _build_energy_sensor_mapping(
         "generator_energy": energy_data.generator_energy_today,
         "generator_energy_lifetime": energy_data.generator_energy_total,
     }
-    if consumption_basis != BASIS_BALANCE:
-        mapping["consumption"], mapping["consumption_lifetime"] = (
-            load_side_consumption(energy_data)
-            if consumption_basis == BASIS_LOAD_SIDE
-            else (None, None)
+    if consumption_basis == BASIS_LOAD_SIDE:
+        mapping["consumption"], mapping["consumption_lifetime"] = load_side_consumption(
+            energy_data
         )
     return mapping
 

@@ -24,7 +24,6 @@ else:
 
 from . import EG4ConfigEntry
 from .base_entity import (
-    _RESET_DETECTION_THRESHOLD,
     EG4BaseBatterySensor,
     EG4BaseSensor,
     EG4BatteryBankEntity,
@@ -58,9 +57,10 @@ from .coordinator import (
 )
 from .consumption_continuity import (
     CONTINUITY_SENSOR_KEY,
+    Continuity,
     ContinuityStoredData,
     async_recorded_state,
-    decide_offset,
+    next_continuity,
     restored_continuity,
 )
 from .coordinator_mappings import (
@@ -970,10 +970,9 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
     """
 
     _consumption_statistics_disabled = False
-    # One-time lifetime offset of the 12000XP; see consumption_continuity (#659).
-    _continuity_tracked = False
-    _continuity_offset = 0.0
-    _continuity_pending: float | None = None
+    # Lifetime offset of a 12000XP; see consumption_continuity (#659). None on
+    # every other sensor, and until the restore data is read.
+    _continuity: Continuity | None = None
     _continuity_preview = False
 
     async def async_added_to_hass(self) -> None:
@@ -991,80 +990,61 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
                 self._consumption_statistics_disabled
                 or entry_has_known_gridboss(self.hass, self.coordinator.entry)
             )
-        if self._sensor_key == CONTINUITY_SENSOR_KEY:
-            # Read before super() publishes the first state, which would
-            # otherwise decide without the pre-upgrade baseline.
-            extra = await self.async_get_last_extra_data()
-            restored = restored_continuity(
-                extra.as_dict() if extra is not None else None,
-                self.native_unit_of_measurement,
+        if self._device_type != "inverter" or self._sensor_key != CONTINUITY_SENSOR_KEY:
+            await super().async_added_to_hass()
+            return
+        extra = await self.async_get_last_extra_data()
+        continuity, last = restored_continuity(extra.as_dict() if extra else None)
+        if last is None:
+            last = await async_recorded_state(
+                self.hass, self.entity_id, self.native_unit_of_measurement
             )
-            self._continuity_offset = restored.offset
-            self._continuity_pending = restored.pending
-            if not restored.recorded:
-                recorded = await async_recorded_state(
-                    self.hass, self.entity_id, self.native_unit_of_measurement
-                )
-                candidates = [v for v in (restored.pending, recorded) if v is not None]
-                self._continuity_pending = max(candidates) if candidates else None
-            self._continuity_tracked = True
         await super().async_added_to_hass()
+        if last is not None and self.state_class == SensorStateClass.TOTAL_INCREASING:
+            # HA stopped while the value was unknown, or without storing it.
+            self._last_reported_value = max(last, self._last_reported_value or last)
+        self._continuity = continuity
 
     def _get_raw_value(self) -> Any:
         """Add the lifetime-consumption offset to the counters (#659)."""
         raw = super()._get_raw_value()
-        if (
-            not self._continuity_tracked
-            or isinstance(raw, bool)
-            or not isinstance(raw, (int, float))
-        ):
+        if self._continuity is None or not isinstance(raw, (int, float)):
             return raw
-        offset = self._continuity_offset
-        if self._continuity_pending is not None:
-            offset = 0.0
-            if self.state_class == SensorStateClass.TOTAL_INCREASING:
-                devices = (self.coordinator.data or {}).get("devices", {})
-                offset = decide_offset(
-                    devices.get(self._serial, {}), raw, self._continuity_pending
-                )
-        elif (
-            offset
-            and (last := self._last_reported_value)
-            and raw + offset < _RESET_DETECTION_THRESHOLD * last
-        ):
-            # The counters were reset, and the recorder starts over with them.
-            offset = 0.0
+        devices = (self.coordinator.data or {}).get("devices", {})
+        continuity = next_continuity(
+            self._continuity,
+            devices.get(self._serial, {}),
+            raw,
+            self._last_reported_value,
+        )
         if not self._continuity_preview:
-            if offset != self._continuity_offset:
+            if continuity.offset != self._continuity.offset:
                 _LOGGER.info(
                     "%s: lifetime consumption offset is now %.1f kWh (#659)",
                     self.entity_id,
-                    offset,
+                    continuity.offset,
                 )
-            self._continuity_offset = offset
-            self._continuity_pending = None
-        return raw + offset if offset else raw
+            self._continuity = continuity
+        return raw + continuity.offset if continuity.offset else raw
 
     @property
     def extra_restore_state_data(self) -> SensorExtraStoredData:
-        """Store the offset, without deciding it.
+        """Store the offset, without changing it.
 
         HA also calls this every 15 minutes, even for an unavailable entity.
         """
-        if not self._continuity_tracked:
+        if self._continuity is None:
             return super().extra_restore_state_data
         self._continuity_preview = True
         try:
             value = self._guarded_value(update_baseline=False)
         finally:
             self._continuity_preview = False
-        pending = self._continuity_pending
         return ContinuityStoredData(
             value,
             self.native_unit_of_measurement,
-            {"offset": self._continuity_offset}
-            if pending is None
-            else {"pending_baseline": pending},
+            self._continuity,
+            self._last_reported_value,
         )
 
     @property

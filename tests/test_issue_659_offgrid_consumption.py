@@ -5,7 +5,7 @@ The counters are from sanitized diagnostics of three 12000XP units in #659 and
 """
 
 from datetime import UTC, datetime, timedelta
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 from homeassistant.components.sensor import SensorExtraStoredData
@@ -13,7 +13,9 @@ from homeassistant.core import State
 from homeassistant.helpers.restore_state import async_get as async_get_restore_data
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from pylxpweb.devices import ParallelGroup
 from pylxpweb.provenance import EnergyProvenance
+from pylxpweb.transports.data import InverterEnergyData, InverterRuntimeData
 from pytest_homeassistant.common import (
     MockConfigEntry,
     MockEntityPlatform,
@@ -27,9 +29,9 @@ from pytest_homeassistant.components.recorder.common import (
 from custom_components.eg4_web_monitor.const import DOMAIN
 from custom_components.eg4_web_monitor.consumption_continuity import (
     CONTINUITY_STORE_KEY,
-    RestoredContinuity,
+    Continuity,
     async_recorded_state,
-    decide_offset,
+    next_continuity,
     restored_continuity,
 )
 from custom_components.eg4_web_monitor.coordinator import EG4DataUpdateCoordinator
@@ -48,7 +50,8 @@ from custom_components.eg4_web_monitor.energy_provenance import (
     local_daily_sample_times,
 )
 from custom_components.eg4_web_monitor.sensor import EG4InverterSensor
-from tests.conftest import make_transport_spec
+from custom_components.eg4_web_monitor.utils import apply_firmware_rules
+from tests.conftest import make_real_inverter, make_transport_spec
 from tests.test_consumption_evidence import _inverter, _reported_energy, know_model
 from tests.test_hybrid_energy_fallback import SERIAL, cloud, coordinator
 from tests.test_parallel_group_energy_continuity import _recorded_delta
@@ -123,25 +126,25 @@ def test_missing_counter_is_unknown_not_a_drop(missing):
 
 
 @pytest.mark.parametrize(
-    "family,is_12000xp,firmware,basis",
+    "code,firmware,basis",
     [
-        ("EG4_OFFGRID", True, "ceaa-0709", "load_side"),
+        (54, "ceaa-0709", "load_side"),
+        (2102, "ceaa-0709", "load_side"),
         # 6000XP and SNA PRO-EU: not compared with the portal yet.
-        ("EG4_OFFGRID", False, "ccaa-1515", "balance"),
-        ("EG4_HYBRID", False, "FAAB-2727", "balance"),
-        ("EG4_HYBRID", None, "Unknown", "balance"),
-        # An LXP 3.6K never reports a type code (#767).
-        ("UNKNOWN", None, "AAAA-221D", "balance"),
-        # Not known yet, so neither formula may be published.
-        ("EG4_OFFGRID", None, "Unknown", None),
-        ("UNKNOWN", None, "ceaa-0709", None),
-        ("UNKNOWN", None, "", None),
-        (None, None, None, None),
+        (38, "ccaa-1515", "balance"),
+        (54, "ccaa-1515", "balance"),
+        (2092, "FAAB-2727", "balance"),
+        # An LXP 3.6K never reports a type code (#767), and a family that was
+        # guessed from the model name does not make one known.
+        (0, "AAAA-221D", "balance"),
+        (None, "ceaa-0709", "balance"),
+        (54, "Unknown", "balance"),
     ],
 )
-def test_basis(family, is_12000xp, firmware, basis):
-    features = {"inverter_family": family}
-    assert local_consumption_basis(features, is_12000xp, firmware) == basis
+def test_basis(code, firmware, basis):
+    features = {"device_type_code": code}
+    answer = apply_firmware_rules({}, SERIAL, features, firmware)["two_pv_inputs"]
+    assert local_consumption_basis(answer) == basis
 
 
 @pytest.mark.parametrize(
@@ -149,7 +152,7 @@ def test_basis(family, is_12000xp, firmware, basis):
     [
         ("ceaa-0709", "load_side", 2.4, 4367.2),
         ("ccaa-1515", "balance", 3.3, 4868.0),
-        ("Unknown", None, None, None),
+        ("Unknown", "balance", 3.3, 4868.0),
     ],
 )
 @pytest.mark.parametrize("mode", ["local", "hybrid"])
@@ -252,6 +255,28 @@ def _record(sensor):
     return sensor.extra_restore_state_data.as_dict()[CONTINUITY_STORE_KEY]
 
 
+def _entry(offset, last, basis="load_side"):
+    """Return the record that the integration stores."""
+    return {
+        "offset": pytest.approx(offset),
+        "basis": basis,
+        "last": last if last is None else pytest.approx(last),
+    }
+
+
+async def _restart(hass, sensor, device):
+    """Restart HA with other device data and return the new entity."""
+    payload = sensor.extra_restore_state_data.as_dict()
+    await sensor.async_remove()
+    new = _sensor(
+        _coordinator(hass, {sensor._serial: device}),
+        sensor._serial,
+        device_type=sensor._device_type,
+    )
+    await _add(hass, new, payload)
+    return new
+
+
 async def _statistics(hass, sensor, values):
     """Return the kWh that HA's compiler adds after ``values[0]``."""
     start = dt_util.utcnow().replace(second=0, microsecond=0)
@@ -273,7 +298,7 @@ async def test_upgrade_adds_only_real_consumption(hass):
     await _add(hass, sensor, _stored(BALANCE))
     values = [BALANCE, sensor.native_value]
     assert values[1] == pytest.approx(BALANCE)
-    assert _record(sensor) == {"offset": pytest.approx(OFFSET)}
+    assert _record(sensor) == _entry(OFFSET, BALANCE)
 
     device["sensors"]["consumption_lifetime"] = LOAD_SIDE + 0.7
     values.append(sensor.native_value)
@@ -309,32 +334,60 @@ def test_offset_decision(basis, raw, balance, expected):
             "grid_export_lifetime": 0.0,
         }
     device = _device(raw, basis, **counters)
-    assert decide_offset(device, raw, BALANCE) == pytest.approx(expected)
+    stored = "portal" if basis == "cloud" else basis
+    assert next_continuity(Continuity(), device, raw, BALANCE) == Continuity(
+        pytest.approx(expected), stored
+    )
 
 
-def test_restore_record_shapes():
-    baseline = RestoredContinuity(pending=BALANCE)
-    assert restored_continuity(_stored(BALANCE), "kWh") == baseline
-    assert restored_continuity(_stored(BALANCE), "Wh") == RestoredContinuity()
-    assert restored_continuity(None, "kWh") == RestoredContinuity()
-    assert restored_continuity(_stored(None), "kWh") == RestoredContinuity()
-    for record, expected in (
-        ({"offset": 606.4}, RestoredContinuity(offset=606.4, recorded=True)),
+@pytest.mark.parametrize(
+    "record,expected",
+    [
+        (None, (Continuity(), None)),
+        ({}, (Continuity(), None)),
         (
-            {"pending_baseline": 5000.0},
-            RestoredContinuity(pending=5000.0, recorded=True),
+            {"offset": -9.5, "basis": "balance", "last": BALANCE},
+            (Continuity(-9.5, "balance"), BALANCE),
         ),
-        ({"offset": "nan"}, RestoredContinuity(recorded=True)),
-        ({"offset": -1}, RestoredContinuity(recorded=True)),
-        ({"offset": True}, RestoredContinuity(recorded=True)),
-    ):
-        assert restored_continuity(_stored(BALANCE, record), "kWh") == expected
+        # Malformed: decided again, from the last published value.
+        (
+            {"offset": "nan", "basis": "load_side", "last": BALANCE},
+            (Continuity(), BALANCE),
+        ),
+        ({"offset": 1.0, "basis": [], "last": BALANCE}, (Continuity(), BALANCE)),
+    ],
+)
+def test_restore_record_shapes(record, expected):
+    assert restored_continuity(_stored(BALANCE, record)) == expected
 
 
 async def test_offset_stays_after_a_restart_and_without_the_local_connection(hass):
     sensor = _sensor(_coordinator(hass, {SERIAL: _device(5262.0, "cloud")}))
-    await _add(hass, sensor, _stored(5868.0, {"offset": 606.4}))
+    record = {"offset": 606.4, "basis": "load_side", "last": 5868.0}
+    await _add(hass, sensor, _stored(5868.0, record))
     assert sensor.native_value == pytest.approx(5868.4)
+    assert _record(sensor) == _entry(606.4, 5868.4)
+
+
+@pytest.mark.parametrize("upgraded", [True, False])
+async def test_one_wrong_start_adds_no_energy(hass, upgraded):
+    """A wrong type code or firmware version selects the balance for a while."""
+    sensor = _sensor(_coordinator(hass, {SERIAL: _device(LOAD_SIDE)}))
+    await _add(hass, sensor, _stored(BALANCE) if upgraded else None)
+    first = BALANCE if upgraded else LOAD_SIDE
+    values = [sensor.native_value]
+    assert values == [pytest.approx(first)]
+
+    for basis, start in (("balance", BALANCE + 1), ("load_side", LOAD_SIDE + 1)):
+        device = _device(start, basis)
+        sensor = await _restart(hass, sensor, device)
+        # Only what was used while the formula changed is missing.
+        values.append(sensor.native_value)
+        assert values[-1] == pytest.approx(values[-2])
+        device["sensors"]["consumption_lifetime"] += 0.5
+        values.append(sensor.native_value)
+    assert _record(sensor) == _entry(first + 1 - LOAD_SIDE - 1.5, first + 1)
+    assert await _statistics(hass, sensor, values) == pytest.approx(1.0)
 
 
 async def test_second_upgrade_continues_from_the_rolled_back_version(hass):
@@ -342,7 +395,7 @@ async def test_second_upgrade_continues_from_the_rolled_back_version(hass):
     sensor = _sensor(_coordinator(hass, {SERIAL: _device(5300.0)}))
     await _add(hass, sensor, _stored(5911.2))
     assert sensor.native_value == pytest.approx(5911.2)
-    assert _record(sensor) == {"offset": pytest.approx(611.2)}
+    assert _record(sensor) == _entry(611.2, 5911.2)
 
 
 @pytest.mark.parametrize("basis", ["load_side", "cloud"])
@@ -350,7 +403,8 @@ async def test_new_sensor_shows_the_portal_value(hass, basis):
     sensor = _sensor(_coordinator(hass, {SERIAL: _device(LOAD_SIDE, basis)}))
     await _add(hass, sensor)
     assert sensor.native_value == LOAD_SIDE
-    assert _record(sensor) == {"offset": 0.0}
+    stored = "portal" if basis == "cloud" else basis
+    assert _record(sensor) == _entry(0.0, LOAD_SIDE, stored)
 
 
 async def test_offset_ends_when_the_counters_are_reset(hass):
@@ -362,16 +416,16 @@ async def test_offset_ends_when_the_counters_are_reset(hass):
     device["sensors"]["consumption_lifetime"] = 0.3
     # The restore snapshot shows it, but leaves the decision to the next state.
     assert sensor.extra_restore_state_data.native_value == 0.3
-    assert _record(sensor) == {"offset": pytest.approx(OFFSET)}
+    assert _record(sensor) == _entry(OFFSET, BALANCE)
     values.append(sensor.native_value)
     assert values[-1] == 0.3
-    assert _record(sensor) == {"offset": 0.0}
+    assert _record(sensor) == _entry(0.0, 0.3)
     assert await _statistics(hass, sensor, values) == pytest.approx(0.3)
 
 
 async def test_restore_snapshot_does_not_decide(hass):
     """HA takes it every 15 minutes, also from an unavailable entity."""
-    device = _device(None, None)
+    device = _device(None)
     sensor = _sensor(_coordinator(hass, {SERIAL: device}))
     await _add(hass, sensor, _stored(BALANCE))
     assert sensor.native_value is None
@@ -383,9 +437,9 @@ async def test_restore_snapshot_does_not_decide(hass):
         for item in async_get_restore_data(hass).async_get_stored_states()
         if item.state.entity_id == sensor.entity_id
     )
-    assert stored.extra_data.as_dict()[CONTINUITY_STORE_KEY] == {
-        "pending_baseline": BALANCE
-    }
+    assert stored.extra_data.as_dict()[CONTINUITY_STORE_KEY] == _entry(
+        0.0, BALANCE, None
+    )
     del device["error"]
     assert sensor.native_value == pytest.approx(BALANCE)
 
@@ -409,43 +463,85 @@ async def test_cloud_only_rounding_dip_is_not_an_offset(hass):
     lifetime = data["sensors"]["consumption_lifetime"]
     sensor = _sensor(_coordinator(hass, {SERIAL: data}))
     await _add(hass, sensor, _stored(lifetime + 0.1))
-    assert _record(sensor) == {"offset": 0.0}
+    assert _record(sensor) == _entry(0.0, lifetime + 0.1, "portal")
     data["sensors"]["consumption_lifetime"] = lifetime + 0.4
     assert sensor.native_value == pytest.approx(lifetime + 0.4)
 
 
-async def test_local_group_keeps_its_series(hass):
-    """The group sums its members and waits until all of them are identified."""
-    entry = MockConfigEntry(domain=DOMAIN, data={"connection_type": "local"})
+def _snapshot(pv, discharge, grid_import, charge, inverter, eps, ac_charge):
+    """Return a snapshot with these lifetime counters, and the same today."""
+    counters = {
+        "pv_energy": pv,
+        "discharge_energy": discharge,
+        "grid_import": grid_import,
+        "charge_energy": charge,
+        "grid_export": 0.0,
+        "inverter_energy": inverter,
+        "eps_energy": eps,
+        "ac_charge_energy": ac_charge,
+    }
+    return InverterEnergyData(
+        **{f"{k}_{day}": v for k, v in counters.items() for day in ("today", "total")}
+    )
+
+
+async def _group(hass, mode, used=0.0):
+    """Build the group of the two #730 inverters like LOCAL or HYBRID does."""
+    data = {"connection_type": mode, "username": "test", "password": "test"}
+    entry = MockConfigEntry(domain=DOMAIN, data=data)
     entry.add_to_hass(hass)
     coord = EG4DataUpdateCoordinator(hass, entry)
     coord.update_interval = None
-    coord.get_device_info = MagicMock(return_value=None)
-    coord._register_pg_device = MagicMock()
-    group = "parallel_group_a"
-
-    async def publish(*members):
-        devices = {
-            f"SYNTH0000{i}": {**_device(value, basis), "parallel_number": 1}
-            for i, (value, basis) in enumerate(members)
+    coord.get_device_info = Mock(return_value=None)
+    coord._register_pg_device = Mock()
+    members, devices = [], {}
+    for serial, energy in (
+        (
+            "SYNTH00001",
+            _snapshot(5880.7, 4752.0, 7023.0 + used, 5064.7, 0.4, 7285.7, 2547.2),
+        ),
+        ("SYNTH00002", _snapshot(66.3, 57.5, 61.0, 60.4, 0.0, 73.4, 26.5)),
+    ):
+        inv = make_real_inverter(serial, runtime=InverterRuntimeData(pv_total_power=1))
+        inv._transport_energy = energy
+        members.append(inv)
+        devices[serial] = {
+            "type": "inverter",
+            "parallel_number": 1,
+            "consumption_basis": "load_side",
+            "sensors": _build_energy_sensor_mapping(energy, "load_side"),
         }
+    if mode == "local":
         await coord._process_local_parallel_groups({"devices": devices})
-        coord.async_set_updated_data({"devices": devices})
-
-    await publish((LOAD_SIDE / 2, "load_side"), (None, None))
-    sensor = _sensor(coord, group, device_type="parallel_group")
-    await _add(hass, sensor, _stored(BALANCE))
-    assert sensor.native_value is None
-    assert _record(sensor) == {"pending_baseline": BALANCE}
-
-    values = [BALANCE, None]
-    for growth in (0.0, 0.7):
-        # A 12000XP beside an inverter that keeps the balance.
-        await publish((LOAD_SIDE / 2, "load_side"), (LOAD_SIDE / 2 + growth, "balance"))
-        values.append(sensor.native_value)
-    assert _record(sensor) == {"offset": pytest.approx(OFFSET)}
-    assert await _statistics(hass, sensor, values) == pytest.approx(0.7)
+        group = devices["parallel_group_a"]
+    else:
+        real = ParallelGroup(Mock(), Mock(), "A", "SYNTH00001")
+        real.inverters = members
+        real._energy = real._compute_energy_from_inverters()
+        group = await coord._process_parallel_group_object(real)
     await coord.async_shutdown()
+    return group
+
+
+@pytest.mark.parametrize("modes", [("local", "hybrid"), ("hybrid", "local")])
+async def test_group_is_the_same_in_local_and_hybrid(hass, modes):
+    """Both modes use one entity, so they must also use one formula."""
+    published = 12591.0 + 124.4  # by v3.5.2, in both modes
+    group = await _group(hass, modes[0])
+    assert group["sensors"]["consumption"] == pytest.approx(published)
+    sensor = _sensor(
+        _coordinator(hass, {"parallel_group_a": group}),
+        "parallel_group_a",
+        device_type="parallel_group",
+    )
+    await _add(hass, sensor, _stored(published))
+    values = [published, sensor.native_value]
+    assert CONTINUITY_STORE_KEY not in sensor.extra_restore_state_data.as_dict()
+
+    sensor = await _restart(hass, sensor, await _group(hass, modes[1], used=1.0))
+    values.append(sensor.native_value)
+    assert values == pytest.approx([published, published, published + 1.0])
+    assert await _statistics(hass, sensor, values) == pytest.approx(1.0)
 
 
 # --- Baseline from the recorder --------------------------------------------
@@ -486,4 +582,4 @@ async def test_unknown_at_shutdown_uses_the_recorded_statistic(
     await _record_statistic(hass, freezer, sensor.entity_id, str(BALANCE))
     await _add(hass, sensor, _stored(None))
     assert sensor.native_value == pytest.approx(BALANCE)
-    assert _record(sensor) == {"offset": pytest.approx(OFFSET)}
+    assert _record(sensor) == _entry(OFFSET, BALANCE)

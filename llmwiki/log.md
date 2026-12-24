@@ -34,9 +34,11 @@ the portal's `totalUsage` to 0.1 kWh on three 12000XP units: the December diagno
 looked at EPS alone, so they found no substitute for the balance. The formula applies only to units recognized
 as a 12000XP, because no 6000XP or SNA PRO-EU was compared with the portal.
 [data-semantics.md](10-integration/data-semantics.md#433-a-12000xps-consumption-uses-load-side-counters-659)
-also has the one-time lifetime offset, which stops Home Assistant from taking the lower value for a meter reset.
-A first version of the offset (PR #776 before the merge of 3.5.2) added it to the old balance while the model
-was not known yet, and gave up on units with much loss and little load. Not run on hardware.
+also has the lifetime offset, which stops Home Assistant from taking the lower value for a meter reset.
+Earlier versions of PR #776 decided the offset only once, so a wrong type code at one start, or a parallel group
+whose entry changed between LOCAL and HYBRID, added false energy or stood still. The record now has the formula,
+and groups keep the balance in both modes. All three units run ceaa-0709 and exported nothing, so the export term
+is untested. Not run on hardware.
 
 ## 2026-12-23
 
