@@ -24,6 +24,15 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-24
+
+### ingest | The cloud forms ask for the server (#856)
+
+The address field was filled in with EG4's server, so a Luxpower owner who overlooked it sent their login to
+EG4, and an `http://` address was accepted without a warning.
+[config-flow.md](10-integration/config-flow.md) said nothing about the server; section 4.0 now does. Checked
+with the config flow tests; the form was not opened in a running Home Assistant.
+
 ## 2026-12-23
 
 ### ingest | 3.5.2 is the stable release of the 3.5.2 betas, on pylxpweb 0.10.0
