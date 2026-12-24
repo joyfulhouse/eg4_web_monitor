@@ -10,6 +10,8 @@ sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/468
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/470
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/454
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/852
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/165
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/798
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/817
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/818
@@ -131,7 +133,8 @@ verified-against:
 # The refreshed date applies only to that accounting check; other claims retain their pins.
 # Model-family section added 2026-12-22 from pylxpweb #468 and #470 (b0d667a) and #454 (f634bdf); the scope of
 # the H66, H67, H74 and I171-I173 rows narrowed in the same change. No claim count or grade changed.
-last-verified: 2026-12-22
+# "EPS energy per leg" added 2026-12-24 (#852) from the issue's readings; other claims retain their pins.
+last-verified: 2026-12-24
 ---
 
 # Register ground truth
@@ -615,13 +618,14 @@ Input registers I21, I22, I123-I125, I131 and I132 are reused for other quantiti
 I133-I138 hold the energy of the whole EPS output on both legs, not half of it on each
 ([#852](https://github.com/joyfulhouse/eg4_web_monitor/issues/852)). `asserted-unverified`, from four inverters:
 
-- an 18kPV and a FlexBOSS21 (FAAB-2727) and an LXP-LB (#165): L1, L2 and the whole-inverter counter are equal
+- an 18kPV and a FlexBOSS21 (both FAAB-2727), and an 18kPV with type code 44 (FAAB-2525,
+  [#165](https://github.com/joyfulhouse/eg4_web_monitor/issues/165)): L1, L2 and the whole-inverter counter are equal
 - an LXP-LB-BR: an owner reports the same for the lifetime values. In their export of 7 December, off-grid from
   17:00 to midnight, EPS Energy counted 5.1 kWh. L1 and L2 power, summed over that time, gave 5.2 kWh together
   (2.2 and 3.0). So the whole-inverter counter is right there, with unequal loads on the legs.
 
 Not known: whether off-grid models do the same, and why L1 and L2 power together exceeded EPS Energy in the
-daytime hours of that export, when the owner's separate grid-tied inverter was feeding in. The sensors stay, disabled by default.
+daytime hours of that export. According to the owner, a separate grid-tied inverter was feeding in then. The sensors stay, disabled by default.
 
 ### H20 per model
 
