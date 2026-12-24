@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 import pylxpweb
 import pytest
 
-from custom_components.eg4_web_monitor.const import DOMAIN
+from custom_components.eg4_web_monitor.const import CONF_PLANT_NAME, DOMAIN
 from custom_components.eg4_web_monitor.model_selection import observe
 from pytest_homeassistant.common import MockConfigEntry
 from tests.test_control_discovery import SERIAL
@@ -80,12 +80,33 @@ async def test_preview_shows_every_answer(hass):
         ("http", "Unknown"),
         ("http", "```\n[x](https://example.com)"),
         ("http", "x" * 61),
+        ("http", f"LXP {SECOND}"),
+        ("http", f"LXP {SECOND.lower()}"),
+        ("hybrid", "12345-67890"),
+        ("http", "BA 1234 5678"),
+        ("http", "192.168.1.50"),
+        ("http", "10.0.0.5"),
+        ("http", "eg4.example.com"),
+        ("http", "48.1371, 11.5753"),
+        ("http", "smith family-farm 2"),
     ],
 )
 async def test_portal_model_is_left_empty(hass, mode, model):
     entry = inventory(hass, mode)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_PLANT_NAME: "Smith Family Farm"}
+    )
     entry.runtime_data.data["devices"][SERIAL]["model"] = model
     assert "portal_model" not in _query((await _open(hass, entry))["url"])
+
+
+@pytest.mark.parametrize(
+    "model", ["SNA-US 15K", "12KPV-US 8-12K", "FlexBOSS21", "LXP-LB-EU 10K", "LXP 3.6K"]
+)
+async def test_real_model_names_are_kept(hass, model):
+    entry = inventory(hass, "http")
+    entry.runtime_data.data["devices"][SERIAL]["model"] = model
+    assert _query((await _open(hass, entry))["url"])["portal_model"] == model
 
 
 async def test_picker_with_two_inverters(hass):

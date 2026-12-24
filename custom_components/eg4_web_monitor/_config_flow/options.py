@@ -230,7 +230,6 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
             self.config_entry.data,
             self._devices()[serial],
             observed[serial],
-            serial,
         )
         return self.async_show_form(
             step_id="share_form",

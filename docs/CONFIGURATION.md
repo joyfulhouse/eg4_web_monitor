@@ -294,7 +294,8 @@ parameter sync.
 
 **Configure > Share this model** helps us recognize inverter models that the
 integration shows with a wrong name or wrong sensors, or doesn't know yet. The entry
-appears once the inverter's parameters have been read completely.
+appears once the inverter's parameters, type code and firmware version have been read
+completely and fit together.
 
 It shows a link to a form on GitHub and the answers that the link fills in: firmware
 version, type code, `HOLD_MODEL`, power rating code, the number of PV inputs that the
@@ -303,7 +304,8 @@ connection, the model name from the portal. You add the model from the sticker a
 number of MPPTs (independent PV inputs).
 
 The integration sends nothing itself. The form is public and needs a GitHub account.
-The prefilled answers contain no serial number, password or station name. If you attach
+The prefilled answers contain no serial number, password or station name. If the portal's
+model name could contain one, it is left out. If you attach
 a file, check it first.
 
 ## Entities and Controls

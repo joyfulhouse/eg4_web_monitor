@@ -15,6 +15,7 @@ import pylxpweb
 
 from .const import (
     CONF_CONNECTION_TYPE,
+    CONF_PLANT_NAME,
     CONNECTION_TYPE_HTTP,
     CONNECTION_TYPE_HYBRID,
 )
@@ -22,30 +23,41 @@ from .model_selection import Observation
 
 FORM_URL = "https://github.com/joyfulhouse/pylxpweb/issues/new"
 FORM_TEMPLATE = "device_sample.yml"
-_MODEL_NAME = re.compile(r"[\w .,+/()-]{1,60}")
+_MODEL_NAME = re.compile(r"[\w .,+/()-]{1,60}", re.ASCII)
+# A serial number, IP address or coordinate has more digits than any model name.
+_MAX_MODEL_DIGITS = 6
+_HOST = re.compile(r"\d+\.\d+\.\d+|[a-z]{2,}\.[a-z]{2,}", re.IGNORECASE)
 
 
-def _portal_model(
-    entry_data: Mapping[str, Any], obs: Observation, serial: str
-) -> str | None:
-    """Return the portal's model name; a local entry only has a derived one."""
+def _portal_model(entry_data: Mapping[str, Any], obs: Observation) -> str | None:
+    """Return the portal's model name; a local entry only has a derived one.
+
+    The name is text from outside, and the form is public. So a name that could
+    hold a serial number, an address or the station's name is left out.
+    """
     mode = entry_data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_HTTP)
     name = obs.detected.strip()
     if (
         mode not in (CONNECTION_TYPE_HTTP, CONNECTION_TYPE_HYBRID)
         or name == "Unknown"
         or not _MODEL_NAME.fullmatch(name)
-        or serial.lower() in name.lower()
+        or sum(char.isdigit() for char in name) > _MAX_MODEL_DIGITS
+        or _HOST.search(name)
     ):
         return None
-    return name
+    station = _letters(entry_data.get(CONF_PLANT_NAME))
+    return None if station and station in _letters(name) else name
+
+
+def _letters(text: str | None) -> str:
+    """Return only the letters and digits, in lower case."""
+    return "".join(char for char in (text or "").casefold() if char.isalnum())
 
 
 def sample_answers(
     entry_data: Mapping[str, Any],
     device: Mapping[str, Any],
     obs: Observation,
-    serial: str,
 ) -> dict[str, str]:
     """Return the form answers, keyed by the field ids of the issue form."""
     sample = []
@@ -61,7 +73,7 @@ def sample_answers(
     sample.append(f"pylxpweb: {pylxpweb.__version__}")
 
     answers = {"firmware": obs.firmware, "type_code": str(obs.h19)}
-    if model := _portal_model(entry_data, obs, serial):
+    if model := _portal_model(entry_data, obs):
         answers["portal_model"] = model
     answers["sample"] = "\n".join(sample)
     return answers
