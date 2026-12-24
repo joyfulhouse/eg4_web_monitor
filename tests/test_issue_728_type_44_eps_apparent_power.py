@@ -166,3 +166,42 @@ async def test_other_units_with_code_44_keep_them(hass, freezer) -> None:
     assert site.devices[0]["holding"][19] == 44
     seen = await _run(hass, freezer, site, "modbus")
     assert seen == [(BOTH, False)] * 4
+
+
+@pytest.mark.parametrize("mode", ["modbus", "dongle"])
+async def test_they_stay_away_when_the_type_code_cannot_be_stored(
+    hass, freezer, mode
+) -> None:
+    """The entry has another serial number and the off-grid family (#850)."""
+    freezer.move_to(NOW)
+    site = _type_44()
+    device = site.devices[0]
+    serial = device["serial"]
+    for index in range(5):  # the library falls back to H2-H6
+        device["input"][115 + index] = device["holding"][2 + index] = 0x3939
+    with fake_wire(site):
+        entry = await build_entry(site, mode)
+        transport = entry.data["local_transports"][0]
+        for key in ("device_type_code", "firmware_version"):
+            del transport[key]
+        transport["inverter_family"] = "EG4_OFFGRID"
+        await start(hass, site, entry, freezer)
+        # The first start creates them, and the live reading removes them once.
+        assert _registered(hass, entry) == set()
+        assert _notice(hass, serial)
+        issue_id = f"hybrid_eps_apparent_power_sensors_removed_{serial}"
+        ir.async_delete_issue(
+            hass, DOMAIN, repair_registry.repair_issue_id(hass, issue_id)
+        )
+        for _ in range(2):
+            await hass.config_entries.async_reload(entry.entry_id)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert (_registered(hass, entry), _notice(hass, serial)) == (set(), False)
+            for _ in range(2):
+                freezer.tick(BETWEEN_REFRESHES)
+                await entry.runtime_data.async_refresh()
+                await hass.async_block_till_done(wait_background_tasks=True)
+            assert (_registered(hass, entry), _notice(hass, serial)) == (set(), False)
+        assert "device_type_code" not in entry.data["local_transports"][0]
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)

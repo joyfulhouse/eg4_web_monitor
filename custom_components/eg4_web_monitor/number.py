@@ -1710,7 +1710,9 @@ class ACChargeSOCLimitNumber(EG4BaseNumberEntity):
 
 
 class ACChargeStartBatterySOCNumber(EG4BaseNumberEntity):
-    """AC Charge Start Battery SOC (reg 160, EG4_OFFGRID + EG4_HYBRID, GH #331).
+    """AC Charge Start Battery SOC (reg 160, GH #331).
+
+    On EG4_OFFGRID, EG4_HYBRID, and 18kPVs that report type code 44 (#859).
 
     Battery SOC at which AC Charge starts charging from the grid.
 
@@ -1769,6 +1771,11 @@ class ACChargeStartBatterySOCNumber(EG4BaseNumberEntity):
     keeps the normal local-first route per shipped behavior. Local READS
     stay on for both families — reads are harmless and reg 160 reads are
     verified.
+
+    TYPE CODE 44 (#859): some 18kPVs report Luxpower's code, so their family
+    is LXP, but run the hybrids' FAAB-27 firmware. The local read and the
+    portal's field agree on one such unit. No write was tried there, so the
+    write is CLOUD-ONLY as well. The range is the hybrids' (0-90%).
     """
 
     def __init__(self, coordinator: EG4DataUpdateCoordinator, serial: str) -> None:
