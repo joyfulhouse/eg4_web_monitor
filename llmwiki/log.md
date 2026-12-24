@@ -24,6 +24,15 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-24
+
+### ingest | The device page follows the live firmware version (#835)
+
+[architecture.md](10-integration/architecture.md) step 8 wrote the version once, at the end of setup. A local
+entry has only its stored version then, so the page went back to the old one at every start. A listener now
+corrects it after a live read, and the stored version no longer replaces one that the page already shows.
+Tested with simulated devices only.
+
 ## 2026-12-23
 
 ### ingest | 3.5.2 is the stable release of the 3.5.2 betas, on pylxpweb 0.10.0

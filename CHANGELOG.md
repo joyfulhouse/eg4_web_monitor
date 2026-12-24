@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On a local connection, the device page kept the firmware version from when the device was added, also after a firmware update. It now shows the version that the inverter reports (#835).
+
 ## [3.5.2] - 2026-12-23
 
 Stable release of everything in 3.5.2-beta.1 to beta.11, plus the changes made since. This section is for owners who come from v3.5.1. The beta sections below have the details.

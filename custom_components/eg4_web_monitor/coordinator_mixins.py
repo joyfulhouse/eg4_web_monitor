@@ -4580,6 +4580,23 @@ class DeviceInfoMixin(_MixinBase):
                 )
             return {}
 
+    def device_page_firmware(
+        self, serial: str, device_data: dict[str, Any]
+    ) -> str | None:
+        """Return the firmware version for the device page, or None to keep it.
+
+        A local entry starts with the version from its configuration, which can be
+        older than the inverter's last update. It only fills an empty page (#835).
+        """
+        version = known_firmware_version(device_data)
+        if version and device_data.get("identity_unavailable"):
+            registered = get_topology_device(
+                dr.async_get(self.hass), self.entry.entry_id, serial
+            )
+            if registered is not None and registered.sw_version:
+                return None
+        return version
+
     def get_device_info(self, serial: str) -> DeviceInfo | None:
         """Get device information for a specific serial number."""
         cache = self._get_cache("_device_info_cache")
@@ -4650,7 +4667,7 @@ class DeviceInfoMixin(_MixinBase):
         if device_type != "parallel_group":
             device_info["serial_number"] = serial
             # Without the key, the device page keeps the version it has.
-            if version := known_firmware_version(device_data):
+            if version := self.device_page_firmware(serial, device_data):
                 device_info["sw_version"] = version
 
         linked = True
