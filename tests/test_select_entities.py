@@ -950,8 +950,10 @@ class TestPVInputModePortalWrite:
     @pytest.mark.asyncio
     @pytest.mark.allow_real_cloud_request_path
     async def test_redirected_read_stays_on_the_test_server(self, portal, dns_lookups):
-        """The select turns the refusal into its own error, so only the record
-        kept for the teardown check shows that the client was sent elsewhere."""
+        """pylxpweb 0.10.0 doesn't follow a redirect to another server (#861).
+
+        The select turns that refusal into its own error, so the empty record of
+        connection attempts is what shows that the client stayed here."""
         fake, select = portal
         fake.redirect_reads_to = "http://example.invalid/blocked"
 
@@ -959,7 +961,7 @@ class TestPVInputModePortalWrite:
             await select.async_select_option("PV2")
 
         assert dns_lookups == []
-        assert recorded_cloud_attempts() == ["connect http://example.invalid"]
+        assert recorded_cloud_attempts() == []
         assert fake.control_requests() == [fake.READ]
 
 
