@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- When a WiFi dongle or Modbus connection stops answering, a poll no longer waits a second time for the Quick Charge status. The last status stays until the inverter answers again (#794).
+
 ## [3.5.2] - 2026-12-23
 
 Stable release of everything in 3.5.2-beta.1 to beta.11, plus the changes made since. This section is for owners who come from v3.5.1. The beta sections below have the details.

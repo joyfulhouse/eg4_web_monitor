@@ -24,6 +24,14 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-24
+
+### ingest | No quick-charge status read after a failed poll read (#794)
+
+On a mute dongle the H233/H234 status read waited out a second response timeout right after the poll read had
+timed out. It is now skipped until a poll read succeeds; a status read from the cloud still runs.
+[data-flow-by-mode.md](10-integration/data-flow-by-mode.md) has the rule. Tested with a simulated transport only.
+
 ## 2026-12-23
 
 ### ingest | 3.5.2 is the stable release of the 3.5.2 betas, on pylxpweb 0.10.0
