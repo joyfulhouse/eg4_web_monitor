@@ -87,6 +87,7 @@ async def test_preview_shows_every_answer(hass):
         ("http", "192.168.1.50"),
         ("http", "10.0.0.5"),
         ("http", "eg4.example.com"),
+        ("http", "host1.lan"),
         ("http", "48.1371, 11.5753"),
         ("http", "smith family-farm 2"),
     ],
@@ -97,6 +98,20 @@ async def test_portal_model_is_left_empty(hass, mode, model):
         entry, data={**entry.data, CONF_PLANT_NAME: "Smith Family Farm"}
     )
     entry.runtime_data.data["devices"][SERIAL]["model"] = model
+    assert "portal_model" not in _query((await _open(hass, entry))["url"])
+
+
+@pytest.mark.parametrize("model", ["ABCDE12345", "LXP abcde-12345", "FGHIJ67890"])
+async def test_serials_of_the_entry_are_left_out(hass, model):
+    """These have as few digits as a model name, so only the comparison finds them."""
+    entry = inventory(hass, "hybrid")
+    transport = {**entry.data["local_transports"][0], "dongle_serial": "FGHIJ67890"}
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "local_transports": [transport]}
+    )
+    devices = entry.runtime_data.data["devices"]
+    devices["ABCDE12345"] = {"type": "gridboss", "model": "GridBOSS"}
+    devices[SERIAL]["model"] = model
     assert "portal_model" not in _query((await _open(hass, entry))["url"])
 
 

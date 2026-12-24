@@ -304,9 +304,10 @@ connection, the model name from the portal. You add the model from the sticker a
 number of MPPTs (independent PV inputs).
 
 The integration sends nothing itself. The form is public and needs a GitHub account.
-The prefilled answers contain no serial number, password or station name. If the portal's
-model name could contain one, it is left out. If you attach
-a file, check it first.
+The prefilled answers contain no serial number, password or station name. The model name
+is text from the portal, so it is left out if it contains a serial number of your devices
+or your station's name, or looks like another serial number or an address. The dialog
+shows all answers before you open the link. If you attach a file, check it first.
 
 ## Entities and Controls
 

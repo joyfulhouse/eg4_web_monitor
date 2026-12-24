@@ -6,7 +6,7 @@ submits the form on GitHub. The answers must never identify an installation.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 import re
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -15,6 +15,8 @@ import pylxpweb
 
 from .const import (
     CONF_CONNECTION_TYPE,
+    CONF_DONGLE_SERIAL,
+    CONF_LOCAL_TRANSPORTS,
     CONF_PLANT_NAME,
     CONNECTION_TYPE_HTTP,
     CONNECTION_TYPE_HYBRID,
@@ -24,16 +26,19 @@ from .model_selection import Observation
 FORM_URL = "https://github.com/joyfulhouse/pylxpweb/issues/new"
 FORM_TEMPLATE = "device_sample.yml"
 _MODEL_NAME = re.compile(r"[\w .,+/()-]{1,60}", re.ASCII)
-# A serial number, IP address or coordinate has more digits than any model name.
+# Most serial numbers, IP addresses and coordinates have more digits than a model name.
 _MAX_MODEL_DIGITS = 6
-_HOST = re.compile(r"\d+\.\d+\.\d+|[a-z]{2,}\.[a-z]{2,}", re.IGNORECASE)
+_HOST = re.compile(r"\d+\.\d+\.\d+|\w\.[a-z]{2,}", re.IGNORECASE)
 
 
-def _portal_model(entry_data: Mapping[str, Any], obs: Observation) -> str | None:
+def _portal_model(
+    entry_data: Mapping[str, Any], obs: Observation, serials: Iterable[str]
+) -> str | None:
     """Return the portal's model name; a local entry only has a derived one.
 
-    The name is text from outside, and the form is public. So a name that could
-    hold a serial number, an address or the station's name is left out.
+    The name is text from outside, and the form is public. So a name is left out
+    if it holds a serial number of this entry or the station's name, or if it
+    looks like another serial number or an address.
     """
     mode = entry_data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_HTTP)
     name = obs.detected.strip()
@@ -45,8 +50,16 @@ def _portal_model(entry_data: Mapping[str, Any], obs: Observation) -> str | None
         or _HOST.search(name)
     ):
         return None
-    station = _letters(entry_data.get(CONF_PLANT_NAME))
-    return None if station and station in _letters(name) else name
+    private = [
+        entry_data.get(CONF_PLANT_NAME),
+        *serials,
+        *(
+            transport.get(CONF_DONGLE_SERIAL)
+            for transport in entry_data.get(CONF_LOCAL_TRANSPORTS, [])
+        ),
+    ]
+    letters = _letters(name)
+    return None if any(p in letters for p in map(_letters, private) if p) else name
 
 
 def _letters(text: str | None) -> str:
@@ -58,8 +71,12 @@ def sample_answers(
     entry_data: Mapping[str, Any],
     device: Mapping[str, Any],
     obs: Observation,
+    serials: Iterable[str],
 ) -> dict[str, str]:
-    """Return the form answers, keyed by the field ids of the issue form."""
+    """Return the form answers, keyed by the field ids of the issue form.
+
+    ``serials`` are all serial numbers of the entry; none may be in an answer.
+    """
     sample = []
     if obs.words:
         sample.append(f"HOLD_MODEL: 0x{obs.words[1]:04X}{obs.words[0]:04X}")
@@ -73,7 +90,7 @@ def sample_answers(
     sample.append(f"pylxpweb: {pylxpweb.__version__}")
 
     answers = {"firmware": obs.firmware, "type_code": str(obs.h19)}
-    if model := _portal_model(entry_data, obs):
+    if model := _portal_model(entry_data, obs, serials):
         answers["portal_model"] = model
     answers["sample"] = "\n".join(sample)
     return answers

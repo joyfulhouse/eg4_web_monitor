@@ -79,6 +79,7 @@ from ..model_selection import (
     with_selections,
 )
 from ..entry_overlap import _serials
+from .helpers import config_entry_device_serials
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult
@@ -230,6 +231,8 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
             self.config_entry.data,
             self._devices()[serial],
             observed[serial],
+            config_entry_device_serials(self.hass, self.config_entry)
+            | set(self._devices()),
         )
         return self.async_show_form(
             step_id="share_form",
