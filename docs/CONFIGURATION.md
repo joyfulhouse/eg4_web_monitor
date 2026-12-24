@@ -612,7 +612,11 @@ Beyond the standard power/voltage/current/energy sensors, 3.4.0 adds:
 - **Quick Charge Remaining** — the live quick-charge countdown in **seconds**
   (#251).
 - **Smart Load Power** / **Grid Load Power** — the off-grid family's GEN-terminal
-  split, surfaced in Cloud and Hybrid modes (#222).
+  split, surfaced in Cloud and Hybrid modes (#222). Smart Load Power also exists
+  for other inverters, such as the 18kPV and FlexBOSS (#625). In Hybrid mode it
+  comes from the portal about every 5 minutes there. On all inverters with a
+  local connection in Hybrid mode, these values show unknown if the portal has had no current data from the inverter
+  for 15 minutes.
 
 The **Cloud Status** sensor (formerly "Status") reports the cloud
 connection/health string; its entity ID is unchanged.
@@ -623,7 +627,7 @@ connection/health string; its entity ID is unchanged.
 
 ### Service actions
 
-The integration registers three service actions (callable from **Developer
+The integration registers these service actions (callable from **Developer
 Tools → Actions** or automations). See each service's fields in the UI (defined
 in `services.yaml`).
 
@@ -632,6 +636,8 @@ in `services.yaml`).
 | `eg4_web_monitor.refresh_data` | Force an immediate refresh of all device data, bypassing the polling interval. Optional `entry_id` targets a single config entry (default: all). |
 | `eg4_web_monitor.reconcile_history` | Backfill missing energy statistics from the EG4 or Luxpower cloud for gaps in your energy-sensor history (requires cloud/hybrid mode). Accepts `lookback_hours` or an explicit `start_date`/`end_date`, and an optional `entry_id`. |
 | `eg4_web_monitor.import_historical_data` | Import plant-level daily energy history (PV yield, consumption, grid import/export, battery charge/discharge) from the EG4 or Luxpower cloud into Home Assistant long-term statistics as external statistics, selectable in the Energy dashboard. Idempotent, bounded to 2 years per call, with a `dry_run` preview. Requires cloud/hybrid mode (#73). See the README for a full walkthrough. |
+| `eg4_web_monitor.fetch_events` | Fetch the portal's recent event log (faults, warnings, notices) for one device or a whole config entry, as response data. Requires cloud/hybrid mode. |
+| `eg4_web_monitor.capture_evidence` | Return redacted data for a bug report, collected from what is already in memory. It reads and changes nothing on the inverter (#778). |
 
 ```yaml
 # Force an immediate data refresh
