@@ -5,7 +5,7 @@
   "type_code": 16390,
   "sources": {
     "holding": {"kind": "recorded", "from": "eg4_web_monitor#760, H0-H255"},
-    "input": {"kind": "synthetic", "from": "words of the LXP-LB in #165; I20-I23, I127 and I128 recorded in #760"},
+    "input": {"kind": "synthetic", "from": "words of an 18kPV with type code 44 in #165; I20-I23, I127 and I128 recorded in #760"},
     "portal": {"kind": "recorded", "from": "eg4_web_monitor#760, H0-H255"},
     "api": {"kind": "synthetic", "from": "18KPV responses, firmware text changed"},
     "batteries": {"kind": "synthetic", "from": "two battery rows of the FlexBOSS18 in eg4_web_monitor#169"}

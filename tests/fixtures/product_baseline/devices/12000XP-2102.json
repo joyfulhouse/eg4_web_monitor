@@ -5,7 +5,7 @@
   "type_code": 2102,
   "sources": {
     "holding": {"kind": "recorded", "from": "eg4_web_monitor#659 diagnostics, H0-H249 rebuilt from the named values"},
-    "input": {"kind": "synthetic", "from": "words of the LXP-LB in eg4_web_monitor#165"},
+    "input": {"kind": "synthetic", "from": "words of an 18kPV with type code 44 in eg4_web_monitor#165"},
     "portal": {"kind": "synthetic", "from": "12000XP values with type code 2102"},
     "api": {"kind": "synthetic", "from": "18KPV responses, firmware text changed"},
     "batteries": {"kind": "synthetic", "from": "two battery rows of the FlexBOSS18 in eg4_web_monitor#169"}

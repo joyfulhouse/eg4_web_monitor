@@ -231,7 +231,9 @@ SENSOR_TYPES = {
         "state_class": "measurement",
         "icon": "mdi:power-plug",
     },
-    # EPS per-leg energy (split-phase, regs 133-138)
+    # EPS per-leg energy (split-phase, regs 133-138). Real per-leg values on the
+    # 12000XP. On the 18kPV, FlexBOSS21 and LXP-LB-BR, each leg repeats eps_energy or
+    # eps_energy_lifetime, so L1 + L2 counts twice there (#852). Disabled by default.
     "eps_energy_today_l1": {
         "name": "EPS Energy Today L1",
         "unit": UnitOfEnergy.KILO_WATT_HOUR,
