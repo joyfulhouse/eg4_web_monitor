@@ -473,8 +473,10 @@ any of these paths closes controls for the whole session
 nonzero H19 that is not 0xFFFF and not GridBOSS 50, it forces detection once. That uses
 the same evidence a restart would. An existing nonzero identity is never
 replaced, and an H19 that reads 0 stays UNKNOWN. The transport register map is
-unchanged, as on the HYBRID path. A library-side fix would avoid caching a
-result without H19, and would require a published pylxpweb release.
+unchanged, as on the HYBRID path. pylxpweb 0.11.0 (`c09fba7c`) no longer caches a
+result without H19, and treats 65535 and 50 like a missing code. Only a code that
+really reads 0 is still cached, so the workaround still covers an early 0
+(`verified-against-code`, offline repro).
 
 ### 2.2 The gate inventory
 
