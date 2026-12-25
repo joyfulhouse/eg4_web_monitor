@@ -10,7 +10,12 @@ from homeassistant.components.sensor import (
     SensorExtraStoredData,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, UnitOfElectricPotential, UnitOfTime
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfElectricPotential,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -1220,15 +1225,15 @@ class EG4ReportedSettingSensor(EG4DeviceEntity, SensorEntity):
     Decoded by the representation the parameter cache holds for the register
     (see :mod:`.reported_settings`); unknown or ambiguous provenance, or no
     value, makes the entity unavailable. Diagnostic and disabled by default
-    (#626 register 99, #617 PV start voltage). There is no write path: this
+    (#626, #617). There is no write path: this
     is a plain sensor, not a control.
     """
 
     _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_entity_registry_enabled_default = False
-    _attr_device_class = SensorDeviceClass.VOLTAGE
-    _attr_native_unit_of_measurement = UnitOfElectricPotential.VOLT
+    _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.VOLTAGE
+    _attr_native_unit_of_measurement: str | None = UnitOfElectricPotential.VOLT
     _attr_suggested_display_precision = 1
 
     def __init__(
@@ -1246,6 +1251,10 @@ class EG4ReportedSettingSensor(EG4DeviceEntity, SensorEntity):
         self._attr_translation_key = spec.key
         self._attr_unique_id = f"{serial}_{spec.key}"
         self._attr_icon = spec.icon
+        if spec.percent:
+            self._attr_device_class = None
+            self._attr_native_unit_of_measurement = PERCENTAGE
+            self._attr_suggested_display_precision = 0
 
     def _reading(self) -> ReportedSetting | None:
         params = (self.coordinator.data or {}).get("parameters", {}).get(self._serial)
@@ -1268,7 +1277,7 @@ class EG4ReportedSettingSensor(EG4DeviceEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        """Return the reported value in volts, or None when undecodable."""
+        """Return the reported value, or None when undecodable."""
         reading = self._reading()
         return reading.value if reading is not None else None
 

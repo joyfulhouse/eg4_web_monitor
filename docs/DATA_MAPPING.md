@@ -937,9 +937,9 @@ per boundary). Cloud param names take the window suffix
 > documentation corrections neither promote evidence grades nor authorize
 > a local off-grid write.
 
-### Read-Only Reported Settings (Registers 99 and 22)
+### Read-Only Reported Settings (Registers 22, 75, 99 and 201)
 
-Two holding registers are also exposed as disabled-by-default diagnostic
+Four holding registers are also exposed as disabled-by-default diagnostic
 **sensors** on every inverter
 ([#626](https://github.com/joyfulhouse/eg4_web_monitor/issues/626),
 [#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617)). They add no
@@ -949,11 +949,13 @@ write path; `reported_settings.py` owns the decode.
 |-----|----------------|-----------------|---------------|--------|
 | 99 | `"99"` (no pylxpweb local name) | `HOLD_LEAD_ACID_CHARGE_VOLT_REF` | `register_99_charge_voltage_reference` | Local raw `int` ÷10 → V; cloud string → V |
 | 22 | `HOLD_START_PV_VOLT` | `HOLD_START_PV_VOLT` | `reported_pv_start_voltage` | Local raw `int` ÷10 → V (no bit masking); cloud string → V |
+| 75 | `HOLD_FORCED_CHG_SOC_LIMIT` | `HOLD_FORCED_CHG_SOC_LIMIT` | `reported_pv_charge_priority_stop_soc` | Whole percent in both. 101 is shown as it is |
+| 201 | `"201"` (no pylxpweb local name) | `_12K_HOLD_CHARGE_FIRST_VOLT` | `reported_pv_charge_priority_stop_voltage` | Local raw `int` ÷10 → V; cloud string → V |
 
-Both use the #724 setting machinery (`parameter_settings.setting_source` /
+All use the #724 setting machinery (`parameter_settings.setting_source` /
 `read_setting`): the source is pylxpweb's freshness record for the
-register's newest read, else the cache content. A cloud value is in volts and
-can have decimals (`parameter_settings.read_cloud_decimal`). It must be a
+register's newest read, else the cache content. A cloud value is in volts
+(register 75: whole percent) and can have decimals (`parameter_settings.read_cloud_decimal`). It must be a
 string — an `int` is never cloud form, because acknowledged write seeds put
 raw local ints into a cloud-fed cache in place. With freshness, a superseded
 key or one without recorded provenance is not used. Without freshness, a
@@ -962,12 +964,13 @@ unavailable. Attributes: `source`, `register`, `reported_value`; the PV sensor
 adds `outside_control_range` against the PV Start Voltage number's 90-500 V
 display window. The number itself is unchanged.
 
-LOCAL reads add register 99 as its own **optional** `(99, 1)` range; `(100, 4)`
-is unchanged. A rejected `(99, 1)` is logged at debug and leaves the parameter
-read complete, so it cannot fail the 100-103 read or put the device on the
-#282 two-minute retry floor; only the register-99 sensor is unavailable until
-a later read succeeds. HYBRID with an attached transport already reads
-register 99 inside pylxpweb's `(0, 125)` range.
+LOCAL reads add registers 99 and 201 as their own **optional** `(99, 1)` and
+`(201, 1)` ranges; `(100, 4)` and `(202, 1)` are unchanged. A rejected optional
+range is logged at debug and leaves the parameter read complete, so it cannot
+fail its neighbours' read or put the device on the #282 two-minute retry floor;
+only that register's sensor is unavailable until a later read succeeds. When
+pylxpweb's hourly H0-H249 read has just run, both values come from it without
+another request. HYBRID with an attached transport uses that read, too.
 
 The register-99 name follows pylxpweb's canonical `charge_voltage_ref`
 definition. Its association with any portal control, including "Charge

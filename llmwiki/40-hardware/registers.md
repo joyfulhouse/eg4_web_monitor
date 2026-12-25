@@ -131,6 +131,8 @@ verified-against:
 # Accounting rechecked 2026-12-21 at eg4_web_monitor 88e1985: the awk audit prints 459 claims, 45 proven,
 # matching the banner and table; tests/test_llmwiki_register_accounting.py now gates it (#786).
 # The refreshed date applies only to that accounting check; other claims retain their pins.
+# H75 and H201 rows changed 2026-12-25 for #617 against pylxpweb v0.10.0; accounting recomputed (461 claims, 45 proven).
+# Other claims retain their pins.
 # Model-family section added 2026-12-22 from pylxpweb #468 and #470 (b0d667a) and #454 (f634bdf); the scope of
 # the H66, H67, H74 and I171-I173 rows narrowed in the same change. No claim count or grade changed.
 # H160 row for the 18kPV with type code 44 added 2026-12-24 (#859); accounting recomputed. Other claims retain their pins.
@@ -140,7 +142,7 @@ last-verified: 2026-12-25
 
 # Register ground truth
 
-> **Audited result: 45 of 460 counted current register claims are proven: 33 `firmware-proven` + 12 `hardware-toggle-proven` = 45; 33 + 12 + 278 `portal-correlated` + 135 `lineage-inferred` + 2 `inferred` = 460.** The arithmetic and row contributions are reproducible from the audit command below; this accounting assertion is `asserted-unverified`, not a code-behavior claim. Register semantics retain their own row grades.
+> **Audited result: 45 of 461 counted current register claims are proven: 33 `firmware-proven` + 12 `hardware-toggle-proven` = 45; 33 + 12 + 280 `portal-correlated` + 134 `lineage-inferred` + 2 `inferred` = 461.** The arithmetic and row contributions are reproducible from the audit command below; this accounting assertion is `asserted-unverified`, not a code-behavior claim. Register semantics retain their own row grades.
 
 This page is canonical for register semantics and evidence status. **When it conflicts with [`docs/DATA_MAPPING.md`](../../docs/DATA_MAPPING.md), this page wins.** `DATA_MAPPING.md` remains a useful implementation/derivation source, but its names and derivations are subordinate to the family scope, evidence grade, and status recorded here.
 
@@ -153,12 +155,12 @@ The grade vocabulary is owned by the [llmwiki evidence-grade legend](../README.m
 | `firmware-proven` | 33 | yes |
 | `hardware-toggle-proven` | 12 | yes |
 | `app-write-path-proven` | 0 | no |
-| `portal-correlated` | 278 | no |
-| `lineage-inferred` | 135 | no |
+| `portal-correlated` | 280 | no |
+| `lineage-inferred` | 134 | no |
 | `inferred` | 2 | no |
 | `verified-against-code` | 0 | no |
 | `asserted-unverified` | 0 | no; candidate rows are excluded |
-| **Current total** | **460** | **45 proven (9.8%)** |
+| **Current total** | **461** | **45 proven (9.8%)** |
 
 The `Claim count` column is the machine-checkable contribution. One separately named semantic is one claim; a U32 low/high pair is one; family-specific meanings are separate; a compound packed-word contract is one claim unless its bits are separately exposed as independent semantics. Structural-only, candidate, unknown, and `asserted-unverified` rows contribute zero. Refuted historic labels are outside the counted ledger. The markers around the ledger allow an `awk -F'|'` sum of column 7 to reproduce every subtotal.
 
@@ -303,7 +305,7 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | H68-H73 | AC-charge window 1-3 start/end packed times | control-capable | `portal-correlated` | current | 6 | `DATA_MAPPING.md` schedule table/live named probes. |
 | H68 | AC-charge window 1 start, the setting the unit's own display edits as AC charge start time 1: low byte hour (24 h), high byte minute | one 12000XP, 15 kW revision: `EG4_OFFGRID`, H19 type 54, shown in HA as `EG4-15KXP`, firmware string `ceaa-0709` (reporter-stated scope metadata; claim limited to the tested unit) | `hardware-toggle-proven` | current on tested unit | 1 | Reporter capture on [#766](https://github.com/joyfulhouse/eg4_web_monitor/issues/766), integration disabled, FC03 over USB RS485. Editing the time on the unit's display moved raw H68 `0x000F` (15:00) → `0x1E0E` (14:30), and restoring 15:00 returned `0x000F`. Only H68 was read during the display edits, so this is not a complete raw delta. Two repeated hour-only edits moved the low byte between 15 and 14. This proves the display-setting → register binding and the packing on this unit, agreeing with pylxpweb's schedule definition (`SCHEDULE_CONFIGS[ScheduleType.AC_CHARGE]` base 68, `pack_time`). It contradicts pylxpweb's per-register H68 row (`ac_charge_start_hour_1`, 0..23); see [Schedule write evidence boundary](#schedule-write-evidence-boundary). It does not prove what the firmware does with the time. The raw words are quoted in the issue body. The full log was offered but not attached. The local write and its separate grade are under [Schedule write evidence boundary](#schedule-write-evidence-boundary). |
 | H74 | Forced/PV-charge-priority power, raw ×100 W / UI kW | EG4 hybrids and [LXP-EU 12K](#units-that-differ-between-families); off-grid units read 0, so their unit is unknown | `portal-correlated` | current | 1 | `DATA_MAPPING.md` identifies H74; durable record lacks the complete toggle-proof tuple. |
-| H75 | Forced-charge stop SOC | grid-tied controls | `lineage-inferred` | current | 1 | Canonical holding definition. |
+| H75 | Forced-charge stop SOC, %; the portal calls it **PV Charge Priority Stop SOC** | 12000XP, SNA PRO-EU; not compared on other families | `portal-correlated` | current | 1 | A 12000XP's portal page shows 50 and its local word is 50 ([#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617)). An SNA PRO-EU has 101 in both ([#760](https://github.com/joyfulhouse/eg4_web_monitor/issues/760)). Portal key `HOLD_FORCED_CHG_SOC_LIMIT`. Shown read-only as `reported_pv_charge_priority_stop_soc`; nothing writes it, and no write was tested. |
 | H76-H81 | Forced-charge window 1-3 packed times | grid-tied | `portal-correlated` | current | 6 | `DATA_MAPPING.md` schedule table. |
 | H82 | Forced-discharge power, raw ×100 W / UI kW | EG4 hybrids; [LXP open](#units-that-differ-between-families) | `portal-correlated` | current | 1 | `DATA_MAPPING.md` and the canonical map record raw/UI examples; the durable record lacks a named-action raw before/after pair and restoration. |
 | H83 | Forced-discharge SOC stop | grid-tied | `portal-correlated` | current | 1 | `DATA_MAPPING.md` identifies the field; the durable record lacks a complete named-action raw before/after pair and restoration. |
@@ -335,6 +337,7 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | H161 | AC-charge end SOC mapping; **LOCAL writability unresolved; inert on the tested grid-tied hybrids** | family behavior conflicts across tested grid-tied and off-grid paths | `portal-correlated` | current; write unresolved | 1 | `memory/soc-charge-limit-101-top-balance.md` records inert grid-tied behavior on an 18kPV (cloud write success=True, raw stays 0). The [#570 live sweep, 2026-08-13](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287046586) reproduced the identical signature on a **second** grid-tied unit (FlexBOSS21: requested 20, success returned, raw stayed 0 on `valueFrame` readback, 15:11–15:12 PT) — [resolved as the pre-documented family quirk, not a write-path fault](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287056672): pylxpweb's register commentary records reg 161 unused/read-only on grid-tied hybrids, whose AC-charge stop SOC is reg 67. Sibling reg 160 toggled cleanly in the same regime, so the inertness is register-specific, not regime gating. [Contradictions C6/C7](../60-history/open-contradictions.md) preserve the conflict; C6 stays formally open pending off-grid evidence. Do not treat H161 as a safe local write. |
 | H169 | On-grid end-of-discharge voltage, 0.1 V | grid-tied voltage regime | `lineage-inferred` | current | 1 | Canonical holding definition. |
 | H179 | Shared extended-function word; individual meanings below | all | `verified-against-code` | structural-only | 0 | [`constants/registers.py::REGISTER_TO_PARAM_KEYS[179]`](https://github.com/joyfulhouse/pylxpweb/blob/204b95d/src/pylxpweb/constants/registers.py#L850-L926) defines the structure. Grades are bit- and family-specific. |
+| H201 | PV Charge Priority stop voltage, 0.1 V | 12000XP, SNA PRO-EU; not compared on other families | `portal-correlated` | current | 1 | On an SNA PRO-EU a portal read of register 201 alone returns `_12K_HOLD_CHARGE_FIRST_VOLT` = `59.5`, and the local word is 595 ([#760](https://github.com/joyfulhouse/eg4_web_monitor/issues/760)). A 12000XP's portal page shows **PV Charge Priority Stop Volt** 54 and its local word is 540 ([#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617)). The value alone doesn't single out H201: that unit's H144 and H223 are 540 too. The portal names those `HOLD_FLOATING_VOLTAGE` and `_12K_HOLD_AC_COUPLE_END_VOLT`, so the label belongs to H201 by its name. pylxpweb has no local name for H201. Shown read-only as `reported_pv_charge_priority_stop_voltage`; nothing writes it, and no write was tested. |
 | H202 | Stop-discharge voltage, 0.1 V | grid-tied forced-discharge voltage mode | `portal-correlated` | current | 1 | The source preserves raw 400 ↔ cloud 40 V at baseline, but the 40→41.5→40 V action/restoration is recorded only as scaled engineering values; integer register words for the changed and restored states were not preserved; target family unrecorded. [`DATA_MAPPING.md`](../../docs/DATA_MAPPING.md#battery-chargedischarge-control-mode-soc-vs-voltage). |
 | H206 | Peak-shaving period-1 power, **0.1 kW** | `EG4_HYBRID` | `portal-correlated` | current | 1 | `memory/live-write-window-findings.md` records raw 41→4.1 kW and family applicability; the durable record lacks a complete named-action raw before/after/restore tuple. |
 | H207 | Peak-shaving period-1 SOC, % | `EG4_HYBRID` | `portal-correlated` | current | 1 | Raw/portal correlation in canonical holding map. |

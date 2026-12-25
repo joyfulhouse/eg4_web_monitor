@@ -20,7 +20,11 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from homeassistant.components.number import NumberEntity
-from homeassistant.const import EntityCategory, UnitOfElectricPotential
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfElectricPotential,
+)
 import pytest
 from pylxpweb.constants.registers import (
     REGISTER_TO_PARAM_KEYS,
@@ -35,6 +39,8 @@ from custom_components.eg4_web_monitor.const.limits import (
 from custom_components.eg4_web_monitor.number import VOLTAGE_NUMBER_SPECS
 from custom_components.eg4_web_monitor.reported_settings import (
     CHARGE_VOLTAGE_REFERENCE,
+    PV_CHARGE_PRIORITY_STOP_SOC_REPORTED,
+    PV_CHARGE_PRIORITY_STOP_VOLTAGE_REPORTED,
     PV_START_VOLTAGE_REPORTED,
     REPORTED_SETTING_SPECS,
     decode_reported_setting,
@@ -50,6 +56,9 @@ COMPONENT = Path(__file__).parent.parent / "custom_components" / "eg4_web_monito
 REG99_LOCAL = "99"
 REG99_CLOUD = "HOLD_LEAD_ACID_CHARGE_VOLT_REF"
 REG22 = "HOLD_START_PV_VOLT"
+REG75 = "HOLD_FORCED_CHG_SOC_LIMIT"
+REG201_LOCAL = "201"
+REG201_CLOUD = "_12K_HOLD_CHARGE_FIRST_VOLT"
 
 
 def _freshness(
@@ -147,26 +156,36 @@ def test_http_without_freshness_uses_cloud_strings() -> None:
 
 @pytest.mark.parametrize("with_freshness", [False, True])
 @pytest.mark.parametrize(
-    ("spec", "key", "local_key", "raw", "portal", "volts"),
+    ("spec", "key", "local_key", "raw", "portal", "value"),
     [
         # Portal and local values of two 12000XPs with the same settings (#725).
         (CHARGE_VOLTAGE_REFERENCE, REG99_CLOUD, REG99_LOCAL, 574, "57.4", 57.4),
         (PV_START_VOLTAGE_REPORTED, REG22, REG22, 65, "6.5", 6.5),
+        # The portal page of a 12000XP and its registers (#617).
+        (PV_CHARGE_PRIORITY_STOP_SOC_REPORTED, REG75, REG75, 50, "50", 50),
+        (
+            PV_CHARGE_PRIORITY_STOP_VOLTAGE_REPORTED,
+            REG201_CLOUD,
+            REG201_LOCAL,
+            540,
+            "54",
+            54,
+        ),
     ],
 )
-def test_portal_and_local_read_show_the_same_volts(
+def test_portal_and_local_read_show_the_same_value(
     spec: Any,
     key: str,
     local_key: str,
     raw: int,
     portal: str,
-    volts: float,
+    value: float,
     with_freshness: bool,
 ) -> None:
-    """The portal's decimal volts and the raw word give the same reading."""
+    """The portal's value and the raw word give the same reading."""
     for source, params in (("cloud", {key: portal}), ("local", {local_key: raw})):
         freshness = (
-            _freshness((source, [(0, 125, params)]), installed=params)
+            _freshness((source, [(0, 250, params)]), installed=params)
             if with_freshness
             else None
         )
@@ -174,7 +193,10 @@ def test_portal_and_local_read_show_the_same_volts(
             params, spec, freshness=freshness, local_raw=source == "local"
         )
         assert reading is not None
-        assert (reading.value, reading.source) == (volts, source)
+        assert (reading.value, reading.source) == (value, source)
+        # Always a float: a hybrid entry switches between both sources, and "50"
+        # and "50.0" would be two different states.
+        assert isinstance(reading.value, float)
 
 
 # ── LOCAL (raw register ints) ───────────────────────────────────────────────
@@ -346,7 +368,7 @@ def test_undecodable_values_are_not_fabricated(value: Any) -> None:
     for spec in REPORTED_SETTING_SPECS:
         assert (
             decode_reported_setting(
-                {REG99_LOCAL: value, REG22: value},
+                {REG99_LOCAL: value, REG22: value, REG75: value, REG201_LOCAL: value},
                 spec,
                 freshness=None,
                 local_raw=True,
@@ -414,16 +436,27 @@ def test_pv_start_voltage_number_still_reads_unknown_out_of_range() -> None:
 
 def test_entities_are_disabled_diagnostic_and_read_only() -> None:
     coordinator = _coordinator({REG22: "140"})
-    for spec, unique_suffix in (
-        (CHARGE_VOLTAGE_REFERENCE, "register_99_charge_voltage_reference"),
-        (PV_START_VOLTAGE_REPORTED, "reported_pv_start_voltage"),
+    volt = UnitOfElectricPotential.VOLT
+    for spec, unique_suffix, unit in (
+        (CHARGE_VOLTAGE_REFERENCE, "register_99_charge_voltage_reference", volt),
+        (PV_START_VOLTAGE_REPORTED, "reported_pv_start_voltage", volt),
+        (
+            PV_CHARGE_PRIORITY_STOP_SOC_REPORTED,
+            "reported_pv_charge_priority_stop_soc",
+            PERCENTAGE,
+        ),
+        (
+            PV_CHARGE_PRIORITY_STOP_VOLTAGE_REPORTED,
+            "reported_pv_charge_priority_stop_voltage",
+            volt,
+        ),
     ):
         sensor = _sensor(coordinator, spec)
         assert sensor.unique_id == f"{SERIAL}_{unique_suffix}"
         assert sensor.translation_key == unique_suffix
         assert sensor.entity_registry_enabled_default is False
         assert sensor.entity_category is EntityCategory.DIAGNOSTIC
-        assert sensor.native_unit_of_measurement == UnitOfElectricPotential.VOLT
+        assert sensor.native_unit_of_measurement == unit
         assert sensor.state_class is None
         assert sensor.has_entity_name is True
         assert not isinstance(sensor, NumberEntity)
@@ -460,6 +493,8 @@ def test_reported_setting_sensors_are_created_per_inverter() -> None:
     assert {entity.unique_id for entity in entities} == {
         f"{SERIAL}_register_99_charge_voltage_reference",
         f"{SERIAL}_reported_pv_start_voltage",
+        f"{SERIAL}_reported_pv_charge_priority_stop_soc",
+        f"{SERIAL}_reported_pv_charge_priority_stop_voltage",
     }
 
 

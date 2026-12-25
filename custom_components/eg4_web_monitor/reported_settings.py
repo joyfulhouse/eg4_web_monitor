@@ -33,6 +33,7 @@ Known blind spots, kept deliberately:
   second.
 - A cloud value is in volts, with decimals where needed (``"57.4"``,
   ``"6.5"``). The raw local words of the same settings are ten times that.
+  Register 75 is whole percent in both.
 - Register 22 local raw words are divided by ten without masking. pylxpweb's
   table notes the register "also carries LSP function bits"; the shipped PV
   Start Voltage number does not mask either, so a set high bit shows as an
@@ -73,12 +74,15 @@ class ReportedSettingSpec:
             in volts, for the ``outside_control_range`` flag; None when there
             is no such control.
         icon: MDI icon.
+        percent: True for a value in whole percent. Otherwise the value is in
+            volts and the raw local word is ten times that.
     """
 
     key: str
     setting: ParameterSetting
     control_range: tuple[float, float] | None
     icon: str
+    percent: bool = False
 
     @property
     def register(self) -> int:
@@ -98,7 +102,7 @@ class ReportedSettingSpec:
 
 @dataclass(frozen=True)
 class ReportedSetting:
-    """A decoded reading: volts, where it came from, and the value as stored."""
+    """A decoded reading: its value, its source, and the value as stored."""
 
     value: float
     source: ParameterSourceName
@@ -135,9 +139,41 @@ PV_START_VOLTAGE_REPORTED = ReportedSettingSpec(
     icon="mdi:solar-power-variant",
 )
 
+# The portal's "PV Charge Priority Stop SOC(%)" and "Stop Volt(V)" (#617). Nobody
+# has shown what a local write to these registers does, so there is no control.
+PV_CHARGE_PRIORITY_STOP_SOC_REPORTED = ReportedSettingSpec(
+    key="reported_pv_charge_priority_stop_soc",
+    setting=ParameterSetting(
+        75,
+        ("HOLD_FORCED_CHG_SOC_LIMIT",),
+        ("HOLD_FORCED_CHG_SOC_LIMIT",),
+        packed_time=False,
+        cloud_decimal=True,
+    ),
+    control_range=None,
+    icon="mdi:battery-sync",
+    percent=True,
+)
+
+PV_CHARGE_PRIORITY_STOP_VOLTAGE_REPORTED = ReportedSettingSpec(
+    key="reported_pv_charge_priority_stop_voltage",
+    # Like register 99, pylxpweb has no local name for this one.
+    setting=ParameterSetting(
+        201,
+        ("201",),
+        ("_12K_HOLD_CHARGE_FIRST_VOLT",),
+        packed_time=False,
+        cloud_decimal=True,
+    ),
+    control_range=None,
+    icon="mdi:battery-sync-outline",
+)
+
 REPORTED_SETTING_SPECS: tuple[ReportedSettingSpec, ...] = (
     CHARGE_VOLTAGE_REFERENCE,
     PV_START_VOLTAGE_REPORTED,
+    PV_CHARGE_PRIORITY_STOP_SOC_REPORTED,
+    PV_CHARGE_PRIORITY_STOP_VOLTAGE_REPORTED,
 )
 
 
@@ -181,18 +217,18 @@ def decode_reported_setting(
     if source == "local" and library is None and not local_raw:
         return None
 
-    volts: float | None
+    value: float | None
     if source == "cloud":
-        volts = read_cloud_decimal(params, setting, library)
+        value = read_cloud_decimal(params, setting, library)
     else:
         raw = read_setting(params, setting, source, library)
-        volts = None if raw is None else raw / 10.0
-    if volts is None:
+        value = None if raw is None else raw / (1 if spec.percent else 10)
+    if value is None:
         return None
     key = spec.local_key if source == "local" else spec.cloud_key
     if library is not None and not _is_current(library, key):
         return None
 
     return ReportedSetting(
-        value=round(volts, 1), source=source, reported=params.get(key)
+        value=round(value, 1), source=source, reported=params.get(key)
     )
