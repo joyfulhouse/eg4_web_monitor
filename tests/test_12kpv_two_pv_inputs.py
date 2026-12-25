@@ -161,6 +161,7 @@ async def test_stored_as_an_18kpv(hass, freezer, mode) -> None:
         assert _pv3(hass, entry) == set()
         issue = _issue(hass, serial)
         assert issue is not None
+        assert issue.translation_placeholders["model"] == "12KPV"
         ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
 
         for _ in range(2):

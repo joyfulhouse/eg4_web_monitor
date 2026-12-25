@@ -5462,6 +5462,7 @@ class TestFullOutageParallelGroupMarking:
                 "transport_runtime",
                 "refresh",
                 "serial_number",
+                "model",
             ]
         )
         inverter.serial_number = serial

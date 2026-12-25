@@ -2312,8 +2312,8 @@ class LocalTransportMixin(_MixinBase):
             elif dtc == DEVICE_TYPE_CODE_PV_SERIES or (
                 answers["two_pv_inputs"] is None and not is_gridboss
             ):
-                # The stored model of a 12kPV is 18KPV if its rating couldn't be
-                # read when it was added.
+                # The stored model of a 12kPV can be 18KPV: that is the default if
+                # its rating wasn't read when it was added.
                 self._skip_removed_sensors(sensors, serial, PV3_SENSORS)
             if not dtc and not is_gridboss:
                 # An off-grid family can hide an 18kPV with type code 44 (#850).

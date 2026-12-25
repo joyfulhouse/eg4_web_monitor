@@ -990,6 +990,17 @@ def _has_no_pv3(device: dict[str, Any]) -> bool:
     return has_no_pv3(device.get("features"))
 
 
+def _name_in_notice(device: dict[str, Any], issue_key: str) -> str:
+    """Name the model as the rule recognized it, for the PV3 notice.
+
+    An old entry has no model name, and one whose rating wasn't read has 18KPV.
+    """
+    if issue_key == "pv3_sensors_removed":
+        is_12kpv = (device.get("features") or {}).get("is_12kpv")
+        return "12KPV" if is_12kpv else "12000XP"
+    return str(device.get("model") or "Unknown")
+
+
 def _has_no_eps_apparent_power_per_leg(device: dict[str, Any]) -> bool:
     """Match EG4_HYBRID, and 18kPVs that report type code 44 (#548, #728).
 
@@ -1080,7 +1091,7 @@ def _async_cleanup_family_excluded_entities(
         ),
     ):
         family_models = {
-            serial: str(device_data.get("model") or "Unknown")
+            serial: _name_in_notice(device_data, issue_key)
             for serial, device_data in devices.items()
             if device_data.get("type") == "inverter" and applies(device_data)
         }
