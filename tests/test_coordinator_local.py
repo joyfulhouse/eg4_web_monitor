@@ -161,7 +161,7 @@ class TestReadModbusParameters:
     """Test reading configuration parameters from Modbus registers."""
 
     async def test_reads_all_register_ranges(self, hass, local_config_entry):
-        """All 15 family-agnostic register ranges are read — pinned exactly
+        """All 16 family-agnostic register ranges are read — pinned exactly
         so a control's backing register can't silently fall out of the local
         poll (the codex r1 MEDIUM on reg 202: entity wired but range never
         read), and a removed range can't silently creep back (231-232,
