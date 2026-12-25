@@ -1028,12 +1028,13 @@ _NO_CACHED_CODE = object()
 async def detect_inverter_features(inverter: "BaseInverter") -> None:
     """Detect features, retrying once if the first detection had no type code (#767).
 
-    pylxpweb caches its first detection for the session. If HOLD_DEVICE_TYPE_CODE
-    (H19) was unavailable then, the cache holds code 0 (or ``None`` when the key
-    was present with no value) and family UNKNOWN. That happens when the LOCAL
-    creation read of H19 fails, or when the first parameter read loses registers
-    0-124. ``detect_features()`` then returns the cache forever, so controls stay
-    closed until a restart even after a later parameter read returns H19.
+    Up to 0.10.0, pylxpweb cached its first detection for the session. If
+    HOLD_DEVICE_TYPE_CODE (H19) was unavailable then, the cache held code 0 (or
+    ``None`` when the key was present with no value) and family UNKNOWN. That
+    happened when the LOCAL creation read of H19 failed, or when the first
+    parameter read lost registers 0-124. Controls then stayed closed until a
+    restart, even after a later parameter read returned H19. Since 0.11.0 it
+    caches only a code that was read, which can still be a 0.
 
     When the cached code is 0 or ``None`` and the parameter cache now holds a usable H19,
     detection runs again from that value. It uses the same H19-to-family table

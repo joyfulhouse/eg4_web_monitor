@@ -7,11 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.6.0-beta.1] - 2026-12-25
+
+Pre-release for testing. Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.11.0](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.11.0), which Home Assistant installs. Take a backup, install, then restart Home Assistant.
+
+**Nothing in this version has run on a real inverter, GridBOSS or battery yet.** It was tested with recorded data and simulated devices.
+
+**What you will notice:**
+
+- **12000XP with a local connection: Consumption is lower than before.** It no longer counts the inverter's own losses. On the day of the update, the daily value steps down once, and Home Assistant can count that day a second time. The details are under Fixed.
+- **12kPV: the five PV3 sensors are removed,** with a notice under Repairs.
+- **Before some local writes, the integration now asks the device for its type code** (#846): PV Input Mode, the schedule times, Start Charge Power Threshold and the GridBOSS smart port options. If another type of device answers, you get an error and nothing is written. If the code can't be read, nothing is written locally. A schedule time then goes through the cloud, if the entry has one; for the other settings you get an error. If you see an error about another device type although your configuration is right, please [open an issue](https://github.com/joyfulhouse/eg4_web_monitor/issues/new/choose) with its text.
+
+**To go back to v3.5.2,** reinstall it and restart Home Assistant. The Consumption of a 12000XP with a local connection then includes the losses again. Its Consumption (Lifetime) rises once by the losses that weren't counted, and Home Assistant counts that as consumption. The PV3 sensors of a 12kPV are created again. The new AC Charge Start Battery SOC of an 18kPV with type code 44 stays as unavailable, and so do the two new PV Charge Priority sensors if you enabled them; you can delete them.
+
 ### Added
 
 - **Share this model:** if your inverter is shown with a wrong name or wrong sensors, or we don't know its model yet, you can now send us what identifies it. Go to Settings > Devices & services > EG4 Web Monitor > Configure > Share this model. It opens a form on GitHub with the firmware version, the type code, the `HOLD_MODEL` value, the power rating, the number of PV inputs that the integration assumes, the connection type and the `pylxpweb` version already filled in. With a cloud connection, it also has the model name from the portal. Nothing is sent until you submit the form yourself. You need a GitHub account, and the form is public. The prefilled answers contain no serial number, password or station name.
 - **AC Charge Start Battery SOC for 18kPVs that report themselves as a Luxpower inverter** (type code 44, FAAB-27 firmware). On other EG4 hybrids, the inverter starts charging from the grid below this battery level. The value is read locally or from the portal. Changing it needs the cloud: an entry without the cloud shows the value and refuses a change. Nobody has changed it from Home Assistant on such an inverter yet. The evidence is one inverter, where the local value and the portal's agree. Other inverters with type code 44 don't get it (#859).
-- **A notice when a battery now reports through another inverter** (#836), for example after you rewired it. Home Assistant can't merge two histories, so the battery then has a device under each inverter. The notice under Repairs names both and says what you can do. Nothing is moved or deleted. It works only for batteries that report their own serial number, and both inverters have to be in the same entry. After a restart it takes a few minutes; without one, the old inverter's last values can delay it by up to 6 hours. If the old inverter has no battery left at all, an entry with a cloud connection may not show the notice. Tested with simulated inverters.
+- **A notice when a battery now reports through another inverter** (#836), for example after you rewired it. Home Assistant can't merge two histories, so the battery then has a device under each inverter. The notice under Repairs names both and says what you can do. Nothing is moved or deleted. It works only for batteries that report their own serial number, and both inverters have to be in the same entry. After a restart it takes a few minutes, or up to an hour if the entry uses only the cloud. Without a restart, the old inverter's last values delay it by about 6 hours more. If the entry has a local connection and the cloud, restart Home Assistant after the move: without a restart, the battery may not appear under the new inverter, and there is no notice (#885). If the portal goes on reporting a battery count for an old inverter without batteries, there may be no notice. Tested with simulated inverters.
+- Two new read-only sensors, disabled by default: **PV Charge Priority Stop SOC (Reported)** and **PV Charge Priority Stop Voltage (Reported)** (#617).
 
 ### Changed
 
@@ -22,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **From pylxpweb 0.11.0:** on a local connection, a reading with an impossible jump or drop in the AC charge energy is now rejected, as for the other energy counters. This applies to all inverters and matters most on a 12000XP, because its Consumption uses this counter.
+  - **If a wrong value gets through,** for example in the first reading after a start, the correct readings after it are rejected for a while. The energy sensors of that inverter then keep their last values. On a GridBOSS, all values do, also power, voltage and the smart port states. This lasts up to about 10 minutes, or about 30 minutes if a total really is 0. Another wrong reading in that time makes it longer. Before, it could last until a restart if the real total was below 1000 kWh (pylxpweb#508).
+- **From pylxpweb 0.11.0:** on a cloud connection, a battery that you connect to an inverter without any now appears after about 10 to 15 minutes. Before, it took a restart. If the portal reports no batteries for an inverter any more, its batteries become unavailable after about 6 hours. Before, they kept their last values until a restart (pylxpweb#505).
+- **From pylxpweb 0.11.0:** if the inverter first answers with an invalid type code (65535, or the code of a GridBOSS), the integration now tries again later. Before, it did that only for a missing code or 0, and the model stayed unknown until a restart.
 - **Configure** now opens while the integration isn't running, for example because the cloud couldn't be reached at the start (#876). You see the stored settings and can change them. The battery charge and discharge control modes are the exception, because they have to be written to the inverter: if you change one of them then, you get an error and nothing in the form is saved.
 - When a WiFi dongle or Modbus connection stops answering, a poll no longer waits a second time for the Quick Charge status. The last status stays until the inverter answers again (#794).
 - **A local write by register address goes only to the type of device it is meant for** (#846). PV Input Mode, the schedule times, Start Charge Power Threshold and the GridBOSS smart port options first read the device's type code. If the connection's address now leads to another type of device, for example a GridBOSS instead of the inverter, the change is refused with an error that names the type code found, and nothing is sent. Two devices of the same type are not told apart. Tested with simulated devices only.
@@ -32,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Not changed:** the 6000XP and all other models, inverters without a local connection, Consumption Power, and parallel groups. With a local connection, the Consumption of a group of 12000XPs still includes the losses, so it is higher than its inverters' together.
   - **Not checked:** grid export, a generator, and AC-coupled solar on the inverter. All three were 0 in the systems we compared.
 - An 18kPV with type code 44 could create EPS Apparent Power L1 and L2 at every start, remove them again and report that under Repairs. This happened only in an old local entry with the off-grid family and a serial number that doesn't match the inverter (#850).
+- On a cloud connection, the read-only sensor Charge Voltage Reference (Register 99) now has a value (#626), and PV Start Voltage (Reported) also shows values with decimals, as a 12000XP reports them (#617). Both sensors are disabled by default.
 - On a local connection, the device page kept the firmware version from when the device was added, also after a firmware update. It now shows the version that the inverter reports (#835).
 
 ### Documentation

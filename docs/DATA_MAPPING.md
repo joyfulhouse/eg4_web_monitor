@@ -2731,13 +2731,15 @@ methods (`BaseInverter._fetch_energy()`, `_fetch_combined_input_data()`,
 `MIDDevice.refresh()`), protecting all pylxpweb consumers automatically.
 
 Validated fields are returned by `lifetime_energy_values()` on each data class:
-- `InverterEnergyData`: 8 fields (pv_energy_total, charge_energy_total, etc.)
+- `InverterEnergyData`: 11 fields (pv_energy_total, charge_energy_total, ac_charge_energy_total, etc.)
 - `MidboxRuntimeData`: 24 fields (all `*energy_total*` fields)
 
 When corruption is detected, the new value is rejected and the previous
-cached value is preserved. After 3 consecutive rejections of the same
-direction, the new value is accepted as a baseline (self-healing), provided
-it exceeds 1000 kWh minimum.
+cached value is preserved. From 1000 kWh upwards, a lower value is accepted
+as the new baseline after 3 consecutive rejections and a jump upwards after 5
+(self-healing). Below 1000 kWh, rejected readings are accepted when at least 5
+in a row agree with each other for 10 minutes, or for 30 minutes if a counter
+fell to 0 (pylxpweb#508, since 0.11.0).
 
 #### Options Flow
 

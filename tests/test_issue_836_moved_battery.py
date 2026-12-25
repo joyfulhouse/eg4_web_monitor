@@ -251,12 +251,35 @@ async def test_a_battery_that_moves_back_leaves_one_notice(
 
 
 async def test_a_move_while_home_assistant_runs(hass, freezer, moved) -> None:
-    """The last values under the old inverter are kept for up to 6 hours."""
+    """The last values under the old inverter are kept for up to 6 hours.
+
+    The hybrid case passes only because each step is long enough for the library
+    to ask the cloud. With shorter ones the battery needs a reload (#885).
+    """
     site, entry, _ = moved
     await _reads(hass, freezer, entry, 30)
     assert not _all_issues(hass)
     await _reads(hass, freezer, entry, 40)
     assert _issue(hass, site.old)
+
+
+@pytest.mark.parametrize("restart", [True, False])
+async def test_an_old_inverter_without_any_battery(
+    hass, freezer, moved, restart
+) -> None:
+    """On cloud entries, this needs pylxpweb 0.11.0 (pylxpweb#505).
+
+    Before, the last cloud batteries stayed while HA ran, and after a restart an
+    inverter without batteries was not asked for them again.
+    """
+    site, entry, _ = moved
+    site.by_serial(site.old)["api"]["runtime"]["batParallelNum"] = "0"
+    site.connect({site.old: [], site.new: [STAYS_NEW, STAYS_OLD, MOVES]})
+    if restart:
+        await _restart(hass, entry)
+    await _reads(hass, freezer, entry, 2 * CONFIRMING_READS if restart else 75)
+    assert _issue(hass, site.old)
+    assert _issue(hass, site.old, STAYS_OLD)
 
 
 @pytest.mark.parametrize("removed", ["inverter", "entry"])
@@ -384,6 +407,19 @@ async def test_a_return_starts_the_count_again(hass) -> None:
     fake.check(A=MOVES, B=MOVES)
     fake.check(B=MOVES, times=CONFIRMING_READS - 1)
     assert not _issue(hass, "A")
+
+
+@pytest.mark.usefixtures("repairs")
+async def test_no_notice_without_a_device_under_another_inverter(hass) -> None:
+    """Checked after each read, because the next one would withdraw it."""
+    fake = _Fake(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=fake.entry.entry_id,
+        identifiers={(DOMAIN, f"B-{MOVES}")},
+    )
+    for _ in range(CONFIRMING_READS + 2):
+        fake.check(B=MOVES)
+        assert not _all_issues(hass)
 
 
 @pytest.mark.usefixtures("repairs")
