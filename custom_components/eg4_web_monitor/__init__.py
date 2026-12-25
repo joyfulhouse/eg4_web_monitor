@@ -95,7 +95,7 @@ from .services import (
 )
 
 from .gridboss_topology import get_topology_device, is_registered_gridboss
-from .utils import device_page_firmware, is_type_44_with_faab_27
+from .utils import device_page_firmware, has_no_pv3, is_type_44_with_faab_27
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -985,9 +985,9 @@ def _is_resolved_family(family: str) -> Callable[[dict[str, Any]], bool]:
     )
 
 
-def _is_12000xp(device: dict[str, Any]) -> bool:
+def _has_no_pv3(device: dict[str, Any]) -> bool:
     """Match inverters that are known to have only two PV inputs (#821)."""
-    return bool((device.get("features") or {}).get("two_pv_inputs"))
+    return has_no_pv3(device.get("features"))
 
 
 def _has_no_eps_apparent_power_per_leg(device: dict[str, Any]) -> bool:
@@ -1020,7 +1020,7 @@ def _resolved_family_signature(
             (
                 str(serial),
                 str((device_data.get("features") or {}).get("inverter_family") or ""),
-                _is_12000xp(device_data),
+                _has_no_pv3(device_data),
                 _has_no_eps_apparent_power_per_leg(device_data),
             )
             for serial, device_data in devices.items()
@@ -1058,11 +1058,11 @@ def _async_cleanup_family_excluded_entities(
             "register (#544): %s",
         ),
         (
-            _is_12000xp,
+            _has_no_pv3,
             "sensor",
             PV3_SENSORS,
             "pv3_sensors_removed",
-            "Removed PV3 sensor of a 12000XP, which has two PV inputs (#821): %s",
+            "Removed PV3 sensor of an inverter with two PV inputs (#821): %s",
         ),
         (
             _has_no_eps_apparent_power_per_leg,

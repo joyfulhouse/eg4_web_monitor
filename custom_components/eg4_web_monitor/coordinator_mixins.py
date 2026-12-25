@@ -3028,7 +3028,11 @@ class DeviceProcessingMixin(_MixinBase):
         model = getattr(inverter, "model", "Unknown")
         firmware_version = getattr(inverter, "firmware_version", "1.0.0")
         answers = apply_firmware_rules(
-            self._firmware_answers, inverter.serial_number, features, firmware_version
+            self._firmware_answers,
+            inverter.serial_number,
+            features,
+            firmware_version,
+            model,
         )
         if not self.has_configured_local_transport(inverter.serial_number):
             # The portal does have these counters.
