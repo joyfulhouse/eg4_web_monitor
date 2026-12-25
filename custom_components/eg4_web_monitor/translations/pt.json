@@ -1338,7 +1338,7 @@
     },
     "battery_moved": {
       "title": "A bateria {battery} comunica agora através do inversor {new_inverter}",
-      "description": "A bateria **{battery}** comunicava antes através do inversor **{old_inverter}**. O Home Assistant não consegue juntar dois históricos, por isso a bateria tem agora dois dispositivos: os valores antigos estão em **{old_inverter}** e os novos em **{new_inverter}**. Nada foi eliminado.\n\nAtualize as automações e os painéis que ainda usam as entidades de **{old_inverter}**.\n\nPara manter o histórico antigo, deixe o dispositivo antigo como está e ignore este aviso. Se não precisar dele, abra o dispositivo antigo da bateria e selecione **Eliminar**. Isto funciona quando a integração estiver em execução há 6 horas sem ver lá a bateria. Consulte o issue #836."
+      "description": "A bateria **{battery}** comunicava antes através do inversor **{old_inverter}**. O Home Assistant não consegue juntar dois históricos, por isso a bateria tem agora dois dispositivos: os valores antigos estão em **{old_inverter}** e os novos em **{new_inverter}**. Nada foi eliminado.\n\nAtualize as automações e os painéis que ainda usam as entidades de **{old_inverter}**.\n\nPara manter o histórico antigo, deixe o dispositivo antigo como está e ignore este aviso. Se não precisar dele, abra o dispositivo antigo da bateria e selecione **Eliminar**. Depois da mudança, pode demorar até 12 horas até isto funcionar, e um reinício faz a espera recomeçar. Consulte o issue #836."
     },
     "pv3_sensors_removed": {
       "title": "Sensores PV3 removidos de {model} {serial}",

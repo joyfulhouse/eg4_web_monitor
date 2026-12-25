@@ -1338,7 +1338,7 @@
     },
     "battery_moved": {
       "title": "Battery {battery} now reports through inverter {new_inverter}",
-      "description": "Battery **{battery}** used to report through inverter **{old_inverter}**. Home Assistant can't merge two histories, so the battery now has two devices: the older values are under **{old_inverter}**, the new ones under **{new_inverter}**. Nothing was deleted.\n\nUpdate any automation or dashboard that still uses the entities under **{old_inverter}**.\n\nTo keep the old history, leave the old device as it is and ignore this notice. If you don't need it, open the battery's old device and select **Delete**. This works once the integration has run for 6 hours without seeing the battery there. See issue #836."
+      "description": "Battery **{battery}** used to report through inverter **{old_inverter}**. Home Assistant can't merge two histories, so the battery now has two devices: the older values are under **{old_inverter}**, the new ones under **{new_inverter}**. Nothing was deleted.\n\nUpdate any automation or dashboard that still uses the entities under **{old_inverter}**.\n\nTo keep the old history, leave the old device as it is and ignore this notice. If you don't need it, open the battery's old device and select **Delete**. It can take up to 12 hours after the move until this works, and a restart starts the wait again. See issue #836."
     },
     "pv3_sensors_removed": {
       "title": "PV3 sensors removed from {model} {serial}",

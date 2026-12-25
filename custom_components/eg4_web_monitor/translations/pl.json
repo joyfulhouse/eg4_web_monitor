@@ -1338,7 +1338,7 @@
     },
     "battery_moved": {
       "title": "Bateria {battery} zgłasza się teraz przez falownik {new_inverter}",
-      "description": "Bateria **{battery}** zgłaszała się wcześniej przez falownik **{old_inverter}**. Home Assistant nie potrafi połączyć dwóch historii, dlatego bateria ma teraz dwa urządzenia: starsze wartości są pod **{old_inverter}**, a nowe pod **{new_inverter}**. Nic nie zostało usunięte.\n\nZaktualizuj automatyzacje i pulpity, które nadal używają encji z **{old_inverter}**.\n\nAby zachować starą historię, pozostaw stare urządzenie bez zmian i zignoruj to powiadomienie. Jeśli jej nie potrzebujesz, otwórz stare urządzenie baterii i wybierz **Usuń**. Jest to możliwe, gdy integracja działa od 6 godzin i nie widziała tam baterii. Zobacz zgłoszenie #836."
+      "description": "Bateria **{battery}** zgłaszała się wcześniej przez falownik **{old_inverter}**. Home Assistant nie potrafi połączyć dwóch historii, dlatego bateria ma teraz dwa urządzenia: starsze wartości są pod **{old_inverter}**, a nowe pod **{new_inverter}**. Nic nie zostało usunięte.\n\nZaktualizuj automatyzacje i pulpity, które nadal używają encji z **{old_inverter}**.\n\nAby zachować starą historię, pozostaw stare urządzenie bez zmian i zignoruj to powiadomienie. Jeśli jej nie potrzebujesz, otwórz stare urządzenie baterii i wybierz **Usuń**. Po przeniesieniu może minąć do 12 godzin, zanim będzie to możliwe, a ponowne uruchomienie zaczyna oczekiwanie od nowa. Zobacz zgłoszenie #836."
     },
     "pv3_sensors_removed": {
       "title": "Usunięto czujniki PV3 z {model} {serial}",

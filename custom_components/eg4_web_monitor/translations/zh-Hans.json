@@ -1338,7 +1338,7 @@
     },
     "battery_moved": {
       "title": "电池 {battery} 现在通过逆变器 {new_inverter} 上报数据",
-      "description": "电池 **{battery}** 之前通过逆变器 **{old_inverter}** 上报数据。Home Assistant 无法合并两份历史记录，因此该电池现在有两个设备：旧数值在 **{old_inverter}** 下，新数值在 **{new_inverter}** 下。没有删除任何内容。\n\n请更新仍在使用 **{old_inverter}** 下实体的自动化和仪表板。\n\n如需保留旧的历史记录，请保持旧设备不变并忽略此通知。如果不需要，请打开该电池的旧设备并选择**删除**。集成运行满 6 小时且期间未在该处发现此电池后，即可删除。请参阅 issue #836。"
+      "description": "电池 **{battery}** 之前通过逆变器 **{old_inverter}** 上报数据。Home Assistant 无法合并两份历史记录，因此该电池现在有两个设备：旧数值在 **{old_inverter}** 下，新数值在 **{new_inverter}** 下。没有删除任何内容。\n\n请更新仍在使用 **{old_inverter}** 下实体的自动化和仪表板。\n\n如需保留旧的历史记录，请保持旧设备不变并忽略此通知。如果不需要，请打开该电池的旧设备并选择**删除**。移动后，最多可能需要 12 小时才能删除，重启会使等待时间重新开始。请参阅 issue #836。"
     },
     "pv3_sensors_removed": {
       "title": "已从 {model} {serial} 移除 PV3 传感器",

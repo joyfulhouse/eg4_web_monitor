@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.core import callback
-from homeassistant.helpers import device_registry as dr
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr, issue_registry
 
 from . import repair_registry as ir
 from .const import DEVICE_TYPE_INVERTER, DOMAIN
@@ -52,6 +52,7 @@ def async_check_moved_batteries(
         for serial, device in (data.get("devices") or {}).items()
         if isinstance(device, dict) and device.get("type") == DEVICE_TYPE_INVERTER
     }
+    _withdraw_outdated(coordinator.hass, batteries)
     if len(batteries) < 2:
         return
     readable = parent_battery_ok(coordinator, data)
@@ -66,7 +67,7 @@ def async_check_moved_batteries(
                 if f"{old}-{battery}" in others or not _both_registered(
                     coordinator, f"{old}-{battery}", key
                 ):
-                    _withdraw(coordinator, f"{old}-{battery}")
+                    coordinator.battery_moves.pop(f"{old}-{battery}", None)
                 elif readable.get(old) and readable.get(new):
                     _count(coordinator, battery, old, new, values)
 
@@ -81,9 +82,33 @@ def _both_registered(coordinator: "EG4DataUpdateCoordinator", *keys: str) -> boo
     )
 
 
-def _withdraw(coordinator: "EG4DataUpdateCoordinator", old_key: str) -> None:
-    coordinator.battery_moves.pop(old_key, None)
-    ir.async_delete_issue(coordinator.hass, DOMAIN, f"battery_moved_{old_key}")
+@callback
+def async_withdraw_without_devices(hass: HomeAssistant) -> None:
+    """Withdraw the notices whose devices are gone, after an entry was removed."""
+    _withdraw_outdated(hass, {})
+
+
+def _withdraw_outdated(
+    hass: HomeAssistant, batteries: dict[str, dict[str, Any]]
+) -> None:
+    """Withdraw a notice when the old inverter reports the battery, or a device is gone.
+
+    This starts from the notices, not from the inverters: the old inverter or its
+    whole entry may be gone. A notice outlives a reload, but not a restart.
+    """
+    devices = dr.async_get(hass)
+    for issue in list(issue_registry.async_get(hass).issues.values()):
+        if issue.domain != DOMAIN or issue.translation_key != "battery_moved":
+            continue
+        names = issue.translation_placeholders or {}
+        old, new, battery = (
+            names.get(name, "") for name in ("old_inverter", "new_inverter", "battery")
+        )
+        if f"{old}-{battery}" in batteries.get(old, {}) or not all(
+            devices.async_get_devices(identifiers={(DOMAIN, f"{inverter}-{battery}")})
+            for inverter in (old, new)
+        ):
+            ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
 
 
 def _count(

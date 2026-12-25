@@ -1,13 +1,15 @@
 """A battery that now reports through another inverter gets a notice (#836)."""
 
 from copy import deepcopy
-from datetime import timedelta
+from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
     issue_registry as ir,
 )
+from pytest_homeassistant.common import MockConfigEntry
 from pylxpweb.exceptions import LuxpowerAPIError
 from pylxpweb.registers import BATTERY_BASE_ADDRESS, BATTERY_REGISTER_COUNT
 from pylxpweb.registers.battery import BATTERY_REGISTERS
@@ -15,7 +17,10 @@ from pylxpweb.transports.exceptions import TransportReadError
 import pytest
 
 from custom_components.eg4_web_monitor import repair_registry
-from custom_components.eg4_web_monitor.battery_moves import CONFIRMING_READS
+from custom_components.eg4_web_monitor.battery_moves import (
+    CONFIRMING_READS,
+    async_check_moved_batteries,
+)
 from custom_components.eg4_web_monitor.const import DOMAIN
 from tests.product_baseline_harness import (
     NOW,
@@ -162,7 +167,8 @@ async def moved(hass, freezer, mode):
         assert not _all_issues(hass)
         site.connect({site.old: [STAYS_OLD], site.new: [STAYS_NEW, MOVES]})
         yield site, entry, before
-        await hass.config_entries.async_unload(entry.entry_id)
+        if hass.config_entries.async_get_entry(entry.entry_id):
+            await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
 
 
@@ -229,6 +235,53 @@ async def test_the_notice_goes_when_the_old_inverter_reports_it_again(
     assert not _all_issues(hass)
 
 
+async def test_a_battery_that_moves_back_leaves_one_notice(
+    hass, freezer, moved
+) -> None:
+    """Also when a restart hides that the old inverter reports it again."""
+    site, entry, _ = moved
+    await _restart(hass, entry)
+    await _reads(hass, freezer, entry, CONFIRMING_READS + 3)
+    assert _issue(hass, site.old)
+
+    site.connect({site.old: [STAYS_OLD, MOVES], site.new: [STAYS_NEW]})
+    await _restart(hass, entry)
+    await _reads(hass, freezer, entry, CONFIRMING_READS + 3)
+    assert _all_issues(hass) == [_issue(hass, site.new)]
+
+
+async def test_a_move_while_home_assistant_runs(hass, freezer, moved) -> None:
+    """The last values under the old inverter are kept for up to 6 hours."""
+    site, entry, _ = moved
+    await _reads(hass, freezer, entry, 30)
+    assert not _all_issues(hass)
+    await _reads(hass, freezer, entry, 40)
+    assert _issue(hass, site.old)
+
+
+@pytest.mark.parametrize("removed", ["inverter", "entry"])
+async def test_the_notice_goes_with_the_inverter_or_the_entry(
+    hass, freezer, moved, mode, removed
+) -> None:
+    site, entry, _ = moved
+    await _restart(hass, entry)
+    await _reads(hass, freezer, entry, CONFIRMING_READS + 3)
+    assert _issue(hass, site.old)
+    if removed == "entry":
+        await hass.config_entries.async_remove(entry.entry_id)
+    else:
+        # What is left of an inverter that was taken out of the entry.
+        device = _device(hass, entry, f"{site.old}-{MOVES}")
+        dr.async_get(hass).async_remove_device(device.id)
+        coordinator = entry.runtime_data
+        data = coordinator.data["devices"]
+        async_check_moved_batteries(
+            coordinator, {"devices": {site.new: data[site.new]}}
+        )
+    await hass.async_block_till_done()
+    assert not _all_issues(hass)
+
+
 async def test_the_notice_goes_with_the_old_device(hass, freezer, moved) -> None:
     site, entry, _ = moved
     await _restart(hass, entry)
@@ -236,4 +289,106 @@ async def test_the_notice_goes_with_the_old_device(hass, freezer, moved) -> None
     device = _device(hass, entry, f"{site.old}-{MOVES}")
     dr.async_get(hass).async_remove_device(device.id)
     await _reads(hass, freezer, entry, 1)
+    assert not _all_issues(hass)
+
+
+class _Fake:
+    """A coordinator with inverters A, B and C, whose reads the test controls."""
+
+    def __init__(self, hass, *batteries: str) -> None:
+        self.hass = hass
+        self.entry = MockConfigEntry(domain=DOMAIN)
+        self.entry.add_to_hass(hass)
+        self.battery_moves: dict = {}
+        self.down: set[str] = set()
+        now = datetime.now()
+        self.read = dict.fromkeys("ABC", now)
+        self.seen = dict.fromkeys("ABC", now)
+        for inverter in "ABC":
+            for battery in batteries:
+                dr.async_get(hass).async_get_or_create(
+                    config_entry_id=self.entry.entry_id,
+                    identifiers={(DOMAIN, f"{inverter}-{battery}")},
+                )
+
+    def get_inverter_object(self, serial):
+        return SimpleNamespace(_battery_cache_time=self.read[serial])
+
+    def is_transport_link_down(self, serial) -> bool:
+        return serial in self.down
+
+    def check(self, *, reads: str = "ABC", times: int = 1, **batteries: str) -> None:
+        """Refresh ``times`` times; only the inverters in ``reads`` answer."""
+        for _ in range(times):
+            for inverter in reads:
+                self.read[inverter] += timedelta(seconds=30)
+                self.seen[inverter] += timedelta(seconds=30)
+            devices = {
+                inverter: {
+                    "type": "inverter",
+                    "batteries": {
+                        f"{inverter}-{name}": {"battery_last_seen": self.seen[inverter]}
+                        for name in batteries.get(inverter, "").split()
+                    },
+                }
+                for inverter in "ABC"
+            }
+            async_check_moved_batteries(self, {"devices": devices})
+
+
+@pytest.fixture
+async def repairs(hass):
+    await repair_registry.async_initialize(hass)
+
+
+@pytest.mark.usefixtures("repairs")
+async def test_only_reads_of_both_inverters_count(hass) -> None:
+    fake = _Fake(hass, MOVES)
+    # C has a device too, but doesn't answer, so only A can lose the battery.
+    fake.down = {"C"}
+    fake.check(B=MOVES)
+    fake.check(B=MOVES, reads="A", times=9)  # B's values are carried forward.
+    # One answer of each since the first check, so this counts once, not nine times.
+    fake.check(B=MOVES, reads="B", times=9)
+    fake.check(B=MOVES, times=CONFIRMING_READS - 3)
+    assert not _all_issues(hass)
+    fake.check(B=MOVES)
+    assert _all_issues(hass) == [_issue(hass, "A")]
+
+
+@pytest.mark.usefixtures("repairs")
+async def test_a_down_inverter_never_counts(hass) -> None:
+    """Even if its last read looks new."""
+    fake = _Fake(hass, MOVES)
+    fake.down = {"A", "C"}
+    fake.check(B=MOVES, times=CONFIRMING_READS + 5)
+    assert not _all_issues(hass)
+
+
+@pytest.mark.usefixtures("repairs")
+async def test_the_reads_have_to_agree_on_the_inverter(hass) -> None:
+    fake = _Fake(hass, MOVES)
+    fake.check(B=MOVES, times=CONFIRMING_READS - 1)
+    fake.check(C=MOVES, times=CONFIRMING_READS - 1)
+    assert not _all_issues(hass)
+    fake.check(C=MOVES)
+    issue = _issue(hass, "A")
+    assert issue.translation_placeholders["new_inverter"] == "C"
+
+
+@pytest.mark.usefixtures("repairs")
+async def test_a_return_starts_the_count_again(hass) -> None:
+    fake = _Fake(hass, MOVES)
+    fake.check(B=MOVES, times=CONFIRMING_READS - 1)
+    fake.check(A=MOVES, B=MOVES)
+    fake.check(B=MOVES, times=CONFIRMING_READS - 1)
+    assert not _issue(hass, "A")
+
+
+@pytest.mark.usefixtures("repairs")
+@pytest.mark.parametrize("name", ["03", "Battery-1"])
+async def test_a_position_is_not_a_serial_number(hass, name) -> None:
+    """The third battery of one inverter is not the third one of another."""
+    fake = _Fake(hass, name)
+    fake.check(B=name, times=CONFIRMING_READS + 5)
     assert not _all_issues(hass)

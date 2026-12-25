@@ -1338,7 +1338,7 @@
     },
     "battery_moved": {
       "title": "La batteria {battery} ora comunica tramite l'inverter {new_inverter}",
-      "description": "La batteria **{battery}** comunicava prima tramite l'inverter **{old_inverter}**. Home Assistant non può unire due cronologie, quindi la batteria ha ora due dispositivi: i valori precedenti sono sotto **{old_inverter}**, quelli nuovi sotto **{new_inverter}**. Non è stato eliminato nulla.\n\nAggiorna le automazioni e le dashboard che usano ancora le entità di **{old_inverter}**.\n\nPer conservare la vecchia cronologia, lascia il vecchio dispositivo così com'è e ignora questo avviso. Se non ti serve, apri il vecchio dispositivo della batteria e seleziona **Elimina**. Funziona quando l'integrazione è attiva da 6 ore senza vedere lì la batteria. Vedi issue #836."
+      "description": "La batteria **{battery}** comunicava prima tramite l'inverter **{old_inverter}**. Home Assistant non può unire due cronologie, quindi la batteria ha ora due dispositivi: i valori precedenti sono sotto **{old_inverter}**, quelli nuovi sotto **{new_inverter}**. Non è stato eliminato nulla.\n\nAggiorna le automazioni e le dashboard che usano ancora le entità di **{old_inverter}**.\n\nPer conservare la vecchia cronologia, lascia il vecchio dispositivo così com'è e ignora questo avviso. Se non ti serve, apri il vecchio dispositivo della batteria e seleziona **Elimina**. Dopo lo spostamento possono passare fino a 12 ore prima che funzioni, e un riavvio fa ricominciare l'attesa. Vedi issue #836."
     },
     "pv3_sensors_removed": {
       "title": "Sensori PV3 rimossi da {model} {serial}",

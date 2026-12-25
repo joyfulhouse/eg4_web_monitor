@@ -1338,7 +1338,7 @@
     },
     "battery_moved": {
       "title": "La batterie {battery} communique maintenant via l’onduleur {new_inverter}",
-      "description": "La batterie **{battery}** communiquait auparavant via l’onduleur **{old_inverter}**. Home Assistant ne peut pas fusionner deux historiques, la batterie a donc maintenant deux appareils : les anciennes valeurs sont sous **{old_inverter}**, les nouvelles sous **{new_inverter}**. Rien n’a été supprimé.\n\nMettez à jour les automatisations et les tableaux de bord qui utilisent encore les entités de **{old_inverter}**.\n\nPour garder l’ancien historique, laissez l’ancien appareil tel quel et ignorez cet avis. Si vous n’en avez pas besoin, ouvrez l’ancien appareil de la batterie et sélectionnez **Supprimer**. Cela fonctionne dès que l’intégration a tourné 6 heures sans y voir la batterie. Voir le ticket #836."
+      "description": "La batterie **{battery}** communiquait auparavant via l’onduleur **{old_inverter}**. Home Assistant ne peut pas fusionner deux historiques, la batterie a donc maintenant deux appareils : les anciennes valeurs sont sous **{old_inverter}**, les nouvelles sous **{new_inverter}**. Rien n’a été supprimé.\n\nMettez à jour les automatisations et les tableaux de bord qui utilisent encore les entités de **{old_inverter}**.\n\nPour garder l’ancien historique, laissez l’ancien appareil tel quel et ignorez cet avis. Si vous n’en avez pas besoin, ouvrez l’ancien appareil de la batterie et sélectionnez **Supprimer**. Après le changement, il peut s’écouler jusqu’à 12 heures avant que cela fonctionne, et un redémarrage fait repartir l’attente à zéro. Voir le ticket #836."
     },
     "pv3_sensors_removed": {
       "title": "Capteurs PV3 supprimés de {model} {serial}",

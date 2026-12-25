@@ -109,13 +109,16 @@ so the integration keeps both and shows a notice under **Settings > System > Rep
 
 - **Update** automations and dashboards that still use the old entities.
 - **Keep the old history:** leave the old device as it is and ignore the notice.
-- **Remove it:** open the old device and select **Delete**. This works once the integration has run for 6 hours without
-  seeing the battery there.
+- **Remove it:** open the old device and select **Delete**. It can take up to 12 hours after the move until this works,
+  and a restart, a reload or a failed read starts the wait again (see
+  [below](#frequently-asked-questions)).
 
 The notice appears after five good reads in a row in which the new inverter reports the battery's serial number and the
 old one doesn't. After a move while Home Assistant is running, the integration keeps the last values under the old
-inverter for up to 6 hours, so restart Home Assistant if you don't want to wait. Batteries without a serial number of
-their own aren't recognized. Both inverters have to belong to the same entry.
+inverter for up to 6 hours, so restart Home Assistant if you don't want to wait.
+
+There is no notice for batteries without a serial number of their own, and if the inverters belong to different entries.
+If the old inverter has no battery left at all, an entry with a cloud connection may not show one either.
 
 ### "Cannot connect to EG4 Web Monitor"
 

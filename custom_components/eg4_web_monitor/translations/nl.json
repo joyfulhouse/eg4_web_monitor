@@ -1338,7 +1338,7 @@
     },
     "battery_moved": {
       "title": "Batterij {battery} meldt zich nu via omvormer {new_inverter}",
-      "description": "Batterij **{battery}** meldde zich eerder via omvormer **{old_inverter}**. Home Assistant kan twee geschiedenissen niet samenvoegen, dus de batterij heeft nu twee apparaten: de oudere waarden staan onder **{old_inverter}**, de nieuwe onder **{new_inverter}**. Er is niets verwijderd.\n\nWerk automatiseringen en dashboards bij die nog de entiteiten onder **{old_inverter}** gebruiken.\n\nWil je de oude geschiedenis bewaren, laat het oude apparaat dan zoals het is en negeer deze melding. Heb je die niet nodig, open dan het oude apparaat van de batterij en kies **Verwijderen**. Dat kan zodra de integratie 6 uur heeft gedraaid zonder de batterij daar te zien. Zie issue #836."
+      "description": "Batterij **{battery}** meldde zich eerder via omvormer **{old_inverter}**. Home Assistant kan twee geschiedenissen niet samenvoegen, dus de batterij heeft nu twee apparaten: de oudere waarden staan onder **{old_inverter}**, de nieuwe onder **{new_inverter}**. Er is niets verwijderd.\n\nWerk automatiseringen en dashboards bij die nog de entiteiten onder **{old_inverter}** gebruiken.\n\nWil je de oude geschiedenis bewaren, laat het oude apparaat dan zoals het is en negeer deze melding. Heb je die niet nodig, open dan het oude apparaat van de batterij en kies **Verwijderen**. Na de verplaatsing kan het tot 12 uur duren voordat dit werkt, en na een herstart begint het wachten opnieuw. Zie issue #836."
     },
     "pv3_sensors_removed": {
       "title": "PV3-sensoren verwijderd van {model} {serial}",

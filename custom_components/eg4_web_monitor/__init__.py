@@ -34,6 +34,7 @@ from ._config_flow.helpers import (
     find_config_entry_identity_conflicts,
     migrate_legacy_entry,
 )
+from .battery_moves import async_withdraw_without_devices
 from .const import (
     CONF_CONNECTION_TYPE,
     CONF_HTTP_POLLING_INTERVAL,
@@ -1803,3 +1804,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: EG4ConfigEntry) -> None
     # Removing the losing entry is the recovery this entry's duplicate Repair
     # asks the user to perform, so clear that Repair here (no-op when none exists).
     ir.async_delete_issue(hass, DOMAIN, f"duplicate_cloud_entry_{entry.entry_id}")
+    async_withdraw_without_devices(hass)
