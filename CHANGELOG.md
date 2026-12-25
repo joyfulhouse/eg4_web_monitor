@@ -49,6 +49,7 @@ Pre-release for testing. Requires Home Assistant 2026.11.0 or newer and [pylxpwe
   - **Not changed:** the 6000XP and all other models, inverters without a local connection, Consumption Power, and parallel groups. With a local connection, the Consumption of a group of 12000XPs still includes the losses, so it is higher than its inverters' together.
   - **Not checked:** grid export, a generator, and AC-coupled solar on the inverter. All three were 0 in the systems we compared.
 - An 18kPV with type code 44 could create EPS Apparent Power L1 and L2 at every start, remove them again and report that under Repairs. This happened only in an old local entry with the off-grid family and a serial number that doesn't match the inverter (#850).
+- On a cloud connection, the read-only sensor Charge Voltage Reference (Register 99) now has a value (#626), and PV Start Voltage (Reported) also shows values with decimals, as a 12000XP reports them (#617). Both sensors are disabled by default.
 - On a local connection, the device page kept the firmware version from when the device was added, also after a firmware update. It now shows the version that the inverter reports (#835).
 
 ### Documentation

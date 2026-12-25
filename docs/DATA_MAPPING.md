@@ -947,12 +947,13 @@ write path; `reported_settings.py` owns the decode.
 
 | Reg | Local read key | Cloud parameter | HA sensor key | Decode |
 |-----|----------------|-----------------|---------------|--------|
-| 99 | `"99"` (no pylxpweb local name) | `HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF` | `register_99_charge_voltage_reference` | Local raw `int` ÷10 → V. Cloud: **unavailable** — the cloud format is not captured |
-| 22 | `HOLD_START_PV_VOLT` | `HOLD_START_PV_VOLT` | `reported_pv_start_voltage` | Local raw `int` ÷10 → V (no bit masking); cloud integer string → V |
+| 99 | `"99"` (no pylxpweb local name) | `HOLD_LEAD_ACID_CHARGE_VOLT_REF` | `register_99_charge_voltage_reference` | Local raw `int` ÷10 → V; cloud string → V |
+| 22 | `HOLD_START_PV_VOLT` | `HOLD_START_PV_VOLT` | `reported_pv_start_voltage` | Local raw `int` ÷10 → V (no bit masking); cloud string → V |
 
 Both use the #724 setting machinery (`parameter_settings.setting_source` /
 `read_setting`): the source is pylxpweb's freshness record for the
-register's newest read, else the cache content. A cloud value must be a
+register's newest read, else the cache content. A cloud value is in volts and
+can have decimals (`parameter_settings.read_cloud_decimal`). It must be a
 string — an `int` is never cloud form, because acknowledged write seeds put
 raw local ints into a cloud-fed cache in place. With freshness, a superseded
 key or one without recorded provenance is not used. Without freshness, a
@@ -970,12 +971,9 @@ register 99 inside pylxpweb's `(0, 125)` range.
 
 The register-99 name follows pylxpweb's canonical `charge_voltage_ref`
 definition. Its association with any portal control, including "Charge
-Voltage Limitation", is **unproven**. To establish the cloud format, a capture
-must pair the raw portal value of `HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF` with the
-value the portal displays. Cloud-only users can attach the `capture_evidence`
-bundle ([PR #778](https://github.com/joyfulhouse/eg4_web_monitor/pull/778),
-open at the time of writing): with that PR's per-key values, its
-`parameters.<serial>.keys` section includes the raw portal value. See the
+Voltage Limitation", is **unproven**. The cloud name is the one that recorded
+portal reads return; pylxpweb's canonical `HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF`
+isn't in any of them. See the
 [register keeper](../llmwiki/40-hardware/registers.md) for the grades.
 
 ### Extended Function Enable (Register 179)

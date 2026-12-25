@@ -27,6 +27,7 @@ from __future__ import annotations
 from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 import importlib
+import math
 from typing import Any, Literal
 
 from pylxpweb.constants import pack_time, unpack_time
@@ -121,12 +122,15 @@ class ParameterSetting:
         cloud_keys: Cloud names: ``(hour, minute)`` for a packed time, a
             single name for a plain integer.
         packed_time: True for a packed hour|minute schedule boundary.
+        cloud_decimal: True when the portal's value can have decimals, for
+            example ``"57.4"``. Read it with :func:`read_cloud_decimal`.
     """
 
     register: int
     local_keys: tuple[str, ...]
     cloud_keys: tuple[str, ...]
     packed_time: bool
+    cloud_decimal: bool = False
 
 
 def _build_settings() -> dict[int, ParameterSetting]:
@@ -209,7 +213,10 @@ def setting_source(
         return "local"
     if source == "cloud":
         return "cloud"
-    cloud = read_setting(values, setting, "cloud") is not None
+    if setting.cloud_decimal:
+        cloud = read_cloud_decimal(values, setting) is not None
+    else:
+        cloud = read_setting(values, setting, "cloud") is not None
     local = read_setting(values, setting, "local") is not None
     if cloud and not local:
         return "cloud"
@@ -266,6 +273,26 @@ def read_setting(
         return int(fields[0])
     except (TypeError, ValueError):
         return None
+
+
+def read_cloud_decimal(
+    values: Mapping[str, Any], setting: ParameterSetting, freshness: Any = None
+) -> float | None:
+    """The portal's value of a ``cloud_decimal`` setting, in the portal's unit.
+
+    Like :func:`read_setting`, only a string counts as a portal value.
+    """
+    key = setting.cloud_keys[0]
+    value = values.get(key)
+    if not isinstance(value, str) or not _means(
+        freshness, key, "cloud", setting.register
+    ):
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    return number if math.isfinite(number) else None
 
 
 def write_setting(

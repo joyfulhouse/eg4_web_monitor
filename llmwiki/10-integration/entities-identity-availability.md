@@ -156,12 +156,12 @@ entry on every inverter, at setup and in late device discovery. Each is diagnost
 `entity_registry_enabled_default=False`, and is named by `translation_key`. Unique IDs
 are `{serial}_register_99_charge_voltage_reference` and
 `{serial}_reported_pv_start_voltage`. The value comes from
-`data["parameters"][serial]` through `parameter_settings.setting_source` and
-`read_setting`. The source is pylxpweb's freshness record for the register, else
+`data["parameters"][serial]` through `parameter_settings.setting_source`, then
+`read_setting` for a local value or `read_cloud_decimal` for the portal's. The source is pylxpweb's freshness record for the register, else
 the cache content plus `params_are_local_raw`. A cloud value must be a string, so
 a raw write seed over a cloud-sourced value is never read as cloud volts. With
 freshness, superseded keys and keys without recorded provenance are skipped.
-Cloud register 99 has no captured format and is always unavailable. Unlike the
+Unlike the
 `EG4BaseSensor` rule in §2.1, a value that does not decode makes the entity
 **unavailable**, not unknown. The class has no write method. All of this is
 `verified-against-code`, including the #724 rig's real-coordinator seed sequence
