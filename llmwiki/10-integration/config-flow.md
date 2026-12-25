@@ -409,6 +409,7 @@ All rows: `verified-against-code`.
 |---|---|---|
 | `_control_mode_prefill` records the pre-filled `(charge, discharge)` tuple at form-build time | On submit, the regime write fires **only if the submitted tuple differs**. Without this, *any* unrelated options save (e.g. changing a poll interval) would rewrite another inverter's battery-control regime | `:93`, `:144-154`, `:332` |
 | `_apply_battery_control_mode` skips inverters whose live regime is unknown | Never guess a regime from a failed read | `:405-433` |
+| An entry that isn't loaded shows the stored modes, and a changed mode is refused with `control_mode_write_failed` ([#876](https://github.com/joyfulhouse/eg4_web_monitor/issues/876)) | `runtime_data` is missing or `None` then, so nothing can write the mode; storing it would claim a regime the inverter doesn't have | `_current_control_modes`, `_apply_battery_control_mode` |
 
 `verified-against-code`.
 

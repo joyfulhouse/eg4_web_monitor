@@ -24,6 +24,14 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-25
+
+### ingest | Options flow without a loaded entry (#876)
+
+The settings step read `runtime_data` directly, so it raised `AttributeError` exactly when an owner may need it:
+after a failed setup. [config-flow.md](10-integration/config-flow.md) §9.1 has the new rule. A changed control
+mode is refused instead of stored, because the stored value is what the form shows when the live one is unknown.
+
 ## 2026-12-24
 
 ### ingest | No quick-charge status read after a failed poll read (#794)

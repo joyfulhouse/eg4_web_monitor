@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import probatio
 from homeassistant import config_entries
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
@@ -636,8 +637,7 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
 
     def _first_inverter_serial(self) -> str | None:
         """Return the first inverter serial in the station, or None."""
-        coordinator = self.config_entry.runtime_data
-        for serial, device_data in (coordinator.data or {}).get("devices", {}).items():
+        for serial, device_data in self._devices().items():
             if device_data.get(
                 "type"
             ) == DEVICE_TYPE_INVERTER and is_supported_control_model(device_data):
@@ -652,8 +652,9 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         polled. If the live value is unknown (e.g. inverter momentarily
         unreachable), the stored option is shown instead of a misleading SOC
         default, so saving the form cannot silently overwrite the user's mode.
+        The same goes for an entry that isn't loaded.
         """
-        coordinator = self.config_entry.runtime_data
+        coordinator = getattr(self.config_entry, "runtime_data", None)
         charge = self.config_entry.options.get(
             CONF_CHARGE_CONTROL_MODE, CONTROL_MODE_SOC
         )
@@ -661,7 +662,7 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
             CONF_DISCHARGE_CONTROL_MODE, CONTROL_MODE_SOC
         )
         serial = self._first_inverter_serial()
-        if serial is not None:
+        if coordinator is not None and serial is not None:
             params = (coordinator.data or {}).get("parameters", {}).get(serial, {})
             if PARAM_FUNC_BAT_CHARGE_CONTROL in params:
                 charge = coordinator.get_live_control_mode(serial)
@@ -676,11 +677,15 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         avoid a spurious write based on a guessed default.
 
         Raises:
-            HomeAssistantError: If a write fails (surfaced as a form error).
+            HomeAssistantError: If a write fails or the entry isn't loaded
+                (surfaced as a form error).
         """
         charge_mode = user_input.get(CONF_CHARGE_CONTROL_MODE, CONTROL_MODE_SOC)
         discharge_mode = user_input.get(CONF_DISCHARGE_CONTROL_MODE, CONTROL_MODE_SOC)
-        coordinator = self.config_entry.runtime_data
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if coordinator is None:
+            # Nothing can reach the inverter, so don't store a mode it doesn't have.
+            raise HomeAssistantError("the integration is not loaded")
         for serial, device_data in (coordinator.data or {}).get("devices", {}).items():
             if device_data.get(
                 "type"
