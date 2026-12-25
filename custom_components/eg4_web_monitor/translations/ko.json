@@ -464,7 +464,8 @@
         "menu_options": {
           "settings": "설정",
           "model_device": "인버터 모델",
-          "model_reset": "자동으로 복귀"
+          "model_reset": "자동으로 복귀",
+          "share_model": "이 모델 공유"
         }
       },
       "model_device": {
@@ -493,6 +494,17 @@
           "model_save": "표시용으로만 사용",
           "model_cancel": "취소"
         }
+      },
+      "share_model": {
+        "title": "이 모델 공유",
+        "data": {
+          "device": "인버터 모델"
+        }
+      },
+      "share_form": {
+        "title": "이 모델 공유",
+        "description": "인버터 모델을 정확히 인식하는 데 도움이 됩니다. 이름이나 센서가 잘못 표시될 때 특히 유용합니다.\n\n**[GitHub에서 양식 열기]({url})**\n\n다음 답변은 미리 입력되어 있습니다:\n\n{answers}\n\n인버터 라벨에 적힌 모델명과 MPPT(독립 PV 입력) 개수를 추가해 주세요.\n\nGitHub에서 양식을 제출하기 전에는 아무것도 전송되지 않습니다. GitHub 계정이 필요하며 양식의 모든 내용은 공개됩니다. 위 답변에는 일련번호, 비밀번호, 발전소 이름이 포함되지 않습니다.",
+        "submit": "뒤로"
       }
     },
     "error": {

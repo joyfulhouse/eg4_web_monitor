@@ -464,7 +464,8 @@
         "menu_options": {
           "settings": "Ustawienia",
           "model_device": "Model falownika",
-          "model_reset": "Wróć do trybu automatycznego"
+          "model_reset": "Wróć do trybu automatycznego",
+          "share_model": "Udostępnij ten model"
         }
       },
       "model_device": {
@@ -493,6 +494,17 @@
           "model_save": "Użyj tylko do wyświetlania",
           "model_cancel": "Anuluj"
         }
+      },
+      "share_model": {
+        "title": "Udostępnij ten model",
+        "data": {
+          "device": "Model falownika"
+        }
+      },
+      "share_form": {
+        "title": "Udostępnij ten model",
+        "description": "Pomaga nam to rozpoznać model falownika, zwłaszcza gdy nazwa lub czujniki są nieprawidłowe.\n\n**[Otwórz formularz na GitHubie]({url})**\n\nTe odpowiedzi są już wypełnione:\n\n{answers}\n\nDodaj model z naklejki na falowniku i liczbę MPPT (niezależnych wejść PV).\n\nNic nie zostanie wysłane, dopóki nie prześlesz formularza na GitHubie. Potrzebne jest konto GitHub, a cała treść formularza jest publiczna. Powyższe odpowiedzi nie zawierają numeru seryjnego, hasła ani nazwy stacji.",
+        "submit": "Wstecz"
       }
     },
     "error": {

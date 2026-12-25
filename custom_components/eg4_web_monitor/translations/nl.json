@@ -464,7 +464,8 @@
         "menu_options": {
           "settings": "Instellingen",
           "model_device": "Omvormermodel",
-          "model_reset": "Terug naar automatisch"
+          "model_reset": "Terug naar automatisch",
+          "share_model": "Dit model delen"
         }
       },
       "model_device": {
@@ -493,6 +494,17 @@
           "model_save": "Alleen voor weergave gebruiken",
           "model_cancel": "Annuleren"
         }
+      },
+      "share_model": {
+        "title": "Dit model delen",
+        "data": {
+          "device": "Omvormermodel"
+        }
+      },
+      "share_form": {
+        "title": "Dit model delen",
+        "description": "Dit helpt ons je omvormermodel te herkennen, vooral als de naam of de sensoren niet kloppen.\n\n**[Formulier op GitHub openen]({url})**\n\nDeze antwoorden zijn al ingevuld:\n\n{answers}\n\nVul het model op de sticker van de omvormer en het aantal MPPT’s (onafhankelijke PV-ingangen) aan.\n\nEr wordt niets verzonden totdat je het formulier op GitHub indient. Je hebt een GitHub-account nodig en alles in het formulier is openbaar. De antwoorden hierboven bevatten geen serienummer, wachtwoord of stationsnaam.",
+        "submit": "Terug"
       }
     },
     "error": {

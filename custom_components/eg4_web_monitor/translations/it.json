@@ -464,7 +464,8 @@
         "menu_options": {
           "settings": "Impostazioni",
           "model_device": "Modello inverter",
-          "model_reset": "Torna alla modalità automatica"
+          "model_reset": "Torna alla modalità automatica",
+          "share_model": "Condividi questo modello"
         }
       },
       "model_device": {
@@ -493,6 +494,17 @@
           "model_save": "Usa solo per la visualizzazione",
           "model_cancel": "Annulla"
         }
+      },
+      "share_model": {
+        "title": "Condividi questo modello",
+        "data": {
+          "device": "Modello inverter"
+        }
+      },
+      "share_form": {
+        "title": "Condividi questo modello",
+        "description": "Questo ci aiuta a riconoscere il modello del tuo inverter, soprattutto se il nome o i sensori non sono corretti.\n\n**[Apri il modulo su GitHub]({url})**\n\nQueste risposte sono già compilate:\n\n{answers}\n\nAggiungi il modello riportato sull’etichetta dell’inverter e il numero di MPPT (ingressi FV indipendenti).\n\nNon viene inviato nulla finché non invii il modulo su GitHub. Serve un account GitHub e tutto il contenuto del modulo è pubblico. Le risposte qui sopra non contengono numero di serie, password o nome dell’impianto.",
+        "submit": "Indietro"
       }
     },
     "error": {

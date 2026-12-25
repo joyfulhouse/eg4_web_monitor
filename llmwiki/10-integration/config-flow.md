@@ -29,6 +29,7 @@ sources:
   - resource: eg4_web_monitor issue #275
   - resource: eg4_web_monitor issue #574
   - resource: custom_components/eg4_web_monitor/model_selection.py
+  - resource: custom_components/eg4_web_monitor/device_sample.py
 verified-against: c411499
 # Section 9 label steps verified at d5ce6bf.
 # Address-only reconfiguration in section 6 verified in the #733 change set.
@@ -382,6 +383,13 @@ and `model_save` steps in `_config_flow/options.py` handle per-device labels.
 `model_selection.py` checks live identity and ownership. A display choice
 cannot supply a missing control family. See [selection and
 reset](../../docs/analysis/manual-model-selection-v1.md).
+
+**Share this model** (`share_model`, `share_form`) shows a link to the public
+`device_sample.yml` issue form of pylxpweb. `device_sample.py` builds it. The query
+parameters are the field ids of that form, so renaming a field there breaks the
+prefill without an error. The step sends and saves nothing, and it needs only
+`observe()`, not sole ownership of the device. `verified-against-code` in the change
+set that added it; `tests/test_device_sample.py`.
 
 The ordinary settings form depends on connection type and transport types.
 The field table retains its historical pin.
