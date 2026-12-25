@@ -5,14 +5,18 @@ from __future__ import annotations
 import inspect
 from unittest.mock import AsyncMock, MagicMock, PropertyMock
 
+from homeassistant.config_entries import ConfigEntryState
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.eg4_web_monitor._config_flow.options import EG4OptionsFlow
 from custom_components.eg4_web_monitor.const import (
     BLOCK_SIZE_CONSERVATIVE,
     BLOCK_SIZE_FAST,
+    CONF_CHARGE_CONTROL_MODE,
     CONF_CONNECTION_TYPE,
     CONF_DATA_VALIDATION,
+    CONF_DISCHARGE_CONTROL_MODE,
     CONF_DONGLE_UPDATE_INTERVAL,
     CONF_HTTP_POLLING_INTERVAL,
     CONF_LOCAL_TRANSPORTS,
@@ -29,9 +33,18 @@ from custom_components.eg4_web_monitor.const import (
     DEFAULT_PARAMETER_REFRESH_INTERVAL,
     DEFAULT_SENSOR_UPDATE_INTERVAL_HTTP,
     DEFAULT_SENSOR_UPDATE_INTERVAL_LOCAL,
+    DOMAIN,
     MAX_HTTP_POLLING_INTERVAL,
     MIN_HTTP_POLLING_INTERVAL,
 )
+
+
+@pytest.fixture(autouse=True)
+def _restore_config_entry():
+    """Drop the class-level config_entry mocks, which would leak into later tests."""
+    yield
+    if "config_entry" in vars(EG4OptionsFlow):
+        del EG4OptionsFlow.config_entry
 
 
 class TestEG4OptionsFlow:
@@ -329,6 +342,7 @@ class TestModbusBlockSizeOption:
         mock_entry.entry_id = "test_entry"
         # No devices -> _apply_battery_control_mode is a no-op on submit
         mock_entry.runtime_data = MagicMock(data={})
+        mock_entry.state = ConfigEntryState.LOADED
         type(flow).config_entry = PropertyMock(return_value=mock_entry)
         return flow
 
@@ -435,6 +449,7 @@ class TestOptionsBatteryControlMode:
         mock_entry.data = {CONF_CONNECTION_TYPE: CONNECTION_TYPE_LOCAL}
         mock_entry.options = options
         mock_entry.runtime_data = coordinator
+        mock_entry.state = ConfigEntryState.LOADED
         type(flow).config_entry = PropertyMock(return_value=mock_entry)
         return flow, coordinator
 
@@ -582,3 +597,134 @@ class TestOptionsBatteryControlMode:
         coordinator.async_write_battery_control_mode.assert_called_once_with(
             "INV1", "soc", "voltage"
         )
+
+
+@pytest.mark.parametrize("runtime", ["never_set_up", "setup_failed"])
+class TestOptionsWithoutLoadedEntry:
+    """Configure works while the entry isn't set up (#876)."""
+
+    async def _open(self, hass, runtime):
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data={
+                CONF_CONNECTION_TYPE: CONNECTION_TYPE_LOCAL,
+                CONF_LOCAL_TRANSPORTS: [
+                    {"serial": "1234567890", "transport_type": "modbus_tcp"}
+                ],
+            },
+            options={
+                CONF_CHARGE_CONTROL_MODE: "voltage",
+                CONF_DISCHARGE_CONTROL_MODE: "soc",
+            },
+        )
+        entry.add_to_hass(hass)
+        if runtime == "setup_failed":
+            entry.runtime_data = None
+        else:
+            assert not hasattr(entry, "runtime_data")
+        form = await hass.config_entries.options.async_init(entry.entry_id)
+        return entry, form
+
+    async def test_form_shows_stored_modes_and_saves(self, hass, runtime):
+        entry, form = await self._open(hass, runtime)
+
+        assert (form["type"], form["step_id"]) == ("form", "init")
+        values = form["data_schema"]({})
+        assert values[CONF_CHARGE_CONTROL_MODE] == "voltage"
+        assert values[CONF_DISCHARGE_CONTROL_MODE] == "soc"
+
+        done = await hass.config_entries.options.async_configure(
+            form["flow_id"], {**values, CONF_MODBUS_UPDATE_INTERVAL: 17}
+        )
+        assert done["type"] == "create_entry"
+        assert entry.options[CONF_MODBUS_UPDATE_INTERVAL] == 17
+        assert entry.options[CONF_CHARGE_CONTROL_MODE] == "voltage"
+
+    async def test_changed_mode_is_refused_not_stored(self, hass, runtime):
+        """A mode that can't reach the inverter isn't stored as if it had."""
+        entry, form = await self._open(hass, runtime)
+
+        result = await hass.config_entries.options.async_configure(
+            form["flow_id"],
+            {**form["data_schema"]({}), CONF_CHARGE_CONTROL_MODE: "soc"},
+        )
+        assert result["type"] == "form"
+        assert result["errors"] == {"base": "control_mode_write_failed"}
+        assert entry.options[CONF_CHARGE_CONTROL_MODE] == "voltage"
+
+
+class TestOptionsDuringSetupRetry:
+    """Home Assistant can finish the setup while the form is open (#876)."""
+
+    @pytest.fixture
+    def entry(self, hass):
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data={
+                CONF_CONNECTION_TYPE: CONNECTION_TYPE_HYBRID,
+                CONF_LOCAL_TRANSPORTS: [],
+            },
+        )
+        entry.add_to_hass(hass)
+        entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+        entry.runtime_data = None
+        return entry
+
+    @staticmethod
+    def _coordinator(devices: dict) -> MagicMock:
+        """An inverter that runs both controls by voltage."""
+        live = {"FUNC_BAT_CHARGE_CONTROL": True, "FUNC_BAT_DISCHARGE_CONTROL": True}
+        return MagicMock(
+            data={"devices": devices, "parameters": dict.fromkeys(devices, live)},
+            get_live_control_mode=MagicMock(return_value="voltage"),
+            async_write_battery_control_mode=AsyncMock(),
+        )
+
+    async def test_an_untouched_picker_is_never_written(self, hass, entry):
+        """The form shows SOC for both, because no mode was ever stored."""
+        flows = hass.config_entries.options
+        form = await flows.async_init(entry.entry_id)
+        values = form["data_schema"]({})
+        assert values[CONF_DISCHARGE_CONTROL_MODE] == "soc"
+
+        coordinator = self._coordinator(
+            {
+                "1234567890": {
+                    "type": "inverter",
+                    "features": {
+                        "inverter_family": "EG4_HYBRID",
+                        "device_type_code": 2092,
+                    },
+                }
+            }
+        )
+        entry.runtime_data = coordinator
+        entry.mock_state(hass, ConfigEntryState.LOADED)
+        form = await flows.async_configure(
+            form["flow_id"], {**values, CONF_CHARGE_CONTROL_MODE: "voltage"}
+        )
+        assert form["errors"] == {"base": "control_mode_write_failed"}
+        coordinator.async_write_battery_control_mode.assert_not_awaited()
+
+        # The form came back with the live modes, so a change is written now.
+        values = form["data_schema"]({})
+        assert values[CONF_DISCHARGE_CONTROL_MODE] == "voltage"
+        await flows.async_configure(
+            form["flow_id"], {**values, CONF_CHARGE_CONTROL_MODE: "soc"}
+        )
+        coordinator.async_write_battery_control_mode.assert_awaited_once_with(
+            "1234567890", "soc", "voltage"
+        )
+
+    async def test_refused_before_the_first_refresh_is_done(self, hass, entry):
+        """The coordinator exists then, but knows no inverter yet."""
+        flows = hass.config_entries.options
+        form = await flows.async_init(entry.entry_id)
+        entry.runtime_data = self._coordinator({})
+        entry.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
+        result = await flows.async_configure(
+            form["flow_id"],
+            {**form["data_schema"]({}), CONF_CHARGE_CONTROL_MODE: "voltage"},
+        )
+        assert result["errors"] == {"base": "control_mode_write_failed"}
+        assert CONF_CHARGE_CONTROL_MODE not in entry.options

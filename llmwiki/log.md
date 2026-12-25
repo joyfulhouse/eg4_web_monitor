@@ -26,6 +26,14 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-24
 
+### ingest | Options flow without a loaded entry (#876)
+
+The settings step read `runtime_data` directly, so it raised `AttributeError` exactly when an owner may need it:
+after a failed setup. [config-flow.md](10-integration/config-flow.md) §9.1 has the new rule. A changed control
+mode is refused instead of stored, because the stored value is what the form shows when the live one is unknown.
+The first version checked only whether `runtime_data` exists. A review showed that a setup retry can finish while
+the form is open, and that a mode the owner never touched could then be written.
+
 ### ingest | No quick-charge status read after a failed poll read (#794)
 
 On a mute dongle the H233/H234 status read waited out a second response timeout right after the poll read had
