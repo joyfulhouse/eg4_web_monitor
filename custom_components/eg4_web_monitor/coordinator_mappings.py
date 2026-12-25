@@ -31,7 +31,7 @@ from .const import (
     MODEL_NAME_FAMILY_FALLBACK,
     operating_state_slug,
 )
-from .energy_provenance import BALANCE_KEYS
+from .energy_provenance import BALANCE_KEYS, BASIS_BALANCE, BASIS_LOAD_SIDE
 
 if TYPE_CHECKING:
     from pylxpweb.devices import Battery, BatteryBank, MIDDevice
@@ -1217,9 +1217,9 @@ def _energy_balance(
     accumulated energy (kWh) instead of instantaneous power (W).
 
     The cloud API's ``totalUsage`` is server-computed and does not correspond
-    to any single Modbus register.  The ``load_energy_total`` register
-    (Erec_all, regs 48-49) is AC charge from grid — NOT consumption.
-    Energy balance is the best local approximation.
+    to any single Modbus register.  ``ac_charge_energy_total`` (Erec_all,
+    regs 48-49) is AC charge from grid — NOT consumption.  The balance is the
+    local estimate; the 12000XP uses :func:`load_side_energy` instead (#659).
 
     Returns:
         Consumption in kWh (clamped >= 0), or None if all inputs are None.
@@ -1234,6 +1234,89 @@ def _energy_balance(
         - float(grid_export or 0)
     )
     return max(0.0, result)
+
+
+def load_side_energy(
+    inverter_output: float | None,
+    eps_output: float | None,
+    grid_import: float | None,
+    grid_export: float | None,
+    ac_charge: float | None,
+) -> float | None:
+    """Compute a 12000XP's consumption from load-side counters (#659).
+
+    consumption = Einv + Eeps + Etouser − Etogrid − Erec
+
+    i.e. inverter output + off-grid (EPS) output + grid import − grid export −
+    grid energy rectified into the battery (AC charge).  Diagnostics of three
+    12000XP units matched the cloud ``todayUsage``/``totalUsage`` with this
+    formula to 0.1 kWh, while the DC-side energy balance was 7 to 15 % higher
+    (conversion and standby losses).  ``eps_output`` is the whole-inverter
+    counter, never the sum of the legs (#852).  Every operand is required: a
+    missing lifetime term would otherwise publish a large false drop.
+
+    Returns:
+        Consumption in kWh (clamped >= 0), or None if any operand is None.
+    """
+    if (
+        inverter_output is None
+        or eps_output is None
+        or grid_import is None
+        or grid_export is None
+        or ac_charge is None
+    ):
+        return None
+    result = (
+        float(inverter_output)
+        + float(eps_output)
+        + float(grid_import)
+        - float(grid_export)
+        - float(ac_charge)
+    )
+    return max(0.0, result)
+
+
+def load_side_consumption(
+    energy_data: "InverterEnergyData",
+) -> tuple[float | None, float | None]:
+    """Return (today, lifetime) load-side consumption from one snapshot."""
+    return (
+        load_side_energy(
+            energy_data.inverter_energy_today,
+            energy_data.eps_energy_today,
+            energy_data.grid_import_today,
+            energy_data.grid_export_today,
+            energy_data.ac_charge_energy_today,
+        ),
+        load_side_energy(
+            energy_data.inverter_energy_total,
+            energy_data.eps_energy_total,
+            energy_data.grid_import_total,
+            energy_data.grid_export_total,
+            energy_data.ac_charge_energy_total,
+        ),
+    )
+
+
+def group_member_sensors(device_data: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Return a member's sensors for its group's sums.
+
+    A group's consumption is the energy balance in every connection mode, also
+    with 12000XPs in it (#659). Otherwise LOCAL and HYBRID, which use the same
+    group entity, would publish different totals.
+    """
+    sensors: Mapping[str, Any] = device_data.get("sensors", {})
+    if device_data.get("consumption_basis") != BASIS_LOAD_SIDE:
+        return sensors
+    return {
+        **sensors,
+        **{
+            f"consumption{suffix}": _energy_balance(
+                *(sensors.get(f"{key}{suffix}") for key in BALANCE_KEYS)
+            )
+            for suffix in ("", "_lifetime")
+        },
+    }
 
 
 def blank_incomplete_group_energy(
@@ -1251,7 +1334,9 @@ def blank_incomplete_group_energy(
                 sensors[consumption] = None
 
 
-def _build_energy_sensor_mapping(energy_data: "InverterEnergyData") -> dict[str, Any]:
+def _build_energy_sensor_mapping(
+    energy_data: "InverterEnergyData", consumption_basis: str = BASIS_BALANCE
+) -> dict[str, Any]:
     """Build sensor mapping from energy data object.
 
     This helper extracts energy data from a transport's EnergyData object
@@ -1268,13 +1353,16 @@ def _build_energy_sensor_mapping(energy_data: "InverterEnergyData") -> dict[str,
       from the energy balance because Eload does NOT include grid-direct loads.
       (``ac_charge_energy_*`` carries Erec, the AC-charge-from-grid register.)
 
+      The 12000XP replaces the balance with :func:`load_side_energy`.
+
     Args:
         energy_data: EnergyData object from pylxpweb transport.
+        consumption_basis: Consumption formula, see ``local_consumption_basis``.
 
     Returns:
         Dictionary mapping sensor keys to values.
     """
-    return {
+    mapping = {
         # Daily energy (kWh)
         "yield": energy_data.pv_energy_today,
         "charging": energy_data.charge_energy_today,
@@ -1336,6 +1424,11 @@ def _build_energy_sensor_mapping(energy_data: "InverterEnergyData") -> dict[str,
         "generator_energy": energy_data.generator_energy_today,
         "generator_energy_lifetime": energy_data.generator_energy_total,
     }
+    if consumption_basis == BASIS_LOAD_SIDE:
+        mapping["consumption"], mapping["consumption_lifetime"] = load_side_consumption(
+            energy_data
+        )
+    return mapping
 
 
 # ---------------------------------------------------------------------------

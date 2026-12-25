@@ -335,6 +335,127 @@ async def test_reconfigure_flow_update_base_url(
     assert updated_entry.data[CONF_DST_SYNC] is False
 
 
+def _set_server(
+    hass: HomeAssistant, entry: MockConfigEntry, server: str
+) -> dict[str, object]:
+    """Give the entry this server, as an older version could have stored it."""
+    data = {**entry.data, CONF_BASE_URL: server}
+    hass.config_entries.async_update_entry(entry, data=data)
+    return data
+
+
+STORED_SERVERS = [
+    DEFAULT_BASE_URL,
+    "https://portal.example.com/",
+    "http://portal.example.com",
+]
+
+
+@pytest.mark.parametrize("server", STORED_SERVERS)
+async def test_reconfigure_keeps_the_stored_server(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, server: str
+):
+    """A new password doesn't change the server, also if it is http (#856)."""
+    from tests.conftest import create_mock_station
+
+    data = _set_server(hass, mock_config_entry, server)
+    with _mock_luxpower_client(
+        stations=[create_mock_station("123", "Test Plant")]
+    ) as client:
+        result = await _init_reconfigure(hass, mock_config_entry)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "reconfigure_cloud_update"}
+        )
+        login = {CONF_USERNAME: "test@example.com", CONF_PASSWORD: "newpassword"}
+        shown = result["data_schema"](login)[CONF_BASE_URL]
+        assert shown == server
+
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {**login, CONF_BASE_URL: shown}
+        )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert client.call_args.kwargs["base_url"] == server
+    assert mock_config_entry.data[CONF_BASE_URL] == server
+    assert mock_config_entry.data[CONF_VERIFY_SSL] == data[CONF_VERIFY_SSL]
+    assert mock_config_entry.data[CONF_PASSWORD] == "newpassword"
+
+
+async def test_reconfigure_refuses_a_new_http_server(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+):
+    """Another http address is new input, even for an entry that uses http."""
+    data = _set_server(hass, mock_config_entry, "http://portal.example.com")
+    with _mock_luxpower_client() as client:
+        result = await _init_reconfigure(hass, mock_config_entry)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "reconfigure_cloud_update"}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_USERNAME: "test@example.com",
+                CONF_PASSWORD: "newpassword",
+                CONF_BASE_URL: "http://us.luxpowertek.com",
+            },
+        )
+
+    assert result["errors"] == {CONF_BASE_URL: "server_not_https"}
+    client.assert_not_called()
+    assert mock_config_entry.data == data
+
+
+async def test_adding_the_cloud_needs_a_server(hass: HomeAssistant):
+    """A local entry has no server yet, so its owner must choose one too."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_CONNECTION_TYPE: "local", CONF_LOCAL_TRANSPORTS: []},
+        unique_id="local_test",
+    )
+    entry.add_to_hass(hass)
+    login = {CONF_USERNAME: "test@example.com", CONF_PASSWORD: "testpassword"}
+    with _mock_luxpower_client() as client:
+        result = await _init_reconfigure(hass, entry)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "reconfigure_cloud_add"}
+        )
+        with pytest.raises(data_entry_flow.InvalidData) as error:
+            await hass.config_entries.flow.async_configure(result["flow_id"], login)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {**login, CONF_BASE_URL: "http://us.luxpowertek.com"}
+        )
+
+    assert error.value.path == [CONF_BASE_URL]
+    assert result["errors"] == {CONF_BASE_URL: "server_not_https"}
+    client.assert_not_called()
+
+
+@pytest.mark.parametrize("server", STORED_SERVERS)
+async def test_reauth_shows_and_keeps_the_stored_server(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, server: str
+):
+    """Signing in again names the entry's server and changes only the password."""
+    from tests.conftest import create_mock_station
+
+    data = _set_server(hass, mock_config_entry, server)
+    with _mock_luxpower_client(
+        stations=[create_mock_station("123", "Test Plant")]
+    ) as client:
+        result = await mock_config_entry.start_reauth_flow(hass)
+        assert result["step_id"] == "reauth_confirm"
+        assert result["description_placeholders"]["server"] == server
+        client.assert_not_called()
+
+        with patch.object(hass.config_entries, "async_reload"):
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {CONF_PASSWORD: "newpassword"}
+            )
+
+    assert result["reason"] == "reauth_successful"
+    assert client.call_args.kwargs["base_url"] == server
+    assert mock_config_entry.data == {**data, CONF_PASSWORD: "newpassword"}
+
+
 # =====================================================
 # RECONFIGURE MENU TESTS
 # =====================================================

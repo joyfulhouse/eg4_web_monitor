@@ -33,6 +33,53 @@ Start Charge Power Threshold and the smart port options are written even when an
 type of device. They now read H19 in the bus turn of the write and refuse. Writes by name outside the
 GridBOSS's own registers (H21, H22) still pass, so that part stays. Simulated devices only.
 
+### ingest | A 12000XP's consumption comes from load-side counters (#659)
+
+The energy balance counts conversion and standby losses. Inverter + EPS + import − export − AC charge gives
+the portal's `totalUsage` to 0.1 kWh on three 12000XP units: the December diagnostics in #659, and two units in
+#730, where one Home Assistant read them locally and through the portal at the same time. Earlier entries
+looked at EPS alone, so they found no substitute for the balance. The formula applies only to units recognized
+as a 12000XP, because no 6000XP or SNA PRO-EU was compared with the portal.
+[data-semantics.md](10-integration/data-semantics.md#433-a-12000xps-consumption-uses-load-side-counters-659)
+also has the lifetime offset, which stops Home Assistant from taking the lower value for a meter reset.
+Earlier versions of PR #776 decided the offset only once, so a wrong type code at one start, or a parallel group
+whose entry changed between LOCAL and HYBRID, added false energy or stood still. The record now has the formula,
+and groups keep the balance in both modes. All three units run ceaa-0709 and exported nothing, so the export term
+is untested. Not run on hardware.
+
+### ingest | The device page follows the live firmware version (#835)
+
+[architecture.md](10-integration/architecture.md) step 8 wrote the version once, at the end of setup. A local
+entry has only its stored version then, so the page went back to the old one at every start. A listener now
+corrects it after a live read, and the stored version no longer replaces one that the page already shows.
+Tested with simulated devices only.
+
+### ingest | H160 is the AC charge start SOC on an 18kPV with type code 44 (#859)
+
+One owner's local read of H160 and the portal's "Start AC Charge SOC(%)" are both 88, so
+[registers.md](40-hardware/registers.md) has a row for that unit. The control's row in `control_families.py`
+now has `shown_with`, a feature from `utils.py` → `FIRMWARE_RULES`. It adds a control without allowing a local
+write, because no write was recorded there. `no_eps_apparent_power_per_leg` could not be used: the first poll
+sets it for every unit with code 44. The parameter read in `coordinator_local.py` has its own family check, and
+without a change there the value stayed unknown on entries without the cloud. The portal page shows nothing
+about the peak shaving, generator and off-grid schedules, so those stay hidden on code 44.
+
+### ingest | The cloud forms ask for the server (#856)
+
+The address field was filled in with EG4's server, so a Luxpower owner who overlooked it sent their login to
+EG4, and an `http://` address was accepted without a warning.
+[config-flow.md](10-integration/config-flow.md) said nothing about the server; section 4.0 now does. Checked
+with the config flow tests; the form was not opened in a running Home Assistant.
+
+### ingest | EPS energy per leg depends on the model (#852), midnight fix seen live (#779)
+
+[registers.md](40-hardware/registers.md) named I133-I138 as energy per leg on all models. That is right on the
+12000XP, where the legs add up to the whole-inverter counter. On two 18kPVs, a FlexBOSS21 and an LXP-LB-BR, each leg
+shows the whole output. The changelog of 3.5.2 said this of all inverters checked, because the 12000XP diagnostics
+already attached to older issues had not been looked at.
+[data-semantics.md](10-integration/data-semantics.md) now records one
+midnight on a live system with the #780 fix; until then only simulated inverters had shown that it works.
+
 ## 2026-12-23
 
 ### ingest | 3.5.2 is the stable release of the 3.5.2 betas, on pylxpweb 0.10.0

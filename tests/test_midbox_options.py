@@ -43,7 +43,7 @@ from custom_components.eg4_web_monitor.generator_charge import (
 
 GRIDBOSS_SERIAL = "9876543210"
 
-# Live read of GridBOSS 5044850330 (fw IAAB-1300), 2026-09-29 (dump 10):
+# Live read of one GridBOSS (fw IAAB-1300), 2026-09-29 (dump 10):
 # ports 1-3 Smart Load, enabled, grid-on, based on SOC/Volt; shedding on
 # ports 1-2. Registers not listed read 0.
 LIVE_REGISTERS: dict[int, int] = {

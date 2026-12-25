@@ -10,6 +10,8 @@ sources:
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/468
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/470
   - resource: https://github.com/joyfulhouse/pylxpweb/pull/454
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/852
+  - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/165
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/798
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/817
   - resource: https://github.com/joyfulhouse/eg4_web_monitor/issues/818
@@ -131,12 +133,14 @@ verified-against:
 # The refreshed date applies only to that accounting check; other claims retain their pins.
 # Model-family section added 2026-12-22 from pylxpweb #468 and #470 (b0d667a) and #454 (f634bdf); the scope of
 # the H66, H67, H74 and I171-I173 rows narrowed in the same change. No claim count or grade changed.
-last-verified: 2026-12-22
+# H160 row for the 18kPV with type code 44 added 2026-12-24 (#859); accounting recomputed. Other claims retain their pins.
+# "EPS energy per leg" added 2026-12-24 (#852) from the issue's readings; other claims retain their pins.
+last-verified: 2026-12-24
 ---
 
 # Register ground truth
 
-> **Audited result: 45 of 459 counted current register claims are proven: 33 `firmware-proven` + 12 `hardware-toggle-proven` = 45; 33 + 12 + 277 `portal-correlated` + 135 `lineage-inferred` + 2 `inferred` = 459.** The arithmetic and row contributions are reproducible from the audit command below; this accounting assertion is `asserted-unverified`, not a code-behavior claim. Register semantics retain their own row grades.
+> **Audited result: 45 of 460 counted current register claims are proven: 33 `firmware-proven` + 12 `hardware-toggle-proven` = 45; 33 + 12 + 278 `portal-correlated` + 135 `lineage-inferred` + 2 `inferred` = 460.** The arithmetic and row contributions are reproducible from the audit command below; this accounting assertion is `asserted-unverified`, not a code-behavior claim. Register semantics retain their own row grades.
 
 This page is canonical for register semantics and evidence status. **When it conflicts with [`docs/DATA_MAPPING.md`](../../docs/DATA_MAPPING.md), this page wins.** `DATA_MAPPING.md` remains a useful implementation/derivation source, but its names and derivations are subordinate to the family scope, evidence grade, and status recorded here.
 
@@ -149,12 +153,12 @@ The grade vocabulary is owned by the [llmwiki evidence-grade legend](../README.m
 | `firmware-proven` | 33 | yes |
 | `hardware-toggle-proven` | 12 | yes |
 | `app-write-path-proven` | 0 | no |
-| `portal-correlated` | 277 | no |
+| `portal-correlated` | 278 | no |
 | `lineage-inferred` | 135 | no |
 | `inferred` | 2 | no |
 | `verified-against-code` | 0 | no |
 | `asserted-unverified` | 0 | no; candidate rows are excluded |
-| **Current total** | **459** | **45 proven (9.8%)** |
+| **Current total** | **460** | **45 proven (9.8%)** |
 
 The `Claim count` column is the machine-checkable contribution. One separately named semantic is one claim; a U32 low/high pair is one; family-specific meanings are separate; a compound packed-word contract is one claim unless its bits are separately exposed as independent semantics. Structural-only, candidate, unknown, and `asserted-unverified` rows contribute zero. Refuted historic labels are outside the counted ledger. The markers around the ledger allow an `awk -F'|'` sum of column 7 to reproduce every subtotal.
 
@@ -259,8 +263,8 @@ Unless a row says signed, the current canonical decoder treats it as unsigned. U
 | I131/I132 | EPS L1/L2 apparent power, VA | decoded off-grid image | `firmware-proven` | current | 2 | `OFFGRID_EPS_REGISTERS.md`. |
 | I131 | Sign-split directional DSP quantity, 0.1 power unit | decoded hybrid image | `firmware-proven` | current | 1 | `HYBRID_EPS_REGISTERS.md`; exact physical label remains unresolved, and old apparent-power label is refuted below. |
 | I132 | Thresholded persistent event counter | decoded hybrid image | `firmware-proven` | current | 1 | `HYBRID_EPS_REGISTERS.md`; old L2 apparent-power label is refuted below. |
-| I133/I134 | EPS L1/L2 energy today, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. |
-| I135-I138 | EPS L1/L2 lifetime-energy U32 pairs, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. |
+| I133/I134 | EPS L1/L2 energy today, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. Seen per leg only on the 12000XP, see [below](#eps-energy-per-leg). |
+| I135-I138 | EPS L1/L2 lifetime-energy U32 pairs, 0.1 kWh | all | `lineage-inferred` | current | 2 | Canonical register definitions. Seen per leg only on the 12000XP, see [below](#eps-energy-per-leg). |
 | I153 | AC-couple power, W; signedness unresolved | decoded off-grid image | `firmware-proven` | current | 1 | `OFFGRID_GENERATOR_REGISTERS.md` known-live dispatcher anchor. |
 | I153 | AC-couple power, W | other families | `lineage-inferred` | current | 1 | Broader canonical mapping lacks separate reviewed traces. |
 | I170 | Total output/load power, signed W | decoded 12000XP/off-grid image | `firmware-proven` | current | 1 | `OFFGRID_GENERATOR_REGISTERS.md` known-live dispatcher anchor. |
@@ -326,6 +330,7 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | H160 | AC-charge start SOC; FC06/FC16 writer rejects 0 and ≥91 (exception 03) — **raw minimum is 1, not 0** | decoded CEAA/CCAA off-grid images | `firmware-proven` | current | 1 | Same [`fw-verify-offgrid-writes` verdicts on #570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5273044579). The pylxpweb definition permitted 0 — conflict filed as [pylxpweb #271](https://github.com/joyfulhouse/pylxpweb/issues/271), fixed by [pylxpweb PR #273](https://github.com/joyfulhouse/pylxpweb/pull/273) (min_value 1, merged to pylxpweb main after `ab87902`). |
 | H160 | AC-charge start SOC — named cloud write path, storage and restoration | tested FlexBOSS21 and 18kPV units (component firmware unrecorded — scope limited to the tested units) | `hardware-toggle-proven` | current on tested units | 1 | [#570 live sweep, 2026-08-13](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287046586): FlexBOSS21 raw 5→6→5 (15:11 PT); [18kPV raw 5→6→5 (15:21 PT)](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287070960). H160=0 was deliberately not attempted (firmware proves it invalid). Write path and storage only. |
 | H160 | AC-charge start SOC | other families | `portal-correlated` | current | 1 | Portal/control mapping. |
+| H160 | AC-charge start SOC | one 18kPV that reports type code 44 (family `LXP`), firmware fAAB-2727 | `portal-correlated` | current; write untested | 1 | [#728](https://github.com/joyfulhouse/eg4_web_monitor/issues/728): a [local read](https://github.com/joyfulhouse/eg4_web_monitor/issues/728#issuecomment-8000449168) gave 88, and the owner's [portal screenshot](https://github.com/joyfulhouse/eg4_web_monitor/issues/728#issuecomment-8029512304) of 2026-12-24 shows "Start AC Charge SOC(%)" 88. One unit, one value. The portal offers the setting for changing, but nobody has recorded a write. It says nothing about H206-H219, H256-H259 and H269-H274 on this unit ([#859](https://github.com/joyfulhouse/eg4_web_monitor/issues/859)). |
 | H161 | AC-charge end SOC; FC06/FC16 writer enforces raw 20..100 and ≥H160; consumed by the charge state machine | decoded CEAA/CCAA off-grid images | `firmware-proven` | current | 1 | Same [`fw-verify-offgrid-writes` verdicts on #570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5273044579) as H158–H160: mapping proof on the off-grid images only. No live off-grid write exists (the maintainer plant has no off-grid hardware); the targeted retest is recorded on [#570](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287056672) and deferred until off-grid hardware exists. |
 | H161 | AC-charge end SOC mapping; **LOCAL writability unresolved; inert on the tested grid-tied hybrids** | family behavior conflicts across tested grid-tied and off-grid paths | `portal-correlated` | current; write unresolved | 1 | `memory/soc-charge-limit-101-top-balance.md` records inert grid-tied behavior on an 18kPV (cloud write success=True, raw stays 0). The [#570 live sweep, 2026-08-13](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287046586) reproduced the identical signature on a **second** grid-tied unit (FlexBOSS21: requested 20, success returned, raw stayed 0 on `valueFrame` readback, 15:11–15:12 PT) — [resolved as the pre-documented family quirk, not a write-path fault](https://github.com/joyfulhouse/eg4_web_monitor/issues/570#issuecomment-5287056672): pylxpweb's register commentary records reg 161 unused/read-only on grid-tied hybrids, whose AC-charge stop SOC is reg 67. Sibling reg 160 toggled cleanly in the same regime, so the inertness is register-specific, not regime gating. [Contradictions C6/C7](../60-history/open-contradictions.md) preserve the conflict; C6 stays formally open pending off-grid evidence. Do not treat H161 as a safe local write. |
 | H169 | On-grid end-of-discharge voltage, 0.1 V | grid-tied voltage regime | `lineage-inferred` | current | 1 | Canonical holding definition. |
@@ -430,13 +435,13 @@ Every row is readable via FC03 but exists in potentially writable configuration 
 | GB-I134-I253 | Exact mirror of GB-H134-H253 | GridBOSS | `lineage-inferred` | current | 1 | Firmware quirk in canonical map; not independent runtime data. |
 | GB-H20 | Four-port 2-bit smart-port-mode packing contract | GridBOSS | `portal-correlated` | current | 1 | Full owner explanation and grade: [GridBOSS register boundary](gridboss.md#smart-port-mode-register-owner). |
 | GB-H194-H198, GB-H224-H228 | GridBOSS generator charge settings, SOC/Vbat enable, remote on/off (H225), and warm-up, cool-down and remote auto turn-off times | GridBOSS | `asserted-unverified` | unresolved | 0 | Counts 0 because no setting semantic, local scale, or write request is established. The address → cloud-name labels are graded `portal-correlated` separately at the owner, [GridBOSS generator settings](gridboss.md#generator-settings-and-remote-start-705), which also holds the remaining grades. Local scale rests only on a reporter's table, and the H225 write request is unknown. The integration has read-only raw diagnostics and no write path. |
-| GB-H229 b13, GB-H2101 b2 | Port 2 Use Shedding Mode enable; port 2 Smart Load "based on" (1 = SOC/Volt) | GridBOSS 5044850330, fw IAAB-1300 | `hardware-toggle-proven` | current | 2 | Portal Shedding Disable → Enable and Time → SOC/Volt on port 2: 229 0x5875 → 0x7875 and 2101 0x3a → 0x3e, every other register in 20 / 229-317 / 2099-2104 unchanged; reverting in the portal restored 0x5875 / 0x3a (dongle reads, 2026-09-29). Proves the portal-field → bit binding, not what the firmware does with the bit. The raw pairs are recorded in the `const/midbox.py` module docstring (smart port options change, not yet at the page pin). |
+| GB-H229 b13, GB-H2101 b2 | Port 2 Use Shedding Mode enable; port 2 Smart Load "based on" (1 = SOC/Volt) | one GridBOSS, fw IAAB-1300 | `hardware-toggle-proven` | current | 2 | Portal Shedding Disable → Enable and Time → SOC/Volt on port 2: 229 0x5875 → 0x7875 and 2101 0x3a → 0x3e, every other register in 20 / 229-317 / 2099-2104 unchanged; reverting in the portal restored 0x5875 / 0x3a (dongle reads, 2026-09-29). Proves the portal-field → bit binding, not what the firmware does with the bit. The raw pairs are recorded in the `const/midbox.py` module docstring (smart port options change, not yet at the page pin). |
 | GB-H229 b0-b12, b14 | Smart Load enable, Grid Always On, AC Couple enable, shedding enable (ports 1 and 3), 4-bit groups, bit = base + port - 1 | GridBOSS | `portal-correlated` | current | 14 | Cloud range-read names (pylxpweb `docs/inverters/GridBoss_43XXXXXX85.md`) plus live portal/app changes read back without restoring the original state (e.g. Smart Load enable p1/p2 set exactly bits 0/1). `const/midbox.py`. |
-| GB-H229 b15 | Port 4 shedding enable | GridBOSS 5044850330, fw IAAB-1300 | `portal-correlated` | current | 1 | A Home Assistant write (not a vendor control) set 229 0x3077 → 0xb077 with port 4 in Smart Load, and the portal then showed "Smart Load 4 Use Shedding Mode: Enable"; reverted 0xb077 → 0x3077 (dongle reads, 2026-09-30). Raw pairs in the `const/midbox.py` docstring. Not `hardware-toggle-proven`: the change came from our write, not a portal control. |
+| GB-H229 b15 | Port 4 shedding enable | one GridBOSS, fw IAAB-1300 | `portal-correlated` | current | 1 | A Home Assistant write (not a vendor control) set 229 0x3077 → 0xb077 with port 4 in Smart Load, and the portal then showed "Smart Load 4 Use Shedding Mode: Enable"; reverted 0xb077 → 0x3077 (dongle reads, 2026-09-30). Raw pairs in the `const/midbox.py` docstring. Not `hardware-toggle-proven`: the change came from our write, not a portal control. |
 | GB-H230-H269 | Smart Load / AC Couple / shedding start-end SOC (lo byte start, hi byte end), start-end voltage (÷10 V), shedding start PV power (÷10 kW) | GridBOSS | `portal-correlated` | current | 40 | Cloud range-read names fix register → field; byte order and PV scale from portal/app changes read back (245 0x5408 → 0x540a on AC start SOC p4 8 → 10; 254 = 4 for portal 0.4 kW), original state not restored. Voltage ÷10 from cloud "54" vs raw 540 only — not change-tested (unit runs SOC control). Raw pairs in the `const/midbox.py` docstring. |
 | GB-H270-H317 | Smart Load (270-293) and AC Couple (294-317) time windows, 6 words per port, lo byte hour, hi byte minute | GridBOSS | `portal-correlated` | current | 48 | Cloud range-read names; app changes read back exactly at 282-287 (p3 SL) and 314/315 (p4 AC). Other ports by the same layout. `const/midbox.py`. |
 | GB-H2101 b1, b3 | Ports 1 and 3 Smart Load "based on" | GridBOSS | `portal-correlated` | current | 2 | Portal changes set exactly these bits; not reverted. `const/midbox.py`. |
-| GB-H2101 b4 | Port 4 Smart Load "based on" (1 = SOC/Volt) | GridBOSS 5044850330, fw IAAB-1300 | `hardware-toggle-proven` | current | 1 | With port 4 set to Smart Load (20 0x15 → 0x55), portal SOC/Volt → Time: 2101 0x3e → 0x2e, nothing else in 20 / 229-317 / 2099-2104 changed; reverted in the portal (SOC/Volt, Unused): 2101 0x2e → 0x3e, 20 0x55 → 0x15 (dongle reads, 2026-09-29). An earlier mobile-app "Time+SOC/Volt" choice on port 3 also set b4 (0x22 → 0x32); the app wrote port 4's bit. Raw pairs in the `const/midbox.py` docstring. Positions of `BIT_SMART_LOAD_BASE_ON_TIME_SOC_VOLT_n` and `BIT_MID_INSTALL_POSITION` are unpinned. |
+| GB-H2101 b4 | Port 4 Smart Load "based on" (1 = SOC/Volt) | one GridBOSS, fw IAAB-1300 | `hardware-toggle-proven` | current | 1 | With port 4 set to Smart Load (20 0x15 → 0x55), portal SOC/Volt → Time: 2101 0x3e → 0x2e, nothing else in 20 / 229-317 / 2099-2104 changed; reverted in the portal (SOC/Volt, Unused): 2101 0x2e → 0x3e, 20 0x55 → 0x15 (dongle reads, 2026-09-29). An earlier mobile-app "Time+SOC/Volt" choice on port 3 also set b4 (0x22 → 0x32); the app wrote port 4's bit. Raw pairs in the `const/midbox.py` docstring. Positions of `BIT_SMART_LOAD_BASE_ON_TIME_SOC_VOLT_n` and `BIT_MID_INSTALL_POSITION` are unpinned. |
 
 ## Individual-battery extended input ledger
 
@@ -610,6 +615,31 @@ The families here are EG4 hybrids (12KPV, 18KPV, FlexBOSS), EG4 off-grid (12000X
 
 Input registers I21, I22, I123-I125, I131 and I132 are reused for other quantities off-grid; the ledger has their rows.
 
+### EPS energy per leg
+
+What I133-I138 hold differs between models ([#852](https://github.com/joyfulhouse/eg4_web_monitor/issues/852)).
+`asserted-unverified`, from readings of these units only:
+
+**Real per-leg energy: 12000XP (type code 54, ceaa-0709).** The legs differ and add up to the whole-inverter counter
+(I35, I54/I55): today to 0.1 kWh, lifetime to 4 kWh in 7190. Local readings of at least two units:
+
+| Diagnostics | Today L1 + L2, whole | Lifetime L1 + L2, whole |
+|---|---|---|
+| [#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617) | 13.5 + 17.5, 31.0 | 2374.9 + 2454.6, 4828.5 |
+| [#725](https://github.com/joyfulhouse/eg4_web_monitor/issues/725) | 4.1 + 2.1, 6.1 | 3671.3 + 3522.4, 7190.0 |
+| [#730](https://github.com/joyfulhouse/eg4_web_monitor/issues/730) | 1.5 + 1.7, 3.2 | 44.7 + 28.7, 73.4 |
+
+**The whole output on both legs:**
+
+- an 18kPV and a FlexBOSS21 (both FAAB-2727), and an 18kPV with type code 44 (FAAB-2525,
+  [#165](https://github.com/joyfulhouse/eg4_web_monitor/issues/165)): L1, L2 and the whole-inverter counter are equal
+- an LXP-LB-BR: an owner reports the same for the lifetime values. In their export of 7 December, off-grid from
+  17:00 to midnight, EPS Energy counted 5.1 kWh. L1 and L2 power, summed over that time, gave 5.2 kWh together
+  (2.2 and 3.0). So the whole-inverter counter is right there, with unequal loads on the legs.
+
+Not known: what other models do, and why L1 and L2 power together exceeded EPS Energy in the daytime hours of that
+export. According to the owner, a separate grid-tied inverter was feeding in then. The sensors stay, disabled by default.
+
 ### H20 per model
 
 | Model and firmware | Accepted | Names | Evidence |
@@ -660,7 +690,8 @@ The software boundary is `verified-against-code` at integration `cb7b6c8`:
 `HOLD_AC_CHARGE_START_BATTERY_SOC`, stable suffix `ac_charge_start_battery_soc`)
 for EG4_OFFGRID and EG4_HYBRID, excluding LXP. It creates the H161 end entity only
 for off-grid. The H67 stop control already exists for LXP. Thus the missing LXP
-start control is an exposure/evidence gap, not a missing library parameter, and
+start control is an exposure/evidence gap, not a missing library parameter (#859
+later added it for type code 44 with FAAB-27 only, not for this unit), and
 adding another end entity would not substitute for H67.
 
 The rejection's start/stop explanation remains reporter-scoped. Tests of routing,

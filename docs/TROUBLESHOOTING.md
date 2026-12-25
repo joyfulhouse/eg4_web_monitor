@@ -47,17 +47,25 @@ restart HA or disable validation to address a transport outage.
 ### Inverter Consumption changes after adding a local connection
 
 Cloud-only inverter Consumption uses the portal's usage counters. A local
-connection uses a balance of five energy counters. These can differ even if
-the connection is healthy. Compare the same inverter and period, not a
-parallel group, station card, or a different meter such as Load Energy.
+connection uses a balance of five energy counters, which includes the
+inverter's losses. These can differ even if the connection is healthy.
+Compare the same inverter and period, not a parallel group, station card, or
+a different meter such as Load Energy.
+
+A 12000XP with a local connection uses its load-side counters instead, which
+matched the portal (#659). If it had a local connection before that change, its
+**Consumption (Lifetime)** stays higher than the portal by a fixed amount, so
+that the Energy dashboard doesn't record a meter reset. It grows like the
+portal's number from then on.
 
 Download diagnostics while the difference is visible. Under
 `coordinator.data.devices.<inverter alias>.consumption_evidence`, compare:
 
 - `http_cache.todayUsage` and `http_cache.totalUsage`: the last accepted
   inverter response, in **tenths of a kWh**. Divide by ten to compare with HA.
-- `transport`: daily and lifetime inputs in **kWh**, including load, EPS and
-  AC charge for comparison. A zero is a reading; `null` is not.
+- `transport`: daily and lifetime inputs in **kWh**, including load, EPS,
+  inverter output and AC charge for comparison. A zero is a reading; `null`
+  is not.
 
 Check each `acquired_at`, including individual PV components. This is the
 receipt time, not when the inverter measured energy. The cloud cache can be
@@ -96,7 +104,7 @@ warning remains dismissed. Resolve all conflicts to clear it.
 ### "Cannot connect to EG4 Web Monitor"
 
 **Possible causes:** internet down, the EG4 or Luxpower server temporarily
-unavailable, a wrong base URL, or a firewall blocking the server. EG4 owners use
+unavailable, a wrong server, or a firewall blocking the server. EG4 owners use
 `monitor.eg4electronics.com`. Luxpower owners use their own server, for example
 `us.luxpowertek.com` or `eu.luxpowertek.com`.
 
@@ -110,7 +118,7 @@ unavailable, a wrong base URL, or a firewall blocking the server. EG4 owners use
 ### "Invalid username or password"
 
 1. Verify your credentials in the EG4 or Luxpower app or website. Luxpower
-   owners: also check that the base URL is your own server.
+   owners: also check that **Server** is the one where you have your account.
 2. Log out and back in to the app.
 3. Check for extra spaces in your username or password.
 4. If you recently changed your password, use **Reconfigure** to update it.
@@ -226,15 +234,21 @@ charge/discharge currents, grid sell-back, and schedule windows. Cloud mode send
 commands through the EG4 or Luxpower cloud API; local modes write registers directly; hybrid
 writes locally and falls back to the cloud when the local link is down.
 
-**Is it secure?** With an `https://` base URL (the default), the connection to the EG4 or
+**Is it secure?** With an `https://` server address (required for new entries), the connection to the EG4 or
 Luxpower server is encrypted, and its certificate is checked unless you turn that off. The
-only cloud server the integration is set up to contact is the one in your base URL. Home
+only cloud server the integration is set up to contact is the one that you chose. Home
 Assistant stores your username and password in its own configuration folder without encrypting
 them, so anyone who can read that folder or an unencrypted backup can read them.
 
 **What if my EG4 or Luxpower password changes?** Home Assistant detects the auth failure and
 prompts you to re-enter credentials through the UI — no need to delete and re-add
 the integration.
+
+**Why do the EPS Energy sensors for L1 and L2 show the same value?** Some inverters report the
+energy of their whole EPS output on both legs. Use **EPS Energy** or **EPS Energy Lifetime**
+there, and don't add L1 and L2: that counts the energy twice. We saw this on two 18kPVs, a
+FlexBOSS21 and an LXP-LB-BR. On a 12000XP, each sensor shows its own leg, and together they give
+the total. We have no readings from other models. The sensors are disabled by default (#852).
 
 **How do I remove a device that is no longer part of my system?** Open its device
 page (**Settings → Devices & Services → EG4 Web Monitor → the device**) and choose

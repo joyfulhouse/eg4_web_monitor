@@ -10,6 +10,36 @@ from pylxpweb.provenance import EnergyProvenance, derived_provenance
 from .const import SENSOR_TYPES
 
 BALANCE_KEYS = ("yield", "discharging", "grid_import", "charging", "grid_export")
+# Load-side consumption of a 12000XP (#659): inverter output + EPS output +
+# grid import - grid export - AC charge. Signs live in
+# coordinator_mappings.load_side_energy; this tuple only names the operands.
+LOAD_SIDE_KEYS = (
+    "inverter_energy",
+    "eps_energy",
+    "grid_import",
+    "grid_export",
+    "ac_charge_energy",
+)
+# ``consumption_basis`` on a device record names the formula behind a locally
+# derived ``consumption``. Absent on cloud usage and GridBOSS CT series.
+BASIS_LOAD_SIDE = "load_side"
+BASIS_BALANCE = "balance"
+
+
+def local_consumption_basis(is_12000xp: bool | None) -> str:
+    """Return the formula for an inverter's locally derived consumption (#659).
+
+    Only the 12000XP was compared with the portal. The 6000XP and the SNA PRO-EU
+    keep the balance until somebody has done that for them, and so does an
+    inverter that is not identified (yet).
+    """
+    return BASIS_LOAD_SIDE if is_12000xp else BASIS_BALANCE
+
+
+def consumption_operand_keys(basis: str) -> tuple[str, ...]:
+    """Return the daily operands behind locally derived inverter consumption."""
+    return LOAD_SIDE_KEYS if basis == BASIS_LOAD_SIDE else BALANCE_KEYS
+
 
 # Mirrors the numeric transport mapper; consumption requires all five operands.
 _INVERTER_FIELDS = {
@@ -81,6 +111,7 @@ def mapped_daily_sample_times(
     property_map: Mapping[str, str],
     *,
     balance: bool = False,
+    consumption_keys: tuple[str, ...] = BALANCE_KEYS,
 ) -> dict[str, datetime]:
     """Follow the public property mapper, including its consumption override."""
     if not isinstance(provenance, Mapping):
@@ -92,13 +123,16 @@ def mapped_daily_sample_times(
     }
     if balance:
         records["consumption"] = derived_provenance(
-            "integration:balance", (records.get(key) for key in BALANCE_KEYS)
+            "integration:balance", (records.get(key) for key in consumption_keys)
         )
     return daily_sample_times(sensors, records)
 
 
 def local_daily_sample_times(
-    sensors: dict[str, Any], snapshot: Any
+    sensors: dict[str, Any],
+    snapshot: Any,
+    *,
+    consumption_keys: tuple[str, ...] = BALANCE_KEYS,
 ) -> dict[str, datetime]:
     """Map accepted inverter snapshot fields without trusting conversion time."""
     provenance = getattr(snapshot, "provenance", {})
@@ -107,6 +141,7 @@ def local_daily_sample_times(
         provenance,
         {field: key for key, field in _INVERTER_FIELDS.items()},
         balance=True,
+        consumption_keys=consumption_keys,
     )
 
 

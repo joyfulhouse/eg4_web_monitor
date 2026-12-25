@@ -39,11 +39,15 @@ class ControlFamilies:
             reading only. A row names the write tests that were found in the wiki
             and the cited issues; most local writes have none. That is not a
             reason to add or remove a family.
+        shown_with: A feature that ``utils.FIRMWARE_RULES`` sets. A device that has
+            it gets the control too, whatever its family. This never allows a
+            local write, so such a device writes through the cloud.
     """
 
     shown: frozenset[str]
     local_write: frozenset[str]
     evidence: str
+    shown_with: str | None = None
 
 
 def _families(*names: str) -> frozenset[str]:
@@ -205,12 +209,17 @@ NUMBER_FAMILIES: dict[str, ControlFamilies] = {
     # SOC is below H160, in or out of the AC charge windows and with any H120
     # charge type. The portal shows it as "Start AC Charge SOC(%)". Without this
     # control it silently overrides a schedule: its factory value 90 kept a
-    # battery full around the clock. Not on LXP until it is verified there.
+    # battery full around the clock. Not on LXP until it is verified there, except
+    # on an 18kPV that reports type code 44 and runs FAAB-27 firmware: H160 and the
+    # portal's "Start AC Charge SOC(%)" both read 88 on one (#728, #859). No write to
+    # H160 was tried on such a unit, so it goes through the cloud.
     "ac_charge_start_battery_soc": ControlFamilies(
         shown=_families(HYBRID, OFFGRID),
         local_write=_families(HYBRID),
         evidence="HYBRID: a cloud write changed H160 on a FlexBOSS21 and an 18kPV "
-        "(#570). OFFGRID: portal (#331); limits proven in firmware.",
+        "(#570). OFFGRID: portal (#331); limits proven in firmware. LXP: none, except "
+        "code 44 with FAAB-27: a portal value matches H160 (#859); no write test.",
+        shown_with="type_44_with_faab_27",
     ),
     # Not on EG4_HYBRID: the stop there is H67 (pylxpweb set_ac_charge_soc_limits
     # pairs it with H160), and H161 is noted as read-only on grid-tied hardware
@@ -511,7 +520,12 @@ def _known_family(device_data: dict[str, Any]) -> str | None:
 
 def control_shown(row: ControlFamilies, device_data: dict[str, Any]) -> bool:
     """Whether this device gets the control."""
-    return _known_family(device_data) in row.shown
+    family = _known_family(device_data)
+    if family is None:
+        return False
+    return family in row.shown or bool(
+        row.shown_with and device_data["features"].get(row.shown_with)
+    )
 
 
 def local_write_allowed(row: ControlFamilies, device_data: dict[str, Any]) -> bool:
