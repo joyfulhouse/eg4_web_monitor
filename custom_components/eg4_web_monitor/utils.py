@@ -14,6 +14,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
 from pylxpweb.constants import (
     DEVICE_TYPE_CODE_LXP_LB,
+    DEVICE_TYPE_CODE_PV_SERIES,
     DEVICE_TYPE_CODE_SNA,
     DEVICE_TYPE_CODE_SNA_12000XP,
     DEVICE_TYPE_CODE_SNA_6000XP,
@@ -551,6 +552,23 @@ def has_two_pv_inputs(
     return None if version is None else version.upper().startswith("CEAA-")
 
 
+def is_12kpv(features: Mapping[str, Any] | None, model: object) -> bool:
+    """Whether an inverter is known to be a 12kPV, which has two PV inputs.
+
+    It shares type code 2092 with the 18kPV, which has three. Only the power rating
+    in HOLD_MODEL tells them apart. pylxpweb derives the model name and, from 0.11,
+    the number of PV inputs from it; the portal sends the name. False also means
+    "not known": without a rating, the name is the default, 18KPV.
+    """
+    device = features or {}
+    code = device.get("device_type_code")
+    if code and code != DEVICE_TYPE_CODE_PV_SERIES:
+        return False
+    if str(model or "").upper() == "12KPV":
+        return True
+    return bool(code) and device.get("pv_string_count") == 2
+
+
 def is_type_44_with_faab_27(
     features: Mapping[str, Any] | None, firmware: str | None
 ) -> bool | None:
@@ -623,12 +641,19 @@ def _complete_answers(
     return {name: answer for name, answer in answers.items() if answer is not None}
 
 
+def has_no_pv3(features: Mapping[str, Any] | None) -> bool:
+    """Whether apply_firmware_rules found a model with only two PV inputs."""
+    known = features or {}
+    return bool(known.get("two_pv_inputs") or known.get("is_12kpv"))
+
+
 def stored_firmware_answers(
     transports: Iterable[Mapping[str, Any]],
 ) -> dict[str, dict[str, bool]]:
     """Return the answers that the config entry already gives, by serial."""
     return {
         str(item.get("serial")): _complete_answers(item, item.get("firmware_version"))
+        | ({"is_12kpv": True} if is_12kpv(item, item.get("model")) else {})
         for item in transports
     }
 
@@ -638,22 +663,30 @@ def apply_firmware_rules(
     serial: str,
     features: dict[str, Any],
     firmware: str | None,
+    model: object = None,
 ) -> dict[str, bool | None]:
     """Set the features that FIRMWARE_RULES confirm, and return every answer.
 
     ``answers`` holds the last answers for each serial. Only a type code and a
     firmware version that are both known replace them, so a failed read of either
-    changes nothing.
+    changes nothing. A 12kPV stays one until another type code is read, because a
+    failed read of its rating looks like an 18kPV. It has its own answer, because
+    ``two_pv_inputs`` also selects how the consumption of a 12000XP is calculated.
     """
     known = answers.setdefault(serial, {})
     known.update(_complete_answers(features, firmware))
+    if is_12kpv(features, model):
+        known["is_12kpv"] = True
+    elif features.get("device_type_code") not in (None, 0, DEVICE_TYPE_CODE_PV_SERIES):
+        known.pop("is_12kpv", None)
     result = {
         name: known.get(name, rule(features, firmware))
         for name, rule in FIRMWARE_RULES.items()
     }
+    result["is_12kpv"] = known.get("is_12kpv", False)
     features.update({name: True for name, answer in result.items() if answer})
-    if result["two_pv_inputs"]:
-        features["pv_string_count"] = 2  # pylxpweb assumes three (#821)
+    if has_no_pv3(features):
+        features["pv_string_count"] = 2  # pylxpweb may assume three (#821)
     return result
 
 

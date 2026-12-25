@@ -1338,7 +1338,7 @@
     },
     "pv3_sensors_removed": {
       "title": "Sensores PV3 eliminados de {model} {serial}",
-      "description": "Los cinco sensores **PV3** (tensión, potencia, corriente, producción y producción total) se han eliminado de **{serial}** ({model}).\n\nEl 12000XP solo tiene dos entradas FV, por lo que estos sensores siempre mostraban 0. PV1, PV2 y los totales FV no cambian, y el historial registrado no se elimina.\n\nActualice las automatizaciones o paneles que hacían referencia a las entidades eliminadas. Consulte el issue #821."
+      "description": "Los cinco sensores **PV3** (tensión, potencia, corriente, producción y producción total) se han eliminado de **{serial}** ({model}).\n\nEste modelo solo tiene dos entradas FV, por lo que estos sensores no tenían nada que medir. PV1, PV2 y los totales FV no cambian, y el historial registrado no se elimina.\n\nActualice las automatizaciones o paneles que hacían referencia a las entidades eliminadas. Consulte el issue #821."
     },
     "dongle_validation_disabled": {
       "title": "Validación de datos recomendada para WiFi dongle",

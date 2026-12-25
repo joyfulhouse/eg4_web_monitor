@@ -34,6 +34,15 @@ mode is refused instead of stored, because the stored value is what the form sho
 The first version checked only whether `runtime_data` exists. A review showed that a setup retry can finish while
 the form is open, and that a mode the owner never touched could then be written.
 
+### ingest | A 12kPV has two PV inputs
+
+pylxpweb 0.11 sets two PV strings for type code 2092 with power rating 2, which would have left the existing PV3
+sensors of a 12kPV behind without a notice. `utils.py` → `is_12kpv` has its own answer instead of joining
+`two_pv_inputs`, because that one also selects the consumption formula of a 12000XP (#659). An 18kPV shares the
+type code, so a local entry that stores the default model name 18KPV shows PV3 until the first live read, and
+afterwards only if the registry still has it. [DATA_MAPPING.md](../docs/DATA_MAPPING.md) has the rule. The two
+inputs come from the spec sheet; no 12kPV was read for this.
+
 ### ingest | No quick-charge status read after a failed poll read (#794)
 
 On a mute dongle the H233/H234 status read waited out a second response timeout right after the poll read had

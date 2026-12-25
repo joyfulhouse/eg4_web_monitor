@@ -1338,7 +1338,7 @@
     },
     "pv3_sensors_removed": {
       "title": "PV3-sensoren verwijderd van {model} {serial}",
-      "description": "De vijf **PV3**-sensoren (spanning, vermogen, stroom, opbrengst en totale opbrengst) zijn verwijderd van **{serial}** ({model}).\n\nDe 12000XP heeft maar twee PV-ingangen, dus deze sensoren toonden altijd 0. PV1, PV2 en de PV-totalen veranderen niet en de opgeslagen geschiedenis wordt niet verwijderd.\n\nWerk automatiseringen of dashboards bij die de verwijderde entiteiten gebruikten. Zie issue #821."
+      "description": "De vijf **PV3**-sensoren (spanning, vermogen, stroom, opbrengst en totale opbrengst) zijn verwijderd van **{serial}** ({model}).\n\nDit model heeft maar twee PV-ingangen, dus deze sensoren hadden niets te meten. PV1, PV2 en de PV-totalen veranderen niet en de opgeslagen geschiedenis wordt niet verwijderd.\n\nWerk automatiseringen of dashboards bij die de verwijderde entiteiten gebruikten. Zie issue #821."
     },
     "dongle_validation_disabled": {
       "title": "Datavalidatie aanbevolen voor WiFi dongle",

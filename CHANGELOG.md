@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The PV3 sensors of the 12kPV are removed.** According to EG4's spec sheet, this inverter has only two PV inputs, so PV3 Voltage, PV3 Power, PV3 Current, PV3 Yield and PV3 Yield Lifetime had nothing to measure. A notice under Repairs tells you when they are removed. Your recorded history isn't deleted, and PV1, PV2 and the PV totals don't change. The 18kPV and the FlexBOSS keep PV3. Tested with simulated devices, not on a real 12kPV. **If your 12kPV has shown a PV3 value other than 0, please tell us.**
 - **You now choose the server when you sign in to the cloud:** EG4, Luxpower US, Luxpower EU, or another address that you type in (#856). Before, the field was filled in with EG4's address, so a Luxpower owner who overlooked it sent their login to EG4. This applies when you set up a new entry or add the cloud to a local one. Existing entries keep their server.
 - A new server address has to start with `https://`. With `http://`, your username and password would be sent unencrypted. An entry that already uses an `http://` address goes on working. To change it, use Reconfigure > Update Cloud Credentials.
 - When you have to sign in again, the form shows which server your password goes to.
