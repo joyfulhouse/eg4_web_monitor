@@ -106,6 +106,8 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
     # when the form is built; the submit handler compares against these so an
     # untouched picker never triggers an inverter write.
     _control_mode_prefill: tuple[str, str] | None = None
+    # Whether that form could show the live modes, and not only the stored ones.
+    _form_built_while_loaded = False
 
     async def async_step_battery_bus(
         self, user_input: dict[str, Any] | None = None
@@ -592,6 +594,7 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         # Battery control mode (SOC vs Voltage) — always shown. Pre-filled from
         # the inverter's live regime so the user sees their actual setting.
         # Changing it reconfigures the inverter (see field description).
+        self._form_built_while_loaded = self._is_loaded()
         charge_default, discharge_default = self._current_control_modes()
         # Remember the pre-filled values so the submit handler can tell an
         # intentional regime change apart from an untouched picker.
@@ -635,6 +638,10 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
             )
         )
 
+    def _is_loaded(self) -> bool:
+        """Whether setup is complete; runtime_data exists before that."""
+        return self.config_entry.state is config_entries.ConfigEntryState.LOADED
+
     def _first_inverter_serial(self) -> str | None:
         """Return the first inverter serial in the station, or None."""
         for serial, device_data in self._devices().items():
@@ -677,15 +684,19 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         avoid a spurious write based on a guessed default.
 
         Raises:
-            HomeAssistantError: If a write fails or the entry isn't loaded
-                (surfaced as a form error).
+            HomeAssistantError: If a write fails, or the entry isn't loaded now or
+                wasn't when the form was built (surfaced as a form error).
         """
         charge_mode = user_input.get(CONF_CHARGE_CONTROL_MODE, CONTROL_MODE_SOC)
         discharge_mode = user_input.get(CONF_DISCHARGE_CONTROL_MODE, CONTROL_MODE_SOC)
-        coordinator = getattr(self.config_entry, "runtime_data", None)
-        if coordinator is None:
-            # Nothing can reach the inverter, so don't store a mode it doesn't have.
+        if not self._is_loaded():
+            # Nothing reaches the inverter, so don't store a mode it doesn't have.
             raise HomeAssistantError("the integration is not loaded")
+        if self._control_mode_prefill and not self._form_built_while_loaded:
+            # The other picker may show a mode that the inverter doesn't have. The
+            # form comes back with the live modes.
+            raise HomeAssistantError("the form was opened before the entry was loaded")
+        coordinator = self.config_entry.runtime_data
         for serial, device_data in (coordinator.data or {}).get("devices", {}).items():
             if device_data.get(
                 "type"
