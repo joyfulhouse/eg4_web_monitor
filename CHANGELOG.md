@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.6.0-beta.1] - 2026-12-25
+
+Pre-release for testing. Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.11.0](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.11.0), which Home Assistant installs. Take a backup, install, then restart Home Assistant.
+
+**Nothing in this version has run on a real inverter, GridBOSS or battery yet.** It was tested with recorded data and simulated devices.
+
+**What you will notice:**
+
+- **12000XP with a local connection: Consumption is lower than before.** It no longer counts the inverter's own losses. On the day of the update, the daily value steps down once, and Home Assistant can count that day a second time. The details are under Fixed.
+- **12kPV: the five PV3 sensors are removed,** with a notice under Repairs.
+- **Before some local writes, the integration now asks the device for its type code** (#846): PV Input Mode, the schedule times, Start Charge Power Threshold and the GridBOSS smart port options. If another type of device answers, you get an error and nothing is written. If the code can't be read, nothing is written locally. If you see such an error although your configuration is right, please [open an issue](https://github.com/joyfulhouse/eg4_web_monitor/issues/new/choose) with its text.
+
+**To go back to v3.5.2,** reinstall it and restart Home Assistant. The Consumption of a 12000XP then includes the losses again, and the PV3 sensors of a 12kPV are created again.
+
 ### Added
 
 - **Share this model:** if your inverter is shown with a wrong name or wrong sensors, or we don't know its model yet, you can now send us what identifies it. Go to Settings > Devices & services > EG4 Web Monitor > Configure > Share this model. It opens a form on GitHub with the firmware version, the type code, the `HOLD_MODEL` value, the power rating, the number of PV inputs that the integration assumes, the connection type and the `pylxpweb` version already filled in. With a cloud connection, it also has the model name from the portal. Nothing is sent until you submit the form yourself. You need a GitHub account, and the form is public. The prefilled answers contain no serial number, password or station name.
@@ -22,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **From pylxpweb 0.11.0:** on a local connection, a reading with an impossible jump in the AC charge energy is now rejected, as for the other energy counters. This matters most on a 12000XP, because its Consumption uses this counter. One case remains: if the very first reading after a start is wrong and the real total is below 1000 kWh, the correct readings after it are rejected until you restart Home Assistant.
+- **From pylxpweb 0.11.0:** if the type code couldn't be read at the start, the integration tries again later instead of treating the model as unknown until the next restart.
 - **Configure** now opens while the integration isn't running, for example because the cloud couldn't be reached at the start (#876). You see the stored settings and can change them. The battery charge and discharge control modes are the exception, because they have to be written to the inverter: if you change one of them then, you get an error and nothing in the form is saved.
 - When a WiFi dongle or Modbus connection stops answering, a poll no longer waits a second time for the Quick Charge status. The last status stays until the inverter answers again (#794).
 - **A local write by register address goes only to the type of device it is meant for** (#846). PV Input Mode, the schedule times, Start Charge Power Threshold and the GridBOSS smart port options first read the device's type code. If the connection's address now leads to another type of device, for example a GridBOSS instead of the inverter, the change is refused with an error that names the type code found, and nothing is sent. Two devices of the same type are not told apart. Tested with simulated devices only.

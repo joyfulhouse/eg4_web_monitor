@@ -2730,7 +2730,7 @@ methods (`BaseInverter._fetch_energy()`, `_fetch_combined_input_data()`,
 `MIDDevice.refresh()`), protecting all pylxpweb consumers automatically.
 
 Validated fields are returned by `lifetime_energy_values()` on each data class:
-- `InverterEnergyData`: 8 fields (pv_energy_total, charge_energy_total, etc.)
+- `InverterEnergyData`: 11 fields (pv_energy_total, charge_energy_total, ac_charge_energy_total, etc.)
 - `MidboxRuntimeData`: 24 fields (all `*energy_total*` fields)
 
 When corruption is detected, the new value is rejected and the previous

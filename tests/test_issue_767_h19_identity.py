@@ -94,8 +94,6 @@ async def test_detection_without_h19_recovers_from_a_later_read(late_code, famil
     assert inverter.model_family.value == "UNKNOWN"
 
     inverter.parameters["HOLD_DEVICE_TYPE_CODE"] = late_code
-    # The library alone keeps the session-long UNKNOWN cache.
-    assert (await inverter.detect_features()).model_family.value == "UNKNOWN"
     await detect_inverter_features(inverter)
     assert inverter.model_family.value == family
     assert inverter.device_type_code == int(late_code)
@@ -119,7 +117,6 @@ async def test_local_creation_failure_recovers_from_parameter_cache():
     """A timed-out creation read is not an identification and can be replaced."""
     inverter = await BaseInverter.from_modbus_transport(_FailingH19Transport())
     assert inverter.model_family.value == "UNKNOWN"
-    assert inverter._features_detected
 
     inverter.parameters = {"HOLD_DEVICE_TYPE_CODE": 20}
     await detect_inverter_features(inverter)
@@ -181,11 +178,11 @@ async def test_hybrid_processing_recovers_and_keeps_h19_zero_closed(hass):
 
 
 async def test_h19_cached_as_none_recovers_from_a_later_read():
-    """A present-but-None H19 caches None, which is still no identification."""
+    """A present-but-None H19 is no identification."""
     inverter = HybridInverter(SimpleNamespace(), SERIAL, "18KPV")
     inverter.parameters = {"HOLD_DEVICE_TYPE_CODE": None}
     await detect_inverter_features(inverter)
-    assert inverter.device_type_code is None
+    assert not inverter.device_type_code
     assert inverter.model_family.value == "UNKNOWN"
 
     inverter.parameters["HOLD_DEVICE_TYPE_CODE"] = 2092

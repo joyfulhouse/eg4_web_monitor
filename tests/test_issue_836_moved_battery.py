@@ -387,6 +387,19 @@ async def test_a_return_starts_the_count_again(hass) -> None:
 
 
 @pytest.mark.usefixtures("repairs")
+async def test_no_notice_without_a_device_under_another_inverter(hass) -> None:
+    """Checked after each read, because the next one would withdraw it."""
+    fake = _Fake(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=fake.entry.entry_id,
+        identifiers={(DOMAIN, f"B-{MOVES}")},
+    )
+    for _ in range(CONFIRMING_READS + 2):
+        fake.check(B=MOVES)
+        assert not _all_issues(hass)
+
+
+@pytest.mark.usefixtures("repairs")
 async def test_a_second_move_gets_a_notice_again(hass) -> None:
     """Also if no read ever found the battery under both inverters."""
     fake = _Fake(hass, MOVES)

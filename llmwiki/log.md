@@ -24,6 +24,16 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-25
+
+### ingest | 3.6.0-beta.1 on pylxpweb 0.11.0
+
+The pin moves from 0.10.0 to 0.11.0. In 0.11.0 a 12kPV has two PV strings, `detect_features()` tries again after a
+failed read of the type code, and the AC charge energy is checked like the other energy counters. The workaround
+for #767 stays, and its tests no longer assert the session-long cache of 0.10.0. `InverterEnergyData` has 11
+lifetime fields, not 8 ([DATA_MAPPING.md](../docs/DATA_MAPPING.md)). Tested with recorded data and simulated
+devices only.
+
 ## 2026-12-24
 
 ### ingest | Options flow without a loaded entry (#876)
