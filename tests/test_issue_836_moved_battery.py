@@ -259,6 +259,17 @@ async def test_a_move_while_home_assistant_runs(hass, freezer, moved) -> None:
     assert _issue(hass, site.old)
 
 
+async def test_an_old_inverter_without_any_battery(hass, freezer, moved) -> None:
+    """Needs pylxpweb 0.11.0: before, the last cloud batteries stayed (pylxpweb#505)."""
+    site, entry, _ = moved
+    site.by_serial(site.old)["api"]["runtime"]["batParallelNum"] = "0"
+    site.connect({site.old: [], site.new: [STAYS_NEW, STAYS_OLD, MOVES]})
+    await _restart(hass, entry)
+    await _reads(hass, freezer, entry, 2 * CONFIRMING_READS)
+    assert _issue(hass, site.old)
+    assert _issue(hass, site.old, STAYS_OLD)
+
+
 @pytest.mark.parametrize("removed", ["inverter", "entry"])
 async def test_the_notice_goes_with_the_inverter_or_the_entry(
     hass, freezer, moved, mode, removed

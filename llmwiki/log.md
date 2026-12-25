@@ -34,6 +34,11 @@ for #767 stays, and its tests no longer assert the session-long cache of 0.10.0.
 lifetime fields, not 8 ([DATA_MAPPING.md](../docs/DATA_MAPPING.md)). Tested with recorded data and simulated
 devices only.
 
+Two limits changed with it. A wrong lifetime total no longer stops the energy values until a restart
+(pylxpweb#508), and cloud batteries are dropped after an empty list (pylxpweb#505), so the notice of #836 now also
+appears when the old inverter has no battery left. [diagnostics-repairs.md](10-integration/diagnostics-repairs.md)
+has the gap that remains.
+
 ### ingest | PV Charge Priority stop values are registers 75 and 201 (#617)
 
 An earlier reply in #617 named register 144 as a candidate for the stop voltage, because it held the same number.

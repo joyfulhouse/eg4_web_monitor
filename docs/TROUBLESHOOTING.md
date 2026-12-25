@@ -114,12 +114,14 @@ so the integration keeps both and shows a notice under **Settings > System > Rep
   [below](#frequently-asked-questions)).
 
 The notice appears after five good reads in a row in which the new inverter reports the battery's serial number and the
-old one doesn't. After a move while Home Assistant is running, the integration keeps the last values under the old
-inverter for up to 6 hours, so restart Home Assistant if you don't want to wait.
+old one doesn't. That takes a few minutes, or up to an hour if the entry uses only the cloud. After a move while Home
+Assistant is running, the integration keeps the last values under the old inverter for about 6 hours first, so restart
+Home Assistant if you don't want to wait.
 
 There is no notice for batteries without a serial number of their own, and if the inverters belong to different entries.
-If the old inverter has no battery left at all, an entry with a cloud connection may not show one either. The old
-battery's last values can then stay for longer than 6 hours, and **Delete** can be refused for longer than 12 hours.
+If the old inverter has no battery left at all but the portal goes on reporting a battery count for it, an entry with a
+cloud connection may not show one either. The old battery's last values can then stay for longer than 6 hours, and
+**Delete** can be refused for longer than 12 hours.
 
 ### "Cannot connect to EG4 Web Monitor"
 

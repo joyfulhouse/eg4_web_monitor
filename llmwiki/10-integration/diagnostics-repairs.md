@@ -383,7 +383,7 @@ Derive the issue keys from `issues` in `strings.json` (`verified-against-code`).
 | `offgrid_forced_charge_times_removed` | `flag_offgrid_control_suppression` |
 | `offgrid_generator_sensors_removed` | `__init__.py` → `_async_cleanup_family_excluded_entities` |
 | `dongle_validation_disabled` | Options/validation state |
-| `battery_moved` | `battery_moves.py`: five good battery reads in a row find a battery's serial number under another inverter of the entry, and only there. `_withdraw_outdated` withdraws it when the old inverter reports the battery again or one of the two devices is gone, also with the inverter or the entry. Gap: pylxpweb keeps an inverter's last cloud batteries when the portal sends an empty list, so an old inverter without any battery left gives no notice on cloud entries, and on hybrid ones only after a reload ([#836](https://github.com/joyfulhouse/eg4_web_monitor/issues/836)) |
+| `battery_moved` | `battery_moves.py`: five good battery reads in a row find a battery's serial number under another inverter of the entry, and only there. `_withdraw_outdated` withdraws it when the old inverter reports the battery again or one of the two devices is gone, also with the inverter or the entry. Gap: pylxpweb 0.11.0 drops an inverter's last cloud batteries after 5 minutes of empty lists, but not while the portal still reports a battery count (pylxpweb#505), so an old inverter without any battery left may then give no notice ([#836](https://github.com/joyfulhouse/eg4_web_monitor/issues/836)) |
 | `unknown_family_fallback` | Family resolution fallback |
 | `serial_attach_failed` | Local transport attach (per-serial) |
 | `transport_attach_failed` | Local transport attach (whole transport) |
