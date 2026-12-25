@@ -70,6 +70,7 @@ from .coordinator_mappings import (
     compute_bank_charge_rate,
     compute_parallel_group_charge_rate,
     compute_parallel_group_soc,
+    group_member_sensors,
 )
 from .energy_evidence import (
     consumption_evidence,
@@ -80,6 +81,8 @@ from .energy_evidence import (
 )
 from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .energy_provenance import (
+    consumption_operand_keys,
+    local_consumption_basis,
     local_daily_sample_times,
     mapped_daily_sample_times,
     aggregate_daily_sample_times,
@@ -1095,7 +1098,9 @@ class LocalTransportMixin(_MixinBase):
         grid_type_override = self._get_device_grid_type(serial)
         if features and grid_type_override:
             _apply_grid_type_override(features, grid_type_override)
-        apply_firmware_rules(self._firmware_answers, serial, features, firmware_version)
+        answers = apply_firmware_rules(
+            self._firmware_answers, serial, features, firmware_version
+        )
         device_data: dict[str, Any] = {
             "type": "inverter",
             "model": model,
@@ -1109,15 +1114,18 @@ class LocalTransportMixin(_MixinBase):
         }
 
         if energy_data := inverter.transport_energy:
+            basis = local_consumption_basis(answers["two_pv_inputs"])
+            operands = consumption_operand_keys(basis)
             device_data["consumption_evidence"] = consumption_evidence(energy_data)
-            energy_sensors = _build_energy_sensor_mapping(energy_data)
+            energy_sensors = _build_energy_sensor_mapping(energy_data, basis)
             drop_missing_load_energy(energy_sensors, features)
             device_data["sensors"].update(energy_sensors)
+            device_data["consumption_basis"] = basis
             device_data["energy_sample_times"] = local_daily_sample_times(
-                energy_sensors, energy_data
+                energy_sensors, energy_data, consumption_keys=operands
             )
             device_data["energy_evidence"] = local_daily_evidence(
-                energy_sensors, energy_data
+                energy_sensors, energy_data, consumption_keys=operands
             )
 
         if battery_data := inverter.transport_battery:
@@ -1674,7 +1682,7 @@ class LocalTransportMixin(_MixinBase):
                     serial,
                     inverter.transport,
                 )
-                apply_firmware_rules(
+                answers = apply_firmware_rules(
                     self._firmware_answers, serial, features, firmware_version
                 )
                 await self._confirm_type_code(
@@ -1743,17 +1751,20 @@ class LocalTransportMixin(_MixinBase):
                 }
 
                 if energy_data:
+                    basis = local_consumption_basis(answers["two_pv_inputs"])
+                    operands = consumption_operand_keys(basis)
                     device_data["consumption_evidence"] = consumption_evidence(
                         energy_data
                     )
-                    energy_sensors = _build_energy_sensor_mapping(energy_data)
+                    energy_sensors = _build_energy_sensor_mapping(energy_data, basis)
                     drop_missing_load_energy(energy_sensors, features)
                     device_data["sensors"].update(energy_sensors)
+                    device_data["consumption_basis"] = basis
                     device_data["energy_sample_times"] = local_daily_sample_times(
-                        energy_sensors, energy_data
+                        energy_sensors, energy_data, consumption_keys=operands
                     )
                     device_data["energy_evidence"] = local_daily_evidence(
-                        energy_sensors, energy_data
+                        energy_sensors, energy_data, consumption_keys=operands
                     )
 
                 battery_data = inverter.transport_battery
@@ -2832,7 +2843,7 @@ class LocalTransportMixin(_MixinBase):
 
             for serial, device_data in group_devices:
                 device_count += 1
-                device_sensors = device_data.get("sensors", {})
+                device_sensors = group_member_sensors(device_data)
 
                 # Sum power sensors
                 for sensor_key in power_sensors:
@@ -2938,7 +2949,7 @@ class LocalTransportMixin(_MixinBase):
             compute_parallel_group_charge_rate(group_sensors)
 
             blank_incomplete_group_energy(
-                group_sensors, [data.get("sensors", {}) for _, data in group_devices]
+                group_sensors, [group_member_sensors(data) for _, data in group_devices]
             )
             if not stale_members:
                 # A group with an error-marked member is not published, so its

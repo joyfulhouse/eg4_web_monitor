@@ -26,6 +26,20 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-24
 
+### ingest | A 12000XP's consumption comes from load-side counters (#659)
+
+The energy balance counts conversion and standby losses. Inverter + EPS + import − export − AC charge gives
+the portal's `totalUsage` to 0.1 kWh on three 12000XP units: the December diagnostics in #659, and two units in
+#730, where one Home Assistant read them locally and through the portal at the same time. Earlier entries
+looked at EPS alone, so they found no substitute for the balance. The formula applies only to units recognized
+as a 12000XP, because no 6000XP or SNA PRO-EU was compared with the portal.
+[data-semantics.md](10-integration/data-semantics.md#433-a-12000xps-consumption-uses-load-side-counters-659)
+also has the lifetime offset, which stops Home Assistant from taking the lower value for a meter reset.
+Earlier versions of PR #776 decided the offset only once, so a wrong type code at one start, or a parallel group
+whose entry changed between LOCAL and HYBRID, added false energy or stood still. The record now has the formula,
+and groups keep the balance in both modes. All three units run ceaa-0709 and exported nothing, so the export term
+is untested. Not run on hardware.
+
 ### ingest | The device page follows the live firmware version (#835)
 
 [architecture.md](10-integration/architecture.md) step 8 wrote the version once, at the end of setup. A local
