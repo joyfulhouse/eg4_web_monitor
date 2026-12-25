@@ -9,10 +9,10 @@ cache the way the register-tracked settings do:
   record of the register's newest read when the coordinator has one for the
   published dict (HTTP and attached-transport HYBRID reads), else the cache
   content (a readable cloud form or a readable local form, not both);
-- the value is :func:`~.parameter_settings.read_setting` in that source's
-  representation: a LOCAL read is the raw register word as an ``int`` (under
-  pylxpweb's local name, or ``str(address)`` when it has none); a CLOUD read
-  is the portal's value as a ``str`` and never an ``int``, because
+- a LOCAL value (:func:`~.parameter_settings.read_setting`) is the raw register
+  word as an ``int`` (under pylxpweb's local name, or ``str(address)`` when it
+  has none); a CLOUD value (:func:`~.parameter_settings.read_cloud_decimal`)
+  is the portal's, as a ``str`` and never an ``int``, because
   acknowledged write seeds (``note_parameters_written``) put raw local ints
   into the cache in place, including over a cloud-sourced value (review of
   #781);
