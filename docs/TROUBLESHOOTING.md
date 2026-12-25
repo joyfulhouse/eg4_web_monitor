@@ -118,7 +118,8 @@ old one doesn't. After a move while Home Assistant is running, the integration k
 inverter for up to 6 hours, so restart Home Assistant if you don't want to wait.
 
 There is no notice for batteries without a serial number of their own, and if the inverters belong to different entries.
-If the old inverter has no battery left at all, an entry with a cloud connection may not show one either.
+If the old inverter has no battery left at all, an entry with a cloud connection may not show one either. The old
+battery's last values can then stay for longer than 6 hours, and **Delete** can be refused for longer than 12 hours.
 
 ### "Cannot connect to EG4 Web Monitor"
 

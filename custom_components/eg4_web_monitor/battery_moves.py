@@ -53,6 +53,10 @@ def async_check_moved_batteries(
         if isinstance(device, dict) and device.get("type") == DEVICE_TYPE_INVERTER
     }
     _withdraw_outdated(coordinator.hass, batteries)
+    # A battery that is back starts from zero if it moves again.
+    for reported in batteries.values():
+        for key in reported:
+            coordinator.battery_moves.pop(key, None)
     if len(batteries) < 2:
         return
     readable = parent_battery_ok(coordinator, data)

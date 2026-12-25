@@ -48,7 +48,7 @@ inputs come from the spec sheet; no 12kPV was read for this.
 `battery_moves.py` compares the battery serial numbers under each inverter. A move needs a read of both that
 succeeded since the last count, because a failed or carried-forward read of the old inverter looks the same as a
 missing battery. Nothing is renamed: the new device appears with the first read, before anything is confirmed, so
-both sets practically always exist, and the maintainer decided to keep both then. The duplicate path of
+both sets practically always exist, and history is never deleted automatically. The duplicate path of
 `battery_migration.py` deletes entities and is not used. While HA runs, the old inverter's last values are carried
 for up to 6 hours, and the notice waits for that. [diagnostics-repairs.md](10-integration/diagnostics-repairs.md)
 has the rule. Tested with simulated inverters only.

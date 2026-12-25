@@ -357,10 +357,11 @@ async def test_only_reads_of_both_inverters_count(hass) -> None:
 
 
 @pytest.mark.usefixtures("repairs")
-async def test_a_down_inverter_never_counts(hass) -> None:
-    """Even if its last read looks new."""
+@pytest.mark.parametrize("down", ["AC", "B"])
+async def test_a_down_inverter_never_counts(hass, down) -> None:
+    """Neither the old nor the new one, even if its last read looks new."""
     fake = _Fake(hass, MOVES)
-    fake.down = {"A", "C"}
+    fake.down = set(down)
     fake.check(B=MOVES, times=CONFIRMING_READS + 5)
     assert not _all_issues(hass)
 
@@ -383,6 +384,31 @@ async def test_a_return_starts_the_count_again(hass) -> None:
     fake.check(A=MOVES, B=MOVES)
     fake.check(B=MOVES, times=CONFIRMING_READS - 1)
     assert not _issue(hass, "A")
+
+
+@pytest.mark.usefixtures("repairs")
+async def test_a_second_move_gets_a_notice_again(hass) -> None:
+    """Also if no read ever found the battery under both inverters."""
+    fake = _Fake(hass, MOVES)
+    fake.check(B=MOVES, times=CONFIRMING_READS + 1)
+    assert _issue(hass, "A")
+    fake.check(A=MOVES)
+    assert not _issue(hass, "A")
+    fake.check(B=MOVES, times=CONFIRMING_READS - 1)
+    assert not _issue(hass, "A")
+    fake.check(B=MOVES)
+    assert _issue(hass, "A")
+
+
+@pytest.mark.usefixtures("repairs")
+async def test_the_notice_goes_with_the_new_device(hass) -> None:
+    fake = _Fake(hass, MOVES)
+    fake.check(B=MOVES, times=CONFIRMING_READS)
+    assert _issue(hass, "A")
+    device = _device(hass, fake.entry, f"B-{MOVES}")
+    dr.async_get(hass).async_remove_device(device.id)
+    fake.check()
+    assert not _all_issues(hass)
 
 
 @pytest.mark.usefixtures("repairs")
