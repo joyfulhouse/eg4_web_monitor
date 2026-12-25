@@ -251,7 +251,11 @@ async def test_a_battery_that_moves_back_leaves_one_notice(
 
 
 async def test_a_move_while_home_assistant_runs(hass, freezer, moved) -> None:
-    """The last values under the old inverter are kept for up to 6 hours."""
+    """The last values under the old inverter are kept for up to 6 hours.
+
+    The hybrid case passes only because each step is long enough for the library
+    to ask the cloud. With shorter ones the battery needs a reload (#885).
+    """
     site, entry, _ = moved
     await _reads(hass, freezer, entry, 30)
     assert not _all_issues(hass)
@@ -259,13 +263,21 @@ async def test_a_move_while_home_assistant_runs(hass, freezer, moved) -> None:
     assert _issue(hass, site.old)
 
 
-async def test_an_old_inverter_without_any_battery(hass, freezer, moved) -> None:
-    """Needs pylxpweb 0.11.0: before, the last cloud batteries stayed (pylxpweb#505)."""
+@pytest.mark.parametrize("restart", [True, False])
+async def test_an_old_inverter_without_any_battery(
+    hass, freezer, moved, restart
+) -> None:
+    """On cloud entries, this needs pylxpweb 0.11.0 (pylxpweb#505).
+
+    Before, the last cloud batteries stayed while HA ran, and after a restart an
+    inverter without batteries was not asked for them again.
+    """
     site, entry, _ = moved
     site.by_serial(site.old)["api"]["runtime"]["batParallelNum"] = "0"
     site.connect({site.old: [], site.new: [STAYS_NEW, STAYS_OLD, MOVES]})
-    await _restart(hass, entry)
-    await _reads(hass, freezer, entry, 2 * CONFIRMING_READS)
+    if restart:
+        await _restart(hass, entry)
+    await _reads(hass, freezer, entry, 2 * CONFIRMING_READS if restart else 75)
     assert _issue(hass, site.old)
     assert _issue(hass, site.old, STAYS_OLD)
 

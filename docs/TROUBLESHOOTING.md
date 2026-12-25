@@ -118,6 +118,10 @@ old one doesn't. That takes a few minutes, or up to an hour if the entry uses on
 Assistant is running, the integration keeps the last values under the old inverter for about 6 hours first, so restart
 Home Assistant if you don't want to wait.
 
+If the entry has a local connection and the cloud, always restart Home Assistant after the move. Without a restart, the
+battery may not appear under the new inverter, and there is no notice
+([#885](https://github.com/joyfulhouse/eg4_web_monitor/issues/885)).
+
 There is no notice for batteries without a serial number of their own, and if the inverters belong to different entries.
 If the old inverter has no battery left at all but the portal goes on reporting a battery count for it, an entry with a
 cloud connection may not show one either. The old battery's last values can then stay for longer than 6 hours, and
