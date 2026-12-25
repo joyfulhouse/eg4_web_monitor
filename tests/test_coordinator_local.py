@@ -1889,6 +1889,44 @@ class TestWriteRawParameter:
         assert result is True
         mock_transport.write_parameters.assert_awaited_once_with({117: 65486})
 
+    @pytest.mark.parametrize("change", ["none", "GridBOSS", "read fails", "target"])
+    @pytest.mark.parametrize("writer", ["write_raw_parameter", "write_register"])
+    async def test_reads_the_device_type_first(
+        self, hass, local_config_entry, writer, change
+    ):
+        """#846: nothing is sent unless the expected type of device answers."""
+        local_config_entry.add_to_hass(hass)
+        coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
+        features = {"inverter_family": "EG4_HYBRID", "device_type_code": 2092}
+        device = {"type": "inverter", "features": features}
+        coordinator.data = {"devices": {"INV001": device}}
+        transport = make_transport_spec(is_connected=True)
+
+        async def read_device_type() -> int:
+            transport.transaction.return_value.__aenter__.assert_awaited_once()
+            transport.transaction.return_value.__aexit__.assert_not_awaited()
+            if change == "read fails":
+                raise TimeoutError("no answer")
+            if change == "target":
+                device.clear()
+            return 50 if change == "GridBOSS" else 2092
+
+        transport.read_device_type.side_effect = read_device_type
+        coordinator._endpoint_bus_registry.validate_capability = MagicMock(
+            return_value=transport
+        )
+        with patch.object(coordinator, "get_local_transport", return_value=transport):
+            call = getattr(coordinator, writer)(68, 7686, serial="INV001")
+            if change == "none":
+                assert await call is True
+                transport.write_parameters.assert_awaited_once_with({68: 7686})
+            else:
+                expected = "target changed" if change == "target" else "Nothing was sen"
+                with pytest.raises(HomeAssistantError, match=expected):
+                    await call
+                transport.write_parameters.assert_not_awaited()
+        transport.read_device_type.assert_awaited_once_with()
+
     async def test_reconnects_disconnected_transport(self, hass, local_config_entry):
         """A disconnected transport is reconnected before the write."""
         local_config_entry.add_to_hass(hass)

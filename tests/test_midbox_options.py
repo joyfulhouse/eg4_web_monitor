@@ -4,6 +4,7 @@ Covers the register codec, the coordinator's option read path (cadence,
 retry, carry-forward) and the masked read-modify-write writer.
 """
 
+import contextlib
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -215,8 +216,9 @@ class FakeTransport:
     """Register-backed transport double serving block reads and writes."""
 
     def __init__(self, registers: dict[int, int]) -> None:
-        self.registers = dict(registers)
+        self.registers = {19: 50} | registers  # H19: a GridBOSS
         self.is_connected = True
+        self.in_transaction = False
         self.reads: list[tuple[int, int]] = []
         self.writes: list[dict[int, int]] = []
         self.fail_reads: list[Exception | None] = []
@@ -233,7 +235,16 @@ class FakeTransport:
                 raise failure
         return {reg: self.registers.get(reg, 0) for reg in range(start, start + count)}
 
+    @contextlib.asynccontextmanager
+    async def transaction(self):
+        self.in_transaction = True
+        try:
+            yield
+        finally:
+            self.in_transaction = False
+
     async def write_parameters(self, values: dict[int, int]) -> None:
+        assert self.in_transaction
         self.writes.append(dict(values))
         if not self.revert_writes:
             self.registers.update(values)
@@ -567,6 +578,40 @@ async def test_later_read_confirms_write_seed(coordinator):
     assert params["MIDBOX_HOLD_SL_START_SOC_2"] == 95
 
 
+@pytest.mark.parametrize("type_code", [2092, 0, 9999])
+async def test_write_refuses_a_device_that_is_not_a_gridboss(coordinator, type_code):
+    """The address leads to an inverter now (#846): no write, no cached values."""
+    transport = FakeTransport({19: type_code, 229: 0x3074})
+    _attach(coordinator, transport)
+    with pytest.raises(
+        HomeAssistantError, match=f"type code {type_code}. This setting is for a Grid"
+    ):
+        await coordinator.write_midbox_options(
+            GRIDBOSS_SERIAL, {"FUNC_SMART_LOAD_EN_1": True}
+        )
+    assert transport.writes == []
+    assert transport.reads == [(19, 1)]
+    assert not coordinator.data["parameters"].get(GRIDBOSS_SERIAL)
+
+
+async def test_write_retries_the_type_code_once_and_then_refuses(coordinator):
+    boom = TimeoutError("misrouted cloud response")
+    transport = FakeTransport({229: 0x3074})
+    _attach(coordinator, transport)
+    transport.fail_reads = [boom]
+    await coordinator.write_midbox_options(
+        GRIDBOSS_SERIAL, {"FUNC_SMART_LOAD_EN_1": True}
+    )
+    assert transport.writes == [{229: 0x3075}]
+
+    transport.fail_reads = [boom, boom]
+    with pytest.raises(HomeAssistantError, match="Nothing was sent"):
+        await coordinator.write_midbox_options(
+            GRIDBOSS_SERIAL, {"FUNC_SMART_LOAD_EN_1": False}
+        )
+    assert len(transport.writes) == 1
+
+
 # ── Review regressions ───────────────────────────────────────────────
 
 
@@ -615,7 +660,8 @@ async def test_verify_waits_before_reading_back(coordinator):
         await coordinator.write_midbox_options(
             GRIDBOSS_SERIAL, {"FUNC_SMART_LOAD_EN_4": True}
         )
-    assert order == ["read", "sleep", "read"]
+    # The device type, the current value, and the verify read.
+    assert order == ["read", "read", "sleep", "read"]
 
 
 async def test_fresh_read_after_write_is_not_held_by_settle_window(coordinator):

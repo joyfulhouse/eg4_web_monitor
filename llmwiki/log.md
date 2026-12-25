@@ -33,6 +33,34 @@ in the pylxpweb form, so [config-flow.md](10-integration/config-flow.md) names t
 chosen over automatic reporting because the owner sees every value and sends it themselves. The prefill depends
 on the field ids of a form in the other repository, and no test here can see a rename there.
 
+### ingest | Writes by register address check the device type (#846)
+
+[controls-and-writes.md](10-integration/controls-and-writes.md) said that PV Input Mode, the schedule times,
+Start Charge Power Threshold and the smart port options are written even when an address leads to the wrong
+type of device. They now read H19 in the bus turn of the write and refuse. Writes by name outside the
+GridBOSS's own registers (H21, H22) still pass, so that part stays. Simulated devices only.
+
+### ingest | A 12000XP's consumption comes from load-side counters (#659)
+
+The energy balance counts conversion and standby losses. Inverter + EPS + import − export − AC charge gives
+the portal's `totalUsage` to 0.1 kWh on three 12000XP units: the December diagnostics in #659, and two units in
+#730, where one Home Assistant read them locally and through the portal at the same time. Earlier entries
+looked at EPS alone, so they found no substitute for the balance. The formula applies only to units recognized
+as a 12000XP, because no 6000XP or SNA PRO-EU was compared with the portal.
+[data-semantics.md](10-integration/data-semantics.md#433-a-12000xps-consumption-uses-load-side-counters-659)
+also has the lifetime offset, which stops Home Assistant from taking the lower value for a meter reset.
+Earlier versions of PR #776 decided the offset only once, so a wrong type code at one start, or a parallel group
+whose entry changed between LOCAL and HYBRID, added false energy or stood still. The record now has the formula,
+and groups keep the balance in both modes. All three units run ceaa-0709 and exported nothing, so the export term
+is untested. Not run on hardware.
+
+### ingest | The device page follows the live firmware version (#835)
+
+[architecture.md](10-integration/architecture.md) step 8 wrote the version once, at the end of setup. A local
+entry has only its stored version then, so the page went back to the old one at every start. A listener now
+corrects it after a live read, and the stored version no longer replaces one that the page already shows.
+Tested with simulated devices only.
+
 ### ingest | H160 is the AC charge start SOC on an 18kPV with type code 44 (#859)
 
 One owner's local read of H160 and the portal's "Start AC Charge SOC(%)" are both 88, so

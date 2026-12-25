@@ -20,7 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A local write by register address goes only to the type of device it is meant for** (#846). PV Input Mode, the schedule times, Start Charge Power Threshold and the GridBOSS smart port options first read the device's type code. If the connection's address now leads to another type of device, for example a GridBOSS instead of the inverter, the change is refused with an error that names the type code found, and nothing is sent. Two devices of the same type are not told apart. Tested with simulated devices only.
+- **Consumption of a 12000XP with a local connection** no longer counts the inverter's own losses (#659). Until now it was 7 to 15 % higher than in the portal. It now adds up the inverter's own meters: inverter output + EPS output + grid import − grid export − battery charging from the grid. In the diagnostics of three 12000XPs, all with firmware ceaa-0709, this gives the portal's number to within 0.1 kWh. This is calculated from recorded data; nobody has run the new version on a 12000XP yet.
+  - **Consumption (Lifetime) doesn't jump.** An existing sensor continues from its last value and from then on grows only by what your loads really use. So it stays higher than the portal by the losses counted so far (about 600 kWh in the reported system). A new sensor shows the portal's number.
+  - **Consumption (today) steps down once, on the day of the update.** Home Assistant can count that day's consumption a second time, at most one day's worth.
+  - Energy that is already in your statistics isn't corrected.
+  - **Not changed:** the 6000XP and all other models, inverters without a local connection, Consumption Power, and parallel groups. With a local connection, the Consumption of a group of 12000XPs still includes the losses, so it is higher than its inverters' together.
+  - **Not checked:** grid export, a generator, and AC-coupled solar on the inverter. All three were 0 in the systems we compared.
 - An 18kPV with type code 44 could create EPS Apparent Power L1 and L2 at every start, remove them again and report that under Repairs. This happened only in an old local entry with the off-grid family and a serial number that doesn't match the inverter (#850).
+- On a local connection, the device page kept the firmware version from when the device was added, also after a firmware update. It now shows the version that the inverter reports (#835).
 
 ### Documentation
 

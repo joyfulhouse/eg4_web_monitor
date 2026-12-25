@@ -47,17 +47,25 @@ restart HA or disable validation to address a transport outage.
 ### Inverter Consumption changes after adding a local connection
 
 Cloud-only inverter Consumption uses the portal's usage counters. A local
-connection uses a balance of five energy counters. These can differ even if
-the connection is healthy. Compare the same inverter and period, not a
-parallel group, station card, or a different meter such as Load Energy.
+connection uses a balance of five energy counters, which includes the
+inverter's losses. These can differ even if the connection is healthy.
+Compare the same inverter and period, not a parallel group, station card, or
+a different meter such as Load Energy.
+
+A 12000XP with a local connection uses its load-side counters instead, which
+matched the portal (#659). If it had a local connection before that change, its
+**Consumption (Lifetime)** stays higher than the portal by a fixed amount, so
+that the Energy dashboard doesn't record a meter reset. It grows like the
+portal's number from then on.
 
 Download diagnostics while the difference is visible. Under
 `coordinator.data.devices.<inverter alias>.consumption_evidence`, compare:
 
 - `http_cache.todayUsage` and `http_cache.totalUsage`: the last accepted
   inverter response, in **tenths of a kWh**. Divide by ten to compare with HA.
-- `transport`: daily and lifetime inputs in **kWh**, including load, EPS and
-  AC charge for comparison. A zero is a reading; `null` is not.
+- `transport`: daily and lifetime inputs in **kWh**, including load, EPS,
+  inverter output and AC charge for comparison. A zero is a reading; `null`
+  is not.
 
 Check each `acquired_at`, including individual PV components. This is the
 receipt time, not when the inverter measured energy. The cloud cache can be

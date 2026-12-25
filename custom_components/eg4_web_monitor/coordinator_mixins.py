@@ -71,11 +71,19 @@ from .parameter_settings import freshness_snapshot
 from .energy_evidence import (
     carry_daily_evidence,
     consumption_evidence,
+    local_daily_evidence,
     mapped_daily_evidence,
     overlay_gridboss_evidence,
     reconcile_daily_evidence,
 )
-from .energy_provenance import mapped_daily_sample_times, same_day_sample_time
+from .energy_provenance import (
+    BASIS_LOAD_SIDE,
+    LOAD_SIDE_KEYS,
+    local_consumption_basis,
+    local_daily_sample_times,
+    mapped_daily_sample_times,
+    same_day_sample_time,
+)
 from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .coordinator_mappings import (
     CLOUD_SUPPLEMENTAL_LOST_KEYS,
@@ -87,6 +95,7 @@ from .coordinator_mappings import (
     _build_energy_sensor_mapping,
     _build_readonly_runtime_diagnostic_mapping,
     _energy_balance,
+    load_side_consumption,
     _features_dict_from_inverter_features,
     _safe_float,
     _supports_three_phase_context,
@@ -106,7 +115,7 @@ from .utils import (
     drop_missing_load_energy,
     _resolve_chart_day_timezone,
     clean_battery_display_name,
-    known_firmware_version,
+    device_page_firmware,
     uses_h233_quick_charge,
     normalize_event_row,
     uses_h234_quick_charge,
@@ -2989,7 +2998,7 @@ class DeviceProcessingMixin(_MixinBase):
         # Get model and firmware from properties
         model = getattr(inverter, "model", "Unknown")
         firmware_version = getattr(inverter, "firmware_version", "1.0.0")
-        apply_firmware_rules(
+        answers = apply_firmware_rules(
             self._firmware_answers, inverter.serial_number, features, firmware_version
         )
         if not self.has_configured_local_transport(inverter.serial_number):
@@ -3125,12 +3134,27 @@ class DeviceProcessingMixin(_MixinBase):
         # (pv + discharge + import − charge − export) is an approximation and
         # can decrease on GridBOSS systems (#648); it is not a monotonic meter.
         # It mirrors consumption_power in pylxpweb.  (Eload itself is
-        # still surfaced verbatim as `load_energy` above.)
+        # still surfaced verbatim as `load_energy` above.)  A 12000XP uses its
+        # load-side counters instead (#659).
         #
         # Note: GridBOSS uses a different aggregation strategy — CT summation
         # (L1 + L2) via _safe_sum() in MIDRuntimePropertiesMixin, not energy
         # balance.  See pylxpweb _mid_runtime_properties.py for details.
+        load_side = False
         if inverter.transport is not None:
+            # Cloud-only records carry no basis: they show the portal's counters.
+            basis = local_consumption_basis(answers["two_pv_inputs"])
+            processed["consumption_basis"] = basis
+            load_side = basis == BASIS_LOAD_SIDE
+        if load_side:
+            # From the same snapshot that LOCAL maps, because the EPS, inverter
+            # and AC charge counters are only added to the sensors below.
+            usage: tuple[float | None, float | None] = (None, None)
+            if transport_energy is not None and not local_energy_gap:
+                usage = load_side_consumption(transport_energy)
+            sensors = processed["sensors"]
+            sensors["consumption"], sensors["consumption_lifetime"] = usage
+        elif inverter.transport is not None:
             sensors = processed["sensors"]
             sensors["consumption"] = _energy_balance(
                 sensors.get("yield"),
@@ -3219,14 +3243,33 @@ class DeviceProcessingMixin(_MixinBase):
             processed["sensors"],
             inverter.energy_provenance,
             {**property_map, "energy_today_usage": "load_energy"},
-            balance=inverter.transport is not None,
+            balance=inverter.transport is not None and not load_side,
         )
         processed["energy_evidence"] = mapped_daily_evidence(
             processed["sensors"],
             inverter.energy_provenance,
             property_map,
-            balance=inverter.transport is not None,
+            balance=inverter.transport is not None and not load_side,
         )
+        if load_side:
+            # The property map has no EPS/inverter/AC-charge operands; take the
+            # consumption lineage from the snapshot that produced the value.
+            consumption = {"consumption": processed["sensors"].get("consumption")}
+            processed["energy_sample_times"].pop("consumption", None)
+            processed["energy_sample_times"].update(
+                local_daily_sample_times(
+                    consumption,
+                    transport_energy,
+                    consumption_keys=LOAD_SIDE_KEYS,
+                )
+            )
+            processed["energy_evidence"].update(
+                local_daily_evidence(
+                    consumption,
+                    transport_energy,
+                    consumption_keys=LOAD_SIDE_KEYS,
+                )
+            )
         processed["energy_evidence"].update(
             mapped_daily_evidence(
                 {"load_energy": processed["sensors"].get("load_energy")},
@@ -4650,7 +4693,9 @@ class DeviceInfoMixin(_MixinBase):
         if device_type != "parallel_group":
             device_info["serial_number"] = serial
             # Without the key, the device page keeps the version it has.
-            if version := known_firmware_version(device_data):
+            if version := device_page_firmware(
+                self.hass, self.entry.entry_id, serial, device_data
+            ):
                 device_info["sw_version"] = version
 
         linked = True

@@ -29,7 +29,8 @@ verified-against: 9f6d6e2
 # Section 2.2 endpoint_bus.py row and the coordinator.py row's endpoint-bus wording only:
 # re-verified at 6689c0a on 2026-12-18 (#789);
 # other claims retain their pins; prior last-verified: 2026-10-20.
-last-verified: 2026-12-18
+# Section 4 step 8 only: #835 change set on base cb581df2; prior last-verified: 2026-12-18.
+last-verified: 2026-12-24
 see-also:
   - data-flow-by-mode.md
   - controls-and-writes.md
@@ -272,10 +273,10 @@ this added method only. Its setup behavior is owned by
 | 5 | Construct the coordinator, load the PV-string lifetime `Store`, then `await coordinator.async_config_entry_first_refresh()` | `__init__.py` → `_async_setup_entry_logged` |
 | 6 | **Registry hygiene passes** — all AFTER the first refresh (§4.1) | see below |
 | 7 | **Ordered platform forwarding**: `SENSOR` first (it creates the parent devices that child devices link to), then the remaining platforms concurrently | `__init__.py` → `PLATFORMS_FIRST` / `PLATFORMS_REST` |
-| 8 | Write `sw_version` from firmware into the device registry | `__init__.py` → `_async_update_device_registry` |
+| 8 | Write `sw_version` from firmware into the device registry, now and after every refresh that reads another version. The version stored in a local entry only fills an empty device page (#835) | `__init__.py` → `_async_update_device_registry`, `_async_refresh_device_page_firmware`; `utils.py` → `device_page_firmware` |
 | 9 | Register the options-update listener; any options save triggers a **full entry reload** | `__init__.py` → `_async_options_updated` |
 
-Whole table: `verified-against-code` — read at `9f6d6e2`.
+Whole table: `verified-against-code` — read at `9f6d6e2`, except step 8 (#835 change set on `cb581df2`).
 
 ### 4.1 Registry hygiene passes (step 6)
 

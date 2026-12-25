@@ -477,6 +477,21 @@ inverter's Eload. There is **no single register** for it; it is derived per mode
 
   with the GridBOSS CT overlay (`ups + load`, `apply_gridboss_overlay`) providing the
   authoritative whole-home figure at the parallel-group level.
+- **12000XP with a local connection, LOCAL or HYBRID** (#659): load-side counters via
+  `coordinator_mappings.load_side_energy()`, all five required —
+
+  ```
+  consumption = Einv + Eeps + Etouser − Etogrid − Erec
+              = inverter_energy + eps_energy + grid_import − grid_export − ac_charge_energy
+  ```
+
+  (regs 31/46-47, 35/54-55, 37/58-59, 36/56-57, 32/48-49). On three units this equalled the
+  portal's `totalUsage` to 0.1 kWh, while the balance was 7 to 15 % higher. The 6000XP and the
+  SNA PRO-EU keep the balance, because nobody compared them. The record's `consumption_basis`
+  names the formula (`load_side` or `balance`). An existing lifetime entity keeps an offset
+  (`consumption_continuity.py`), so that HA records no reset. Parallel groups use the balance in
+  LOCAL and HYBRID, also with 12000XPs in them (`group_member_sensors()`). Grid export was 0 in
+  all captures, so that term is untested.
 
 > ⚠️ **The balance is an estimate, not a measured usage counter.** In one
 > 2026-06-02 comparison, per-inverter lifetime balances summed to ~10.6 MWh vs.
@@ -1835,7 +1850,7 @@ value; the `status_code` sensor retains it for diagnosis).
 
 - **Data source**: Modbus TCP or WiFi Dongle (direct register reads)
 - **Static entity creation**: First refresh creates all entities with `None` values (zero Modbus reads). Second refresh populates real data.
-- **Consumption**: Computed via `_energy_balance()` from register values
+- **Consumption**: Computed via `_energy_balance()` from register values (12000XP: `load_side_energy()`)
 - **bt_temperature**: Available (register 108) - Modbus-only, also in HYBRID via transport overlay
 - **Battery data**: Read from extended register range (5000+)
 - **Smart port status**: Read from holding register 20 (bit-packed)
@@ -1879,7 +1894,7 @@ value; the `status_code` sensor retains it for diagnosis).
 | `battery_current` (inverter) | Yes | No | Yes (overlay) | Modbus reg 4 (via `_transport_runtime`) |
 | `total_load_power` | Yes | API | Yes (overlay) | Aliased from consumption_power |
 | `consumption_power` (inverter) | Computed | API | API or computed | Energy balance vs API |
-| `consumption` (inverter energy) | Computed | API (÷10) | Computed when locally attached | `_energy_balance()` vs `todayUsage` |
+| `consumption` (inverter energy) | Computed | API (÷10) | Computed when locally attached | `_energy_balance()` (12000XP: `load_side_energy()`) vs `todayUsage` |
 | Smart port power | Modbus regs 34-41 | API fields | Both | Filtered by port status |
 | `load_power` (inverter) | Yes | No | Yes (overlay) | Reg 170; EG4_OFFGRID-only — cloud zeroes its mirror field (#197) |
 | `battery_discharge_power` | Yes | API (pDisCharge) | Yes (transport) | Reg 11; EG4_OFFGRID-only entities (#197) |
@@ -2657,8 +2672,8 @@ in [Section 11](#11-smart-port-sensor-filtering).
 
 | Sensor Key | CLOUD Source | LOCAL Computation |
 |------------|-------------|-------------------|
-| `consumption` | `todayUsage ÷ 10` | `_energy_balance(yield, discharge, grid_import, charge, grid_export)` |
-| `consumption_lifetime` | `totalUsage ÷ 10` | `_energy_balance(...)` on lifetime values |
+| `consumption` | `todayUsage ÷ 10` | `_energy_balance(yield, discharge, grid_import, charge, grid_export)`; 12000XP: `load_side_energy(...)` |
+| `consumption_lifetime` | `totalUsage ÷ 10` | The same on lifetime values |
 | `consumption_power` | `consumptionPower` API field | `inverter.consumption_power` property (energy balance on instantaneous power) |
 | `grid_power` (inverter) | Computed: `pToUser - pToGrid` | Computed: `power_to_user - power_to_grid` (same formula, different source) |
 | `battery_power` (inverter) | `batPower` API field | `inverter.battery_power` property (`charge - discharge`) |

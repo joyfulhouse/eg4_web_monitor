@@ -177,3 +177,83 @@ async def test_pylxpweb_refuses_an_inverter_setting_on_a_gridboss(
             assert site.writes == []
         await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
+
+
+# Controls that are written by register address: (platform, unique ID suffix,
+# service, data, expected write). H20 of 5 on a GridBOSS sets ports 1 and 2 to
+# Smart Load, and is a valid PV input mode too.
+RAW_CONTROLS = [
+    ("select", "pv_input_mode", "select_option", {"option": "PV1"}, "H20=1"),
+    ("time", "ac_charge_start_time_1", "set_value", {"time": "06:30"}, "H68=7686"),
+    ("number", "start_charge_power_threshold", "set_value", {"value": 100}, "H117=100"),
+]
+
+
+@pytest.mark.parametrize("type_code", [50, 54, None], ids=["GridBOSS", "XP", "same"])
+@pytest.mark.parametrize("mode", ["dongle", "hybrid-dongle"])
+async def test_a_write_by_address_goes_only_to_the_expected_inverter(
+    hass, freezer, mode, type_code
+) -> None:
+    """The local connection of an 18kPV now leads to another device (#846)."""
+    freezer.move_to(NOW)
+    site = FakeSite([load_device("18KPV")])
+    serial = site.devices[0]["serial"]
+    site.devices[0]["holding"][20] = 5
+    with fake_wire(site):
+        entry = await build_entry(site, mode)
+        await start(hass, site, entry, freezer)
+        if type_code is not None:
+            site.devices[0]["holding"][19] = type_code
+        for platform, key, service, data, write in RAW_CONTROLS:
+            entity_id = er.async_get(hass).async_get_entity_id(
+                platform, "eg4_web_monitor", f"{serial}_{key}"
+            )
+            assert entity_id, key
+            site.writes.clear()
+            site.reads.clear()
+            site.requests.clear()
+            call = hass.services.async_call(
+                platform, service, {"entity_id": entity_id, **data}, blocking=True
+            )
+            if type_code is None:
+                await call
+                assert site.writes == [f"{serial} {write}"]
+            else:
+                with pytest.raises(
+                    HomeAssistantError, match=f"type code {type_code}.*type code 2092"
+                ):
+                    await call
+                # Neither on the wire nor through the portal.
+                assert site.writes == []
+            assert site.reads.count((serial, "holding", 19, 1)) == 1
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
+@pytest.mark.parametrize("same_device", [True, False])
+@pytest.mark.parametrize("mode", ["modbus", "dongle", "hybrid", "hybrid-dongle"])
+async def test_smart_port_options_go_only_to_a_gridboss(
+    hass, freezer, mode, same_device
+) -> None:
+    """The local connection of a GridBOSS now leads to an 18kPV (#846)."""
+    freezer.move_to(NOW)
+    site = FakeSite([load_device("GridBOSS")])
+    serial = site.devices[0]["serial"]
+    with fake_wire(site):
+        entry = await build_entry(site, mode)
+        await start(hass, site, entry, freezer)
+        if not same_device:
+            site.devices[0]["holding"][19] = 2092
+        site.writes.clear()
+        call = entry.runtime_data.write_midbox_options(
+            serial, {"FUNC_SMART_LOAD_EN_1": True}
+        )
+        if same_device:
+            await call
+            assert site.writes == [f"{serial} H229=1"]
+        else:
+            with pytest.raises(HomeAssistantError, match="type code 2092.*GridBOSS"):
+                await call
+            assert site.writes == []
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
