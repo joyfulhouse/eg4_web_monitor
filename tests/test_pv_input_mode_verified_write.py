@@ -29,13 +29,21 @@ class _FakeTransport:
     """Register-20 double: reads come from a queue, writes are recorded."""
 
     def __init__(
-        self, reads, *, ack=True, readback_error=None, write_error=None, on_read=None
+        self,
+        reads,
+        *,
+        ack=True,
+        readback_error=None,
+        write_error=None,
+        on_read=None,
+        type_code=2092,
     ):
         self._reads = list(reads)
         self.ack = ack
         self.readback_error = readback_error
         self.write_error = write_error
         self.on_read = on_read
+        self.type_code = type_code
         self.writes: list[dict[int, int]] = []
         self.is_connected = True
         self.in_transaction = False
@@ -47,6 +55,12 @@ class _FakeTransport:
             yield
         finally:
             self.in_transaction = False
+
+    async def read_device_type(self):
+        assert self.in_transaction
+        if isinstance(self.type_code, Exception):
+            raise self.type_code
+        return self.type_code
 
     async def read_parameters(self, start, count):
         assert (start, count) == (20, 1)
@@ -241,6 +255,56 @@ async def test_real_shell_refusal_is_translated_but_flagged():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("known", "answered", "written"),
+    [
+        (2092, 2092, True),
+        (2092, 50, False),  # GridBOSS: its H20 of 5 looks like a mode
+        (2092, 54, False),  # another inverter model
+        (2092, 0, False),
+        (None, 50, False),
+        (None, 2092, True),
+        (None, 0, True),  # says nothing, and nothing is known to compare with
+    ],
+)
+async def test_only_the_expected_type_of_device_is_written(known, answered, written):
+    """#846: the address may lead to another device than before."""
+    transport = _FakeTransport([5, 1], type_code=answered)
+    coordinator = _real_shell_coordinator(transport)
+    if known is not None:
+        features = coordinator.data["devices"][SERIAL]["features"]
+        features["device_type_code"] = known
+    observation = PVInputModeObservation()
+
+    if written:
+        assert await _write(coordinator, 1, observation) is True
+        assert transport.writes == [{20: 1}]
+    else:
+        with pytest.raises(
+            HomeAssistantError, match=f"type code {answered}.*{PORTAL}"
+        ) as err:
+            await _write(coordinator, 1, observation)
+        assert str(err.value).count(PORTAL) == 1
+        assert transport.writes == []
+    # The other device's register 20 is not taken for this inverter's mode.
+    assert observation.before == (5 if written else None)
+    assert observation.refused is not written
+    assert observation.dispatched is written
+
+
+@pytest.mark.asyncio
+async def test_unread_device_type_is_a_failure_not_a_refusal():
+    transport = _FakeTransport([4], type_code=TimeoutError("no answer"))
+    observation = PVInputModeObservation()
+
+    with pytest.raises(HomeAssistantError, match="Nothing was sent.*no answer"):
+        await _write(_real_shell_coordinator(transport), 0, observation)
+
+    assert transport.writes == []
+    assert (observation.refused, observation.dispatched) == (False, False)
+
+
+@pytest.mark.asyncio
 async def test_target_change_during_pre_read_blocks_dispatch():
     """The shell checks the target before the pre-read; support removed while
     that read is awaited must still stop the FC06."""
@@ -349,7 +413,7 @@ async def test_only_models_with_a_known_layout_are_written(
     family, code, firmware, value, refusal
 ):
     """``firmware`` None: it must not be read, and would not help."""
-    transport = _FakeTransport([0, value])
+    transport = _FakeTransport([0, value], type_code=code or 0)
     transport.read_firmware_version = AsyncMock(return_value=firmware)
     coordinator = _real_shell_coordinator(transport)
     features = {"inverter_family": family}
@@ -380,7 +444,7 @@ async def test_a_word_shown_as_a_mode_is_never_written_over(raw, firmware):
 
     Two checks stop the write on their own: the firmware, and the live word.
     """
-    transport = _FakeTransport([raw])
+    transport = _FakeTransport([raw], type_code=44)
     transport.read_firmware_version = AsyncMock(return_value=firmware)
     coordinator = _real_shell_coordinator(transport)
     coordinator.data["devices"][SERIAL].update(
@@ -396,7 +460,7 @@ async def test_a_word_shown_as_a_mode_is_never_written_over(raw, firmware):
 
 @pytest.mark.asyncio
 async def test_known_firmware_does_not_excuse_an_unknown_word():
-    transport = _FakeTransport([512])
+    transport = _FakeTransport([512], type_code=44)
     transport.read_firmware_version = AsyncMock(return_value="fAAB-2727")
     coordinator = _real_shell_coordinator(transport)
     coordinator.data["devices"][SERIAL]["features"] = {
@@ -428,7 +492,7 @@ def _dongle_frame(function: int, word: int, register: int = 20) -> bytes:
 
 
 class _StrayDongle:
-    """Answers every request in order, after the ``strays`` queued for it.
+    """An 18kPV that answers every request after the ``strays`` queued for it.
 
     ``strays`` maps a request's index, counted over all connections, to frames
     sent first. ``mute`` holds the indexes that get no answer, ``late`` those
@@ -459,7 +523,9 @@ class _StrayDongle:
                 reader.feed_data(frame)
             if function == 6:
                 self.value = struct.unpack("<H", packet[34:36])[0]
-            answer = _dongle_frame(function, self.value)
+            register = struct.unpack("<H", packet[32:34])[0]
+            word = 2092 if register == 19 else self.value
+            answer = _dongle_frame(function, word, register)
             if function == 6 and self.on_write is not None:
                 self.on_write()
             if index in self.late:
@@ -504,20 +570,20 @@ def _dongle_coordinator(dongle: _StrayDongle, monkeypatch) -> MagicMock:
 
 @pytest.mark.asyncio
 async def test_strays_do_not_fail_or_repeat_a_write(monkeypatch):
-    dongle = _StrayDongle(0, strays={n: [STRAY] for n in range(3)})
+    dongle = _StrayDongle(0, strays={n: [STRAY] for n in range(4)})
     observation = PVInputModeObservation()
 
     assert await _write(_dongle_coordinator(dongle, monkeypatch), 4, observation)
 
     assert (observation.before, observation.after) == (0, 4)
-    assert dongle.requests == [3, 6, 3]
+    assert dongle.requests == [3, 3, 6, 3]  # H19, H20, write, H20
     assert dongle.connections == 1
 
 
 @pytest.mark.asyncio
 async def test_late_reply_does_not_authorize_a_write(monkeypatch):
-    """The first read's 0 arrives only after the register has changed to 512."""
-    dongle = _StrayDongle(0, strays={0: [STRAY]}, late=[0])
+    """The first H20 read's 0 arrives only after the register has changed to 512."""
+    dongle = _StrayDongle(0, strays={1: [STRAY]}, late=[1])
     coordinator = _dongle_coordinator(dongle, monkeypatch)
     renewed = dongle.open
 
@@ -536,7 +602,7 @@ async def test_late_reply_does_not_authorize_a_write(monkeypatch):
 @pytest.mark.asyncio
 async def test_late_reply_does_not_confirm_the_next_write(monkeypatch):
     """The first call's readback (4) stays due; the second write is undone."""
-    dongle = _StrayDongle(0, strays={2: [STRAY], 3: [STRAY]}, late=[2, 3])
+    dongle = _StrayDongle(0, strays={3: [STRAY], 4: [STRAY]}, late=[3, 4])
     coordinator = _dongle_coordinator(dongle, monkeypatch)
     first, second = PVInputModeObservation(), PVInputModeObservation()
     await _write(coordinator, 4, first)
@@ -560,7 +626,7 @@ async def test_late_reply_does_not_confirm_the_next_write(monkeypatch):
 )
 async def test_unconfirmed_write_sends_one_write_frame(monkeypatch, strays):
     """Counted on the wire, through the real bus owner and dongle transport."""
-    dongle = _StrayDongle(0, strays={1: strays}, mute=[1])
+    dongle = _StrayDongle(0, strays={2: strays}, mute=[2])
     observation = PVInputModeObservation()
 
     with pytest.raises(HomeAssistantError, match="may or may not have changed"):

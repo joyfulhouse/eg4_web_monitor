@@ -26,6 +26,13 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-24
 
+### ingest | Writes by register address check the device type (#846)
+
+[controls-and-writes.md](10-integration/controls-and-writes.md) said that PV Input Mode, the schedule times,
+Start Charge Power Threshold and the smart port options are written even when an address leads to the wrong
+type of device. They now read H19 in the bus turn of the write and refuse. Writes by name outside the
+GridBOSS's own registers (H21, H22) still pass, so that part stays. Simulated devices only.
+
 ### ingest | A 12000XP's consumption comes from load-side counters (#659)
 
 The energy balance counts conversion and standby losses. Inverter + EPS + import − export − AC charge gives

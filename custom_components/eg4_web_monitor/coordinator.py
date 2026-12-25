@@ -33,12 +33,14 @@ else:
 
 from pylxpweb import LuxpowerClient
 from pylxpweb.constants import (
+    DEVICE_TYPE_CODE_GRIDBOSS,
     DEVICE_TYPE_CODE_SNA,
     DEVICE_TYPE_CODE_SNA_6000XP,
 )
 from pylxpweb.devices import Station
 from pylxpweb.devices.inverters import InverterModelInfo
 from pylxpweb.devices.inverters.base import BaseInverter
+from pylxpweb.exceptions import WrongDeviceKindError
 from pylxpweb.transports.config import TransportConfig, TransportType
 from .const import (
     INVERTER_FAMILY_LXP,
@@ -187,6 +189,46 @@ _MIDBOX_VERIFY_DELAY = 1.5
 # PV input mode writes (#798): settle before the same-lease readback, as the
 # library's own post-write verification does between write and read codes.
 _PV_INPUT_MODE_VERIFY_DELAY = 0.5
+
+#: Holding register 19: the type code that says what device this is.
+_DEVICE_TYPE_REGISTER = 19
+
+
+async def _refuse_other_device_type(
+    read_type_code: Callable[[], Awaitable[int]], expected: int | None
+) -> None:
+    """Refuse a write by register address to another type of device (#846).
+
+    An address can lead to another device than before. A GridBOSS and an
+    inverter have different settings in the same registers, and pylxpweb only
+    checks writes by name. Call this in the bus turn of the write.
+
+    ``expected`` is the type code this device reported before. If it isn't
+    known, only a GridBOSS is refused: some inverters report 0 or a code that
+    is not listed, so such a code alone does not show another device.
+
+    Raises:
+        WrongDeviceKindError: Another type of device answered. The router does
+            not try the cloud after it, as for writes by name (#827).
+        HomeAssistantError: The type code could not be read.
+    """
+    try:
+        code = await read_type_code()
+    except Exception as err:
+        raise HomeAssistantError(
+            f"Nothing was sent, because the device type could not be read ({err})"
+        ) from err
+    if code == expected or (expected is None and code != DEVICE_TYPE_CODE_GRIDBOSS):
+        return
+    wanted = "a GridBOSS" if expected == DEVICE_TYPE_CODE_GRIDBOSS else "an inverter"
+    if expected is not None:
+        wanted += f" with type code {expected}"
+    found = " (GridBOSS)" if code == DEVICE_TYPE_CODE_GRIDBOSS else ""
+    raise WrongDeviceKindError(
+        f"Nothing was sent, because the device that answered has type code "
+        f"{code}{found}. This setting is for {wanted}."
+    )
+
 
 # Acknowledged local-raw parameter writes are retained (as overlay seeds)
 # until an authoritative read observes them — but never longer than this.
@@ -2271,6 +2313,23 @@ class EG4DataUpdateCoordinator(
             return None
         return capability
 
+    def _inverter_register_write(
+        self, serial: str | None, register: int, value: int
+    ) -> Callable[[EndpointBusCapability], Awaitable[None]]:
+        """Return a write by address that first checks the device type (#846)."""
+
+        async def write(transport: EndpointBusCapability) -> None:
+            target = control_target(self, serial) if serial else None
+            await _refuse_other_device_type(
+                transport.read_device_type, target[1] if target else None
+            )
+            # The bus lease does not stop discovery during that read.
+            if serial and control_target(self, serial) != target:
+                raise HomeAssistantError("Control target changed before local write")
+            await transport.write_parameters({register: value})
+
+        return write
+
     async def write_quick_charge_dongle(self, serial: str, minutes: int) -> bool:
         """Send one explicit switch command. Never replay an ambiguous start."""
         if type(minutes) is not int or not 0 <= minutes <= CCAA_START_MAX:
@@ -2407,7 +2466,9 @@ class EG4DataUpdateCoordinator(
         """Write H20 only over a freshly read, recognized value (#798).
 
         A write replaces the whole register, so the current raw word is read
-        live on the same bus lease immediately before the write. An
+        live on the same bus lease immediately before the write. The device
+        type is read before that: register 20 holds the smart port modes of a
+        GridBOSS, and those can look like a PV input mode (#846). An
         unrecognized word (outside 0-7) refuses the write: bits this
         integration does not understand must not be overwritten. The control
         target captured before admission is re-checked after that read, since
@@ -2463,6 +2524,13 @@ class EG4DataUpdateCoordinator(
             raise HomeAssistantError("Inverter control is no longer supported")
 
         async def write(transport: EndpointBusCapability) -> None:
+            try:
+                await _refuse_other_device_type(transport.read_device_type, target[1])
+            except WrongDeviceKindError as err:
+                observation.refused = True
+                raise HomeAssistantError(
+                    f"PV input mode not changed: {err} {PV_INPUT_MODE_PORTAL_HINT}"
+                ) from err
             firmware = (
                 await transport.read_firmware_version()
                 if target[0] == INVERTER_FAMILY_LXP
@@ -2587,6 +2655,9 @@ class EG4DataUpdateCoordinator(
         must pass the exact unsigned 16-bit register value (mask signed
         values with ``& 0xFFFF``).
 
+        For inverters only: the device type is read first, and another type of
+        device is refused (#846).
+
         Args:
             address: Holding register address.
             value: Unsigned 16-bit register value to write.
@@ -2603,7 +2674,7 @@ class EG4DataUpdateCoordinator(
             no_transport_message="No local transport available for parameter write",
             reconnect_message="Reconnecting transport for %s before writing register %d",
             reconnect_args=(serial, address),
-            write=lambda transport: transport.write_parameters({address: value}),
+            write=self._inverter_register_write(serial, address, value),
             success_message="Wrote raw register %d = %s",
             success_args=(address, value),
             failure_message="Failed to write register %d: %s",
@@ -2627,6 +2698,9 @@ class EG4DataUpdateCoordinator(
         FC06 single-register write — schedule registers reject FC16
         multi-register writes.
 
+        For inverters only: the device type is read first, and another type of
+        device is refused (#846).
+
         NOTE: functionally overlaps :meth:`write_raw_parameter` (GH #272);
         consolidating the two is a documented deferred cleanup — do not
         merge them piecemeal.
@@ -2647,7 +2721,7 @@ class EG4DataUpdateCoordinator(
             no_transport_message="No local transport available for register write",
             reconnect_message="Reconnecting transport for %s before writing register %d",
             reconnect_args=(serial, register),
-            write=lambda transport: transport.write_parameters({register: value}),
+            write=self._inverter_register_write(serial, register, value),
             success_message="Wrote register %d = %s",
             success_args=(register, value),
             failure_message="Failed to write register %d: %s",
@@ -2667,6 +2741,10 @@ class EG4DataUpdateCoordinator(
         lock (reload-safe, like the other multi-call controls), so two rapid
         writes cannot interleave their read/write pairs. Only the named
         fields' bits change.
+
+        The device type, that read and the write share one bus turn, so all
+        three go to the same device. If it is not a GridBOSS, nothing is
+        written (#846).
 
         The verify read waits ``_MIDBOX_VERIFY_DELAY`` first: the GridBOSS
         reverts a function bit that does not match the port's mode within a
@@ -2699,19 +2777,31 @@ class EG4DataUpdateCoordinator(
                 raise HomeAssistantError(
                     "No local transport available for GridBOSS smart port write"
                 )
+
+            async def read_register(address: int) -> int:
+                block = await self._read_midbox_block(transport, address, 1)
+                return block[address]
+
             try:
-                if not transport.is_connected:
-                    await transport.connect()
-                raw = (await self._read_midbox_block(transport, register, 1))[register]
-                new_raw = raw
-                for name, value in values.items():
-                    new_raw = encode_midbox_field(fields[name], new_raw, value)
+                async with transport.transaction():
+                    if not transport.is_connected:
+                        await transport.connect()
+                    await _refuse_other_device_type(
+                        lambda: read_register(_DEVICE_TYPE_REGISTER),
+                        DEVICE_TYPE_CODE_GRIDBOSS,
+                    )
+                    raw = await read_register(register)
+                    new_raw = raw
+                    for name, value in values.items():
+                        new_raw = encode_midbox_field(fields[name], new_raw, value)
+                    if new_raw != raw:
+                        await transport.write_parameters({register: new_raw})
                 if new_raw != raw:
-                    await transport.write_parameters({register: new_raw})
                     await asyncio.sleep(_MIDBOX_VERIFY_DELAY)
-                verified_raw = (await self._read_midbox_block(transport, register, 1))[
-                    register
-                ]
+                verified_raw = await read_register(register)
+            except WrongDeviceKindError as err:
+                _LOGGER.error("Refused to write %s for %s: %s", names, serial, err)
+                raise HomeAssistantError(f"Failed to write {names}: {err}") from err
             except ValueError as err:
                 raise HomeAssistantError(f"Invalid value for {names}: {err}") from err
             except Exception as err:
