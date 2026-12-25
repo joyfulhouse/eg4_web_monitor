@@ -882,6 +882,12 @@
       "reported_pv_start_voltage": {
         "name": "PV Start Voltage (Reported)"
       },
+      "reported_pv_charge_priority_stop_soc": {
+        "name": "PV Charge Priority Stop SOC (Reported)"
+      },
+      "reported_pv_charge_priority_stop_voltage": {
+        "name": "PV Charge Priority Stop Voltage (Reported)"
+      },
       "inverter_clock_offset": {
         "name": "Inverter Clock Offset"
       }

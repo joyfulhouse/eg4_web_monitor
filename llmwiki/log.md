@@ -34,6 +34,13 @@ for #767 stays, and its tests no longer assert the session-long cache of 0.10.0.
 lifetime fields, not 8 ([DATA_MAPPING.md](../docs/DATA_MAPPING.md)). Tested with recorded data and simulated
 devices only.
 
+### ingest | PV Charge Priority stop values are registers 75 and 201 (#617)
+
+An earlier reply in #617 named register 144 as a candidate for the stop voltage, because it held the same number.
+That is the floating voltage. The portal's own key for register 201 is `_12K_HOLD_CHARGE_FIRST_VOLT`, and the values of
+two units fit. H75 goes from `lineage-inferred` to `portal-correlated` and H201 is new in
+[registers.md](40-hardware/registers.md). Both are shown read-only; what a write does is unproven.
+
 ### ingest | The portal's name for register 99 (#626)
 
 The read-only register 99 sensor looked for the cloud name in pylxpweb's canonical table, and a test compared the
