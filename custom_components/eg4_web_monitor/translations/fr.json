@@ -1342,7 +1342,7 @@
     },
     "pv3_sensors_removed": {
       "title": "Capteurs PV3 supprimés de {model} {serial}",
-      "description": "Les cinq capteurs **PV3** (tension, puissance, courant, production et production totale) ont été supprimés de **{serial}** ({model}).\n\nLe 12000XP n’a que deux entrées PV, ces capteurs affichaient donc toujours 0. PV1, PV2 et les totaux PV ne changent pas, et l’historique enregistré n’est pas supprimé.\n\nMettez à jour les automatisations ou tableaux de bord qui utilisaient les entités supprimées. Consultez l’issue #821."
+      "description": "Les cinq capteurs **PV3** (tension, puissance, courant, production et production totale) ont été supprimés de **{serial}** ({model}).\n\nCe modèle n’a que deux entrées PV, ces capteurs n’avaient donc rien à mesurer. PV1, PV2 et les totaux PV ne changent pas, et l’historique enregistré n’est pas supprimé.\n\nMettez à jour les automatisations ou tableaux de bord qui utilisaient les entités supprimées. Consultez l’issue #821."
     },
     "dongle_validation_disabled": {
       "title": "Validation des données recommandée pour WiFi dongle",

@@ -1342,7 +1342,7 @@
     },
     "pv3_sensors_removed": {
       "title": "PV3-Sensoren von {model} {serial} entfernt",
-      "description": "Die fünf **PV3**-Sensoren (Spannung, Leistung, Strom, Ertrag und Gesamtertrag) wurden von **{serial}** ({model}) entfernt.\n\nDer 12000XP hat nur zwei PV-Eingänge, daher zeigten diese Sensoren immer 0 an. PV1, PV2 und die PV-Summen ändern sich nicht, und der aufgezeichnete Verlauf wird nicht gelöscht.\n\nAktualisieren Sie Automatisierungen oder Dashboards, die die entfernten Entitäten referenziert haben. Siehe Issue #821."
+      "description": "Die fünf **PV3**-Sensoren (Spannung, Leistung, Strom, Ertrag und Gesamtertrag) wurden von **{serial}** ({model}) entfernt.\n\nDieses Modell hat nur zwei PV-Eingänge, daher hatten diese Sensoren nichts zu messen. PV1, PV2 und die PV-Summen ändern sich nicht, und der aufgezeichnete Verlauf wird nicht gelöscht.\n\nAktualisieren Sie Automatisierungen oder Dashboards, die die entfernten Entitäten referenziert haben. Siehe Issue #821."
     },
     "dongle_validation_disabled": {
       "title": "Datenvalidierung empfohlen für WiFi dongle",

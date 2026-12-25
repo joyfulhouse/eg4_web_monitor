@@ -571,6 +571,12 @@ if reg1 & 0x100:
 | 54 | 6 | 12000XP |
 | 54 | 8 | 18000XP |
 
+**PV inputs of a 12KPV.** It shares type code 2092 with the 18KPV, but has two PV inputs instead of three (EG4
+spec sheet; not checked on a unit). `utils.py` → `is_12kpv` recognizes it by the type code together with the model
+name, or with the PV string count that pylxpweb 0.11 derives from the same rating. Without a rating, the name is the
+default, 18KPV, and PV3 stays. The answer is remembered for each serial until another type code is read, so a failed
+read doesn't bring PV3 back.
+
 > **Note**: See `pylxpweb/docs/DEVICE_TYPES.md` for full bit layout documentation,
 > validated device table, and example decodings.
 

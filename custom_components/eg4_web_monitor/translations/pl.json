@@ -1342,7 +1342,7 @@
     },
     "pv3_sensors_removed": {
       "title": "Usunięto czujniki PV3 z {model} {serial}",
-      "description": "Pięć czujników **PV3** (napięcie, moc, prąd, uzysk i uzysk całkowity) usunięto z **{serial}** ({model}).\n\n12000XP ma tylko dwa wejścia PV, dlatego te czujniki zawsze pokazywały 0. PV1, PV2 i sumy PV nie zmieniają się, a zapisana historia nie jest usuwana.\n\nZaktualizuj automatyzacje lub pulpity korzystające z usuniętych encji. Zobacz zgłoszenie #821."
+      "description": "Pięć czujników **PV3** (napięcie, moc, prąd, uzysk i uzysk całkowity) usunięto z **{serial}** ({model}).\n\nTen model ma tylko dwa wejścia PV, dlatego te czujniki nie miały czego mierzyć. PV1, PV2 i sumy PV nie zmieniają się, a zapisana historia nie jest usuwana.\n\nZaktualizuj automatyzacje lub pulpity korzystające z usuniętych encji. Zobacz zgłoszenie #821."
     },
     "dongle_validation_disabled": {
       "title": "Zalecana walidacja danych dla WiFi dongle",

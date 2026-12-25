@@ -17,7 +17,11 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from pylxpweb.constants import DEVICE_TYPE_CODE_LXP_LB, DEVICE_TYPE_CODE_SNA_PRO_EU
+from pylxpweb.constants import (
+    DEVICE_TYPE_CODE_LXP_LB,
+    DEVICE_TYPE_CODE_PV_SERIES,
+    DEVICE_TYPE_CODE_SNA_PRO_EU,
+)
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.exceptions import LuxpowerDeviceError
 from . import repair_registry as ir
@@ -1099,7 +1103,7 @@ class LocalTransportMixin(_MixinBase):
         if features and grid_type_override:
             _apply_grid_type_override(features, grid_type_override)
         answers = apply_firmware_rules(
-            self._firmware_answers, serial, features, firmware_version
+            self._firmware_answers, serial, features, firmware_version, inverter.model
         )
         device_data: dict[str, Any] = {
             "type": "inverter",
@@ -1683,7 +1687,11 @@ class LocalTransportMixin(_MixinBase):
                     inverter.transport,
                 )
                 answers = apply_firmware_rules(
-                    self._firmware_answers, serial, features, firmware_version
+                    self._firmware_answers,
+                    serial,
+                    features,
+                    firmware_version,
+                    inverter.model,
                 )
                 await self._confirm_type_code(
                     config,
@@ -2288,7 +2296,7 @@ class LocalTransportMixin(_MixinBase):
                 else {}
             )
             answers = apply_firmware_rules(
-                self._firmware_answers, serial, features, firmware
+                self._firmware_answers, serial, features, firmware, model
             )
             if dtc == DEVICE_TYPE_CODE_LXP_LB or (
                 not dtc and features.get("inverter_family") == INVERTER_FAMILY_LXP
@@ -2301,7 +2309,11 @@ class LocalTransportMixin(_MixinBase):
                 # Without a stored firmware version, PV3 waits for the first
                 # live read. Sensors created here would stay.
                 features["pv_string_count"] = 2
-            elif answers["two_pv_inputs"] is None and not is_gridboss:
+            elif dtc == DEVICE_TYPE_CODE_PV_SERIES or (
+                answers["two_pv_inputs"] is None and not is_gridboss
+            ):
+                # The stored model of a 12kPV can be 18KPV: that is the default if
+                # its rating wasn't read when it was added.
                 self._skip_removed_sensors(sensors, serial, PV3_SENSORS)
             if not dtc and not is_gridboss:
                 # An off-grid family can hide an 18kPV with type code 44 (#850).

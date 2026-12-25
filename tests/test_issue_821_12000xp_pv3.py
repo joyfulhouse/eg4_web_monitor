@@ -216,7 +216,8 @@ async def test_without_a_stored_type_code_pv3_goes_once(
         issue = repair_registry.repair_issue_id(hass, f"pv3_sensors_removed_{serial}")
         await _cycles(hass, freezer, entry, 2)
         assert _pv3(hass, entry) == set()
-        assert ir.async_get(hass).async_get_issue(DOMAIN, issue)
+        notice = ir.async_get(hass).async_get_issue(DOMAIN, issue)
+        assert notice.translation_placeholders["model"] == "12000XP"
         ir.async_delete_issue(hass, DOMAIN, issue)
 
         # Also when neither the code nor the firmware version can be read then.

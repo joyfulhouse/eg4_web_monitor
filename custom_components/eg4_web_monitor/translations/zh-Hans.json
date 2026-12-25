@@ -1342,7 +1342,7 @@
     },
     "pv3_sensors_removed": {
       "title": "已从 {model} {serial} 移除 PV3 传感器",
-      "description": "已从 **{serial}** ({model}) 移除五个 **PV3** 传感器（电压、功率、电流、发电量和累计发电量）。\n\n12000XP 只有两路 PV 输入，因此这些传感器始终显示 0。PV1、PV2 和 PV 总计不变，已记录的历史不会被删除。\n\n请更新引用了已移除实体的自动化或仪表板。请参阅 issue #821。"
+      "description": "已从 **{serial}** ({model}) 移除五个 **PV3** 传感器（电压、功率、电流、发电量和累计发电量）。\n\n该型号只有两路 PV 输入，因此这些传感器没有可测量的对象。PV1、PV2 和 PV 总计不变，已记录的历史不会被删除。\n\n请更新引用了已移除实体的自动化或仪表板。请参阅 issue #821。"
     },
     "dongle_validation_disabled": {
       "title": "建议为 WiFi dongle 启用数据验证",

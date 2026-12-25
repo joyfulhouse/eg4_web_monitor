@@ -1342,7 +1342,7 @@
     },
     "pv3_sensors_removed": {
       "title": "PV3 sensors removed from {model} {serial}",
-      "description": "The five **PV3** sensors (voltage, power, current, yield and lifetime yield) have been removed from **{serial}** ({model}).\n\nThe 12000XP has only two PV inputs, so these sensors always showed 0. PV1, PV2 and the PV totals do not change, and the recorded history is not deleted.\n\nUpdate any automation or dashboard that referenced the removed entities. See issue #821."
+      "description": "The five **PV3** sensors (voltage, power, current, yield and lifetime yield) have been removed from **{serial}** ({model}).\n\nThis model has only two PV inputs, so these sensors had nothing to measure. PV1, PV2 and the PV totals do not change, and the recorded history is not deleted.\n\nUpdate any automation or dashboard that referenced the removed entities. See issue #821."
     },
     "dongle_validation_disabled": {
       "title": "Data validation recommended for WiFi dongle",

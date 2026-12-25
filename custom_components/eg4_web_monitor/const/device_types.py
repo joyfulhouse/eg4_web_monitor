@@ -327,8 +327,8 @@ OFFGRID_EXCLUDED_SWITCHES: frozenset[str] = frozenset(
     }
 )
 
-# Sensors of the third PV input, which a 12000XP does not have (#821). They are not
-# created because its pv_string_count is 2; this set removes existing ones.
+# Sensors of the third PV input, which a 12000XP (#821) and a 12kPV do not have. They
+# are not created because the pv_string_count is 2; this set removes existing ones.
 PV3_SENSORS: frozenset[str] = frozenset(
     {
         "pv3_voltage",

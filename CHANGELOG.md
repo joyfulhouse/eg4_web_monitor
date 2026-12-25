@@ -15,12 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The PV3 sensors of the 12kPV are removed.** According to EG4's spec sheet, this inverter has only two PV inputs, so PV3 Voltage, PV3 Power, PV3 Current, PV3 Yield and PV3 Yield Lifetime had nothing to measure. A notice under Repairs tells you when they are removed. Your recorded history isn't deleted, and PV1, PV2 and the PV totals don't change. The 18kPV and the FlexBOSS keep PV3. Tested with simulated devices, not on a real 12kPV. **If your 12kPV has shown a PV3 value other than 0, please tell us.**
 - **You now choose the server when you sign in to the cloud:** EG4, Luxpower US, Luxpower EU, or another address that you type in (#856). Before, the field was filled in with EG4's address, so a Luxpower owner who overlooked it sent their login to EG4. This applies when you set up a new entry or add the cloud to a local one. Existing entries keep their server.
 - A new server address has to start with `https://`. With `http://`, your username and password would be sent unencrypted. An entry that already uses an `http://` address goes on working. To change it, use Reconfigure > Update Cloud Credentials.
 - When you have to sign in again, the form shows which server your password goes to.
 
 ### Fixed
 
+- **Configure** now opens while the integration isn't running, for example because the cloud couldn't be reached at the start (#876). You see the stored settings and can change them. The battery charge and discharge control modes are the exception, because they have to be written to the inverter: if you change one of them then, you get an error and nothing in the form is saved.
 - When a WiFi dongle or Modbus connection stops answering, a poll no longer waits a second time for the Quick Charge status. The last status stays until the inverter answers again (#794).
 - **A local write by register address goes only to the type of device it is meant for** (#846). PV Input Mode, the schedule times, Start Charge Power Threshold and the GridBOSS smart port options first read the device's type code. If the connection's address now leads to another type of device, for example a GridBOSS instead of the inverter, the change is refused with an error that names the type code found, and nothing is sent. Two devices of the same type are not told apart. Tested with simulated devices only.
 - **Consumption of a 12000XP with a local connection** no longer counts the inverter's own losses (#659). Until now it was 7 to 15 % higher than in the portal. It now adds up the inverter's own meters: inverter output + EPS output + grid import − grid export − battery charging from the grid. In the diagnostics of three 12000XPs, all with firmware ceaa-0709, this gives the portal's number to within 0.1 kWh. This is calculated from recorded data; nobody has run the new version on a 12000XP yet.
