@@ -937,9 +937,9 @@ per boundary). Cloud param names take the window suffix
 > documentation corrections neither promote evidence grades nor authorize
 > a local off-grid write.
 
-### Read-Only Reported Settings (Registers 99 and 22)
+### Read-Only Reported Settings (Registers 22, 75, 99 and 201)
 
-Two holding registers are also exposed as disabled-by-default diagnostic
+Four holding registers are also exposed as disabled-by-default diagnostic
 **sensors** on every inverter
 ([#626](https://github.com/joyfulhouse/eg4_web_monitor/issues/626),
 [#617](https://github.com/joyfulhouse/eg4_web_monitor/issues/617)). They add no
@@ -949,8 +949,10 @@ write path; `reported_settings.py` owns the decode.
 |-----|----------------|-----------------|---------------|--------|
 | 99 | `"99"` (no pylxpweb local name) | `HOLD_LEAD_ACID_CHARGE_VOLT_REF` | `register_99_charge_voltage_reference` | Local raw `int` ÷10 → V; cloud string → V |
 | 22 | `HOLD_START_PV_VOLT` | `HOLD_START_PV_VOLT` | `reported_pv_start_voltage` | Local raw `int` ÷10 → V (no bit masking); cloud string → V |
+| 75 | `HOLD_FORCED_CHG_SOC_LIMIT` | `HOLD_FORCED_CHG_SOC_LIMIT` | `reported_pv_charge_priority_stop_soc` | Whole percent in both. 101 is shown as it is |
+| 201 | `"201"` (no pylxpweb local name) | `_12K_HOLD_CHARGE_FIRST_VOLT` | `reported_pv_charge_priority_stop_voltage` | Local raw `int` ÷10 → V; cloud string → V. Not read on a local-only entry, so unavailable there |
 
-Both use the #724 setting machinery (`parameter_settings.setting_source` /
+All use the #724 setting machinery (`parameter_settings.setting_source` /
 `read_setting`): the source is pylxpweb's freshness record for the
 register's newest read, else the cache content. A cloud value is in volts and
 can have decimals (`parameter_settings.read_cloud_decimal`). It must be a

@@ -153,7 +153,7 @@ class TestLateBatteryRegistration:
     async def test_reported_setting_sensors_created_once(
         self, hass, local_config_entry, mock_coordinator_static
     ):
-        """#626/#617: both read-only reported sensors are added at setup, and
+        """#626/#617: the read-only reported sensors are added at setup, and
         late device discovery does not add them a second time."""
         local_config_entry.add_to_hass(hass)
         local_config_entry.runtime_data = mock_coordinator_static
@@ -171,6 +171,8 @@ class TestLateBatteryRegistration:
         ]
         assert sorted(reported) == [
             "1234567890_register_99_charge_voltage_reference",
+            "1234567890_reported_pv_charge_priority_stop_soc",
+            "1234567890_reported_pv_charge_priority_stop_voltage",
             "1234567890_reported_pv_start_voltage",
         ]
 

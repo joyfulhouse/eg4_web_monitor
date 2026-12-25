@@ -544,6 +544,8 @@ class TestQuickChargeDiscovery:
             if not e.unique_id.endswith("_quick_charge_remaining")
         } == {
             "INV001_register_99_charge_voltage_reference",
+            "INV001_reported_pv_charge_priority_stop_soc",
+            "INV001_reported_pv_charge_priority_stop_voltage",
             "INV001_reported_pv_start_voltage",
         }
         assert all(
@@ -593,7 +595,7 @@ class TestQuickChargeDiscovery:
                     call.args[0]()
             assert added == [sensor]
             assert sensor.native_value == remaining
-        assert len(reported) == 2
+        assert len(reported) == 4
 
     @pytest.mark.parametrize("late_change", ["device", "model", "transport"])
     @pytest.mark.parametrize("key_present", [False, True])
@@ -636,6 +638,8 @@ class TestQuickChargeDiscovery:
         # whether it was present at setup or discovered late.
         assert sorted(entity.unique_id for entity in reported) == [
             "INV001_register_99_charge_voltage_reference",
+            "INV001_reported_pv_charge_priority_stop_soc",
+            "INV001_reported_pv_charge_priority_stop_voltage",
             "INV001_reported_pv_start_voltage",
         ]
 
