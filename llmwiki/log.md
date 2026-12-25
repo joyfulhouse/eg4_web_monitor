@@ -24,6 +24,17 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-25
+
+### ingest | The portal's name for register 99 (#626)
+
+The read-only register 99 sensor looked for the cloud name in pylxpweb's canonical table, and a test compared the
+two, so both agreed and both were wrong. Recorded portal reads return `HOLD_LEAD_ACID_CHARGE_VOLT_REF`. The test now
+checks the names against those recordings. The portal also sends decimals (`57.4`, and `6.5` for register 22 of a
+12000XP), which the integer parser refused. The H22 and H99 rows of [registers.md](40-hardware/registers.md),
+[entities-identity-availability.md](10-integration/entities-identity-availability.md) and
+[DATA_MAPPING.md](../docs/DATA_MAPPING.md) are corrected. What register 99 does is still unproven.
+
 ## 2026-12-24
 
 ### ingest | Options flow without a loaded entry (#876)
