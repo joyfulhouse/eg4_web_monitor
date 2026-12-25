@@ -383,6 +383,7 @@ Derive the issue keys from `issues` in `strings.json` (`verified-against-code`).
 | `offgrid_forced_charge_times_removed` | `flag_offgrid_control_suppression` |
 | `offgrid_generator_sensors_removed` | `__init__.py` → `_async_cleanup_family_excluded_entities` |
 | `dongle_validation_disabled` | Options/validation state |
+| `battery_moved` | `battery_moves.py`: five good battery reads in a row find a battery's serial number under another inverter of the entry, and only there. It is withdrawn when the old inverter reports the battery again or its old device is removed ([#836](https://github.com/joyfulhouse/eg4_web_monitor/issues/836)) |
 | `unknown_family_fallback` | Family resolution fallback |
 | `serial_attach_failed` | Local transport attach (per-serial) |
 | `transport_attach_failed` | Local transport attach (whole transport) |

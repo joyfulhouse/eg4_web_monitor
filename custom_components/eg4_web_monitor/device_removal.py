@@ -304,7 +304,7 @@ def _battery_fetch_ok(
     return True
 
 
-def _parent_battery_ok(
+def parent_battery_ok(
     coordinator: "EG4DataUpdateCoordinator", data: dict[str, Any]
 ) -> dict[str, bool]:
     """Per battery-capable parent: whether its battery fetch is confirmed.
@@ -381,7 +381,7 @@ def record_provided_identifiers(
     if not device_list_ok:
         parent_clocks.clear()
     else:
-        parent_ok = _parent_battery_ok(coordinator, data)
+        parent_ok = parent_battery_ok(coordinator, data)
         for parent_serial, ok in parent_ok.items():
             if not ok:
                 parent_clocks[parent_serial] = None

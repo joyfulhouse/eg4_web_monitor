@@ -1336,6 +1336,10 @@
       "title": "Usunięto czujniki mocy pozornej EPS z {model} {serial}",
       "description": "Czujniki **Moc pozorna EPS L1** i **Moc pozorna EPS L2** zostały usunięte z **{serial}** ({model}).\n\nAnaliza oprogramowania układowego dowodzi, że ich rejestry nie mierzą mocy pozornej w hybrydowych falownikach EG4: rejestr 132 jest trwałym licznikiem zdarzeń sterowanym progiem, a rejestr 131 jest kierunkowym polem mocy rozdzielonym według znaku. Publikowanie ich jako pomiarów VA zanieczyszcza statystyki długoterminowe.\n\nZbiorczy czujnik **Moc pozorna EPS** pozostaje bez zmian. Czujniki dla poszczególnych faz nadal są dostępne w falownikach wyspowych EG4, gdzie te same rejestry są rzeczywistymi pomiarami.\n\nZaktualizuj automatyzacje lub pulpity korzystające z usuniętych encji. Dowody z oprogramowania układowego znajdują się w zgłoszeniu #548."
     },
+    "battery_moved": {
+      "title": "Bateria {battery} zgłasza się teraz przez falownik {new_inverter}",
+      "description": "Bateria **{battery}** zgłaszała się wcześniej przez falownik **{old_inverter}**. Home Assistant nie potrafi połączyć dwóch historii, dlatego bateria ma teraz dwa urządzenia: starsze wartości są pod **{old_inverter}**, a nowe pod **{new_inverter}**. Nic nie zostało usunięte.\n\nZaktualizuj automatyzacje i pulpity, które nadal używają encji z **{old_inverter}**.\n\nAby zachować starą historię, pozostaw stare urządzenie bez zmian i zignoruj to powiadomienie. Jeśli jej nie potrzebujesz, otwórz stare urządzenie baterii i wybierz **Usuń**. Jest to możliwe, gdy integracja działa od 6 godzin i nie widziała tam baterii. Zobacz zgłoszenie #836."
+    },
     "pv3_sensors_removed": {
       "title": "Usunięto czujniki PV3 z {model} {serial}",
       "description": "Pięć czujników **PV3** (napięcie, moc, prąd, uzysk i uzysk całkowity) usunięto z **{serial}** ({model}).\n\n12000XP ma tylko dwa wejścia PV, dlatego te czujniki zawsze pokazywały 0. PV1, PV2 i sumy PV nie zmieniają się, a zapisana historia nie jest usuwana.\n\nZaktualizuj automatyzacje lub pulpity korzystające z usuniętych encji. Zobacz zgłoszenie #821."
