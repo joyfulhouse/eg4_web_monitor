@@ -32,6 +32,7 @@ from .const import (
     DEFAULT_MODBUS_PORT,
     DOMAIN,
     GRID_TYPE_SPLIT_PHASE,
+    HYBRID_EXCLUDED_SENSORS,
     INVERTER_FAMILY_DEFAULT_MODELS,
     INVERTER_FAMILY_LXP,
     MANUFACTURER,
@@ -69,6 +70,7 @@ from .coordinator_mappings import (
     compute_bank_charge_rate,
     compute_parallel_group_charge_rate,
     compute_parallel_group_soc,
+    group_member_sensors,
 )
 from .energy_evidence import (
     consumption_evidence,
@@ -79,6 +81,8 @@ from .energy_evidence import (
 )
 from .group_day_alignment import GroupDayState, withhold_staggered_daily_resets
 from .energy_provenance import (
+    consumption_operand_keys,
+    local_consumption_basis,
     local_daily_sample_times,
     mapped_daily_sample_times,
     aggregate_daily_sample_times,
@@ -752,6 +756,10 @@ class LocalTransportMixin(_MixinBase):
             # wasted reads avoided per hybrid poll.
             is_hybrid = is_hybrid_family(device_data or {})
             is_offgrid = is_offgrid_family(device_data or {})
+            features = (device_data or {}).get("features") or {}
+            has_start_soc = (
+                is_offgrid or is_hybrid or bool(features.get("type_44_with_faab_27"))
+            )
             hybrid_schedule_ranges: list[tuple[int, int]] = []
             if is_hybrid:
                 # Daily Grid Peak Shaving block (#592): PS1 power (206,
@@ -818,7 +826,8 @@ class LocalTransportMixin(_MixinBase):
                 # AC charge start/stop voltage (158-159); on the families
                 # that create the reg-160 AC Charge Start Battery SOC
                 # entity (EG4_OFFGRID + EG4_HYBRID — the same gates
-                # number.py applies) the read widens to cover the AC-charge
+                # number.py applies), and on 18kPVs that report type code
+                # 44 (#859), the read widens to cover the AC-charge
                 # SOC window (160-161, GH #331) — same widen-don't-split
                 # rationale as (64, 26): one Modbus read either way. A
                 # pure-LOCAL grid-tied unit reads exclusively from this
@@ -834,7 +843,7 @@ class LocalTransportMixin(_MixinBase):
                 # and mark every parameter cycle incomplete (#282 retry
                 # loop) — split into (158, 2) + (160, 2) if that report
                 # ever arrives.
-                (158, 4 if (is_offgrid or is_hybrid) else 2),
+                (158, 4 if has_start_soc else 2),
                 (169, 1),  # On-grid end-of-discharge voltage (HOLD_ONGRID_EOD_VOLTAGE)
                 (
                     179,
@@ -1089,7 +1098,9 @@ class LocalTransportMixin(_MixinBase):
         grid_type_override = self._get_device_grid_type(serial)
         if features and grid_type_override:
             _apply_grid_type_override(features, grid_type_override)
-        apply_firmware_rules(self._firmware_answers, serial, features, firmware_version)
+        answers = apply_firmware_rules(
+            self._firmware_answers, serial, features, firmware_version
+        )
         device_data: dict[str, Any] = {
             "type": "inverter",
             "model": model,
@@ -1103,15 +1114,18 @@ class LocalTransportMixin(_MixinBase):
         }
 
         if energy_data := inverter.transport_energy:
+            basis = local_consumption_basis(answers["two_pv_inputs"])
+            operands = consumption_operand_keys(basis)
             device_data["consumption_evidence"] = consumption_evidence(energy_data)
-            energy_sensors = _build_energy_sensor_mapping(energy_data)
+            energy_sensors = _build_energy_sensor_mapping(energy_data, basis)
             drop_missing_load_energy(energy_sensors, features)
             device_data["sensors"].update(energy_sensors)
+            device_data["consumption_basis"] = basis
             device_data["energy_sample_times"] = local_daily_sample_times(
-                energy_sensors, energy_data
+                energy_sensors, energy_data, consumption_keys=operands
             )
             device_data["energy_evidence"] = local_daily_evidence(
-                energy_sensors, energy_data
+                energy_sensors, energy_data, consumption_keys=operands
             )
 
         if battery_data := inverter.transport_battery:
@@ -1668,7 +1682,7 @@ class LocalTransportMixin(_MixinBase):
                     serial,
                     inverter.transport,
                 )
-                apply_firmware_rules(
+                answers = apply_firmware_rules(
                     self._firmware_answers, serial, features, firmware_version
                 )
                 await self._confirm_type_code(
@@ -1737,17 +1751,20 @@ class LocalTransportMixin(_MixinBase):
                 }
 
                 if energy_data:
+                    basis = local_consumption_basis(answers["two_pv_inputs"])
+                    operands = consumption_operand_keys(basis)
                     device_data["consumption_evidence"] = consumption_evidence(
                         energy_data
                     )
-                    energy_sensors = _build_energy_sensor_mapping(energy_data)
+                    energy_sensors = _build_energy_sensor_mapping(energy_data, basis)
                     drop_missing_load_energy(energy_sensors, features)
                     device_data["sensors"].update(energy_sensors)
+                    device_data["consumption_basis"] = basis
                     device_data["energy_sample_times"] = local_daily_sample_times(
-                        energy_sensors, energy_data
+                        energy_sensors, energy_data, consumption_keys=operands
                     )
                     device_data["energy_evidence"] = local_daily_evidence(
-                        energy_sensors, energy_data
+                        energy_sensors, energy_data, consumption_keys=operands
                     )
 
                 battery_data = inverter.transport_battery
@@ -2286,6 +2303,9 @@ class LocalTransportMixin(_MixinBase):
                 features["pv_string_count"] = 2
             elif answers["two_pv_inputs"] is None and not is_gridboss:
                 self._skip_removed_sensors(sensors, serial, PV3_SENSORS)
+            if not dtc and not is_gridboss:
+                # An off-grid family can hide an 18kPV with type code 44 (#850).
+                self._skip_removed_sensors(sensors, serial, HYBRID_EXCLUDED_SENSORS)
 
             if features.get("family_source") == "model_fallback":
                 # Behavior change for legacy UNKNOWN-family entries: the static
@@ -2823,7 +2843,7 @@ class LocalTransportMixin(_MixinBase):
 
             for serial, device_data in group_devices:
                 device_count += 1
-                device_sensors = device_data.get("sensors", {})
+                device_sensors = group_member_sensors(device_data)
 
                 # Sum power sensors
                 for sensor_key in power_sensors:
@@ -2929,7 +2949,7 @@ class LocalTransportMixin(_MixinBase):
             compute_parallel_group_charge_rate(group_sensors)
 
             blank_incomplete_group_energy(
-                group_sensors, [data.get("sensors", {}) for _, data in group_devices]
+                group_sensors, [group_member_sensors(data) for _, data in group_devices]
             )
             if not stale_members:
                 # A group with an error-marked member is not published, so its

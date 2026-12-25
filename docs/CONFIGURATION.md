@@ -226,10 +226,12 @@ monitoring.
 2. Search for **EG4 Web Monitor** and select it.
 3. Choose a starting point:
    - **Cloud (HTTP):** enter your EG4 or Luxpower credentials (username, password,
-     base URL), select your station, and optionally add a local device to create
-     a hybrid connection. Luxpower owners
-     replace `monitor.eg4electronics.com` in the base URL with their own server, for
-     example `us.luxpowertek.com` or `eu.luxpowertek.com`.
+     server), select your station, and optionally add a local device to create
+     a hybrid connection. Choose the server where you have your account: EG4
+     (`monitor.eg4electronics.com`), Luxpower US (`us.luxpowertek.com`), Luxpower EU
+     (`eu.luxpowertek.com`), or type another address. It has to start with `https://`,
+     because your password would be sent unencrypted otherwise. An entry that already
+     uses an `http://` address keeps it.
    - **Local Device:** choose Modbus TCP, WiFi Dongle, or Serial; enter the
      connection details. The model and serial number are auto-detected.
 
@@ -238,7 +240,7 @@ monitoring.
 To change settings, open **Settings → Devices & Services**, find **EG4 Web
 Monitor**, click the **⋮** menu → **Reconfigure**, and choose:
 
-- **Update Cloud Credentials** — change username, password, base URL, or station.
+- **Update Cloud Credentials** — change username, password, server, or station.
 - **Change Device IP Address** — choose a configured WiFi dongle or Modbus TCP
   device and enter its new IP address. The integration reads the device serial
   at that address using the existing connection settings. Only a match saves
@@ -290,6 +292,25 @@ parameter data such as working-mode switches may take up to the parameter
 refresh interval to update. Press the refresh-data button to force an immediate
 parameter sync.
 
+### Share this model
+
+**Configure > Share this model** helps us recognize inverter models that the
+integration shows with a wrong name or wrong sensors, or doesn't know yet. The entry
+appears once the inverter's parameters, type code and firmware version have been read
+completely and fit together.
+
+It shows a link to a form on GitHub and the answers that the link fills in: firmware
+version, type code, `HOLD_MODEL`, power rating code, the number of PV inputs that the
+integration assumes, the connection type, the `pylxpweb` version and, with a cloud
+connection, the model name from the portal. You add the model from the sticker and the
+number of MPPTs (independent PV inputs).
+
+The integration sends nothing itself. The form is public and needs a GitHub account.
+The prefilled answers contain no serial number, password or station name. The model name
+is text from the portal, so it is left out if it contains a serial number of your devices
+or your station's name, or looks like another serial number or an address. The dialog
+shows all answers before you open the link. If you attach a file, check it first.
+
 ## Entities and Controls
 
 ### Switches
@@ -338,7 +359,9 @@ parameter sync.
 - AC Charge Start Battery SOC (%) — also created on EG4 hybrid inverters
   (FlexBOSS/18kPV family), where register 160 starts grid charging whenever
   battery SOC is below it, alongside AC Charge SOC Limit as the stop
-  threshold (writes cap at 90%; #331/#488)
+  threshold (writes cap at 90%; #331/#488). 18kPVs that report themselves as a
+  Luxpower inverter (type code 44, FAAB-27 firmware) have it too, but changing
+  it there needs the cloud (#859)
 - On-Grid SOC Cut-Off (%), Off-Grid SOC Cut-Off (%)
 - System Charge Voltage Limit (V), AC Charge Start / End Voltage (V),
   On-Grid / Off-Grid Cut-Off Voltage (V) — voltage-mode limits (see below)

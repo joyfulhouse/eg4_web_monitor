@@ -232,11 +232,25 @@ error since 0.10.0b26. The branch does not protect writes that go straight to th
 GridBOSS smart port mode in hybrid mode, cloud-only controls and every write while the local link is
 known to be down.
 
-The guard itself checks only writes by name, and only registers where a GridBOSS has a setting of its own. It does not
-check writes by register address: PV Input Mode (H20), the schedule times, Start Charge Power Threshold
-(H117) and the smart port options in `coordinator.write_midbox_options`. Names outside the GridBOSS's own
-registers, such as Battery Backup (H21) and PV Start Voltage (H22), pass as well. When an address leads to
-the wrong device, those are still written ([#846](https://github.com/joyfulhouse/eg4_web_monitor/issues/846)).
+pylxpweb's guard checks only writes by name, and only registers where a GridBOSS has a setting of its own.
+Names outside these registers, such as Battery Backup (H21) and PV Start Voltage (H22), pass. When an address
+leads to the wrong device, those are still written
+([#846](https://github.com/joyfulhouse/eg4_web_monitor/issues/846)).
+
+The integration checks these writes by register address itself (`verified-against-code` in the #846 change
+set, `coordinator.py` → `_refuse_other_device_type`): `write_register`, `write_raw_parameter`,
+`write_pv_input_mode_verified` and `write_midbox_options`. Each reads H19 in the bus turn of the write.
+
+| H19 before the write | Result |
+|---|---|
+| the type code in `control_target` (50 for `write_midbox_options`) | written |
+| any other code, also 0 or an unlisted one | `WrongDeviceKindError`, nothing sent, no cloud attempt |
+| any code but 50, while the device's own code isn't known | written: such a code doesn't show another device |
+| read failed | `HomeAssistantError`, nothing sent; the router may use the cloud, as after other local failures |
+
+Two devices with the same type code are not told apart. Over a WiFi dongle, pylxpweb checks the serial number
+of every answer; a Modbus answer has none. `write_quick_charge_dongle` and `write_ac_charge_start_1_verified`
+have their own, stricter checks.
 
 | Parameter | Meaning |
 |---|---|

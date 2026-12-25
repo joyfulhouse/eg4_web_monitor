@@ -5,7 +5,11 @@ import re
 from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorExtraStoredData,
+    SensorStateClass,
+)
 from homeassistant.const import EntityCategory, UnitOfElectricPotential, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -50,6 +54,14 @@ from .coordinator import (
     DISCOVERY_LISTENER_CONTEXT,
     EG4DataUpdateCoordinator,
     listener_changed_device_items,
+)
+from .consumption_continuity import (
+    CONTINUITY_SENSOR_KEY,
+    Continuity,
+    ContinuityStoredData,
+    async_recorded_state,
+    next_continuity,
+    restored_continuity,
 )
 from .coordinator_mappings import (
     GRIDBOSS_SMART_PORT_DYNAMIC_KEYS,
@@ -958,6 +970,10 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
     """
 
     _consumption_statistics_disabled = False
+    # Lifetime offset of a 12000XP; see consumption_continuity (#659). None on
+    # every other sensor, and until the restore data is read.
+    _continuity: Continuity | None = None
+    _continuity_preview = False
 
     async def async_added_to_hass(self) -> None:
         """Restore known topology before the first statistics metadata publish.
@@ -974,7 +990,62 @@ class EG4InverterSensor(EG4BaseSensor, SensorEntity):
                 self._consumption_statistics_disabled
                 or entry_has_known_gridboss(self.hass, self.coordinator.entry)
             )
+        if self._device_type != "inverter" or self._sensor_key != CONTINUITY_SENSOR_KEY:
+            await super().async_added_to_hass()
+            return
+        extra = await self.async_get_last_extra_data()
+        continuity, last = restored_continuity(extra.as_dict() if extra else None)
+        if last is None:
+            last = await async_recorded_state(
+                self.hass, self.entity_id, self.native_unit_of_measurement
+            )
         await super().async_added_to_hass()
+        if last is not None and self.state_class == SensorStateClass.TOTAL_INCREASING:
+            # HA stopped while the value was unknown, or without storing it.
+            self._last_reported_value = max(last, self._last_reported_value or last)
+        self._continuity = continuity
+
+    def _get_raw_value(self) -> Any:
+        """Add the lifetime-consumption offset to the counters (#659)."""
+        raw = super()._get_raw_value()
+        if self._continuity is None or not isinstance(raw, (int, float)):
+            return raw
+        devices = (self.coordinator.data or {}).get("devices", {})
+        continuity = next_continuity(
+            self._continuity,
+            devices.get(self._serial, {}),
+            raw,
+            self._last_reported_value,
+        )
+        if not self._continuity_preview:
+            if continuity.offset != self._continuity.offset:
+                _LOGGER.info(
+                    "%s: lifetime consumption offset is now %.1f kWh (#659)",
+                    self.entity_id,
+                    continuity.offset,
+                )
+            self._continuity = continuity
+        return raw + continuity.offset if continuity.offset else raw
+
+    @property
+    def extra_restore_state_data(self) -> SensorExtraStoredData:
+        """Store the offset, without changing it.
+
+        HA also calls this every 15 minutes, even for an unavailable entity.
+        """
+        if self._continuity is None:
+            return super().extra_restore_state_data
+        self._continuity_preview = True
+        try:
+            value = self._guarded_value(update_baseline=False)
+        finally:
+            self._continuity_preview = False
+        return ContinuityStoredData(
+            value,
+            self.native_unit_of_measurement,
+            self._continuity,
+            self._last_reported_value,
+        )
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any] | None:

@@ -25,6 +25,8 @@ from .brand import (
     BrandConfig,
     BRAND_EG4,
     BRAND_NAME,
+    CLOUD_BRAND_NAMES,
+    CLOUD_SERVERS,
     CURRENT_BRAND,
     DEFAULT_BASE_URL,
     DEFAULT_VERIFY_SSL,
@@ -371,6 +373,8 @@ __all__ = [
     # Brand configuration
     "BRAND_EG4",
     "BRAND_NAME",
+    "CLOUD_BRAND_NAMES",
+    "CLOUD_SERVERS",
     "CURRENT_BRAND",
     "DEFAULT_BASE_URL",
     "DEFAULT_VERIFY_SSL",

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
 from pylxpweb.constants import (
@@ -419,7 +419,8 @@ class PVInputModeObservation:
         """Start with nothing observed."""
         #: Raw word read on the lease before the write (None: not read).
         self.before: int | None = None
-        #: The fresh word was unrecognized, or the target changed: no write.
+        #: Another type of device answered, the fresh word was unrecognized, or
+        #: the target changed: no write.
         self.refused: bool = False
         #: The FC06 frame was handed to the transport. From here on the
         #: inverter may have applied it, even if no acknowledgement arrives.
@@ -605,6 +606,9 @@ FIRMWARE_RULES: dict[
 ] = {
     "two_pv_inputs": has_two_pv_inputs,
     "no_eps_apparent_power_per_leg": is_type_44_with_faab_27,
+    # The same answer once more, because the first poll of a local entry also sets
+    # the one above for every unit with code 44.
+    "type_44_with_faab_27": is_type_44_with_faab_27,
     "no_local_load_energy": lacks_load_energy_registers,
 }
 
@@ -1012,6 +1016,24 @@ def known_firmware_version(device_data: Mapping[str, Any]) -> str | None:
     version = str(device_data.get("firmware_version") or "").strip()
     if version.lower() in ("", "unknown") or not version.isprintable():
         return None
+    return version
+
+
+def device_page_firmware(
+    hass: HomeAssistant, entry_id: str, serial: str, device_data: Mapping[str, Any]
+) -> str | None:
+    """Return the firmware version for the device page, or None to keep it.
+
+    A local entry starts with the version from its configuration, which can be
+    older than the inverter's last update. It only fills an empty page (#835).
+    """
+    version = known_firmware_version(device_data)
+    if version and device_data.get("identity_unavailable"):
+        page = dr.async_get(hass).async_get_device_by_identifier(
+            (DOMAIN, serial), entry_id
+        )
+        if page is not None and page.sw_version:
+            return None
     return version
 
 

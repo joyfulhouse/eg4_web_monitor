@@ -153,9 +153,9 @@
    "modbus": {"entity_id": "sensor.18kpv_1000000005_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000005", "enabled_by_default": false, "available": true, "icon": "mdi:connection", "state": "Modbus"},
    "dongle": {"entity_id": "sensor.18kpv_1000000005_connection_transport", "name": "Connection Transport", "category": "diagnostic", "device": "1000000005", "enabled_by_default": false, "available": true, "icon": "mdi:connection", "state": "Dongle"}},
   "sensor|1000000005_consumption": {
-   "modbus dongle": {"entity_id": "sensor.18kpv_1000000005_consumption", "name": "Consumption", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt", "state": "14.3"}},
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000005_consumption", "name": "Consumption", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt", "state": "13.9"}},
   "sensor|1000000005_consumption_lifetime": {
-   "modbus dongle": {"entity_id": "sensor.18kpv_1000000005_consumption_lifetime", "name": "Consumption (Lifetime)", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt", "state": "24482.6"}},
+   "modbus dongle": {"entity_id": "sensor.18kpv_1000000005_consumption_lifetime", "name": "Consumption (Lifetime)", "device": "1000000005", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:home-lightning-bolt", "state": "23159.9"}},
   "sensor|1000000005_consumption_power": {
    "modbus dongle": {"entity_id": "sensor.18kpv_1000000005_consumption_power", "name": "Consumption Power", "device": "1000000005", "enabled_by_default": false, "precision": 0, "available": true, "unit": "W", "device_class": "power", "state_class": "measurement", "icon": "mdi:home-lightning-bolt", "state": "2214"}},
   "sensor|1000000005_discharging": {

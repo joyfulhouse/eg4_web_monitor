@@ -7,9 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Share this model:** if your inverter is shown with a wrong name or wrong sensors, or we don't know its model yet, you can now send us what identifies it. Go to Settings > Devices & services > EG4 Web Monitor > Configure > Share this model. It opens a form on GitHub with the firmware version, the type code, the `HOLD_MODEL` value, the power rating, the number of PV inputs that the integration assumes, the connection type and the `pylxpweb` version already filled in. With a cloud connection, it also has the model name from the portal. Nothing is sent until you submit the form yourself. You need a GitHub account, and the form is public. The prefilled answers contain no serial number, password or station name.
+- **AC Charge Start Battery SOC for 18kPVs that report themselves as a Luxpower inverter** (type code 44, FAAB-27 firmware). On other EG4 hybrids, the inverter starts charging from the grid below this battery level. The value is read locally or from the portal. Changing it needs the cloud: an entry without the cloud shows the value and refuses a change. Nobody has changed it from Home Assistant on such an inverter yet. The evidence is one inverter, where the local value and the portal's agree. Other inverters with type code 44 don't get it (#859).
+
+### Changed
+
+- **You now choose the server when you sign in to the cloud:** EG4, Luxpower US, Luxpower EU, or another address that you type in (#856). Before, the field was filled in with EG4's address, so a Luxpower owner who overlooked it sent their login to EG4. This applies when you set up a new entry or add the cloud to a local one. Existing entries keep their server.
+- A new server address has to start with `https://`. With `http://`, your username and password would be sent unencrypted. An entry that already uses an `http://` address goes on working. To change it, use Reconfigure > Update Cloud Credentials.
+- When you have to sign in again, the form shows which server your password goes to.
+
 ### Fixed
 
 - When a WiFi dongle or Modbus connection stops answering, a poll no longer waits a second time for the Quick Charge status. The last status stays until the inverter answers again (#794).
+- **A local write by register address goes only to the type of device it is meant for** (#846). PV Input Mode, the schedule times, Start Charge Power Threshold and the GridBOSS smart port options first read the device's type code. If the connection's address now leads to another type of device, for example a GridBOSS instead of the inverter, the change is refused with an error that names the type code found, and nothing is sent. Two devices of the same type are not told apart. Tested with simulated devices only.
+- **Consumption of a 12000XP with a local connection** no longer counts the inverter's own losses (#659). Until now it was 7 to 15 % higher than in the portal. It now adds up the inverter's own meters: inverter output + EPS output + grid import − grid export − battery charging from the grid. In the diagnostics of three 12000XPs, all with firmware ceaa-0709, this gives the portal's number to within 0.1 kWh. This is calculated from recorded data; nobody has run the new version on a 12000XP yet.
+  - **Consumption (Lifetime) doesn't jump.** An existing sensor continues from its last value and from then on grows only by what your loads really use. So it stays higher than the portal by the losses counted so far (about 600 kWh in the reported system). A new sensor shows the portal's number.
+  - **Consumption (today) steps down once, on the day of the update.** Home Assistant can count that day's consumption a second time, at most one day's worth.
+  - Energy that is already in your statistics isn't corrected.
+  - **Not changed:** the 6000XP and all other models, inverters without a local connection, Consumption Power, and parallel groups. With a local connection, the Consumption of a group of 12000XPs still includes the losses, so it is higher than its inverters' together.
+  - **Not checked:** grid export, a generator, and AC-coupled solar on the inverter. All three were 0 in the systems we compared.
+- An 18kPV with type code 44 could create EPS Apparent Power L1 and L2 at every start, remove them again and report that under Repairs. This happened only in an old local entry with the off-grid family and a serial number that doesn't match the inverter (#850).
+- On a local connection, the device page kept the firmware version from when the device was added, also after a firmware update. It now shows the version that the inverter reports (#835).
+
+### Documentation
+
+- The troubleshooting guide explains why the **EPS Energy** sensors for L1 and L2 show the same value on some inverters (18kPV, FlexBOSS21, LXP-LB-BR): each one repeats the energy of the whole inverter. Use EPS Energy there instead of adding them. On a 12000XP they are right: each one shows its own leg (#852).
 
 ## [3.5.2] - 2026-12-23
 
@@ -88,8 +112,8 @@ Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.10.0](https://github.
 
 ### Tested on real systems
 
-- beta.11 has run on one hybrid system (18kPV, FlexBOSS21 and GridBOSS) for less than a day, without a problem so far. Owners of a 12000XP, an 18kPV with type code 44 and an LXP-LB-BR confirmed the changes to their sensors or to PV Input Mode.
-- **Not confirmed on a live system yet:** that no false energy is counted at midnight anymore (#779). It is tested with simulated inverters.
+- beta.11 has run on one hybrid system (18kPV, FlexBOSS21 and GridBOSS) for about a day, without a problem. Owners of a 12000XP, an 18kPV with type code 44 and an LXP-LB-BR confirmed the changes to their sensors or to PV Input Mode.
+- **No false energy at midnight** (#779) was confirmed on that system with beta.11, for one night (24 December): the group's Charging, Discharging and Yield showed unknown for 18 seconds, then 0. This version has the same fix.
 - **Not tested on real hardware:** changing PV Input Mode over a WiFi dongle, the new handling of dongle resets (#790), local entries from early versions (#847), firmware updates of parallel inverters (#762), setting AC Couple End SOC to 101, and everything changed since beta.11, which includes Smart Load Power on hybrid entries (#858).
 
 ### Rolling back to v3.5.1
@@ -102,7 +126,7 @@ Restore the backup that you took before the update, or install v3.5.1 and restar
 
 ### Known issues
 
-- **EPS Energy L1 and L2 show the same value as the sensor for the whole inverter, so don't add them.** This was so on all the inverters we checked. They are disabled by default (#852).
+- **On an 18kPV, FlexBOSS21 and LXP-LB-BR, EPS Energy L1 and L2 show the same value as the sensor for the whole inverter, so don't add them.** On a 12000XP, each one shows its own leg. They are disabled by default (#852).
 - Consumption of a 12000XP or 6000XP on a local or hybrid entry is higher than in the portal, because it includes conversion losses (#659).
 - AC Charge Power of a 12000XP or 6000XP is probably a percentage, not kW. Don't change it from Home Assistant until this is settled (#817).
 - The LXP-LB-BR still has PV3 sensors, although it has two PV inputs (#853). An 18kPV with type code 44 doesn't have all schedules yet (#859).

@@ -16,14 +16,14 @@
         "data": {
           "username": "ユーザー名",
           "password": "パスワード",
-          "base_url": "ベースURL",
+          "base_url": "サーバー",
           "verify_ssl": "SSL証明書の検証",
           "dst_sync": "夏時間同期"
         },
         "data_description": {
           "username": "{brand_name} Web Monitorアカウントのユーザー名",
           "password": "{brand_name} Web Monitorアカウントのパスワード",
-          "base_url": "{brand_name} Web Monitor APIのベースURL。Luxpower をお使いの場合は、monitor.eg4electronics.com をご自分のサーバー（例：us.luxpowertek.com または eu.luxpowertek.com）に置き換えてください。",
+          "base_url": "EG4 または Luxpower のアカウントでサインインするサーバーです。一覧にない場合は、https で始まるアドレスを入力してください。",
           "verify_ssl": "安全な接続のためSSL証明書の検証を有効にする",
           "dst_sync": "Home Assistantのタイムゾーンに基づいて、インバーターの夏時間設定を自動的に同期する"
         }
@@ -180,7 +180,7 @@
       },
       "reauth_confirm": {
         "title": "{brand_name} 再認証",
-        "description": "セッションの有効期限が切れました。アクセスを復元するにはパスワードを再入力してください。",
+        "description": "セッションの有効期限が切れました。アクセスを復元するにはパスワードを再入力してください。サーバー：{server}",
         "data": {
           "password": "パスワード"
         },
@@ -206,14 +206,14 @@
         "data": {
           "username": "ユーザー名",
           "password": "パスワード",
-          "base_url": "ベースURL",
+          "base_url": "サーバー",
           "verify_ssl": "SSL証明書の検証",
           "dst_sync": "夏時間同期"
         },
         "data_description": {
           "username": "{brand_name} Web Monitorアカウントのユーザー名",
           "password": "{brand_name} Web Monitorアカウントのパスワード",
-          "base_url": "{brand_name} Web Monitor APIのベースURL。Luxpower をお使いの場合は、monitor.eg4electronics.com をご自分のサーバー（例：us.luxpowertek.com または eu.luxpowertek.com）に置き換えてください。",
+          "base_url": "EG4 または Luxpower のアカウントでサインインするサーバーです。一覧にない場合は、https で始まるアドレスを入力してください。すでに設定されている http アドレスは引き続き使用できますが、パスワードは暗号化されずに送信されます。",
           "verify_ssl": "安全な接続のためSSL証明書の検証を有効にする",
           "dst_sync": "夏時間設定を自動的に同期"
         }
@@ -224,14 +224,14 @@
         "data": {
           "username": "ユーザー名",
           "password": "パスワード",
-          "base_url": "ベースURL",
+          "base_url": "サーバー",
           "verify_ssl": "SSL証明書の検証",
           "dst_sync": "夏時間同期"
         },
         "data_description": {
           "username": "{brand_name} Web Monitorアカウントのユーザー名",
           "password": "{brand_name} Web Monitorアカウントのパスワード",
-          "base_url": "{brand_name} Web Monitor APIのベースURL。Luxpower をお使いの場合は、monitor.eg4electronics.com をご自分のサーバー（例：us.luxpowertek.com または eu.luxpowertek.com）に置き換えてください。",
+          "base_url": "EG4 または Luxpower のアカウントでサインインするサーバーです。一覧にない場合は、https で始まるアドレスを入力してください。",
           "verify_ssl": "安全な接続のためSSL証明書の検証を有効にする",
           "dst_sync": "夏時間設定を自動的に同期"
         }
@@ -382,6 +382,7 @@
       "cannot_connect": "{brand_name} Web Monitorに接続できません。ネットワーク接続を確認して、再試行してください。",
       "endpoint_in_use": "このローカルエンドポイントは読み込み済みのエントリで使用中です。検出を再試行する前に、そのエントリをアンロードしてください。",
       "invalid_auth": "ユーザー名またはパスワードが正しくありません。認証情報を確認して、再試行してください。",
+      "server_not_https": "https で始まるサーバーアドレスを入力してください。http では、ユーザー名とパスワードが暗号化されずに送信されます。",
       "unknown": "予期しないエラーが発生しました。再試行するか、詳細についてはログを確認してください。",
       "no_plants": "アカウントにソーラーステーション/プラントが見つかりません。{brand_name} Web Monitorアカウントに少なくとも1つのステーションが設定されていることを確認してください。",
       "invalid_plant": "選択したステーション/プラントは利用できなくなりました。別のステーションを選択してください。",
@@ -463,7 +464,8 @@
         "menu_options": {
           "settings": "設定",
           "model_device": "インバーターのモデル",
-          "model_reset": "自動に戻す"
+          "model_reset": "自動に戻す",
+          "share_model": "このモデルを共有"
         }
       },
       "model_device": {
@@ -492,6 +494,17 @@
           "model_save": "表示のみに使用",
           "model_cancel": "キャンセル"
         }
+      },
+      "share_model": {
+        "title": "このモデルを共有",
+        "data": {
+          "device": "インバーターのモデル"
+        }
+      },
+      "share_form": {
+        "title": "このモデルを共有",
+        "description": "インバーターのモデルを正しく認識するために役立ちます。名前やセンサーが正しくない場合は特に助かります。\n\n**[GitHub のフォームを開く]({url})**\n\n次の回答は入力済みです:\n\n{answers}\n\nインバーターのラベルに記載されたモデル名と、MPPT(独立した PV 入力)の数を追加してください。\n\nGitHub でフォームを送信するまで、何も送信されません。GitHub アカウントが必要で、フォームの内容はすべて公開されます。上の回答にシリアル番号、パスワード、発電所名は含まれません。",
+        "submit": "戻る"
       }
     },
     "error": {

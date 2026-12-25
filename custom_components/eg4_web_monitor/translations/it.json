@@ -16,14 +16,14 @@
         "data": {
           "username": "Nome utente",
           "password": "Password",
-          "base_url": "URL Base",
+          "base_url": "Server",
           "verify_ssl": "Verifica Certificato SSL",
           "dst_sync": "Sincronizzazione Ora Legale"
         },
         "data_description": {
           "username": "Il tuo nome utente dell'account {brand_name} Web Monitor",
           "password": "La tua password dell'account {brand_name} Web Monitor",
-          "base_url": "L'URL base per l'API {brand_name} Web Monitor. Per gli account Luxpower: sostituisci monitor.eg4electronics.com con il tuo server, ad esempio us.luxpowertek.com o eu.luxpowertek.com.",
+          "base_url": "Il server su cui accedi al tuo account EG4 o Luxpower. Se il tuo non è nell'elenco, digita il suo indirizzo, che deve iniziare con https.",
           "verify_ssl": "Abilita la verifica del certificato SSL per connessioni sicure",
           "dst_sync": "Sincronizza automaticamente le impostazioni dell'ora legale sull'inverter in base al fuso orario di Home Assistant"
         }
@@ -180,7 +180,7 @@
       },
       "reauth_confirm": {
         "title": "Riautenticazione {brand_name}",
-        "description": "La tua sessione e scaduta. Reinserisci la password per ripristinare l'accesso.",
+        "description": "La tua sessione e scaduta. Reinserisci la password per ripristinare l'accesso. Server: {server}",
         "data": {
           "password": "Password"
         },
@@ -206,14 +206,14 @@
         "data": {
           "username": "Nome utente",
           "password": "Password",
-          "base_url": "URL Base",
+          "base_url": "Server",
           "verify_ssl": "Verifica Certificato SSL",
           "dst_sync": "Sincronizzazione Ora Legale"
         },
         "data_description": {
           "username": "Il tuo nome utente dell'account {brand_name} Web Monitor",
           "password": "La tua password dell'account {brand_name} Web Monitor",
-          "base_url": "L'URL base per l'API {brand_name} Web Monitor. Per gli account Luxpower: sostituisci monitor.eg4electronics.com con il tuo server, ad esempio us.luxpowertek.com o eu.luxpowertek.com.",
+          "base_url": "Il server su cui accedi al tuo account EG4 o Luxpower. Se il tuo non è nell'elenco, digita il suo indirizzo, che deve iniziare con https. Un indirizzo http già impostato continua a funzionare, ma invia la password senza crittografia.",
           "verify_ssl": "Abilita la verifica del certificato SSL per connessioni sicure",
           "dst_sync": "Sincronizza automaticamente le impostazioni dell'ora legale"
         }
@@ -224,14 +224,14 @@
         "data": {
           "username": "Nome utente",
           "password": "Password",
-          "base_url": "URL Base",
+          "base_url": "Server",
           "verify_ssl": "Verifica Certificato SSL",
           "dst_sync": "Sincronizzazione Ora Legale"
         },
         "data_description": {
           "username": "Il tuo nome utente dell'account {brand_name} Web Monitor",
           "password": "La tua password dell'account {brand_name} Web Monitor",
-          "base_url": "L'URL base per l'API {brand_name} Web Monitor. Per gli account Luxpower: sostituisci monitor.eg4electronics.com con il tuo server, ad esempio us.luxpowertek.com o eu.luxpowertek.com.",
+          "base_url": "Il server su cui accedi al tuo account EG4 o Luxpower. Se il tuo non è nell'elenco, digita il suo indirizzo, che deve iniziare con https.",
           "verify_ssl": "Abilita la verifica del certificato SSL per connessioni sicure",
           "dst_sync": "Sincronizza automaticamente le impostazioni dell'ora legale"
         }
@@ -382,6 +382,7 @@
       "cannot_connect": "Impossibile connettersi a {brand_name} Web Monitor. Controlla la connessione di rete e riprova.",
       "endpoint_in_use": "Questo endpoint locale è già utilizzato da una voce caricata. Scarica la voce prima di riprovare il rilevamento.",
       "invalid_auth": "Nome utente o password non validi. Controlla le tue credenziali e riprova.",
+      "server_not_https": "Inserisci un indirizzo del server che inizi con https. Con http, nome utente e password verrebbero inviati senza crittografia.",
       "unknown": "Si e verificato un errore imprevisto. Riprova o controlla i log per maggiori dettagli.",
       "no_plants": "Nessuna stazione/impianto solare trovato nel tuo account. Assicurati di avere almeno una stazione configurata nel tuo account {brand_name} Web Monitor.",
       "invalid_plant": "La stazione/impianto selezionato non e piu disponibile. Seleziona una stazione diversa.",
@@ -463,7 +464,8 @@
         "menu_options": {
           "settings": "Impostazioni",
           "model_device": "Modello inverter",
-          "model_reset": "Torna alla modalità automatica"
+          "model_reset": "Torna alla modalità automatica",
+          "share_model": "Condividi questo modello"
         }
       },
       "model_device": {
@@ -492,6 +494,17 @@
           "model_save": "Usa solo per la visualizzazione",
           "model_cancel": "Annulla"
         }
+      },
+      "share_model": {
+        "title": "Condividi questo modello",
+        "data": {
+          "device": "Modello inverter"
+        }
+      },
+      "share_form": {
+        "title": "Condividi questo modello",
+        "description": "Questo ci aiuta a riconoscere il modello del tuo inverter, soprattutto se il nome o i sensori non sono corretti.\n\n**[Apri il modulo su GitHub]({url})**\n\nQueste risposte sono già compilate:\n\n{answers}\n\nAggiungi il modello riportato sull’etichetta dell’inverter e il numero di MPPT (ingressi FV indipendenti).\n\nNon viene inviato nulla finché non invii il modulo su GitHub. Serve un account GitHub e tutto il contenuto del modulo è pubblico. Le risposte qui sopra non contengono numero di serie, password o nome dell’impianto.",
+        "submit": "Indietro"
       }
     },
     "error": {

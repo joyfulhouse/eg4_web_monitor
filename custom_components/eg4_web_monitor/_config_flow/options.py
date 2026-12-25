@@ -67,6 +67,7 @@ from ..const import (
     MIN_SENSOR_UPDATE_INTERVAL,
 )
 
+from ..device_sample import sample_answers, sample_preview, sample_url
 from ..utils import is_supported_control_model
 from ..model_selection import (
     MODEL_LABELS,
@@ -78,6 +79,7 @@ from ..model_selection import (
     with_selections,
 )
 from ..entry_overlap import _serials
+from .helpers import config_entry_device_serials
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult
@@ -183,21 +185,70 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
             items.append("model_device")
         if selections(self.config_entry):
             items.append("model_reset")
+        if self._observed():
+            items.append("share_model")
         if len(items) == 1:
             return await self.async_step_settings()
         return self.async_show_menu(step_id="options_menu", menu_options=items)
 
-    def _candidates(self) -> dict[str, Observation]:
-        entry = self.config_entry
-        co = getattr(entry, "runtime_data", None)
-        devices = (co.data or {}).get("devices", {}) if co else {}
+    def _devices(self) -> dict[str, Any]:
+        co = getattr(self.config_entry, "runtime_data", None)
+        devices: dict[str, Any] = (co.data or {}).get("devices", {}) if co else {}
+        return devices
+
+    def _observed(self) -> dict[str, Observation]:
         return {
             serial: obs
-            for serial in devices
+            for serial in self._devices()
             if _serials([serial])
-            and (obs := observe(entry, serial)) is not None
-            and not overlaps(self.hass, entry, serial)
+            and (obs := observe(self.config_entry, serial)) is not None
         }
+
+    def _candidates(self) -> dict[str, Observation]:
+        return {
+            serial: obs
+            for serial, obs in self._observed().items()
+            if not overlaps(self.hass, self.config_entry, serial)
+        }
+
+    async def async_step_share_model(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the prefilled public form; nothing is sent from here."""
+        observed = self._observed()
+        if user_input is None and len(observed) != 1:
+            return self._picker(
+                "share_model",
+                {
+                    serial: f"H19 {obs.h19} · {obs.firmware}"
+                    for serial, obs in observed.items()
+                },
+            )
+        serial = self._choices[user_input["device"]] if user_input else [*observed][0]
+        if serial not in observed:
+            return self.async_abort(reason="model_changed")
+        answers = sample_answers(
+            self.config_entry.data,
+            self._devices()[serial],
+            observed[serial],
+            config_entry_device_serials(self.hass, self.config_entry)
+            | set(self._devices()),
+        )
+        return self.async_show_form(
+            step_id="share_form",
+            data_schema=probatio.Schema({}),
+            description_placeholders={
+                "url": sample_url(answers),
+                "answers": sample_preview(answers),
+            },
+            last_step=False,
+        )
+
+    async def async_step_share_form(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Go back to the menu, so that nothing is saved."""
+        return await self.async_step_options_menu()
 
     _choices: dict[str, str]
     _serial: str
