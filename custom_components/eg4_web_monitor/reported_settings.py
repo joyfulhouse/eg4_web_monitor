@@ -33,6 +33,7 @@ Known blind spots, kept deliberately:
   second.
 - A cloud value is in volts, with decimals where needed (``"57.4"``,
   ``"6.5"``). The raw local words of the same settings are ten times that.
+  Register 75 is whole percent in both.
 - Register 22 local raw words are divided by ten without masking. pylxpweb's
   table notes the register "also carries LSP function bits"; the shipped PV
   Start Voltage number does not mask either, so a set high bit shows as an
@@ -156,8 +157,7 @@ PV_CHARGE_PRIORITY_STOP_SOC_REPORTED = ReportedSettingSpec(
 
 PV_CHARGE_PRIORITY_STOP_VOLTAGE_REPORTED = ReportedSettingSpec(
     key="reported_pv_charge_priority_stop_voltage",
-    # Like register 99, pylxpweb has no local name for this one. A local-only entry
-    # doesn't read it, which would cost an extra request per parameter poll.
+    # Like register 99, pylxpweb has no local name for this one.
     setting=ParameterSetting(
         201,
         ("201",),

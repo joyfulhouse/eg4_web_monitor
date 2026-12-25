@@ -131,8 +131,11 @@ _REG99_RANGE: tuple[int, int] = (99, 1)
 # the raw "12"/"13"/"14" keys because pylxpweb has no name for them. Nothing in
 # the integration writes these registers.
 _CLOCK_RANGE: tuple[int, int] = (12, 3)
+# PV Charge Priority stop voltage (#617), shown read-only. Not joined with the read
+# of register 202: firmware that refuses 201 would take that control's value along.
+_REG201_RANGE: tuple[int, int] = (201, 1)
 _OPTIONAL_PARAMETER_RANGES: frozenset[tuple[int, int]] = frozenset(
-    {_REG99_RANGE, _CLOCK_RANGE}
+    {_REG99_RANGE, _REG201_RANGE, _CLOCK_RANGE}
 )
 
 
@@ -853,6 +856,7 @@ class LocalTransportMixin(_MixinBase):
                     179,
                     1,
                 ),  # Extended functions (FUNC_BAT_CHARGE/DISCHARGE_CONTROL, etc.)
+                _REG201_RANGE,
                 # Stop discharge voltage (_12K_HOLD_STOP_DISCHG_VOLT, decivolts
                 # raw — bead eg4-aa3t). Older pylxpweb without the reg-202 name
                 # mapping surfaces this read under the raw key "202" (unused).

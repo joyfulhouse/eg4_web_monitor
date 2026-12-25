@@ -203,6 +203,7 @@ class TestReadModbusParameters:
             (158, 2),
             (169, 1),
             (179, 1),
+            (201, 1),  # PV Charge Priority stop voltage, optional (#617)
             (202, 1),  # Stop discharge voltage (bead eg4-aa3t)
             (227, 2),
             # (231, 2) removed: PS1 is reg 206, reg 231 unknown (eg4-gfu5)
@@ -213,17 +214,18 @@ class TestReadModbusParameters:
         ]
         assert "PARAM_A" in result
 
-    async def test_reg99_failure_is_optional_and_keeps_the_read_complete(
-        self, hass, local_config_entry
+    @pytest.mark.parametrize("register", [99, 201])
+    async def test_reported_register_is_optional_and_keeps_the_read_complete(
+        self, hass, local_config_entry, register: int
     ):
-        """#626 review: a firmware that rejects register 99 must not fail the
-        100-103 controls' read, carry a stale "99" forward, or put the device
-        on the #282 retry floor. Only the reg-99 diagnostic goes unavailable."""
+        """#626 review: a firmware that rejects register 99 or 201 must not fail
+        its neighbours' read, carry a stale value forward, or put the device on
+        the #282 retry floor. Only that register's diagnostic goes unavailable."""
         local_config_entry.add_to_hass(hass)
         coordinator = EG4DataUpdateCoordinator(hass, local_config_entry)
 
         async def read(start: int, count: int) -> dict:
-            if (start, count) == (99, 1):
+            if (start, count) == (register, 1):
                 raise Exception("illegal data address")
             if (start, count) == (100, 4):
                 return {"HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT": 400}
@@ -239,7 +241,7 @@ class TestReadModbusParameters:
 
         assert complete is True
         assert result == {"HOLD_LEAD_ACID_DISCHARGE_CUT_OFF_VOLT": 400}
-        assert "99" not in result
+        assert str(register) not in result
 
     async def test_reg99_reads_under_its_raw_key(self, hass, local_config_entry):
         local_config_entry.add_to_hass(hass)
@@ -441,9 +443,9 @@ class TestReadModbusParameters:
             call.args for call in mock_transport.read_named_parameters.call_args_list
         ]
         assert (152, 6) in called_ranges
-        # 15 agnostic (incl. the optional reg-99 read, #626, and the optional
+        # 16 agnostic (incl. the optional reg-99 and 201 reads, #626/#617, and the optional
         # clock words, #728) + AC First (152, 6) + Generator (256, 4).
-        assert len(called_ranges) == 17
+        assert len(called_ranges) == 18
         # The (158, N) read widens on this family to also cover the AC-charge
         # SOC window (160-161, GH #331) — still one Modbus read.
         assert (158, 4) in called_ranges
@@ -660,12 +662,12 @@ class TestReadModbusParameters:
 
         result, _ = await coordinator._read_modbus_parameters(mock_transport)
 
-        # All 15 family-agnostic ranges (incl. the optional reg-99 read,
-        # #626, and the optional clock words, #728) attempted despite the
+        # All 16 family-agnostic ranges (incl. the optional reg-99 and 201
+        # reads, #626/#617, and the optional clock words, #728) attempted despite the
         # range-20 failure
-        assert call_count == 15
+        assert call_count == 16
         # Successful ranges contributed their params
-        assert len(result) == 14  # 15 total - 1 failed
+        assert len(result) == 15  # 16 total - 1 failed
 
     async def test_total_failure_returns_empty(self, hass, local_config_entry):
         """All register ranges failing returns empty dict."""
@@ -781,9 +783,9 @@ class TestReadModbusParameters:
             mock_transport, None, device=device
         )
 
-        # 15 family-agnostic ranges, incl. the optional reg-99 read (#626)
+        # 16 family-agnostic ranges, incl. the optional reg-99 and 201 reads
         # and the optional clock words (#728)
-        assert mock_transport.read_named_parameters.call_count == 15
+        assert mock_transport.read_named_parameters.call_count == 16
         assert "PARAM_A" in result
         assert complete is True
 
@@ -806,9 +808,9 @@ class TestReadModbusParameters:
             mock_transport, None, device=device
         )
 
-        # 15 family-agnostic ranges, incl. the optional reg-99 read (#626)
+        # 16 family-agnostic ranges, incl. the optional reg-99 and 201 reads
         # and the optional clock words (#728)
-        assert mock_transport.read_named_parameters.call_count == 15
+        assert mock_transport.read_named_parameters.call_count == 16
         assert complete is True
 
 
@@ -1521,12 +1523,13 @@ class TestStickyParameterCarryForward:
 # family-gated ranges — the daily Peak Shaving block (206,7) [PS1 power +
 # period-1 SOC/voltage + both schedule windows], its period-2 floors (218,2)
 # and PS2 power (232,1) (#592), Generator (256,4) and Off-Grid (269,6) (GH
-# #295 / PR #312, #328) = 20. History: PR #313 landed these tests with the
+# #295 / PR #312, #328) = 21. History: PR #313 landed these tests with the
 # pre-#312 count of 13, the merged branch read 16 (merge skew, not a bug),
 # #328's (206,1) made it 17, and #592 merged (209,4)+(206,1) into (206,7)
 # while adding (218,2)+(232,1) — net +1. #626 added the optional (99,1) = 19.
-# #728 added the optional clock words (12,3) = 20.
-_EXPECTED_HYBRID_READS = 20
+# #728 added the optional clock words (12,3) = 20. #617 added the optional
+# (201,1) = 21.
+_EXPECTED_HYBRID_READS = 21
 
 
 class TestLinkDownParameterGateCycle:

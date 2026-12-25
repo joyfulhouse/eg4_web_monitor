@@ -29,8 +29,8 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 ### ingest | PV Charge Priority stop values are registers 75 and 201 (#617)
 
 An earlier reply in #617 named register 144 as a candidate for the stop voltage, because it held the same number.
-That is the floating voltage. The portal's own key for register 201 (`_12K_HOLD_CHARGE_FIRST_VOLT`) and the values of
-two units settle it. H75 goes from `lineage-inferred` to `portal-correlated` and H201 is new in
+That is the floating voltage. The portal's own key for register 201 is `_12K_HOLD_CHARGE_FIRST_VOLT`, and the values of
+two units fit. H75 goes from `lineage-inferred` to `portal-correlated` and H201 is new in
 [registers.md](40-hardware/registers.md). Both are shown read-only; what a write does is unproven.
 
 ### ingest | The portal's name for register 99 (#626)
