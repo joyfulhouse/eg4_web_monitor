@@ -27,17 +27,12 @@ shown whose representation is not established.
 
 Known blind spots, kept deliberately:
 
-- Cloud register 99 is never decoded. Its cloud representation (volts or
-  decivolts, integer or decimal) has not been captured, so a cloud-sourced
-  register 99 is unavailable rather than scaled by a guess. Local raw reads
-  (÷10) are unaffected. A captured portal value of
-  ``HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF`` next to the portal's displayed value
-  would establish the format; cloud-only users can attach the
-  ``capture_evidence`` bundle (PR #778), whose ``parameters.<serial>.keys``
-  section carries the raw portal value with that PR's per-key values.
-- A cloud value is parsed as an integer string, as :func:`read_setting` does
-  for every register-tracked setting. A decimal cloud string such as
-  ``"140.0"`` is unavailable rather than reinterpreted.
+- The portal calls register 99 ``HOLD_LEAD_ACID_CHARGE_VOLT_REF``, not
+  ``..._VOLTAGE_REF`` as pylxpweb's canonical table says: recorded portal reads
+  of register 99 alone return the first name, and no recorded read has the
+  second.
+- A cloud value is in volts, with decimals where needed (``"57.4"``,
+  ``"6.5"``). The raw local words of the same settings are ten times that.
 - Register 22 local raw words are divided by ten without masking. pylxpweb's
   table notes the register "also carries LSP function bits"; the shipped PV
   Start Voltage number does not mask either, so a set high bit shows as an
@@ -61,6 +56,7 @@ from .const.modbus import PARAM_HOLD_START_PV_VOLT
 from .parameter_settings import (
     ParameterSetting,
     ParameterSourceName,
+    read_cloud_decimal,
     read_setting,
     setting_source,
 )
@@ -73,9 +69,6 @@ class ReportedSettingSpec:
     Attributes:
         key: Sensor key: translation key and unique-id suffix.
         setting: The register and its per-source spellings.
-        cloud_decodable: Whether a cloud-sourced value has an established
-            representation. False shows a cloud-sourced register as
-            unavailable.
         control_range: The matching control's display window ``(min, max)``
             in volts, for the ``outside_control_range`` flag; None when there
             is no such control.
@@ -84,7 +77,6 @@ class ReportedSettingSpec:
 
     key: str
     setting: ParameterSetting
-    cloud_decodable: bool
     control_range: tuple[float, float] | None
     icon: str
 
@@ -118,9 +110,12 @@ CHARGE_VOLTAGE_REFERENCE = ReportedSettingSpec(
     # pylxpweb has no local name for register 99, so local reads surface it
     # under the raw address key (guarded by tests).
     setting=ParameterSetting(
-        99, ("99",), ("HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF",), packed_time=False
+        99,
+        ("99",),
+        ("HOLD_LEAD_ACID_CHARGE_VOLT_REF",),
+        packed_time=False,
+        cloud_decimal=True,
     ),
-    cloud_decodable=False,
     control_range=None,
     icon="mdi:battery-charging-outline",
 )
@@ -134,8 +129,8 @@ PV_START_VOLTAGE_REPORTED = ReportedSettingSpec(
         (PARAM_HOLD_START_PV_VOLT,),
         (PARAM_HOLD_START_PV_VOLT,),
         packed_time=False,
+        cloud_decimal=True,
     ),
-    cloud_decodable=True,
     control_range=(PV_START_VOLTAGE_READ_MIN, PV_START_VOLTAGE_READ_MAX),
     icon="mdi:solar-power-variant",
 )
@@ -183,17 +178,21 @@ def decode_reported_setting(
     source = setting_source(library, params, setting)
     if source is None:
         return None
-    if source == "cloud" and not spec.cloud_decodable:
-        return None
     if source == "local" and library is None and not local_raw:
         return None
 
-    raw = read_setting(params, setting, source, library)
-    if raw is None:
+    volts: float | None
+    if source == "cloud":
+        volts = read_cloud_decimal(params, setting, library)
+    else:
+        raw = read_setting(params, setting, source, library)
+        volts = None if raw is None else raw / 10.0
+    if volts is None:
         return None
     key = spec.local_key if source == "local" else spec.cloud_key
     if library is not None and not _is_current(library, key):
         return None
 
-    value = round(raw / 10.0, 1) if source == "local" else float(raw)
-    return ReportedSetting(value=value, source=source, reported=params.get(key))
+    return ReportedSetting(
+        value=round(volts, 1), source=source, reported=params.get(key)
+    )

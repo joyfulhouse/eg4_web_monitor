@@ -27,7 +27,6 @@ from pylxpweb.constants.registers import (
     get_register_to_param_mapping,
 )
 from pylxpweb.parameter_freshness import ParameterFreshness
-from pylxpweb.registers.inverter_holding import BY_API_KEY as HOLDING_BY_API_KEY
 
 from custom_components.eg4_web_monitor.const.limits import (
     PV_START_VOLTAGE_READ_MAX,
@@ -49,7 +48,7 @@ SERIAL = "1234567890"
 COMPONENT = Path(__file__).parent.parent / "custom_components" / "eg4_web_monitor"
 
 REG99_LOCAL = "99"
-REG99_CLOUD = "HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF"
+REG99_CLOUD = "HOLD_LEAD_ACID_CHARGE_VOLT_REF"
 REG22 = "HOLD_START_PV_VOLT"
 
 
@@ -118,11 +117,13 @@ def test_http_cloud_strings_decode_as_reported_volts() -> None:
     reg99 = _sensor(coordinator, CHARGE_VOLTAGE_REFERENCE)
     pv = _sensor(coordinator, PV_START_VOLTAGE_REPORTED)
 
-    # Cloud register 99 has no captured format (review of #781): no guessed
-    # scale is published, so the entity is unavailable.
-    assert reg99.available is False
-    assert reg99.native_value is None
-    assert reg99.extra_state_attributes is None
+    assert reg99.available is True
+    assert reg99.native_value == 56.0
+    assert reg99.extra_state_attributes == {
+        "source": "cloud",
+        "register": 99,
+        "reported_value": "56",
+    }
     assert pv.available is True
     assert pv.native_value == 140.0
     assert pv.extra_state_attributes == {
@@ -140,33 +141,40 @@ def test_http_without_freshness_uses_cloud_strings() -> None:
     params = {REG99_CLOUD: "55", REG22: "180"}
     coordinator = _coordinator(params, freshness=None, local_raw=False)
 
-    assert _sensor(coordinator, CHARGE_VOLTAGE_REFERENCE).native_value is None
+    assert _sensor(coordinator, CHARGE_VOLTAGE_REFERENCE).native_value == 55.0
     assert _sensor(coordinator, PV_START_VOLTAGE_REPORTED).native_value == 180.0
 
 
-@pytest.mark.parametrize("cloud_value", ["55", "550", "5500", "55.0", 55, 550])
-def test_cloud_reg99_is_unavailable_until_its_format_is_captured(
-    cloud_value: Any,
+@pytest.mark.parametrize("with_freshness", [False, True])
+@pytest.mark.parametrize(
+    ("spec", "key", "local_key", "raw", "portal", "volts"),
+    [
+        # Portal and local values of two 12000XPs with the same settings (#725).
+        (CHARGE_VOLTAGE_REFERENCE, REG99_CLOUD, REG99_LOCAL, 574, "57.4", 57.4),
+        (PV_START_VOLTAGE_REPORTED, REG22, REG22, 65, "6.5", 6.5),
+    ],
+)
+def test_portal_and_local_read_show_the_same_volts(
+    spec: Any,
+    key: str,
+    local_key: str,
+    raw: int,
+    portal: str,
+    volts: float,
+    with_freshness: bool,
 ) -> None:
-    """No scale is assumed for a cloud register-99 value, whatever it looks like."""
-    for local_raw in (False, True):
-        assert (
-            decode_reported_setting(
-                {REG99_CLOUD: cloud_value},
-                CHARGE_VOLTAGE_REFERENCE,
-                freshness=None,
-                local_raw=local_raw,
-            )
-            is None
+    """The portal's decimal volts and the raw word give the same reading."""
+    for source, params in (("cloud", {key: portal}), ("local", {local_key: raw})):
+        freshness = (
+            _freshness((source, [(0, 125, params)]), installed=params)
+            if with_freshness
+            else None
         )
-    params = {REG99_CLOUD: cloud_value}
-    freshness = _freshness(("cloud", [(0, 127, params)]), installed=params)
-    assert (
-        decode_reported_setting(
-            params, CHARGE_VOLTAGE_REFERENCE, freshness=freshness, local_raw=True
+        reading = decode_reported_setting(
+            params, spec, freshness=freshness, local_raw=source == "local"
         )
-        is None
-    )
+        assert reading is not None
+        assert (reading.value, reading.source) == (volts, source)
 
 
 # ── LOCAL (raw register ints) ───────────────────────────────────────────────
@@ -216,10 +224,8 @@ def test_int_is_never_read_as_cloud_volts(value: int) -> None:
     )
 
 
-@pytest.mark.parametrize("cloud_value", ["140.0", "1.4e2", " 140x"])
-def test_non_integer_cloud_strings_are_unavailable(cloud_value: str) -> None:
-    """Cloud values parse as integer strings, like every register-tracked
-    setting (parameter_settings.read_setting); nothing is reinterpreted."""
+@pytest.mark.parametrize("cloud_value", ["140x", "", "nan", "inf", "--"])
+def test_cloud_strings_that_are_no_number_are_unavailable(cloud_value: str) -> None:
     assert (
         decode_reported_setting(
             {REG22: cloud_value},
@@ -478,11 +484,22 @@ def test_reg99_local_read_key_is_the_raw_address(family: str | None) -> None:
     assert CHARGE_VOLTAGE_REFERENCE.local_key == str(99)
 
 
-def test_cloud_names_match_the_canonical_holding_table() -> None:
-    assert HOLDING_BY_API_KEY[REG99_CLOUD].address == 99
-    assert HOLDING_BY_API_KEY[REG22].address == 22
-    assert CHARGE_VOLTAGE_REFERENCE.cloud_key == REG99_CLOUD
-    assert PV_START_VOLTAGE_REPORTED.cloud_key == REG22
+def test_cloud_names_are_what_the_portal_returns() -> None:
+    """The recorded portal reads decide, not pylxpweb's canonical table.
+
+    That table has another name for register 99, which no recorded read returns.
+    """
+    devices = Path(__file__).parent / "fixtures/product_baseline/devices"
+    single_reads: dict[int, set[str]] = {}
+    names: set[str] = set()
+    for path in devices.glob("*.json"):
+        for start, count, values in json.loads(path.read_text())["portal"]:
+            names.update(values)
+            if count == 1:
+                single_reads.setdefault(start, set()).update(values)
+    for spec in REPORTED_SETTING_SPECS:
+        assert single_reads[spec.register] == {spec.cloud_key}
+    assert "HOLD_LEAD_ACID_CHARGE_VOLTAGE_REF" not in names
     assert PV_START_VOLTAGE_REPORTED.local_key == REG22
 
 
@@ -585,9 +602,9 @@ async def test_hybrid_cloud_fallback_write_seed_is_never_shown_as_cloud_volts(
     assert pv.native_value == 140.0
     assert pv.extra_state_attributes is not None
     assert pv.extra_state_attributes["source"] == "cloud"
-    # Cloud register 99 has no captured format: unavailable, not scaled.
-    assert reg99.available is False
-    assert reg99.native_value is None
+    assert reg99.native_value == 55.0
+    assert reg99.extra_state_attributes is not None
+    assert reg99.extra_state_attributes["source"] == "cloud"
 
     # Cloud-fallback write of 140 V seeds the raw local form in place.
     coordinator.client = MagicMock()
