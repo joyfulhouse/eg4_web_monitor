@@ -101,6 +101,26 @@ inferred from old registry associations. This is one installation-wide
 warning: ignoring it also hides updates to the list of conflicts while the
 warning remains dismissed. Resolve all conflicts to clear it.
 
+### A battery is there twice after you moved it to another inverter
+
+A battery's device and entities carry the serial number of its inverter. If a battery now reports through another
+inverter, it gets a second device there, and the old one stops updating. Home Assistant can't merge the two histories,
+so the integration keeps both and shows a notice under **Settings > System > Repairs**.
+
+- **Update** automations and dashboards that still use the old entities.
+- **Keep the old history:** leave the old device as it is and ignore the notice.
+- **Remove it:** open the old device and select **Delete**. It can take up to 12 hours after the move until this works,
+  and a restart, a reload or a failed read starts the wait again (see
+  [below](#frequently-asked-questions)).
+
+The notice appears after five good reads in a row in which the new inverter reports the battery's serial number and the
+old one doesn't. After a move while Home Assistant is running, the integration keeps the last values under the old
+inverter for up to 6 hours, so restart Home Assistant if you don't want to wait.
+
+There is no notice for batteries without a serial number of their own, and if the inverters belong to different entries.
+If the old inverter has no battery left at all, an entry with a cloud connection may not show one either. The old
+battery's last values can then stay for longer than 6 hours, and **Delete** can be refused for longer than 12 hours.
+
 ### "Cannot connect to EG4 Web Monitor"
 
 **Possible causes:** internet down, the EG4 or Luxpower server temporarily

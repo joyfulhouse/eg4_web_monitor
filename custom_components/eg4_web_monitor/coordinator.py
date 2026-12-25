@@ -99,6 +99,7 @@ from .const import (
     PARAMETER_KEYS_WITH_TWO_MEANINGS,
 )
 from .battery_migration import async_migrate_battery_keys
+from .battery_moves import MoveEvidence, async_check_moved_batteries
 from .clock_discipline import ClockObserver
 from .bus_eligibility import evaluate_bus_owner_eligibility
 from .cloud_requests import (
@@ -872,6 +873,9 @@ class EG4DataUpdateCoordinator(
         self._battery_serial_to_key: dict[str, dict[str, str]] = {}
         # Next available index per inverter for the legacy shadow assignment.
         self._battery_next_index: dict[str, int] = {}
+        # Batteries that report through another inverter than before, by their old
+        # key; see battery_moves.py.
+        self.battery_moves: dict[str, MoveEvidence] = {}
         # One-shot guard for #252 battery-identity registry migrations:
         # (inverter serial, legacy key) pairs already migrated this session.
         self._battery_key_migrations_done: set[tuple[str, str]] = set()
@@ -1186,6 +1190,11 @@ class EG4DataUpdateCoordinator(
                     "deletions stay refused until it recovers",
                     exc_info=True,
                 )
+
+            try:
+                async_check_moved_batteries(self, data)
+            except Exception:  # noqa: BLE001 -- a notice must not fail the update
+                _LOGGER.warning("Checking for moved batteries failed", exc_info=True)
 
             # Inverter clock observation (#728): a tracked background task
             # when due; it never delays or fails this update.
