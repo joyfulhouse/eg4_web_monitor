@@ -156,6 +156,7 @@ re-export shim that exists only to satisfy hassfest. The per-file table is owned
 | `services.py` | `reconcile_history` (statistics backfill) and `fetch_events` (portal event log) |
 | `history_import.py` | `import_historical_data` — external statistics backfill with tz-migration and recovery snapshot |
 | `device_removal.py` | `async_remove_config_entry_device` and the observation ledger |
+| `battery_moves.py` | Repairs notice for a battery that now reports through another inverter (issue #836); changes nothing in the registry |
 | `battery_migration.py` | Legacy positional → canonical battery-key registry migration (issue #252) |
 | `utils.py` | ID generators, model/battery-key cleaners, `async_write_with_cloud_fallback`, family gates, Repairs helper, event normalizer |
 

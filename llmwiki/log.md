@@ -43,6 +43,16 @@ type code, so a local entry that stores the default model name 18KPV shows PV3 u
 afterwards only if the registry still has it. [DATA_MAPPING.md](../docs/DATA_MAPPING.md) has the rule. The two
 inputs come from the spec sheet; no 12kPV was read for this.
 
+### ingest | A notice for a battery that moved to another inverter (#836)
+
+`battery_moves.py` compares the battery serial numbers under each inverter. A move needs a read of both that
+succeeded since the last count, because a failed or carried-forward read of the old inverter looks the same as a
+missing battery. Nothing is renamed: the new device appears with the first read, before anything is confirmed, so
+both sets practically always exist, and history is never deleted automatically. The duplicate path of
+`battery_migration.py` deletes entities and is not used. While HA runs, the old inverter's last values are carried
+for up to 6 hours, and the notice waits for that. [diagnostics-repairs.md](10-integration/diagnostics-repairs.md)
+has the rule. Tested with simulated inverters only.
+
 ### ingest | No quick-charge status read after a failed poll read (#794)
 
 On a mute dongle the H233/H234 status read waited out a second response timeout right after the poll read had

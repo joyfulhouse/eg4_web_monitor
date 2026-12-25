@@ -1336,6 +1336,10 @@
       "title": "EPS apparent-power sensors removed from {model} {serial}",
       "description": "The **EPS Apparent Power L1** and **EPS Apparent Power L2** sensors have been removed from **{serial}** ({model}).\n\nFirmware analysis proves their backing registers are not apparent-power measurements on EG4 hybrid inverters: register 132 is a persistent threshold-gated event counter, and register 131 is a directional power field split by sign. Publishing either as a VA measurement corrupts long-term statistics.\n\nThe aggregate **EPS Apparent Power** sensor is unaffected, and the per-leg sensors remain available on EG4 off-grid inverters, where the same registers are genuine measurements.\n\nUpdate any automation or dashboard that referenced the removed entities. See issue #548 for the firmware evidence."
     },
+    "battery_moved": {
+      "title": "Battery {battery} now reports through inverter {new_inverter}",
+      "description": "Battery **{battery}** used to report through inverter **{old_inverter}**. Home Assistant can't merge two histories, so the battery now has two devices: the older values are under **{old_inverter}**, the new ones under **{new_inverter}**. Nothing was deleted.\n\nUpdate any automation or dashboard that still uses the entities under **{old_inverter}**.\n\nTo keep the old history, leave the old device as it is and ignore this notice. If you don't need it, open the battery's old device and select **Delete**. It can take up to 12 hours after the move until this works, and a restart starts the wait again. See issue #836."
+    },
     "pv3_sensors_removed": {
       "title": "PV3 sensors removed from {model} {serial}",
       "description": "The five **PV3** sensors (voltage, power, current, yield and lifetime yield) have been removed from **{serial}** ({model}).\n\nThis model has only two PV inputs, so these sensors had nothing to measure. PV1, PV2 and the PV totals do not change, and the recorded history is not deleted.\n\nUpdate any automation or dashboard that referenced the removed entities. See issue #821."
