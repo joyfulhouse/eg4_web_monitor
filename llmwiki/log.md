@@ -26,6 +26,12 @@ answer turned out to be unsound. Keep entries short and link the pages that chan
 
 ## 2026-12-24
 
+### ingest | No quick-charge status read after a failed poll read (#794)
+
+On a mute dongle the H233/H234 status read waited out a second response timeout right after the poll read had
+timed out. It is now skipped until a poll read succeeds; a status read from the cloud still runs.
+[data-flow-by-mode.md](10-integration/data-flow-by-mode.md) has the rule. Tested with a simulated transport only.
+
 ### ingest | Options flow links to the device sample form
 
 To report a model, an owner had to look up every value by hand. The options menu now offers a link that fills

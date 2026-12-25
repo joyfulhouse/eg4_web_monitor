@@ -1078,6 +1078,18 @@ def is_transport_link_down(device: Any) -> bool:
     return isinstance(link_down, bool) and link_down
 
 
+def last_local_read_failed(device: Any) -> bool:
+    """Whether the device's newest counted local read failed (#794).
+
+    True from the first failed poll read, before pylxpweb calls the link down,
+    until a poll read succeeds again.
+    """
+    if getattr(device, "transport", None) is None:
+        return False
+    failures = getattr(device, "transport_consecutive_failures", 0)
+    return is_transport_link_down(device) or (type(failures) is int and failures > 0)
+
+
 if TYPE_CHECKING:
 
     class _MixinBase:
@@ -1777,7 +1789,9 @@ class DeviceProcessingMixin(_MixinBase):
             # write reg 234 on off-grid/unresolved families — do not read
             # this comment as write symmetry (see
             # _read_offgrid_quick_charge_minute's warning).
-            if not uses_h234_quick_charge(device_data):
+            if not uses_h234_quick_charge(device_data) and not last_local_read_failed(
+                inverter
+            ):
                 quick_charge_minute = await self._read_offgrid_quick_charge_minute(
                     inverter
                 )
@@ -1847,6 +1861,11 @@ class DeviceProcessingMixin(_MixinBase):
         remaining sensor work in every mode. Carries the previous value
         forward when the throttle window has not elapsed or the read failed
         (a transient error must not flip the switch to a lying OFF).
+
+        A read over the local connection is skipped while the poll read before
+        it failed: on a mute dongle it would only wait out a second response
+        timeout (#794). The throttle isn't stamped then, so the next good poll
+        reads the status at once.
         """
         interval = 30  # seconds
         if not hasattr(self, "_last_status_fetch"):
@@ -1856,6 +1875,16 @@ class DeviceProcessingMixin(_MixinBase):
         qc_key = f"qc_{serial}"
         last_fetch = self._last_status_fetch.get(qc_key)
         if last_fetch is None or now - last_fetch >= interval:
+            if last_local_read_failed(
+                inverter
+            ) and not self._quick_charge_prefers_cloud(inverter, target):
+                _LOGGER.debug(
+                    "Skipping quick charge status read for %s: the last local "
+                    "read failed",
+                    serial,
+                )
+                self._carry_forward_quick_charge_status(serial, target)
+                return
             try:
                 status_dict = await self._read_quick_charge_status(inverter, target)
                 if status_dict is not None:

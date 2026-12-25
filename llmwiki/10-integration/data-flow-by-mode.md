@@ -30,6 +30,7 @@ sources:
   - resource: tests/test_local_startup_snapshot.py
   - resource: tests/test_hybrid_startup_registry.py
   - resource: tests/test_issue_790_dongle_reset_recovery.py
+  - resource: tests/test_issue_794_status_read_after_failed_poll.py
   - resource: tests/test_endpoint_raw_snapshot.py
   - resource: eg4_web_monitor issue #790 (discussion #746)
 verified-against:
@@ -52,7 +53,9 @@ verified-against:
 # with the library read routing they rely on checked at pylxpweb v0.10.0b22 (767a08b).
 # Combined local input read (#790) only: change set on base 6689c0a, with the
 # library behaviour it relies on checked at pylxpweb v0.10.0b23 (9a760c5).
-last-verified: 2026-12-18
+# Quick-charge status after a failed read (#794) only: change set on base cb581df2,
+# with pylxpweb v0.10.0.
+last-verified: 2026-12-24
 see-also:
   - ../00-orientation/repo-map.md
   - ../40-hardware/registers.md
@@ -208,6 +211,17 @@ completes and releases the gate (at most twice), so one combined read that holds
 the gate past 10 s still expires a parameter read queued behind it, with no
 renewal (`endpoint_bus.py` → `_TaskReentrantGate._release_if_idle`). None of this
 was observed in the field.
+
+*Quick-charge status after a failed read (#794).* `verified-against-code` in the
+#794 change set on `cb581df2`, with pylxpweb v0.10.0. `_fetch_quick_charge_status`
+runs right after the poll read, so on a mute dongle its H233/H234 read waited out
+a second response timeout. It is now skipped while
+`coordinator_mixins.py` → `last_local_read_failed` is true: the newest tracked
+read failed, or the link is down. The previous status is carried forward and the
+30 s throttle isn't stamped, so the next good poll reads at once. A status read
+that goes to the cloud still runs; only its local H234 mirror is skipped, and the
+Duration number then shows the start preference. Tested with a simulated
+transport only: `tests/test_issue_794_status_read_after_failed_poll.py`.
 
 *Combined-path deltas from the fan-out* (pylxpweb v0.10.0b23, all
 `verified-against-code`; the first two match 3.5.0, which used the same path):
