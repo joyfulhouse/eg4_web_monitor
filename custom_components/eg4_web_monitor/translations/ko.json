@@ -508,7 +508,7 @@
       },
       "control_mode_skipped": {
         "title": "일부 인버터를 건너뛰었습니다",
-        "description": "현재 모드가 확인된 인버터의 배터리 제어 모드는 업데이트되었지만, 다음 인버터는 현재 모드를 아직 읽지 못해 건너뛰었습니다: {skipped_inverters}.\n\n해당 인버터가 온라인 상태가 되고 매개변수가 새로고침된 후 다시 시도하세요.",
+        "description": "현재 모드가 확인된 인버터의 배터리 제어 모드는 업데이트되었지만, 다음 인버터는 현재 모드를 아직 읽지 못해 건너뛰었습니다: {skipped_inverters}.\n\n해당 인버터가 온라인 상태가 되고 매개변수가 새로고침된 후, 각 인버터의 Battery Charge Control 및 Battery Discharge Control 선택 엔티티를 사용하여 개별적으로 업데이트하세요.",
         "submit": "확인"
       }
     },

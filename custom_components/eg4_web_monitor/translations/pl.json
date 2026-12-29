@@ -508,7 +508,7 @@
       },
       "control_mode_skipped": {
         "title": "Pominięto niektóre falowniki",
-        "description": "Tryb sterowania baterią został zaktualizowany dla falowników o znanym bieżącym trybie, ale pominięto następujące falowniki, ponieważ ich bieżący tryb nie został jeszcze odczytany: {skipped_inverters}.\n\nSpróbuj ponownie, gdy te falowniki będą online, a ich parametry zostaną odświeżone.",
+        "description": "Tryb sterowania baterią został zaktualizowany dla falowników o znanym bieżącym trybie, ale pominięto następujące falowniki, ponieważ ich bieżący tryb nie został jeszcze odczytany: {skipped_inverters}.\n\nGdy te falowniki będą online, a ich parametry zostaną odświeżone, zaktualizuj je indywidualnie za pomocą encji wyboru Battery Charge Control i Battery Discharge Control każdego falownika.",
         "submit": "OK"
       }
     },

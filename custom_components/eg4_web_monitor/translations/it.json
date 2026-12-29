@@ -508,7 +508,7 @@
       },
       "control_mode_skipped": {
         "title": "Alcuni inverter sono stati saltati",
-        "description": "La modalità di controllo batteria è stata aggiornata sugli inverter di cui è nota la modalità attuale, ma i seguenti inverter sono stati saltati perché la loro modalità attuale non è ancora stata letta: {skipped_inverters}.\n\nRiprova quando questi inverter saranno online e i loro parametri saranno stati aggiornati.",
+        "description": "La modalità di controllo batteria è stata aggiornata sugli inverter di cui è nota la modalità attuale, ma i seguenti inverter sono stati saltati perché la loro modalità attuale non è ancora stata letta: {skipped_inverters}.\n\nQuando questi inverter saranno online e i loro parametri saranno stati aggiornati, aggiornali singolarmente tramite le entità di selezione Battery Charge Control e Battery Discharge Control di ciascun inverter.",
         "submit": "OK"
       }
     },

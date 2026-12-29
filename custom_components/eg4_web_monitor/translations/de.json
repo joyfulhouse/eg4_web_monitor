@@ -508,7 +508,7 @@
       },
       "control_mode_skipped": {
         "title": "Einige Wechselrichter wurden übersprungen",
-        "description": "Der Batterie-Steuerungsmodus wurde für die Wechselrichter aktualisiert, deren aktueller Modus bekannt ist. Die folgenden Wechselrichter wurden übersprungen, da ihr aktueller Modus noch nicht ausgelesen wurde: {skipped_inverters}.\n\nVersuchen Sie es erneut, sobald diese Wechselrichter online sind und ihre Parameter aktualisiert wurden.",
+        "description": "Der Batterie-Steuerungsmodus wurde für die Wechselrichter aktualisiert, deren aktueller Modus bekannt ist. Die folgenden Wechselrichter wurden übersprungen, da ihr aktueller Modus noch nicht ausgelesen wurde: {skipped_inverters}.\n\nSobald diese Wechselrichter online sind und ihre Parameter aktualisiert wurden, aktualisieren Sie sie einzeln über die Auswahlentitäten Battery Charge Control und Battery Discharge Control jedes Wechselrichters.",
         "submit": "OK"
       }
     },

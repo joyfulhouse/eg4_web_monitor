@@ -508,7 +508,7 @@
       },
       "control_mode_skipped": {
         "title": "Alguns inversores foram ignorados",
-        "description": "O modo de controlo da bateria foi atualizado nos inversores cujo modo atual é conhecido, mas os seguintes inversores foram ignorados porque o seu modo atual ainda não foi lido: {skipped_inverters}.\n\nTente novamente depois de esses inversores ficarem online e os seus parâmetros serem atualizados.",
+        "description": "O modo de controlo da bateria foi atualizado nos inversores cujo modo atual é conhecido, mas os seguintes inversores foram ignorados porque o seu modo atual ainda não foi lido: {skipped_inverters}.\n\nDepois de esses inversores ficarem online e os seus parâmetros serem atualizados, atualize-os individualmente utilizando as entidades de seleção Battery Charge Control e Battery Discharge Control de cada inversor.",
         "submit": "OK"
       }
     },

@@ -508,7 +508,7 @@
       },
       "control_mode_skipped": {
         "title": "Enkele omvormers zijn overgeslagen",
-        "description": "De batterijbesturingsmodus is bijgewerkt voor de omvormers waarvan de huidige modus bekend is, maar de volgende omvormers zijn overgeslagen omdat hun huidige modus nog niet is uitgelezen: {skipped_inverters}.\n\nProbeer het opnieuw zodra deze omvormers online zijn en hun parameters zijn vernieuwd.",
+        "description": "De batterijbesturingsmodus is bijgewerkt voor de omvormers waarvan de huidige modus bekend is, maar de volgende omvormers zijn overgeslagen omdat hun huidige modus nog niet is uitgelezen: {skipped_inverters}.\n\nZodra deze omvormers online zijn en hun parameters zijn vernieuwd, werk je ze afzonderlijk bij via de selectie-entiteiten Battery Charge Control en Battery Discharge Control van elke omvormer.",
         "submit": "OK"
       }
     },

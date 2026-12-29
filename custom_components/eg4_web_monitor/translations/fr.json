@@ -508,7 +508,7 @@
       },
       "control_mode_skipped": {
         "title": "Certains onduleurs ont été ignorés",
-        "description": "Le mode de contrôle de batterie a été mis à jour sur les onduleurs dont le mode actuel est connu, mais les onduleurs suivants ont été ignorés car leur mode actuel n'a pas encore été lu : {skipped_inverters}.\n\nRéessayez une fois ces onduleurs en ligne et leurs paramètres actualisés.",
+        "description": "Le mode de contrôle de batterie a été mis à jour sur les onduleurs dont le mode actuel est connu, mais les onduleurs suivants ont été ignorés car leur mode actuel n'a pas encore été lu : {skipped_inverters}.\n\nUne fois ces onduleurs en ligne et leurs paramètres actualisés, mettez-les à jour individuellement à l'aide des entités de sélection Battery Charge Control et Battery Discharge Control de chaque onduleur.",
         "submit": "OK"
       }
     },

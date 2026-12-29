@@ -508,7 +508,7 @@
       },
       "control_mode_skipped": {
         "title": "已略過部分逆變器",
-        "description": "已更新目前模式已知的逆變器的電池控制模式，但以下逆變器因尚未讀取到目前模式而被略過：{skipped_inverters}。\n\n請在這些逆變器上線並重新整理參數後再試一次。",
+        "description": "已更新目前模式已知的逆變器的電池控制模式，但以下逆變器因尚未讀取到目前模式而被略過：{skipped_inverters}。\n\n請在這些逆變器上線並重新整理參數後，使用各逆變器的 Battery Charge Control 與 Battery Discharge Control 選擇實體分別更新。",
         "submit": "確定"
       }
     },

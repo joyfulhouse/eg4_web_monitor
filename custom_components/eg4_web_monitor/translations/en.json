@@ -508,7 +508,7 @@
       },
       "control_mode_skipped": {
         "title": "Some inverters were skipped",
-        "description": "The battery control mode was updated on the inverters whose current mode is known, but the following inverters were skipped because their current mode has not been read yet: {skipped_inverters}.\n\nTry again after those inverters are online and their parameters have refreshed.",
+        "description": "The battery control mode was updated on the inverters whose current mode is known, but the following inverters were skipped because their current mode has not been read yet: {skipped_inverters}.\n\nOnce those inverters are online and their parameters have refreshed, update them individually using each inverter's Battery Charge Control and Battery Discharge Control select entities.",
         "submit": "OK"
       }
     },
