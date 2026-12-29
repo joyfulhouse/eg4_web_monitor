@@ -108,6 +108,11 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
     _control_mode_prefill: tuple[str, str] | None = None
     # Whether that form could show the live modes, and not only the stored ones.
     _form_built_while_loaded = False
+    _form_had_known_control_mode = False
+    # Pending options and skipped inverters when a partial control-mode write
+    # awaits the user acknowledging the skipped-inverter notice (#878).
+    _pending_options: dict[str, Any] | None = None
+    _skipped_control_inverters: list[str] = []
 
     async def async_step_battery_bus(
         self, user_input: dict[str, Any] | None = None
@@ -409,9 +414,12 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
                 user_input.get(CONF_CHARGE_CONTROL_MODE, CONTROL_MODE_SOC),
                 user_input.get(CONF_DISCHARGE_CONTROL_MODE, CONTROL_MODE_SOC),
             )
+            skipped_inverters: list[str] = []
             if prefill is None or submitted != prefill:
                 try:
-                    await self._apply_battery_control_mode(user_input)
+                    skipped_inverters = await self._apply_battery_control_mode(
+                        user_input
+                    )
                 except Exception as err:
                     _LOGGER.warning("Failed to apply battery control mode: %s", err)
                     errors["base"] = "control_mode_write_failed"
@@ -425,6 +433,20 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
                 options = dict(user_input)
                 if MODEL_LABELS in self.config_entry.options:
                     options[MODEL_LABELS] = self.config_entry.options[MODEL_LABELS]
+                if skipped_inverters:
+                    _LOGGER.warning(
+                        "Battery control mode applied to known inverters; "
+                        "skipped inverters whose current mode is unknown: %s",
+                        ", ".join(skipped_inverters),
+                    )
+                    self._pending_options = options
+                    self._skipped_control_inverters = skipped_inverters
+                    return self.async_show_form(
+                        step_id="control_mode_skipped",
+                        description_placeholders={
+                            "skipped_inverters": ", ".join(skipped_inverters)
+                        },
+                    )
                 return self.async_create_entry(title="", data=options)
 
         connection_type = self.config_entry.data.get(
@@ -595,6 +617,7 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         # the inverter's live regime so the user sees their actual setting.
         # Changing it reconfigures the inverter (see field description).
         self._form_built_while_loaded = self._is_loaded()
+        self._form_had_known_control_mode = self._has_known_control_mode()
         charge_default, discharge_default = self._current_control_modes()
         # Remember the pre-filled values so the submit handler can tell an
         # intentional regime change apart from an untouched picker.
@@ -642,6 +665,30 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         """Whether setup is complete; runtime_data exists before that."""
         return self.config_entry.state is config_entries.ConfigEntryState.LOADED
 
+    def _has_known_control_mode(self) -> bool:
+        """Whether at least one supported inverter has reg 179 polled (or none exist)."""
+        if not self._is_loaded():
+            return False
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        supported_found = False
+        for serial, device_data in self._devices().items():
+            if device_data.get(
+                "type"
+            ) != DEVICE_TYPE_INVERTER or not is_supported_control_model(device_data):
+                continue
+            supported_found = True
+            params = (
+                ((coordinator.data or {}).get("parameters", {}).get(serial, {}))
+                if coordinator is not None
+                else {}
+            )
+            if (
+                PARAM_FUNC_BAT_CHARGE_CONTROL in params
+                or PARAM_FUNC_BAT_DISCHARGE_CONTROL in params
+            ):
+                return True
+        return not supported_found
+
     def _first_inverter_serial(self) -> str | None:
         """Return the first inverter serial in the station, or None."""
         for serial, device_data in self._devices().items():
@@ -651,13 +698,30 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
                 return str(serial)
         return None
 
+    async def async_step_control_mode_skipped(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm saving options after skipping inverters with unknown live mode (#878)."""
+        if user_input is not None and self._pending_options is not None:
+            options = self._pending_options
+            self._pending_options = None
+            self._skipped_control_inverters = []
+            return self.async_create_entry(title="", data=options)
+        return self.async_show_form(
+            step_id="control_mode_skipped",
+            description_placeholders={
+                "skipped_inverters": ", ".join(self._skipped_control_inverters)
+            },
+        )
+
     def _current_control_modes(self) -> tuple[str, str]:
         """Return display defaults for the control-mode pickers.
 
         Prefers the inverter's live regime (reg 179) so the form reflects the
         user's actual setting — but ONLY when that register has actually been
         polled. If the live value is unknown (e.g. inverter momentarily
-        unreachable), the stored option is shown instead of a misleading SOC
+        unreachable), falls back to the next supported inverter with known
+        register 179, or to the stored option instead of a misleading SOC
         default, so saving the form cannot silently overwrite the user's mode.
         The same goes for an entry that isn't loaded.
         """
@@ -668,35 +732,61 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         discharge = self.config_entry.options.get(
             CONF_DISCHARGE_CONTROL_MODE, CONTROL_MODE_SOC
         )
-        serial = self._first_inverter_serial()
-        if coordinator is not None and serial is not None:
-            params = (coordinator.data or {}).get("parameters", {}).get(serial, {})
-            if PARAM_FUNC_BAT_CHARGE_CONTROL in params:
-                charge = coordinator.get_live_control_mode(serial)
-            if PARAM_FUNC_BAT_DISCHARGE_CONTROL in params:
-                discharge = coordinator.get_live_control_mode(serial, discharge=True)
+        if coordinator is not None:
+            for serial, device_data in self._devices().items():
+                if device_data.get(
+                    "type"
+                ) != DEVICE_TYPE_INVERTER or not is_supported_control_model(
+                    device_data
+                ):
+                    continue
+                params = (coordinator.data or {}).get("parameters", {}).get(serial, {})
+                if (
+                    PARAM_FUNC_BAT_CHARGE_CONTROL not in params
+                    and PARAM_FUNC_BAT_DISCHARGE_CONTROL not in params
+                ):
+                    continue
+                if PARAM_FUNC_BAT_CHARGE_CONTROL in params:
+                    charge = coordinator.get_live_control_mode(str(serial))
+                if PARAM_FUNC_BAT_DISCHARGE_CONTROL in params:
+                    discharge = coordinator.get_live_control_mode(
+                        str(serial), discharge=True
+                    )
+                break
         return charge, discharge
 
-    async def _apply_battery_control_mode(self, user_input: dict[str, Any]) -> None:
+    async def _apply_battery_control_mode(
+        self, user_input: dict[str, Any]
+    ) -> list[str]:
         """Write the chosen control mode to each inverter when it differs from live.
 
-        Skips inverters whose live regime is unknown (reg 179 not yet polled) to
-        avoid a spurious write based on a guessed default.
+        Refuses with ``HomeAssistantError`` when supported inverters exist and
+        none of them have a known live regime (reg 179 not yet polled), so a
+        change is never stored as if it had been written (#878). When only some
+        inverters have an unknown regime, writes the known ones and returns the
+        serial numbers of the skipped inverters so the caller can report them.
 
         Raises:
-            HomeAssistantError: If a write fails, or the entry isn't loaded now or
-                wasn't when the form was built (surfaced as a form error).
+            HomeAssistantError: If a write fails, no supported inverter has a
+                known live regime, or the entry isn't loaded now or wasn't when
+                the form was built (surfaced as a form error).
         """
         charge_mode = user_input.get(CONF_CHARGE_CONTROL_MODE, CONTROL_MODE_SOC)
         discharge_mode = user_input.get(CONF_DISCHARGE_CONTROL_MODE, CONTROL_MODE_SOC)
         if not self._is_loaded():
             # Nothing reaches the inverter, so don't store a mode it doesn't have.
             raise HomeAssistantError("the integration is not loaded")
-        if self._control_mode_prefill and not self._form_built_while_loaded:
+        if self._control_mode_prefill and (
+            not self._form_built_while_loaded or not self._form_had_known_control_mode
+        ):
             # The other picker may show a mode that the inverter doesn't have. The
             # form comes back with the live modes.
-            raise HomeAssistantError("the form was opened before the entry was loaded")
+            raise HomeAssistantError(
+                "the form was opened before the live control mode was known"
+            )
         coordinator = self.config_entry.runtime_data
+        known: list[str] = []
+        skipped: list[str] = []
         for serial, device_data in (coordinator.data or {}).get("devices", {}).items():
             if device_data.get(
                 "type"
@@ -708,7 +798,14 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
                 and PARAM_FUNC_BAT_DISCHARGE_CONTROL not in params
             ):
                 # Live regime unknown — don't guess and write.
+                skipped.append(str(serial))
                 continue
+            known.append(str(serial))
+        if not known and skipped:
+            raise HomeAssistantError(
+                f"current battery control mode is unknown for {', '.join(skipped)}"
+            )
+        for serial in known:
             live_charge = coordinator.get_live_control_mode(serial)
             live_discharge = coordinator.get_live_control_mode(serial, discharge=True)
             if charge_mode == live_charge and discharge_mode == live_discharge:
@@ -716,3 +813,4 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
             await coordinator.async_write_battery_control_mode(
                 serial, charge_mode, discharge_mode
             )
+        return skipped

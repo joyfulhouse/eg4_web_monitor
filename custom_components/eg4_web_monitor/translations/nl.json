@@ -505,6 +505,11 @@
         "title": "Dit model delen",
         "description": "Dit helpt ons je omvormermodel te herkennen, vooral als de naam of de sensoren niet kloppen.\n\n**[Formulier op GitHub openen]({url})**\n\nDeze antwoorden zijn al ingevuld:\n\n{answers}\n\nVul het model op de sticker van de omvormer en het aantal MPPT’s (onafhankelijke PV-ingangen) aan.\n\nEr wordt niets verzonden totdat je het formulier op GitHub indient. Je hebt een GitHub-account nodig en alles in het formulier is openbaar. De antwoorden hierboven bevatten geen serienummer, wachtwoord of stationsnaam.",
         "submit": "Terug"
+      },
+      "control_mode_skipped": {
+        "title": "Enkele omvormers zijn overgeslagen",
+        "description": "De batterijbesturingsmodus is bijgewerkt voor de omvormers waarvan de huidige modus bekend is, maar de volgende omvormers zijn overgeslagen omdat hun huidige modus nog niet is uitgelezen: {skipped_inverters}.\n\nProbeer het opnieuw zodra deze omvormers online zijn en hun parameters zijn vernieuwd.",
+        "submit": "OK"
       }
     },
     "error": {

@@ -505,6 +505,11 @@
         "title": "Compartilhar este modelo",
         "description": "Isso nos ajuda a reconhecer o modelo do seu inversor, principalmente se o nome ou os sensores estiverem errados.\n\n**[Abrir o formulário no GitHub]({url})**\n\nEstas respostas já estão preenchidas:\n\n{answers}\n\nAcrescente o modelo que está na etiqueta do inversor e o número de MPPTs (entradas FV independentes).\n\nNada é enviado até que você envie o formulário no GitHub. É necessária uma conta do GitHub, e todo o conteúdo do formulário é público. As respostas acima não contêm número de série, senha nem nome da estação.",
         "submit": "Voltar"
+      },
+      "control_mode_skipped": {
+        "title": "Alguns inversores foram ignorados",
+        "description": "O modo de controlo da bateria foi atualizado nos inversores cujo modo atual é conhecido, mas os seguintes inversores foram ignorados porque o seu modo atual ainda não foi lido: {skipped_inverters}.\n\nTente novamente depois de esses inversores ficarem online e os seus parâmetros serem atualizados.",
+        "submit": "OK"
       }
     },
     "error": {
