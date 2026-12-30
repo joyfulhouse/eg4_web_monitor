@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Pre-release for testing. Requires Home Assistant 2026.11.0 or newer and
 [pylxpweb 0.12.0](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.12.0),
 which Home Assistant installs. Stable `Latest` remains `v3.5.2` while live
-12000XP verification (#776) is still outstanding.
+12000XP verification (#659, #776) is still outstanding.
 
 **Nothing in this version has run on a real inverter, GridBOSS or battery yet.**
 It was tested with recorded data and simulated devices.
