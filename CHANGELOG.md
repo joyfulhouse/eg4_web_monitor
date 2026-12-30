@@ -7,13 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.6.0-beta.2] - 2026-12-29
+
+Pre-release for testing. Requires Home Assistant 2026.11.0 or newer and
+[pylxpweb 0.12.0](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.12.0),
+which Home Assistant installs. Stable `Latest` remains `v3.5.2` while live
+12000XP verification (#659, #776) is still outstanding.
+
+**Nothing in this version has run on a real inverter, GridBOSS or battery yet.**
+It was tested with recorded data and simulated devices.
+
+### Added
+
+- Support device type code `2060` (`LXP-LB-EU 12K` / `FAAB-2A2B`) via `pylxpweb 0.12.0`
+  (joyfulhouse/pylxpweb#512, joyfulhouse/pylxpweb#519).
+
 ### Fixed
 
-- Changing the battery charge or discharge control mode under **Configure** now refuses the
-  change instead of storing an unapplied mode when no supported inverter's live mode (register
-  179) has been read yet. When only some inverters have an unknown live mode, known inverters
-  are updated and a follow-up dialog names the skipped inverters and directs you to each
-  inverter's own control-mode select entities once online (#878).
+- **Hybrid runtime battery discovery (#885):** a battery with its own serial number
+  connected or moved onto a hybrid inverter while Home Assistant is running now appears
+  without a restart or reload (noticed on the next refresh cycle plus up to one cloud
+  cache interval and any portal sync delay), via `pylxpweb 0.12.0` (joyfulhouse/pylxpweb#516).
+- **Battery control mode options (#878):** changing the battery charge or discharge
+  control mode under **Configure** now refuses the change instead of storing an
+  unapplied mode when no supported inverter's live mode (register 179) has been read yet.
+  When only some inverters have an unknown live mode, known inverters are updated and a
+  follow-up dialog names the skipped inverters and directs you to each inverter's own
+  control-mode select entities once online (#889).
+
+### Changed
+
+- Require `pylxpweb==0.12.0` (up from `0.11.0`).
+- Note: the GitHub **Device Sample** issue form used by **Share this model** was also
+  fixed in joyfulhouse/pylxpweb#515 so attaching diagnostics no longer reverts (#886).
 
 ## [3.6.0-beta.1] - 2026-12-25
 
@@ -1675,7 +1701,9 @@ The biggest release in the integration's history: 279 commits, 43 beta/RC releas
 
 - Requires `pylxpweb>=0.4.4`
 
-[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.8...HEAD
+[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.6.0-beta.2...HEAD
+[3.6.0-beta.2]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.6.0-beta.1...v3.6.0-beta.2
+[3.6.0-beta.1]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2...v3.6.0-beta.1
 [3.5.2-beta.8]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.7...v3.5.2-beta.8
 [3.5.2-beta.7]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.6...v3.5.2-beta.7
 [3.5.2-beta.6]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.5...v3.5.2-beta.6
