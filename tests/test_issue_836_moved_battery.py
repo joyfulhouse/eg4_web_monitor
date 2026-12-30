@@ -251,16 +251,34 @@ async def test_a_battery_that_moves_back_leaves_one_notice(
 
 
 async def test_a_move_while_home_assistant_runs(hass, freezer, moved) -> None:
-    """The last values under the old inverter are kept for up to 6 hours.
-
-    The hybrid case passes only because each step is long enough for the library
-    to ask the cloud. With shorter ones the battery needs a reload (#885).
-    """
+    """The last values under the old inverter are kept for up to 6 hours."""
     site, entry, _ = moved
     await _reads(hass, freezer, entry, 30)
     assert not _all_issues(hass)
     await _reads(hass, freezer, entry, 40)
     assert _issue(hass, site.old)
+
+
+async def test_hybrid_new_battery_appears_at_one_minute_cadence_without_restart(
+    hass, freezer
+) -> None:
+    """A battery connected or moved onto a hybrid inverter appears without a reload (#885)."""
+    freezer.move_to(NOW)
+    site = _Site()
+    with fake_wire(site):
+        entry = await build_entry(site, "hybrid")
+        await start(hass, site, entry, freezer)
+        assert not _device(hass, entry, f"{site.new}-{MOVES}")
+        site.connect({site.old: [STAYS_OLD], site.new: [STAYS_NEW, MOVES]})
+        for _ in range(10):
+            freezer.tick(timedelta(minutes=1))
+            await entry.runtime_data.async_refresh()
+            await hass.async_block_till_done(wait_background_tasks=True)
+            if _device(hass, entry, f"{site.new}-{MOVES}"):
+                break
+        assert _device(hass, entry, f"{site.new}-{MOVES}")
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
 
 
 @pytest.mark.parametrize("restart", [True, False])
