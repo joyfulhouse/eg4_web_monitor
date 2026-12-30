@@ -505,6 +505,11 @@
         "title": "Share this model",
         "description": "This helps us recognize your inverter model, above all if it is shown with a wrong name or sensors.\n\n**[Open the form on GitHub]({url})**\n\nThese answers are filled in for you:\n\n{answers}\n\nPlease add the model from the sticker on the inverter and its number of MPPTs (independent PV inputs).\n\nNothing is sent until you submit the form on GitHub. You need a GitHub account, and everything in the form is public. The answers above contain no serial number, password or station name.",
         "submit": "Back"
+      },
+      "control_mode_skipped": {
+        "title": "Some inverters were skipped",
+        "description": "The battery control mode was updated on the inverters whose current mode is known, but the following inverters were skipped because their current mode has not been read yet: {skipped_inverters}.\n\nOnce those inverters are online and their parameters have refreshed, update them individually using each inverter's Battery Charge Control and Battery Discharge Control select entities.",
+        "submit": "OK"
       }
     },
     "error": {

@@ -505,6 +505,11 @@
         "title": "分享此型號",
         "description": "這有助於我們識別您的逆變器型號，尤其是在名稱或感測器不正確時。\n\n**[在 GitHub 上開啟表單]({url})**\n\n以下答案已為您填好：\n\n{answers}\n\n請補充逆變器標籤上的型號以及 MPPT（獨立 PV 輸入）的數量。\n\n在 GitHub 上提交表單之前，不會傳送任何內容。您需要 GitHub 帳戶，而且表單中的所有內容都是公開的。上述答案不含序號、密碼或電站名稱。",
         "submit": "返回"
+      },
+      "control_mode_skipped": {
+        "title": "已略過部分逆變器",
+        "description": "已更新目前模式已知的逆變器的電池控制模式，但以下逆變器因尚未讀取到目前模式而被略過：{skipped_inverters}。\n\n請在這些逆變器上線並重新整理參數後，使用各逆變器的 Battery Charge Control 與 Battery Discharge Control 選擇實體分別更新。",
+        "submit": "確定"
       }
     },
     "error": {

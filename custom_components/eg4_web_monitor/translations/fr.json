@@ -505,6 +505,11 @@
         "title": "Partager ce modèle",
         "description": "Cela nous aide à reconnaître votre modèle d’onduleur, surtout si le nom ou les capteurs ne sont pas corrects.\n\n**[Ouvrir le formulaire sur GitHub]({url})**\n\nCes réponses sont déjà remplies :\n\n{answers}\n\nAjoutez le modèle indiqué sur l’étiquette de l’onduleur et son nombre de MPPT (entrées PV indépendantes).\n\nRien n’est envoyé tant que vous n’avez pas validé le formulaire sur GitHub. Il faut un compte GitHub, et tout le contenu du formulaire est public. Les réponses ci-dessus ne contiennent ni numéro de série, ni mot de passe, ni nom de station.",
         "submit": "Retour"
+      },
+      "control_mode_skipped": {
+        "title": "Certains onduleurs ont été ignorés",
+        "description": "Le mode de contrôle de batterie a été mis à jour sur les onduleurs dont le mode actuel est connu, mais les onduleurs suivants ont été ignorés car leur mode actuel n'a pas encore été lu : {skipped_inverters}.\n\nUne fois ces onduleurs en ligne et leurs paramètres actualisés, mettez-les à jour individuellement à l'aide des entités de sélection Battery Charge Control et Battery Discharge Control de chaque onduleur.",
+        "submit": "OK"
       }
     },
     "error": {

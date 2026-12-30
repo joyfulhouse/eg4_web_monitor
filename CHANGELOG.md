@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Changing the battery charge or discharge control mode under **Configure** now refuses the
+  change instead of storing an unapplied mode when no supported inverter's live mode (register
+  179) has been read yet. When only some inverters have an unknown live mode, known inverters
+  are updated and a follow-up dialog names the skipped inverters and directs you to each
+  inverter's own control-mode select entities once online (#878).
+
 ## [3.6.0-beta.1] - 2026-12-25
 
 Pre-release for testing. Requires Home Assistant 2026.11.0 or newer and [pylxpweb 0.11.0](https://github.com/joyfulhouse/pylxpweb/releases/tag/v0.11.0), which Home Assistant installs. Take a backup, install, then restart Home Assistant.

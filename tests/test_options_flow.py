@@ -489,7 +489,9 @@ class TestOptionsBatteryControlMode:
         coordinator.get_live_control_mode.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_apply_skips_write_when_reg179_unpolled(self):
+    async def test_apply_refuses_write_when_all_inverters_reg179_unpolled(self):
+        from homeassistant.exceptions import HomeAssistantError
+
         from custom_components.eg4_web_monitor.const import (
             CONF_CHARGE_CONTROL_MODE,
             CONF_DISCHARGE_CONTROL_MODE,
@@ -500,13 +502,157 @@ class TestOptionsBatteryControlMode:
             parameters={},  # unknown live regime
         )
         coordinator.async_write_battery_control_mode = AsyncMock()
-        await flow._apply_battery_control_mode(
-            {
+        with pytest.raises(HomeAssistantError, match="INV1"):
+            await flow._apply_battery_control_mode(
+                {
+                    CONF_CHARGE_CONTROL_MODE: "voltage",
+                    CONF_DISCHARGE_CONTROL_MODE: "voltage",
+                }
+            )
+        coordinator.async_write_battery_control_mode.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_all_inverters_unknown_refuses_change_and_keeps_stored_options(self):
+        """When no supported inverter's mode is known, refuse and do not save (#878)."""
+        from custom_components.eg4_web_monitor.const import (
+            CONF_CHARGE_CONTROL_MODE,
+            CONF_DISCHARGE_CONTROL_MODE,
+        )
+
+        flow, coordinator = self._make_flow(
+            options={
+                CONF_CHARGE_CONTROL_MODE: "soc",
+                CONF_DISCHARGE_CONTROL_MODE: "soc",
+            },
+            parameters={},  # reg 179 not yet polled
+        )
+        coordinator.async_write_battery_control_mode = AsyncMock()
+        await flow.async_step_init(user_input=None)
+        result = await flow.async_step_init(
+            user_input={
                 CONF_CHARGE_CONTROL_MODE: "voltage",
+                CONF_DISCHARGE_CONTROL_MODE: "soc",
+            }
+        )
+        assert result["type"].value == "form"
+        assert result["errors"] == {"base": "control_mode_write_failed"}
+        coordinator.async_write_battery_control_mode.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_partial_unknown_writes_known_and_names_skipped_inverters(self):
+        """When only some inverters have unknown mode, write known ones and name skipped (#878)."""
+        from custom_components.eg4_web_monitor.const import (
+            CONF_CHARGE_CONTROL_MODE,
+            CONF_DISCHARGE_CONTROL_MODE,
+        )
+
+        flow, coordinator = self._make_flow(
+            options={},
+            parameters={
+                "FUNC_BAT_CHARGE_CONTROL": True,
+                "FUNC_BAT_DISCHARGE_CONTROL": True,
+            },
+        )
+        coordinator.data["devices"]["INV2"] = {
+            "type": "inverter",
+            "features": {
+                "inverter_family": "EG4_HYBRID",
+                "device_type_code": 2092,
+            },
+        }
+        coordinator.data["parameters"]["INV2"] = {}
+        coordinator.async_write_battery_control_mode = AsyncMock()
+
+        await flow.async_step_init(user_input=None)  # prefill = voltage/voltage
+        result = await flow.async_step_init(
+            user_input={
+                CONF_CHARGE_CONTROL_MODE: "soc",
                 CONF_DISCHARGE_CONTROL_MODE: "voltage",
             }
         )
+        coordinator.async_write_battery_control_mode.assert_awaited_once_with(
+            "INV1", "soc", "voltage"
+        )
+        assert result["type"].value == "form"
+        assert result["step_id"] == "control_mode_skipped"
+        assert result["description_placeholders"] == {"skipped_inverters": "INV2"}
+
+        done = await flow.async_step_control_mode_skipped(user_input={})
+        assert done["type"].value == "create_entry"
+        assert done["data"][CONF_CHARGE_CONTROL_MODE] == "soc"
+
+    def test_prefill_uses_known_inverter_when_first_is_unknown(self):
+        """If the first inverter's reg 179 is unknown, prefill from the next known one (#878)."""
+        from custom_components.eg4_web_monitor.const import (
+            CONF_CHARGE_CONTROL_MODE,
+            CONF_DISCHARGE_CONTROL_MODE,
+        )
+
+        flow, coordinator = self._make_flow(
+            options={
+                CONF_CHARGE_CONTROL_MODE: "soc",
+                CONF_DISCHARGE_CONTROL_MODE: "soc",
+            },
+            parameters={},
+        )
+        coordinator.data["devices"]["INV2"] = {
+            "type": "inverter",
+            "features": {
+                "inverter_family": "EG4_HYBRID",
+                "device_type_code": 2092,
+            },
+        }
+        coordinator.data["parameters"]["INV2"] = {
+            "FUNC_BAT_CHARGE_CONTROL": True,
+            "FUNC_BAT_DISCHARGE_CONTROL": True,
+        }
+        assert flow._current_control_modes() == ("voltage", "voltage")
+
+    @pytest.mark.asyncio
+    async def test_form_opened_before_reg179_polled_refuses_until_reloaded(self):
+        """If reg 179 arrives while the form is open, refuse once so untouched picker isn't guessed (#878)."""
+        from custom_components.eg4_web_monitor.const import (
+            CONF_CHARGE_CONTROL_MODE,
+            CONF_DISCHARGE_CONTROL_MODE,
+        )
+
+        flow, coordinator = self._make_flow(
+            options={
+                CONF_CHARGE_CONTROL_MODE: "soc",
+                CONF_DISCHARGE_CONTROL_MODE: "soc",
+            },
+            parameters={},
+        )
+        coordinator.async_write_battery_control_mode = AsyncMock()
+        await flow.async_step_init(user_input=None)  # opened with unknown live mode
+
+        # Reg 179 arrives while the form is open (live is voltage/voltage).
+        coordinator.data["parameters"]["INV1"] = {
+            "FUNC_BAT_CHARGE_CONTROL": True,
+            "FUNC_BAT_DISCHARGE_CONTROL": True,
+        }
+        result = await flow.async_step_init(
+            user_input={
+                CONF_CHARGE_CONTROL_MODE: "voltage",
+                CONF_DISCHARGE_CONTROL_MODE: "soc",
+            }
+        )
+        assert result["type"].value == "form"
+        assert result["errors"] == {"base": "control_mode_write_failed"}
         coordinator.async_write_battery_control_mode.assert_not_called()
+
+        # The re-shown form now has live prefill (voltage/voltage), so submit works.
+        assert flow._control_mode_prefill == ("voltage", "voltage")
+        done = await flow.async_step_init(
+            user_input={
+                CONF_CHARGE_CONTROL_MODE: "soc",
+                CONF_DISCHARGE_CONTROL_MODE: "voltage",
+            }
+        )
+        assert done["type"].value == "create_entry"
+        coordinator.async_write_battery_control_mode.assert_awaited_once_with(
+            "INV1", "soc", "voltage"
+        )
 
     @pytest.mark.asyncio
     async def test_unrelated_save_does_not_rewrite_mixed_regimes(self):

@@ -505,6 +505,11 @@
         "title": "Condividi questo modello",
         "description": "Questo ci aiuta a riconoscere il modello del tuo inverter, soprattutto se il nome o i sensori non sono corretti.\n\n**[Apri il modulo su GitHub]({url})**\n\nQueste risposte sono già compilate:\n\n{answers}\n\nAggiungi il modello riportato sull’etichetta dell’inverter e il numero di MPPT (ingressi FV indipendenti).\n\nNon viene inviato nulla finché non invii il modulo su GitHub. Serve un account GitHub e tutto il contenuto del modulo è pubblico. Le risposte qui sopra non contengono numero di serie, password o nome dell’impianto.",
         "submit": "Indietro"
+      },
+      "control_mode_skipped": {
+        "title": "Alcuni inverter sono stati saltati",
+        "description": "La modalità di controllo batteria è stata aggiornata sugli inverter di cui è nota la modalità attuale, ma i seguenti inverter sono stati saltati perché la loro modalità attuale non è ancora stata letta: {skipped_inverters}.\n\nQuando questi inverter saranno online e i loro parametri saranno stati aggiornati, aggiornali singolarmente tramite le entità di selezione Battery Charge Control e Battery Discharge Control di ciascun inverter.",
+        "submit": "OK"
       }
     },
     "error": {
