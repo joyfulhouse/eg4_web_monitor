@@ -24,6 +24,18 @@ subject, never as "above" or "below". Record what changed and *why it was wrong 
 The reasoning is the durable part, and several entries exist only because a plausible
 answer turned out to be unsound. Keep entries short and link the pages that changed.
 
+## 2026-12-31
+
+### ingest | An LXP-LB-BR has two PV inputs (#853)
+
+Type code 44 alone could not settle this, because an 18kPV with three PV inputs reports it too (#728), and the earlier
+diagnostics had no PV power. Two cloud-only units now show PV1 and PV2 producing in daylight with PV3 at 0-0.1 V, the
+data sheet lists two MPPTs, and the product code in the serial number differs (`0T`, against `67` on that 18kPV). The
+PV3 lifetime yields of 3.0 and 4.5 kWh, against about 5000 kWh for PV1 and PV2, are noise. `utils.py` → `is_lxp_lb_br`
+needs type code, firmware and product code together. It has its own answer, as `is_12kpv` does, because
+`two_pv_inputs` also selects the consumption formula of a 12000XP. [DATA_MAPPING.md](../docs/DATA_MAPPING.md) has the
+rule.
+
 ## 2026-12-25
 
 ### ingest | 3.6.0-beta.1 on pylxpweb 0.11.0

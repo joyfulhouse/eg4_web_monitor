@@ -577,6 +577,13 @@ name, or with the PV string count that pylxpweb 0.11 derives from the same ratin
 default, 18KPV, and PV3 stays. The answer is remembered for each serial until another type code is read, so a failed
 read doesn't bring PV3 back.
 
+**PV inputs of an LXP-LB-BR.** It has two PV inputs (data sheet, and two units in daylight: PV1 and PV2 at 335-345 V
+with 1.5-2.3 kW each, PV3 at 0-0.1 V and 0 W; [#853](https://github.com/joyfulhouse/eg4_web_monitor/issues/853)). Some
+18kPVs with three inputs report type code 44 as well, and the portal calls an LXP-LB-BR "LXP-LB-US 10K". `utils.py` →
+`is_lxp_lb_br` therefore needs type code 44, `EAAB` firmware and the product code `0T`, which is characters 5 and 6 of
+the serial number. The known 18kPV with type code 44 has `FAAB` firmware and `67`. An LXP-LB with another product code
+keeps PV3.
+
 > **Note**: See `pylxpweb/docs/DEVICE_TYPES.md` for full bit layout documentation,
 > validated device table, and example decodings.
 

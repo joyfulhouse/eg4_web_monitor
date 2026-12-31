@@ -2309,7 +2309,7 @@ class LocalTransportMixin(_MixinBase):
                 # These sensors would then be created and removed at every start,
                 # so they wait for the first live read.
                 features["no_eps_apparent_power_per_leg"] = True
-            if answers["two_pv_inputs"] is None and dtc:
+            if dtc and None in (answers["two_pv_inputs"], answers["is_lxp_lb_br"]):
                 # Without a stored firmware version, PV3 waits for the first
                 # live read. Sensors created here would stay.
                 features["pv_string_count"] = 2
