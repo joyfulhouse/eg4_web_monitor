@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 import pytest
 
 from custom_components.eg4_web_monitor.const import DOMAIN, PV3_SENSORS
@@ -36,6 +36,14 @@ KV18_SERIAL = "1234675678"
         (44, "FAAB-2727", BR_SERIAL, False),
         (2092, "EAAB-2A2B", BR_SERIAL, False),
         (44, "EAAB-2A2B", "", False),
+        # Typed by hand in an old entry. The spaces don't count.
+        (44, "EAAB-2A2B", f" {BR_SERIAL} ", True),
+        (44, "EAAB-2A2B", " 1230T45678", False),
+        # Not a serial number.
+        (44, "EAAB-2A2B", "12340T", False),
+        (44, "EAAB-2A2B", "12340T56789", False),
+        (44, "EAAB-2A2B", "12340T-678", False),
+        (44, "EAAB-2A2B", "12340T567\u0663", False),
         # Not read (yet).
         (44, "Unknown", BR_SERIAL, None),
         (44, None, BR_SERIAL, None),
@@ -105,25 +113,89 @@ async def test_lxp_lb_br_has_no_pv3(
         if issue is not None:
             assert issue.translation_placeholders["model"] == "LXP-LB-BR"
 
+            ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
+
         await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
-        await _cycles(hass, freezer, entry, 2)
-        assert _pv3(hass, entry) == set()
-        await _unload(hass, entry)
-
-
-async def test_pv3_waits_for_the_firmware_version(hass, freezer) -> None:
-    """Without a stored version, no sensor is created that would go again."""
-    freezer.move_to(NOW)
-    site = _FailingSite([_device(BR_SERIAL)])
-    with fake_wire(site):
-        entry = await build_entry(site, "modbus")
-        entry.data["local_transports"][0]["firmware_version"] = "Unknown"
-        await start(hass, site, entry, freezer, refreshes=0)
         assert _pv3(hass, entry) == set()
         await _cycles(hass, freezer, entry, 2)
         assert _pv3(hass, entry) == set()
         assert _issue(hass, BR_SERIAL) is None
+        if firmware_fails:
+            # The portal has its own version; see the next test.
+            assert (site.left < 1000) is (mode in ("modbus", "dongle"))
+        await _unload(hass, entry)
+
+
+class _NoPortalFirmware(_FailingSite):
+    """The portal leaves out the firmware version while ``missing`` is set."""
+
+    missing = False
+    hits = 0
+
+    def request(self, endpoint, data):
+        answer = super().request(endpoint, data)
+        if self.missing and "fwCode" in answer:
+            self.hits += 1
+            answer = {key: value for key, value in answer.items() if key != "fwCode"}
+        return answer
+
+
+@pytest.mark.parametrize("mode", ["cloud", "hybrid"])
+async def test_a_missing_portal_version_does_not_bring_pv3_back(
+    hass, freezer, mode
+) -> None:
+    freezer.move_to(NOW)
+    site = _NoPortalFirmware([_device(BR_SERIAL)])
+    with fake_wire(site):
+        entry = await build_entry(site, mode)
+        await start(hass, site, entry, freezer, refreshes=0)
+        assert _pv3(hass, entry) == set()
+        site.missing = True
+        for _ in range(3):
+            await _cycles(hass, freezer, entry, 1)
+            assert _pv3(hass, entry) == set()
+        assert site.hits
+        assert _issue(hass, BR_SERIAL) is None
+        await _unload(hass, entry)
+
+
+@pytest.mark.parametrize("stored", ["Unknown", "FAAB-2A2B"])
+async def test_pv3_waits_for_the_first_live_read(hass, freezer, stored) -> None:
+    """No start creates sensors that go again, also if the stored version is wrong."""
+    freezer.move_to(NOW)
+    site = _FailingSite([_device(BR_SERIAL)])
+    with fake_wire(site):
+        entry = await build_entry(site, "modbus")
+        entry.data["local_transports"][0]["firmware_version"] = stored
+        entry.add_to_hass(hass)
+        _register_all(hass, entry, BR_SERIAL)
+        await start(hass, site, entry, freezer, refreshes=0)
+        await _cycles(hass, freezer, entry, 2)
+        assert _pv3(hass, entry) == set()
+        issue = _issue(hass, BR_SERIAL)
+        assert issue is not None
+        ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
+        for _ in range(2):
+            await hass.config_entries.async_reload(entry.entry_id)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert _pv3(hass, entry) == set()
+            await _cycles(hass, freezer, entry, 2)
+            assert _pv3(hass, entry) == set()
+            assert _issue(hass, BR_SERIAL) is None
+        await _unload(hass, entry)
+
+
+async def test_faab_firmware_gets_pv3_after_the_first_live_read(hass, freezer) -> None:
+    """The product code alone delays the sensors, but doesn't take them away."""
+    freezer.move_to(NOW)
+    device = _device(BR_SERIAL)
+    device["holding"][7] = 0x4146  # "FA"
+    site = _FailingSite([device])
+    with fake_wire(site):
+        entry = await build_entry(site, "modbus")
+        await start(hass, site, entry, freezer)
+        assert _pv3(hass, entry) == PV3_SENSORS
         await _unload(hass, entry)
 
 

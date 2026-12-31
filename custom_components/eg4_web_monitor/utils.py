@@ -593,6 +593,17 @@ def is_type_44_with_faab_27(
     return None if version is None else bool(_FAAB_27.fullmatch(version))
 
 
+_LXP_LB_BR_SERIAL = re.compile(r"[0-9A-Z]{4}0T[0-9A-Z]{4}")
+
+
+def has_lxp_lb_br_serial(serial: str) -> bool:
+    """Whether a complete serial number has the product code of an LXP-LB-BR.
+
+    Old entries can hold a serial that was typed by hand, with spaces around it.
+    """
+    return bool(_LXP_LB_BR_SERIAL.fullmatch(serial.strip().upper()))
+
+
 def is_lxp_lb_br(
     features: Mapping[str, Any] | None, firmware: str | None, serial: str
 ) -> bool | None:
@@ -610,7 +621,7 @@ def is_lxp_lb_br(
     code = (features or {}).get("device_type_code")
     if not code:
         return None
-    if code != DEVICE_TYPE_CODE_LXP_LB or serial[4:6].upper() != "0T":
+    if code != DEVICE_TYPE_CODE_LXP_LB or not has_lxp_lb_br_serial(serial):
         return False
     version = known_firmware_version({"firmware_version": firmware})
     return None if version is None else version.upper().startswith("EAAB-")
