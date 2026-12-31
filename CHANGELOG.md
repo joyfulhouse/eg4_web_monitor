@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.6.0-beta.3] - 2026-12-31
+
+Pre-release for testing. Requires Home Assistant 2026.11.0 or newer and pylxpweb 0.12.0, as
+beta.2 did. Stable `Latest` remains `v3.5.2` while live 12000XP verification (#659, #776) is
+still outstanding.
+
+**Nothing in this version has run on a real inverter, GridBOSS or battery yet.**
+It was tested with recorded data and simulated devices.
+
+**To go back:** install v3.6.0-beta.2 and restart Home Assistant. It creates the PV3 sensors
+of an LXP-LB-BR again.
+
 ### Changed
 
 - **LXP-LB-BR: the five PV3 sensors are removed,** with a notice under Repairs (#853). The
@@ -1709,7 +1721,8 @@ The biggest release in the integration's history: 279 commits, 43 beta/RC releas
 
 - Requires `pylxpweb>=0.4.4`
 
-[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.6.0-beta.2...HEAD
+[Unreleased]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.6.0-beta.3...HEAD
+[3.6.0-beta.3]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.6.0-beta.2...v3.6.0-beta.3
 [3.6.0-beta.2]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.6.0-beta.1...v3.6.0-beta.2
 [3.6.0-beta.1]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2...v3.6.0-beta.1
 [3.5.2-beta.8]: https://github.com/joyfulhouse/eg4_web_monitor/compare/v3.5.2-beta.7...v3.5.2-beta.8
