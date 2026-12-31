@@ -44,6 +44,7 @@ KV18_SERIAL = "1234675678"
         (44, "EAAB-2A2B", "12340T56789", False),
         (44, "EAAB-2A2B", "12340T-678", False),
         (44, "EAAB-2A2B", "12340T567\u0663", False),
+        (44, "EAAB-2A2B", "12\u00df0T5678", False),
         # Not read (yet).
         (44, "Unknown", BR_SERIAL, None),
         (44, None, BR_SERIAL, None),
@@ -104,6 +105,13 @@ async def test_lxp_lb_br_has_no_pv3(
         if firmware_fails:
             site.fails, site.left = _firmware_read, 1000
         await start(hass, site, entry, freezer)
+        if firmware_fails and mode in ("modbus", "dongle"):
+            # Only a live version may remove sensors. New ones are not created.
+            assert site.left < 1000
+            assert _pv3(hass, entry) == (PV3_SENSORS if existing else set())
+            assert _issue(hass, BR_SERIAL) is None
+            site.left = 0
+            await _cycles(hass, freezer, entry, 2)
         assert _pv3(hass, entry) == set()
         assert er.async_get(hass).async_get_entity_id(
             "sensor", DOMAIN, f"{BR_SERIAL}_pv2_power"
@@ -121,14 +129,11 @@ async def test_lxp_lb_br_has_no_pv3(
         await _cycles(hass, freezer, entry, 2)
         assert _pv3(hass, entry) == set()
         assert _issue(hass, BR_SERIAL) is None
-        if firmware_fails:
-            # The portal has its own version; see the next test.
-            assert (site.left < 1000) is (mode in ("modbus", "dongle"))
         await _unload(hass, entry)
 
 
 class _NoPortalFirmware(_FailingSite):
-    """The portal leaves out the firmware version while ``missing`` is set."""
+    """The portal's firmware version is empty while ``missing`` is set."""
 
     missing = False
     hits = 0
@@ -137,25 +142,37 @@ class _NoPortalFirmware(_FailingSite):
         answer = super().request(endpoint, data)
         if self.missing and "fwCode" in answer:
             self.hits += 1
-            answer = {key: value for key, value in answer.items() if key != "fwCode"}
+            answer = {**answer, "fwCode": ""}
         return answer
 
 
 @pytest.mark.parametrize("mode", ["cloud", "hybrid"])
 async def test_a_missing_portal_version_does_not_bring_pv3_back(
-    hass, freezer, mode
+    hass, freezer, monkeypatch, mode
 ) -> None:
     freezer.move_to(NOW)
     site = _NoPortalFirmware([_device(BR_SERIAL)])
+    seen: list[Any] = []
+
+    def rules(answers, serial, features, firmware, model=None):
+        seen.append(firmware)
+        return apply_firmware_rules(answers, serial, features, firmware, model)
+
+    monkeypatch.setattr(
+        "custom_components.eg4_web_monitor.coordinator_mixins.apply_firmware_rules",
+        rules,
+    )
     with fake_wire(site):
         entry = await build_entry(site, mode)
         await start(hass, site, entry, freezer, refreshes=0)
         assert _pv3(hass, entry) == set()
         site.missing = True
+        seen.clear()
         for _ in range(3):
             await _cycles(hass, freezer, entry, 1)
             assert _pv3(hass, entry) == set()
         assert site.hits
+        assert "" in seen, seen
         assert _issue(hass, BR_SERIAL) is None
         await _unload(hass, entry)
 
@@ -196,6 +213,50 @@ async def test_faab_firmware_gets_pv3_after_the_first_live_read(hass, freezer) -
         entry = await build_entry(site, "modbus")
         await start(hass, site, entry, freezer)
         assert _pv3(hass, entry) == PV3_SENSORS
+        await _unload(hass, entry)
+
+
+@pytest.mark.parametrize("mode", ["modbus", "dongle"])
+async def test_a_wrong_stored_version_removes_nothing(hass, freezer, mode) -> None:
+    """Stored as EAAB, but the inverter has FAAB firmware and three inputs."""
+    freezer.move_to(NOW)
+    device = _device(BR_SERIAL)
+    device["holding"][7] = 0x4146  # "FA"
+    site = _FailingSite([device])
+    with fake_wire(site):
+        entry = await build_entry(site, mode)
+        entry.data["local_transports"][0]["firmware_version"] = "EAAB-2A2B"
+        entry.add_to_hass(hass)
+        _register_all(hass, entry, BR_SERIAL)
+        before = {
+            key: er.async_get(hass)
+            .async_get(
+                er.async_get(hass).async_get_entity_id(
+                    "sensor", DOMAIN, f"{BR_SERIAL}_{key}"
+                )
+            )
+            .id
+            for key in PV3_SENSORS
+        }
+        site.fails, site.left = _firmware_read, 1000
+        await start(hass, site, entry, freezer)
+        assert site.left < 1000
+        assert _pv3(hass, entry) == PV3_SENSORS
+        site.left = 0
+        await _cycles(hass, freezer, entry, 2)
+        for reload in (False, True):
+            if reload:
+                await hass.config_entries.async_reload(entry.entry_id)
+                await hass.async_block_till_done(wait_background_tasks=True)
+                await _cycles(hass, freezer, entry, 2)
+            for key, registry_id in before.items():
+                entity_id = er.async_get(hass).async_get_entity_id(
+                    "sensor", DOMAIN, f"{BR_SERIAL}_{key}"
+                )
+                # The same entry, not one that was created again
+                assert er.async_get(hass).async_get(entity_id).id == registry_id
+                assert hass.states.get(entity_id).state != "unavailable"
+            assert _issue(hass, BR_SERIAL) is None
         await _unload(hass, entry)
 
 

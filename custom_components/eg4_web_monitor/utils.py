@@ -593,7 +593,7 @@ def is_type_44_with_faab_27(
     return None if version is None else bool(_FAAB_27.fullmatch(version))
 
 
-_LXP_LB_BR_SERIAL = re.compile(r"[0-9A-Z]{4}0T[0-9A-Z]{4}")
+_LXP_LB_BR_SERIAL = re.compile(r"[0-9A-Z]{4}0T[0-9A-Z]{4}", re.ASCII | re.IGNORECASE)
 
 
 def has_lxp_lb_br_serial(serial: str) -> bool:
@@ -601,7 +601,7 @@ def has_lxp_lb_br_serial(serial: str) -> bool:
 
     Old entries can hold a serial that was typed by hand, with spaces around it.
     """
-    return bool(_LXP_LB_BR_SERIAL.fullmatch(serial.strip().upper()))
+    return bool(_LXP_LB_BR_SERIAL.fullmatch(serial.strip()))
 
 
 def is_lxp_lb_br(
