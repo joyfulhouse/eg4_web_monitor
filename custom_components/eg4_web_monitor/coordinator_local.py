@@ -102,6 +102,7 @@ from .parameter_settings import freshness_snapshot
 from .smart_port_devices import serials_awaiting_port_mode
 from .utils import (
     apply_firmware_rules,
+    has_lxp_lb_br_serial,
     drop_missing_load_energy,
     battery_row_is_absent,
     is_hybrid_family,
@@ -2309,9 +2310,13 @@ class LocalTransportMixin(_MixinBase):
                 # These sensors would then be created and removed at every start,
                 # so they wait for the first live read.
                 features["no_eps_apparent_power_per_leg"] = True
-            if answers["two_pv_inputs"] is None and dtc:
+            if dtc and (
+                answers["two_pv_inputs"] is None
+                or (dtc == DEVICE_TYPE_CODE_LXP_LB and has_lxp_lb_br_serial(serial))
+            ):
                 # Without a stored firmware version, PV3 waits for the first
-                # live read. Sensors created here would stay.
+                # live read. Sensors created here would stay. The stored version
+                # of an LXP-LB-BR can also be wrong, and is not updated.
                 features["pv_string_count"] = 2
             elif dtc == DEVICE_TYPE_CODE_PV_SERIES or (
                 answers["two_pv_inputs"] is None and not is_gridboss

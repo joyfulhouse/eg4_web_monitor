@@ -593,6 +593,40 @@ def is_type_44_with_faab_27(
     return None if version is None else bool(_FAAB_27.fullmatch(version))
 
 
+_LXP_LB_BR_SERIAL = re.compile(r"[0-9A-Z]{4}0T[0-9A-Z]{4}", re.ASCII | re.IGNORECASE)
+
+
+def has_lxp_lb_br_serial(serial: str) -> bool:
+    """Whether a complete serial number has the product code of an LXP-LB-BR.
+
+    Old entries can hold a serial that was typed by hand, with spaces around it.
+    """
+    return bool(_LXP_LB_BR_SERIAL.fullmatch(serial.strip()))
+
+
+def is_lxp_lb_br(
+    features: Mapping[str, Any] | None, firmware: str | None, serial: str
+) -> bool | None:
+    """Whether an inverter is an LXP-LB-BR, which has two PV inputs (#853).
+
+    Some 18kPVs, which have three, report type code 44 too (#728). They run FAAB
+    firmware, and characters 5 and 6 of their serial number are 67, not 0T. The
+    portal calls an LXP-LB-BR "LXP-LB-US 10K", so the name doesn't help. All three
+    have to match, because a wrong answer would remove sensors that work.
+
+    Returns:
+        None while the type code, or the firmware that has to confirm it, is not
+        known (yet).
+    """
+    code = (features or {}).get("device_type_code")
+    if not code:
+        return None
+    if code != DEVICE_TYPE_CODE_LXP_LB or not has_lxp_lb_br_serial(serial):
+        return False
+    version = known_firmware_version({"firmware_version": firmware})
+    return None if version is None else version.upper().startswith("EAAB-")
+
+
 _CEAA_0709 = re.compile(r"CEAA-(?:[0-9A-F]{2})?0709", re.IGNORECASE)
 
 
@@ -631,20 +665,31 @@ FIRMWARE_RULES: dict[
 }
 
 
+def _all_answers(
+    device: Mapping[str, Any] | None, firmware: str | None, serial: str
+) -> dict[str, bool | None]:
+    """Return the answer of each rule. None means not known (yet)."""
+    return {name: rule(device, firmware) for name, rule in FIRMWARE_RULES.items()} | {
+        "is_lxp_lb_br": is_lxp_lb_br(device, firmware, serial)
+    }
+
+
 def _complete_answers(
-    device: Mapping[str, Any] | None, firmware: str | None
+    device: Mapping[str, Any] | None, firmware: str | None, serial: str
 ) -> dict[str, bool]:
     """Return the answers for which type code and firmware are both known."""
     if known_firmware_version({"firmware_version": firmware}) is None:
         return {}
-    answers = {name: rule(device, firmware) for name, rule in FIRMWARE_RULES.items()}
+    answers = _all_answers(device, firmware, serial)
     return {name: answer for name, answer in answers.items() if answer is not None}
 
 
 def has_no_pv3(features: Mapping[str, Any] | None) -> bool:
     """Whether apply_firmware_rules found a model with only two PV inputs."""
     known = features or {}
-    return bool(known.get("two_pv_inputs") or known.get("is_12kpv"))
+    return any(
+        known.get(name) for name in ("two_pv_inputs", "is_12kpv", "is_lxp_lb_br")
+    )
 
 
 def stored_firmware_answers(
@@ -652,7 +697,9 @@ def stored_firmware_answers(
 ) -> dict[str, dict[str, bool]]:
     """Return the answers that the config entry already gives, by serial."""
     return {
-        str(item.get("serial")): _complete_answers(item, item.get("firmware_version"))
+        str(item.get("serial")): _complete_answers(
+            item, item.get("firmware_version"), str(item.get("serial"))
+        )
         | ({"is_12kpv": True} if is_12kpv(item, item.get("model")) else {})
         for item in transports
     }
@@ -665,7 +712,7 @@ def apply_firmware_rules(
     firmware: str | None,
     model: object = None,
 ) -> dict[str, bool | None]:
-    """Set the features that FIRMWARE_RULES confirm, and return every answer.
+    """Set the features that the rules confirm, and return every answer.
 
     ``answers`` holds the last answers for each serial. Only a type code and a
     firmware version that are both known replace them, so a failed read of either
@@ -674,14 +721,14 @@ def apply_firmware_rules(
     ``two_pv_inputs`` also selects how the consumption of a 12000XP is calculated.
     """
     known = answers.setdefault(serial, {})
-    known.update(_complete_answers(features, firmware))
+    known.update(_complete_answers(features, firmware, serial))
     if is_12kpv(features, model):
         known["is_12kpv"] = True
     elif features.get("device_type_code") not in (None, 0, DEVICE_TYPE_CODE_PV_SERIES):
         known.pop("is_12kpv", None)
     result = {
-        name: known.get(name, rule(features, firmware))
-        for name, rule in FIRMWARE_RULES.items()
+        name: known.get(name, answer)
+        for name, answer in _all_answers(features, firmware, serial).items()
     }
     result["is_12kpv"] = known.get("is_12kpv", False)
     features.update({name: True for name, answer in result.items() if answer})

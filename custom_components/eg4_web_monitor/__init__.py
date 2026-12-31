@@ -96,7 +96,12 @@ from .services import (
 )
 
 from .gridboss_topology import get_topology_device, is_registered_gridboss
-from .utils import device_page_firmware, has_no_pv3, is_type_44_with_faab_27
+from .utils import (
+    device_page_firmware,
+    has_no_pv3,
+    is_lxp_lb_br,
+    is_type_44_with_faab_27,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -987,8 +992,19 @@ def _is_resolved_family(family: str) -> Callable[[dict[str, Any]], bool]:
 
 
 def _has_no_pv3(device: dict[str, Any]) -> bool:
-    """Match inverters that are known to have only two PV inputs (#821)."""
-    return has_no_pv3(device.get("features"))
+    """Match inverters that are known to have only two PV inputs (#821, #853).
+
+    An LXP-LB-BR needs the firmware version of a live read. A stored one can be
+    wrong, and the sensors of an 18kPV with the same type code must stay.
+    """
+    features = device.get("features") or {}
+    if not features.get("is_lxp_lb_br"):
+        return has_no_pv3(features)
+    return not device.get("identity_unavailable") and bool(
+        is_lxp_lb_br(
+            features, device.get("firmware_version"), str(device.get("serial"))
+        )
+    )
 
 
 def _name_in_notice(device: dict[str, Any], issue_key: str) -> str:
@@ -997,8 +1013,10 @@ def _name_in_notice(device: dict[str, Any], issue_key: str) -> str:
     An old entry has no model name, and one whose rating wasn't read has 18KPV.
     """
     if issue_key == "pv3_sensors_removed":
-        is_12kpv = (device.get("features") or {}).get("is_12kpv")
-        return "12KPV" if is_12kpv else "12000XP"
+        features = device.get("features") or {}
+        if features.get("is_lxp_lb_br"):
+            return "LXP-LB-BR"
+        return "12KPV" if features.get("is_12kpv") else "12000XP"
     return str(device.get("model") or "Unknown")
 
 
@@ -1074,7 +1092,7 @@ def _async_cleanup_family_excluded_entities(
             "sensor",
             PV3_SENSORS,
             "pv3_sensors_removed",
-            "Removed PV3 sensor of an inverter with two PV inputs (#821): %s",
+            "Removed PV3 sensor of an inverter with two PV inputs (#821, #853): %s",
         ),
         (
             _has_no_eps_apparent_power_per_leg,

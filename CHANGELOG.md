@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **LXP-LB-BR: the five PV3 sensors are removed,** with a notice under Repairs (#853). The
+  inverter has two PV inputs, so they showed only noise. The recorded history stays. The
+  integration recognizes the model by type code 44, `EAAB` firmware and `0T` as characters 5
+  and 6 of the serial number. An 18kPV that reports type code 44 keeps its PV3 sensors.
+  Thanks to @ivanfmartinez and @pjv for the readings.
+
 ## [3.6.0-beta.2] - 2026-12-29
 
 Pre-release for testing. Requires Home Assistant 2026.11.0 or newer and
