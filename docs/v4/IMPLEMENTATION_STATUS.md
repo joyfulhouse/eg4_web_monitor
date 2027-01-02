@@ -42,8 +42,13 @@ This document tracks the concrete v4.0 foundation implemented on the local `v4` 
   6. Unified cache seeding.
   7. Bounded OTel `eg4.control.write` span emission.
 
-### Decoupled Battery Association & RS485 Source Fusion
+### Decoupled Battery Association, RS485 Fusion & Batteries-Only Mode (No Inverter)
 - **`battery_association.py`**: Validates/sanitizes bank serials (`#574`), preserves 3.6.x device keys & entity `unique_id`s while dynamically updating HA `via_device_id` when a battery moves between inverters (`#836`), and fuses direct RS485 cell-level telemetry onto inverter-reported batteries (`#176`) without duplicate devices.
+- **`battery_bus.py` & `_config_flow/battery.py`**: First-class **Batteries Only (No Inverter)** setup option directly in the initial onboarding menu (no inverter and no cloud account required), supporting:
+  - Automatic Modbus unit ID discovery when unit IDs are left blank / `"auto"` (scans units `1..16`), or explicit comma-separated IDs.
+  - Dedicated **EG4 Battery Bank** summary device (`BatteryBusBankSensor`: bank SOC, voltage, aggregate current, power W, total & remaining capacity Ah, bank min/max cell voltage & cell delta, max temperature, online pack count) alongside per-pack `Battery unit N` devices.
+  - Garbage/duplicate RS485 serial filtering (`#574`) via `pylxpweb.batteries.sanitize_bank_serials`.
+  - Optional `battery_topology_complete` opt-in (in setup, reconfigure, and options) enabling register-27 verified master-pack SOC & remaining-capacity reconstruction.
 
 ### Pure-Local Firmware Catalog Updates
 - **`catalog_service.py` & `update.py`**: Wraps `CatalogClient` with HA's injected `aiohttp` session and daily ETag refreshes. Pure-local `EG4FirmwareUpdateEntity` now reports real update availability, release notes, or `None` (`unknown`) instead of falsely showing "Up to date", and strips `INSTALL` when no install path is available.

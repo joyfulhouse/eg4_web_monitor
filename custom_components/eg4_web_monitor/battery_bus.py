@@ -28,6 +28,7 @@ from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
 )
+from pylxpweb.batteries import sanitize_bank_serials
 from pylxpweb.transports import BatteryModbusTransport
 from pylxpweb.transports.config import TransportConfig, TransportType
 from pylxpweb.transports.data import BatteryData
@@ -42,7 +43,10 @@ _LOGGER = logging.getLogger(__name__)
 CONNECTION_TYPE_BATTERY = "battery_bus"
 CONF_BATTERY_UNITS = "battery_unit_ids"
 CONF_BATTERY_INTERVAL = "battery_poll_interval"
+CONF_BATTERY_BANK_NAME = "battery_bank_name"
+CONF_BATTERY_TOPOLOGY_COMPLETE = "battery_topology_complete"
 DEFAULT_BATTERY_INTERVAL = 30
+DEFAULT_BATTERY_BANK_NAME = "EG4 Battery Bank"
 
 
 async def close_battery_bus(
@@ -70,23 +74,39 @@ def battery_endpoint(data: Mapping[str, Any]) -> TransportConfig:
     )
 
 
-def project_battery(data: BatteryData, protocol: str) -> dict[str, Any]:
-    """Keep aggregate master measurements out of per-pack sensors."""
+def project_battery(
+    data: BatteryData,
+    protocol: str,
+    *,
+    allow_master_reconstructed: bool = False,
+    validated_serial: str | None = None,
+) -> dict[str, Any]:
+    """Keep aggregate master measurements out of per-pack sensors.
+
+    When ``allow_master_reconstructed=True`` (user attested complete physical
+    topology and pylxpweb verified register-27 consistency), exposes the
+    reconstructed master ``soc`` and ``remaining_capacity``; otherwise withholds
+    them to avoid presenting bank aggregates as individual pack measurements.
+    """
     master = protocol == "eg4_master"
     known = protocol in {"eg4_master", "eg4_slave"}
     result: dict[str, Any] = {"protocol": protocol, "firmware": data.firmware_version}
+    if validated_serial:
+        result["serial_number"] = validated_serial
     if not known:
         return result
+    expose_master_soc = allow_master_reconstructed and data.soc is not None
+    expose_master_cap = allow_master_reconstructed and data.current_capacity is not None
     result.update(
         voltage=data.voltage if data.voltage > 0 else None,
         current=None if master else data.current,
-        # Per-pack reconstruction needs verified complete physical topology;
-        # configured polling IDs alone do not establish that inventory.
-        soc=None if master else data.soc,
+        soc=data.soc if (not master or expose_master_soc) else None,
         soh=data.soh,
         temperature=None if master else data.temperature,
         capacity=data.max_capacity if data.max_capacity > 0 else None,
-        remaining_capacity=None if master else data.current_capacity,
+        remaining_capacity=(
+            data.current_capacity if (not master or expose_master_cap) else None
+        ),
         cycle_count=None if master else data.cycle_count,
         min_cell_voltage=data.min_cell_voltage if data.min_cell_voltage > 0 else None,
         max_cell_voltage=data.max_cell_voltage if data.max_cell_voltage > 0 else None,
@@ -96,6 +116,90 @@ def project_battery(data: BatteryData, protocol: str) -> dict[str, Any]:
     for index, value in enumerate(data.cell_temperatures[:6], 1):
         result[f"temperature_{index}"] = value
     return result
+
+
+def build_bank_summary(
+    batteries: list[BatteryData],
+    protocols: Mapping[int, Any],
+) -> dict[str, Any]:
+    """Build honest bank-level summary metrics for standalone battery-only systems.
+
+    Used when no inverter is present so users still receive total bank voltage,
+    aggregate current/power, total capacity, cell extremes/delta, and (when
+    known for all responding packs) bank SOC and remaining capacity.
+    """
+    summary: dict[str, Any] = {"battery_count": len(batteries)}
+    if not batteries:
+        return summary
+
+    voltages = [b.voltage for b in batteries if b.voltage > 0]
+    avg_voltage = round(sum(voltages) / len(voltages), 2) if voltages else None
+    summary["voltage"] = avg_voltage
+
+    master_batteries = [
+        b
+        for b in batteries
+        if str(getattr(protocols.get(b.battery_index + 1), "name", "")) == "eg4_master"
+    ]
+    slave_batteries = [
+        b
+        for b in batteries
+        if str(getattr(protocols.get(b.battery_index + 1), "name", "")) == "eg4_slave"
+    ]
+
+    # Master reg-23 is already the bank aggregate current; otherwise sum slaves.
+    bank_current: float | None = None
+    if master_batteries:
+        bank_current = round(master_batteries[0].current, 2)
+    elif slave_batteries:
+        bank_current = round(sum(b.current for b in slave_batteries), 2)
+    summary["current"] = bank_current
+    summary["power"] = (
+        round(avg_voltage * bank_current, 1)
+        if avg_voltage is not None and bank_current is not None
+        else None
+    )
+
+    capacities = [b.max_capacity for b in batteries if b.max_capacity > 0]
+    summary["capacity"] = round(sum(capacities), 2) if capacities else None
+
+    if all(b.current_capacity is not None for b in batteries):
+        summary["remaining_capacity"] = round(
+            sum(
+                b.current_capacity for b in batteries if b.current_capacity is not None
+            ),
+            2,
+        )
+    else:
+        summary["remaining_capacity"] = None
+
+    if all(b.soc is not None for b in batteries):
+        total_weight = sum(b.max_capacity for b in batteries if b.max_capacity > 0)
+        if total_weight > 0 and all(b.max_capacity > 0 for b in batteries):
+            weighted = (
+                sum((b.soc or 0) * b.max_capacity for b in batteries) / total_weight
+            )
+            summary["soc"] = round(weighted, 1)
+        else:
+            summary["soc"] = round(
+                sum(b.soc or 0 for b in batteries) / len(batteries), 1
+            )
+    else:
+        summary["soc"] = None
+
+    min_cells = [b.min_cell_voltage for b in batteries if b.min_cell_voltage > 0]
+    max_cells = [b.max_cell_voltage for b in batteries if b.max_cell_voltage > 0]
+    min_v = min(min_cells) if min_cells else None
+    max_v = max(max_cells) if max_cells else None
+    summary["min_cell_voltage"] = min_v
+    summary["max_cell_voltage"] = max_v
+    summary["cell_voltage_delta"] = (
+        round(max_v - min_v, 4) if min_v is not None and max_v is not None else None
+    )
+
+    temps = [b.temperature for b in batteries if b.temperature is not None]
+    summary["max_temperature"] = max(temps) if temps else None
+    return summary
 
 
 def master_reconstruction_snapshot(bus: object) -> dict[str, Any] | None:
@@ -127,12 +231,27 @@ class BatteryBusCoordinator(DataUpdateCoordinator[dict[int, dict[str, Any]]]):
         self._poll_lock = asyncio.Lock()
         self._closing = False
         self.unit_ids: list[int] = list(entry.data[CONF_BATTERY_UNITS])
-        self.master_reconstruction: dict[str, Any] | None = None
-        self.bus = BatteryModbusTransport(
-            host=entry.data[CONF_MODBUS_HOST],
-            port=entry.data.get(CONF_MODBUS_PORT, 502),
-            unit_ids=self.unit_ids,
+        self.topology_complete: bool = bool(
+            entry.options.get(
+                CONF_BATTERY_TOPOLOGY_COMPLETE,
+                entry.data.get(CONF_BATTERY_TOPOLOGY_COMPLETE, False),
+            )
         )
+        self.bank_name: str = str(
+            entry.data.get(CONF_BATTERY_BANK_NAME)
+            or entry.title
+            or DEFAULT_BATTERY_BANK_NAME
+        )
+        self.master_reconstruction: dict[str, Any] | None = None
+        self.bank_summary: dict[str, Any] = {}
+        transport_kwargs: dict[str, Any] = {
+            "host": entry.data[CONF_MODBUS_HOST],
+            "port": entry.data.get(CONF_MODBUS_PORT, 502),
+            "unit_ids": self.unit_ids,
+        }
+        if self.topology_complete:
+            transport_kwargs["topology_complete"] = True
+        self.bus = BatteryModbusTransport(**transport_kwargs)
         self._release_endpoint = get_endpoint_bus_registry(
             hass
         ).reserve_external_endpoint(battery_endpoint(entry.data))
@@ -172,15 +291,28 @@ class BatteryBusCoordinator(DataUpdateCoordinator[dict[int, dict[str, Any]]]):
         # The pinned library exposes detected protocol objects only in this
         # cache. Fail closed if that seam changes; unit ID alone is not a map.
         protocols = getattr(self.bus, "_detected_protocols", {})
+        configured_batteries = [
+            battery
+            for battery in batteries
+            if battery.battery_index + 1 in self.unit_ids
+        ]
+        sanitized_serials = sanitize_bank_serials(configured_batteries)
+        allow_master = (
+            self.topology_complete
+            and isinstance(self.master_reconstruction, dict)
+            and self.master_reconstruction.get("outcome") == "reconstructed"
+        )
+        self.bank_summary = build_bank_summary(configured_batteries, protocols)
         return {
             battery.battery_index + 1: project_battery(
                 battery,
                 str(
                     getattr(protocols.get(battery.battery_index + 1), "name", "unknown")
                 ),
+                allow_master_reconstructed=allow_master,
+                validated_serial=sanitized_serials.get(battery.battery_index),
             )
-            for battery in batteries
-            if battery.battery_index + 1 in self.unit_ids
+            for battery in configured_batteries
         }
 
     async def async_shutdown(self) -> None:
@@ -297,6 +429,101 @@ def _descriptions() -> list[SensorEntityDescription]:
     ]
 
 
+def _bank_descriptions() -> list[SensorEntityDescription]:
+    """Bank-level summary sensors for standalone batteries-only setups (no inverter)."""
+    fields: list[tuple[str, str, str | None, SensorDeviceClass | None, int | None]] = [
+        ("soc", "Bank state of charge", "%", SensorDeviceClass.BATTERY, 1),
+        (
+            "voltage",
+            "Bank voltage",
+            UnitOfElectricPotential.VOLT,
+            SensorDeviceClass.VOLTAGE,
+            2,
+        ),
+        (
+            "current",
+            "Bank current",
+            UnitOfElectricCurrent.AMPERE,
+            SensorDeviceClass.CURRENT,
+            2,
+        ),
+        ("power", "Bank power", "W", SensorDeviceClass.POWER, 1),
+        ("capacity", "Bank capacity", "Ah", None, 1),
+        ("remaining_capacity", "Bank remaining capacity", "Ah", None, 1),
+        (
+            "min_cell_voltage",
+            "Bank minimum cell voltage",
+            UnitOfElectricPotential.VOLT,
+            SensorDeviceClass.VOLTAGE,
+            3,
+        ),
+        (
+            "max_cell_voltage",
+            "Bank maximum cell voltage",
+            UnitOfElectricPotential.VOLT,
+            SensorDeviceClass.VOLTAGE,
+            3,
+        ),
+        (
+            "cell_voltage_delta",
+            "Bank cell voltage delta",
+            UnitOfElectricPotential.VOLT,
+            SensorDeviceClass.VOLTAGE,
+            3,
+        ),
+        (
+            "max_temperature",
+            "Bank maximum temperature",
+            UnitOfTemperature.CELSIUS,
+            SensorDeviceClass.TEMPERATURE,
+            1,
+        ),
+        ("battery_count", "Online batteries", None, None, None),
+    ]
+    return [
+        SensorEntityDescription(
+            key=key,
+            name=name,
+            native_unit_of_measurement=unit,
+            device_class=device_class,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=precision,
+        )
+        for key, name, unit, device_class, precision in fields
+    ]
+
+
+class BatteryBusBankSensor(CoordinatorEntity[BatteryBusCoordinator], SensorEntity):
+    """Aggregate bank sensor for standalone batteries-only entries (no inverter)."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: BatteryBusCoordinator,
+        description: SensorEntityDescription,
+    ) -> None:
+        super().__init__(coordinator)
+        self.entity_description = description
+        bank_id = f"battery_bus_{coordinator.entry.entry_id}_bank"
+        self._attr_unique_id = f"{bank_id}_{description.key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, bank_id)},
+            name=coordinator.bank_name,
+            manufacturer="EG4",
+            model="Direct RS485 battery bank",
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(self.coordinator.bank_summary)
+
+    @property
+    def native_value(self) -> float | int | None:
+        value = self.coordinator.bank_summary.get(self.entity_description.key)
+        return value if isinstance(value, (int, float)) else None
+
+
 class BatteryBusSensor(CoordinatorEntity[BatteryBusCoordinator], SensorEntity):
     """A stable bus/unit entity, independent of unavailable BMS serial strings."""
 
@@ -319,7 +546,16 @@ class BatteryBusSensor(CoordinatorEntity[BatteryBusCoordinator], SensorEntity):
             manufacturer="EG4",
             model="Direct RS485 battery",
         )
-        self._attr_extra_state_attributes = {"modbus_unit_id": unit}
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs: dict[str, Any] = {"modbus_unit_id": self.unit}
+        unit_data = (self.coordinator.data or {}).get(self.unit) or {}
+        if unit_data.get("serial_number"):
+            attrs["serial_number"] = unit_data["serial_number"]
+        if unit_data.get("protocol"):
+            attrs["protocol"] = unit_data["protocol"]
+        return attrs
 
     @property
     def available(self) -> bool:
@@ -339,10 +575,13 @@ def async_setup_battery_sensors(
     entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = cast(BatteryBusCoordinator, entry.runtime_data)
-    async_add_entities(
-        [
-            BatteryBusSensor(coordinator, unit, description)
-            for unit in coordinator.unit_ids
-            for description in _descriptions()
-        ]
+    entities: list[SensorEntity] = [
+        BatteryBusBankSensor(coordinator, description)
+        for description in _bank_descriptions()
+    ]
+    entities.extend(
+        BatteryBusSensor(coordinator, unit, description)
+        for unit in coordinator.unit_ids
+        for description in _descriptions()
     )
+    async_add_entities(entities)

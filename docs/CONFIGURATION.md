@@ -38,40 +38,47 @@ Every one of these is a default defined in
 `custom_components/eg4_web_monitor/const/config_keys.py` and is adjustable in the
 integration options.
 
-### Dedicated battery bridge
+### Batteries Only (No Inverter — RS485 / Modbus TCP)
 
-Choose **Battery bridge** when adding a separate, read-only EG4 battery bus.
-Provide the bridge host and TCP port, the complete comma-separated list of
-configured battery Modbus unit IDs, and a polling interval (30 seconds by
-default). Unit IDs must be distinct addresses from 1 through 247; broadcast
-address 0 is not accepted. Options change polling; Reconfigure changes the
-endpoint and configured unit list.
+Choose **Batteries Only (No Inverter — RS485 / Modbus TCP)** from the initial
+setup menu when monitoring standalone EG4 batteries with **no EG4/Luxpower
+inverter and no cloud account** (or when adding a dedicated RS485 battery bus
+alongside an existing installation).
+
+Provide the RS485-to-Modbus-TCP bridge host, TCP port (default 502), an optional
+custom bank name, and a polling interval (default 30 seconds). Leave **Unit IDs**
+blank (or enter `auto`) to auto-discover responding packs (units 1–16), or enter
+explicit comma-separated addresses from 1 through 247 (broadcast address 0 is
+rejected). Options update polling and complete-topology attestation; Reconfigure
+updates the endpoint, bank name, and unit list.
 
 Use a dedicated RS485 channel with no other active Modbus master. The integration
 reserves that host and port against its inverter polling and discovery clients.
 The hardware evidence in [#574](https://github.com/joyfulhouse/eg4_web_monitor/issues/574)
 covers Indoor Wall Mount firmware Z02T11 with stable DIP addresses 1, 2 and 3;
-it does not establish compatibility with every EG4 battery family.
+garbage or duplicate BMS serial strings returned over RS485 are automatically
+rejected while valid serials are surfaced in entity attributes.
 
-Each configured address has a separate device. Voltage, state of charge, state
-of health, capacity, cycle count, and temperatures appear where the detected
-protocol supplies a per-pack measurement. Individual cell voltages and
-temperature channels are disabled by default and can be enabled in the entity
-settings. A unit that stops responding becomes unavailable while its siblings
-continue updating. Device identity follows the integration entry and unit ID:
-changing a physical pack's address changes its identity.
+A batteries-only entry creates:
+- **A standalone Battery Bank device** reporting bank-wide voltage, aggregate
+  current, power (W), total & remaining capacity (Ah), capacity-weighted SOC
+  (when known for all packs), bank minimum/maximum cell voltage, cell voltage
+  delta, maximum temperature, and online battery count.
+- **One device per configured battery unit** with pack voltage, current, SOC,
+  SOH, capacity, cycle count, temperatures, and per-cell voltage/temperature
+  sensors (individual cell and NTC channels are disabled by default and can be
+  enabled per entity).
 
-The master protocol reports bank current and bank-wide maximum temperature and
-cycle count, so those master per-pack sensors remain unknown. Master state of charge and remaining capacity also remain unknown: the
-released library can choose an incorrect capacity overflow multiple, even with
-a complete bank. Slave state of charge and capacity are unaffected.
-Cell-balance status is not exposed by the pinned library. No battery writes are
+By default, master pack per-unit SOC and remaining capacity remain unknown
+unless you explicitly enable **All physical packs on this bus are listed**
+(`battery_topology_complete`) in setup, Reconfigure, or Options — which asks
+`pylxpweb` to verify register-27 modulo-65536 bank capacity consistency before
+exposing reconstructed master SOC and remaining capacity. No battery writes are
 available.
 
-These direct devices coexist with inverter-reported battery devices. The
-integration does not automatically join their identities or replace inverter
-CAN/cloud values: the observed firmware does not supply a trustworthy pack
-serial that establishes that relationship.
+When an inverter is also present, these direct devices coexist with
+inverter-reported battery devices without duplicating or overwriting inverter
+CAN/cloud entities.
 
 ### Cloud API (HTTP)
 

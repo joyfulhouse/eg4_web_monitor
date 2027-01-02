@@ -176,7 +176,11 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
             ConfigFlowResult - form or create_entry result.
         """
         if self.config_entry.data.get(CONF_CONNECTION_TYPE) == "battery_bus":
-            from ..battery_bus import CONF_BATTERY_INTERVAL, DEFAULT_BATTERY_INTERVAL
+            from ..battery_bus import (
+                CONF_BATTERY_INTERVAL,
+                CONF_BATTERY_TOPOLOGY_COMPLETE,
+                DEFAULT_BATTERY_INTERVAL,
+            )
 
             if user_input is not None:
                 return self.async_create_entry(title="", data=user_input)
@@ -195,6 +199,17 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
                         ): probatio.All(
                             probatio.Coerce(int), probatio.Range(min=10, max=3600)
                         ),
+                        probatio.Optional(
+                            CONF_BATTERY_TOPOLOGY_COMPLETE,
+                            default=bool(
+                                self.config_entry.options.get(
+                                    CONF_BATTERY_TOPOLOGY_COMPLETE,
+                                    self.config_entry.data.get(
+                                        CONF_BATTERY_TOPOLOGY_COMPLETE, False
+                                    ),
+                                )
+                            ),
+                        ): bool,
                     }
                 ),
             )

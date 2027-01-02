@@ -7,7 +7,7 @@
         "menu_options": {
           "cloud_credentials": "Connect Cloud Account",
           "local_device_type": "Skip — Local Only",
-          "battery_bridge": "Direct battery bridge (RS485 / Modbus TCP)"
+          "battery_bridge": "Batteries Only (No Inverter — RS485 / Modbus TCP)"
         }
       },
       "cloud_credentials": {
@@ -367,13 +367,15 @@
         }
       },
       "battery_bridge": {
-        "title": "Direct battery bridge",
-        "description": "Use a dedicated Modbus TCP bridge connected to the battery RS485 bus. Include every battery unit ID on this bus. Confirm that the bus has no other polling master. Battery devices are identified by this bridge and unit ID; they remain separate from inverter battery entities.",
+        "title": "Batteries Only (No Inverter)",
+        "description": "Monitor standalone EG4 batteries directly over a dedicated RS485 / Modbus TCP bridge without any inverter or cloud account. Leave Unit IDs blank (or enter 'auto') to auto-discover responding packs, or list comma-separated IDs (e.g. 1,2,3). Confirm that no other Modbus master polls this bus.",
         "data": {
           "modbus_host": "Bridge host",
           "modbus_port": "Bridge port",
-          "battery_unit_ids": "Unit IDs (comma separated)",
+          "battery_unit_ids": "Unit IDs (leave blank to auto-discover, or comma separated)",
+          "battery_bank_name": "Battery bank name (optional)",
           "battery_poll_interval": "Polling interval (seconds)",
+          "battery_topology_complete": "All physical packs on this bus are listed (enables master pack SOC reconstruction)",
           "dedicated_bus": "This is a dedicated battery bus with no other polling master"
         }
       }
@@ -454,9 +456,10 @@
         }
       },
       "battery_bus": {
-        "title": "Battery polling",
+        "title": "Batteries-only polling & topology",
         "data": {
-          "battery_poll_interval": "Polling interval (seconds)"
+          "battery_poll_interval": "Polling interval (seconds)",
+          "battery_topology_complete": "All physical packs on this bus are listed (enables master pack SOC reconstruction)"
         }
       },
       "options_menu": {
