@@ -61,9 +61,9 @@
           Cycle Count: {{ states('sensor.eg4_flexboss21_1234567890_battery_1_cycle_count') }}
           Temperature: {{ states('sensor.eg4_flexboss21_1234567890_battery_1_temperature') }}°C
 
-# Auto-adjust AC charge current based on grid conditions
+# Auto-adjust AC charge power based on grid conditions
 - alias: "EG4 - Dynamic AC Charge Control"
-  description: "Adjust AC charging current based on electricity rates"
+  description: "Adjust AC charging power (in kW) based on electricity rates"
   trigger:
     - platform: time_pattern
       hours: "/1"  # Check every hour
@@ -74,6 +74,6 @@
   action:
     - service: number.set_value
       target:
-        entity_id: number.eg4_flexboss21_1234567890_ac_charge_power
+        entity_id: number.flexboss21_1234567890_ac_charge_power
       data:
-        value: 3000  # Max charge at 3000W during low rates
+        value: 3.0  # Max charge at 3.0 kW during low rates (unit is kW, max 15 kW)

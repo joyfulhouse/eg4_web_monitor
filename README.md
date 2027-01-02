@@ -276,27 +276,26 @@ automation:
           entity_id: switch.18kpv_1234567890_battery_backup
 ```
 
-### AC Couple controls (cloud connection required)
+### AC Couple controls
 
-Inverters expose an **AC Couple** switch plus **AC Couple Start SOC** and
-**AC Couple End SOC** number entities. The switch toggles the AC couple
-function itself (`FUNC_AC_COUPLING_FUNCTION`) — off means the AC-coupled
-source on the smart port is de-energized at any battery level (#471). The
-SOC window governs the function while it is enabled: the source is enabled
-when battery SOC drops below *Start* and disabled above *End* (#352).
-Scripting these lets you de-energize the smart port on demand — e.g. to
-safely transfer a grid-tied inverter between the grid and the smart port.
-The parameters are not family-specific: they are used live on off-grid
-12000XP systems and on-grid hybrid LXP systems alike.
+Inverters expose an **AC Couple** switch (`FUNC_AC_COUPLING_FUNCTION`, holding
+register 179 bit 11) plus **AC Couple Start SOC** and **AC Couple End SOC**
+number entities. The switch toggles the AC couple function itself — off means
+the AC-coupled source on the smart port is de-energized at any battery level
+(#471). The SOC window governs the function while it is enabled: the source is
+enabled when battery SOC drops below *Start* and disabled above *End* (#352).
+Scripting these lets you de-energize the smart port on demand — e.g. to safely
+transfer a grid-tied inverter between the grid and the smart port. The controls
+are used live on both off-grid 12000XP systems and grid-tied hybrid / LXP
+systems.
 
 Notes:
 
-- **Cloud-only:** the portal parameters have no local Modbus register, so the
-  entities only exist on Cloud and Hybrid connections (reads and writes go
-  through the cloud API in both — values refresh from the cloud roughly every
-  5 minutes, which also picks up portal-side edits). They are absent in
-  pure-local mode, and they show *unavailable* on devices that do not carry
-  the parameters.
+- **Switch vs. SOC thresholds:** The **AC Couple** switch supports local
+  Modbus/dongle writes (with cloud fallback in Hybrid mode). The **Start/End
+  SOC** number entities currently use cloud portal parameters in 3.6.x (local
+  register parity is targeted in v4.0) and therefore require Cloud or Hybrid
+  mode until v4.0 local parity lands.
 - **255 sentinel:** a factory-disabled End threshold reads `255` ("never
   stop"). The entity shows *unknown* with a `disabled_sentinel: true`
   attribute in that state; 255 cannot be written from the 0-100 slider —

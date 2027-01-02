@@ -239,16 +239,19 @@ problem. Check that:
 
 ## Frequently Asked Questions
 
-**How often does data update?** Cloud API: 30s; local Modbus/dongle/serial: 5s;
-hybrid: 5s for sensors with cloud API for battery details. Intervals are
-configurable in the integration options (5–300s for sensors).
+**How often does data update?** Defaults: Cloud API (HTTP) 120 s (60–600 s),
+WiFi dongle 30 s (5–300 s), Modbus TCP / RS485 serial 5 s (3–300 s). Hybrid uses
+the local transport interval for live sensors and battery details, with slower
+cloud supplemental polling. All intervals are configurable in the integration
+options.
 
 **Can I monitor multiple installations?** Yes — add the integration once per
 station and select a different station each time.
 
 **Will it work if my internet goes down?** Cloud API: no. Local Modbus/serial/WiFi
-dongle: yes. Hybrid: sensor and battery data work locally, but cloud features
-(DST sync, quick charge) need internet.
+dongle: yes. Hybrid: sensor, battery, and local control paths continue locally;
+cloud-only features (such as portal DST sync and cloud-only firmware checks) pause
+until internet returns.
 
 **Does it control my inverter?** Yes, for supported features: quick charge,
 battery backup (EPS), operating mode, SOC and voltage limits, AC/PV charge power,

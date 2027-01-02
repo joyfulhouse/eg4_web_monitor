@@ -1,23 +1,28 @@
 # EG4 Daylight Saving Time Automation
-# Automatically enables/disables DST based on US rules (2nd Sunday of March / 1st Sunday of November)
+# Note: EG4 Web Monitor includes built-in automatic DST sync (enabled by default
+# on Cloud and Hybrid entries). Use this manual automation ONLY if you disable
+# built-in DST sync and want explicit Home Assistant automation control.
+#
+# Uses 03:05 AM (not 02:00 AM, which does not exist on the US spring-forward
+# Sunday when clocks jump directly from 01:59:59 to 03:00:00).
 
 alias: "EG4 - Daylight Saving Time Management"
 description: >
-  Automatically manages DST settings for EG4 inverters based on US DST rules.
-  Enables DST on the 2nd Sunday of March at 2:00 AM.
-  Disables DST on the 1st Sunday of November at 2:00 AM.
+  Manually manages DST settings for EG4 inverters based on US DST rules.
+  Enables DST on the 2nd Sunday of March at 3:05 AM.
+  Disables DST on the 1st Sunday of November at 3:05 AM.
 
 mode: single
 
 trigger:
-  # Trigger 1: Enable DST - 2nd Sunday of March at 2:00 AM
+  # Trigger 1: Enable DST - 2nd Sunday of March at 3:05 AM (safe past 2 AM jump)
   - platform: time
-    at: "02:00:00"
+    at: "03:05:00"
     id: enable_dst
 
-  # Trigger 2: Disable DST - 1st Sunday of November at 2:00 AM
+  # Trigger 2: Disable DST - 1st Sunday of November at 3:05 AM
   - platform: time
-    at: "02:00:00"
+    at: "03:05:00"
     id: disable_dst
 
 condition:

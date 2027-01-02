@@ -4,6 +4,7 @@ Documentation for EG4 Web Monitor.
 
 | Document | Description |
 |---|---|
+| [v4/README.md](v4/README.md) | **Version 4.0 Master Architecture & Requirements Specification** (and multi-model research in `v4/research/`) |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the integration is structured and why |
 | [CONFIGURATION.md](CONFIGURATION.md) | Connection types, setup, options, and the full entity/control reference |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Common problems, FAQ, and debug logging |
@@ -33,6 +34,5 @@ See also the [automation and dashboard examples](../examples/).
 
 ---
 
-> Internal design notes, session logs, release notes, plans, and other process
-> artifacts live in [`claude/`](claude/) and are not part of the user-facing
-> documentation.
+> Historical session notes and completed pre-v4 design drafts under [`claude/`](claude/)
+> are superseded and scheduled for retirement in v4.0 (see `v4/research/opus-v4-requirements.md` §2).

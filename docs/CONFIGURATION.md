@@ -267,13 +267,15 @@ Existing automations and dashboards are preserved.
 
 After setup, click **Configure** on the integration to customize:
 
-- **Sensor Update Interval** — how often to poll sensor data (5–300 seconds).
-  Defaults: 5 seconds for Modbus TCP and serial, 30 seconds for the WiFi dongle
-  (its reads take ~8–10 s), 120 seconds for HTTP.
+- **Modbus / Serial Update Interval** — 3–300 seconds (default: 5 seconds).
+- **WiFi Dongle Update Interval** — 5–300 seconds (default: 30 seconds; dongle reads take ~8–10 s).
+- **HTTP / Cloud Polling Interval** — 60–600 seconds (default: 120 seconds).
 - **Parameter Refresh Interval** — how often to sync configuration settings
   (5–1440 minutes). Default: 60 minutes.
 - **Data Validation** — toggle canary checks and energy-monotonicity guards on
-  incoming readings. Default: on. Shown for all connection types.
+  incoming local readings. Default: **off** (automatically enabled during setup
+  only when a WiFi dongle transport is configured; shown when a local transport
+  is present).
 - **Modbus Read Block Size** — shown when a local (Modbus/dongle/serial)
   transport is configured. **Conservative** (default) keeps the small grouped
   register reads every dongle and firmware supports; **Fast** reads up to 120

@@ -382,11 +382,10 @@ Raw integer → engineering unit. Apply at the consumer.
 | Quantity | Scale | Notes |
 |---|---|---|
 | Voltages: `vpv*`, `vac*`, `veps*`, `vBat`, `genVolt`, grid/ups/gen RMS | ÷10 | decivolts → V |
-| Bus voltages `vBus1`,`vBus2` | ÷100 | |
+| Bus voltages `vBus1`,`vBus2` | ÷10 | decivolts → V (`pylxpweb/constants/scaling.py`) |
 | Frequency `fac`,`feps`,`genFreq`,`gridFreq`,`phaseLockFreq` | ÷100 | centihertz → Hz |
-| Inverter `maxChgCurr`/`maxDischgCurr` | ÷100 | |
-| MidBox RMS currents (`gridL1RmsCurr` etc.) | ÷100 | centiamps → A |
-| MidBox smart-load RMS current (`smartLoad*RmsCurr`) | ÷10 | exception to ÷100 |
+| Inverter `maxChgCurr`/`maxDischgCurr` | ÷10 | deciamps → A (`pylxpweb/constants/scaling.py`) |
+| MidBox RMS currents (`gridL1RmsCurr`, `smartLoad*RmsCurr`, etc.) | ÷10 | deciamps → A (`pylxpweb/transports/data.py`) |
 | Battery module `totalVoltage` | ÷100 | |
 | Battery module `current` | **÷10** | **critical: not ÷100** |
 | Battery cell voltage (`batMaxCellVoltage`/`Min`) | ÷1000 | mV → V |

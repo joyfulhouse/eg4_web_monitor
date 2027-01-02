@@ -18,6 +18,7 @@ narratives, or register tables back in.
 
 | Churning content | Single source of truth |
 |---|---|
+| v4 Architecture & Design | `docs/v4/README.md`, `docs/v4/research/` |
 | Version + `pylxpweb` pin | `custom_components/eg4_web_monitor/manifest.json` |
 | Release history | `CHANGELOG.md` |
 | Register map / control registers | `docs/DATA_MAPPING.md`, `llmwiki/40-hardware/registers.md` |
@@ -139,6 +140,30 @@ did not happen.
   citing it.
 - **Prefer a derivation plus its known blind spots over an enumeration.** An
   enumeration is stale the moment the code grows a case.
+
+### Register & write-access policy (v4)
+
+- **Baseline + overlay, not blanket read-only.** Resolve register reads, entity
+  eligibility, and writes through the pinned `pylxpweb` schema and operation policy
+  (one canonical inverter baseline for both FC04 input and FC03/FC06 holding
+  registers, plus targeted overlays for family/model/firmware differences; MID /
+  GridBOSS / PowerHub is a separate device kind).
+- **Evidence grades stay separate from write permission.** Keeping an honest grade
+  (e.g. `vendor-documented` or `inferred`) never by itself forbids a safe baseline
+  write. Routine, reversible user settings inherit write access across applicable
+  inverters unless concrete evidence shows a conflict, wrong unit, absent handler,
+  or unsafe side effect (e.g., `H20` ambiguous enum, `H112` reboot, `H11` reset,
+  `H110 b8` refuted, `CEAA` absent `H233`).
+- **Hybrid mode is strictly local-first with cloud fallback** for both reads and
+  writes, except hard safety refusals (`WrongDeviceKindError` and explicit
+  danger-list refusals).
+- **Owner hardware evidence counts.** An owner capture with before, after, and
+  restored values (including LCD confirmation, e.g. #893) is durable evidence for
+  the firmware line and type code — record it as data, not bespoke per-register code.
+- **Never silently remove a working control** without a recorded harm or firmware
+  refusal. New bitfield mappings require at least one documented source (vendor
+  table, portal correlation, or owner toggle) and must use read-modify-write under
+  the endpoint bus lock.
 
 ### Rules paid for in defects
 
@@ -273,7 +298,7 @@ The *shapes* below match a live registry capture of one maintainer system; the
 ```
 sensor.18kpv_1234567890_battery_voltage
 sensor.battery_bank_1234567890_battery_bank_max_cell_temperature
-select.grid_boss_9876543210_smart_port_1_mode
+select.smart_port_1_9876543210_mode
 number.flexboss21_1234a56789_battery_charge_current
 sensor.parallel_group_a_ac_power
 ```
@@ -400,28 +425,11 @@ prod to cloud fallback — stop it when not developing.
 See `docs/TROUBLESHOOTING.md`. Import errors → `docker logs homeassistant-dev`.
 Changes not reflecting → the container needs a restart.
 
-## Landing the Plane (Session Completion)
+## Session Completion
 
-**When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
+When finishing a work session:
 
-**MANDATORY WORKFLOW:**
-
-1. **File issues for remaining work** - Create issues for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **PUSH TO REMOTE** - This is MANDATORY:
-   ```bash
-   git pull --rebase
-   bd sync
-   git push
-   git status  # MUST show "up to date with origin"
-   ```
-5. **Clean up** - Clear stashes, prune remote branches
-6. **Verify** - All changes committed AND pushed
-7. **Hand off** - Provide context for next session
-
-**CRITICAL RULES:**
-- Work is NOT complete until `git push` succeeds
-- NEVER stop before pushing - that leaves work stranded locally
-- NEVER say "ready to push when you are" - YOU must push
-- If push fails, resolve and retry until it succeeds
+1. **Run quality gates** (if code or wiki files changed) — tests, linters, type checks, and quality-tier validators.
+2. **Update docs/issues** — update any owning documentation page in the same change set.
+3. **Commit and push only when asked by the user** (or when the user's explicit workflow requests a PR/push). Never force-push or push unrequested changes.
+4. **Report clearly** — summarize what changed, what was verified, and any open questions or follow-ups.

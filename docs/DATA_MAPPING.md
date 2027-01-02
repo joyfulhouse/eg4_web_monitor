@@ -2726,14 +2726,15 @@ cached value is preserved.
 
 **Implementation:** `coordinator_local.py` sets `inverter.validate_data = self._data_validation_enabled`
 before each `inverter.refresh()` call. The `_data_validation_enabled` property
-reads from `CONF_DATA_VALIDATION` in the config entry options (default: `True`).
+reads from `CONF_DATA_VALIDATION` in the config entry options (default: `False`;
+auto-enabled during setup only when a WiFi dongle transport is configured).
 
 #### Layer 2: Device-Level Energy Monotonicity (pylxpweb)
 
 **Energy monotonicity:** `validate_energy_monotonicity()` in `pylxpweb/validation.py`
 checks that lifetime energy counters never decrease (and don't spike upward
-by more than 72 kWh — the max hourly throughput at 300A/240V) between
-refresh cycles. Runs inside device `refresh()`
+by more than 108 kWh — or 1.5× rated kW — between
+refresh cycles). Runs inside device `refresh()`
 methods (`BaseInverter._fetch_energy()`, `_fetch_combined_input_data()`,
 `MIDDevice.refresh()`), protecting all pylxpweb consumers automatically.
 

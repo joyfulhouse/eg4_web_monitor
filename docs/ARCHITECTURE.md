@@ -4,28 +4,37 @@ How EG4 Web Monitor is structured and why.
 
 ## Overview
 
-The integration is a Home Assistant custom component that exposes EG4 inverters,
-GridBOSS (MID) devices, and batteries as devices and entities. It is built on the
+The integration is a Home Assistant custom component that exposes EG4 and
+Luxpower devices — inverters, MID devices (EG4 GridBOSS / Luxpower PowerHub),
+and batteries — as devices and entities. It is built on the
 [pylxpweb](https://github.com/joyfulhouse/pylxpweb) Python library, which
 provides the cloud API client and the local transport abstraction (Modbus TCP,
-WiFi dongle, and serial RS485). A single config entry maps to one station/plant.
+WiFi dongle, serial RS485, and direct RS485 battery bus). A station config entry
+maps to one station/plant, and optional dedicated battery-bridge entries
+(`connection_type: battery_bus`) poll direct RS485 battery buses independently.
 
-## Components
+> **v4.0 Target Architecture:** For the first-principles v4 redesign (single
+> baseline + overlay register schema, unified local-first write engine, decoupled
+> battery identity, GitHub Versions & Device Catalog, local OTA roadmap, and
+> opt-in OTel pipeline), see [docs/v4/README.md](v4/README.md).
+
+## Components (3.6.x Current Implementation)
 
 - **Config flow** (`_config_flow/`) — a unified `EG4ConfigFlow` with menu-based
   navigation. The connection type (`http` / `local` / `hybrid`) is *derived* from
-  the configured data rather than chosen upfront. Submodules cover device
-  discovery, voluptuous schema builders, helpers, serial-port enumeration, and
-  the options flow. The top-level `config_flow.py` is a thin re-export that
-  exists only to satisfy hassfest's requirement that a file of that name exist;
-  the implementation lives in the underscore package.
-- **Coordinator** — a `DataUpdateCoordinator` composed from eight focused mixins.
-  In MRO order: `HTTPUpdateMixin` (`coordinator_http.py`) and
-  `LocalTransportMixin` (`coordinator_local.py`) come first and own the two data
-  paths, followed by `DeviceProcessingMixin`, `DeviceInfoMixin`,
-  `ParameterManagementMixin`, `DSTSyncMixin`, `BackgroundTaskMixin` and
-  `FirmwareUpdateMixin` (all in `coordinator_mixins.py`). A shared
-  `coordinator_mappings.py` translates raw data into sensor values.
+  the configured data rather than chosen upfront (with `battery_bus` for direct
+  RS485 battery bridges). Submodules cover device discovery, `probatio` schema
+  builders, helpers, serial-port enumeration, battery bridge onboarding, and the
+  options flow. The top-level `config_flow.py` is a thin re-export that exists
+  only to satisfy hassfest's requirement that a file of that name exist; the
+  implementation lives in `_config_flow/`.
+- **Coordinator & transport ownership** — `EG4DataUpdateCoordinator` is composed
+  from eight mixins (`HTTPUpdateMixin`, `LocalTransportMixin`,
+  `DeviceProcessingMixin`, `DeviceInfoMixin`, `ParameterManagementMixin`,
+  `DSTSyncMixin`, `BackgroundTaskMixin`, `FirmwareUpdateMixin`), with
+  `endpoint_bus.py` serializing access per physical endpoint, `control_families.py`
+  gating 3.6.x control eligibility, `clock_discipline.py` monitoring clock drift,
+  and `coordinator_mappings.py` translating raw data into sensor values.
 - **Base entities** (`base_entity.py`) — shared base classes for device,
   battery, station, sensor, switch, and battery-bank entities to eliminate
   duplication.
@@ -35,16 +44,19 @@ WiFi dongle, and serial RS485). A single config entry maps to one station/plant.
 - **Constants** (`const/`) — a package, not a single `const.py` module. Holds
   typed configuration (`SensorConfig` lives in `const/sensors/types.py`),
   `SENSOR_TYPES`, config keys and polling defaults (`const/config_keys.py`),
-  register constants (`const/modbus.py`), and branding (`const/brand.py`).
+  register constants (`const/modbus.py`), MID smart-port registers
+  (`const/midbox.py`), and branding (`const/brand.py`).
 
 ## Device Hierarchy
 
-```
+```text
 Station / Plant (plantId)
 └── Parallel Group (0..n)
-    ├── MID Device (GridBOSS) (0..1)
+    ├── MID Device — EG4 GridBOSS / Luxpower PowerHub (0..1)
+    │   └── Smart Port Devices (1..4, smart_port_devices.py)
     └── Inverters (1..n)
-        └── Batteries (0..n)
+        └── Battery Bank (aggregate)
+            └── Batteries (0..n)
 ```
 
 Standard inverters (FlexBOSS21/18, 18kPV, 12kPV, XP) expose the full sensor set

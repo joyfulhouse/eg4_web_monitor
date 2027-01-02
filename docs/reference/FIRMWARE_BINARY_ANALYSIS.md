@@ -1,5 +1,11 @@
 # EG4 Inverter Firmware Binary Analysis
 
+> **SUPERSEDED — do not cite for register maps or offsets.** This earlier copy
+> was produced from OTA-framed binaries (`353,026` bytes instead of de-framed
+> `351,642` bytes) and little-endian C28x decoding. Use
+> [`firmware/FIRMWARE_ACQUISITION.md`](firmware/FIRMWARE_ACQUISITION.md) and
+> the worked analyses under [`firmware/`](firmware/) instead.
+
 **Analysis date**: 2026-04-13
 **Firmware version**: fAAB-2727 (FAAB-27xx_20260330)
 **Devices**: EG4 18kPV (SYNTH00004), EG4 FlexBOSS21 (SYNTH00003)

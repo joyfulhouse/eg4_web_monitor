@@ -188,28 +188,34 @@ observed here.
   provable here, both go to `60-history/open-contradictions.md` marked UNRESOLVED.
   Do not pick a winner to make a page read cleanly.
 
-### The register-annotation ladder
+### The register-annotation ladder (evidence classification — separate from v4 write policy)
 
-Scoped to **register and bit annotations only** — the one case where getting it wrong
-writes to unknown hardware. The ladder **classifies evidence and decides write access**.
-It does not grade. Cross-linked from `40-hardware/registers.md`, which applies it per row.
+Scoped to **register and bit annotations only**. The ladder **classifies evidence
+strength**; in v4 it does **not** by itself blanket-forbid writes to ordinary baseline
+registers. Runtime write permission is decided in `pylxpweb` by **risk class
+(`ROUTINE` / `DISRUPTIVE` / `INSTALLER`) + per-register overlay exceptions** (see
+`docs/v4/` and `AGENTS.md`).
 
-| Rung | What evidence exists | What may be built on it |
+| Rung | What evidence exists | What it establishes |
 |---|---|---|
-| 1 | A named vendor/UI action on the target family, an independent observation that the intended physical state changed, a complete raw before/after delta, and restoration | Reads and writes |
-| 2 | A canonical pylxpweb definition **plus** an independent hardware capture, **or** an official-client write-path binding validated against ≥3 independently confirmed anchor bits (`portal-correlated` or better) on the same register (the evidence class the legend grades `app-write-path-proven`) | Reads; writes only with a gate — for the write-path case that means the version/contract-test gate plus readback of the intended bit, which confirms the round-trip but can never detect a wrong-bit ACK (#476) |
-| 3 | A canonical definition alone | Read-only diagnostics |
-| 4 | A vendor or third-party table | Nothing. It is a family-specific hypothesis |
+| 1 | A named vendor/UI/LCD action on the target family, observed state/display change, raw before/after delta, and restoration | Full hardware-corroborated binding for that firmware line and type code |
+| 2 | A canonical pylxpweb definition **plus** an independent hardware capture, **or** an official-client write-path binding validated against ≥3 independently confirmed anchor bits (`portal-correlated` or better) on the same register | Corroborated binding |
+| 3 | A canonical definition or vendor table alone | Baseline/documented mapping (inherits across inverters for `ROUTINE` controls unless disputed, absent, or on the danger list) |
+| 4 | An uncorroborated third-party claim or unmapped guess | Hypothesis only — do not expose as a writable control until corroborated |
 
 **Which grade this evidence earns is determined solely by the Evidence-grade legend
-above.** If evidence does not meet a grade's stated minimum it does not receive that
-grade — there is no exception, no ladder shortcut, and no rung that substitutes for a
-requirement. A rung says what you have, never what you may call it.
+above.** A rung says what evidence you have, never what grade name you may claim.
 
-**Binding consequence:** a bit at rung 3 or 4 **must be kept** write-inaccessible — no
-entity, no named-write path, no placeholder key reachable by a write helper. Gating is the
-only mitigation for an unproven mapping, because a wrong write cannot be detected after
-the fact.
+**Hard write-safety invariants (always enforced):**
+- Any bit or register with status **`refuted`** (e.g. H110 b8) or **unmapped/unknown**
+  must remain write-inaccessible.
+- Registers on the **danger list** (e.g. `H11` reboot/reset, `H112` system type which
+  always restarts the inverter, `H20` ambiguous PV input mode without confirmed overlay,
+  `H0` battery/model type with cascade writes, `H90`/`H91` EPS voltage/frequency outside
+  valid options, MID/GridBOSS `H225` generator remote start) require explicit safeguards
+  or remain read-only/opt-in.
+- An unresolved dispute on **one** register or bit must never demote unrelated registers,
+  schedules, sibling families, or an entire inverter to read-only.
 
 #### The rule is not enforced anywhere in the code
 
