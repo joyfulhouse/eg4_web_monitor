@@ -121,11 +121,11 @@ def test_schedule_families() -> None:
     _check_rows(
         SCHEDULE_FAMILIES,
         [
-            ("ac_charge", "EG4_HYBRID LXP EG4_OFFGRID", "EG4_HYBRID LXP"),
-            ("ac_first", "EG4_OFFGRID", ""),
+            ("ac_charge", "EG4_HYBRID LXP EG4_OFFGRID", "EG4_HYBRID LXP EG4_OFFGRID"),
+            ("ac_first", "EG4_OFFGRID", "EG4_OFFGRID"),
             ("forced_charge forced_discharge", "EG4_HYBRID LXP", "EG4_HYBRID LXP"),
             ("peak_shaving off_grid", "EG4_HYBRID", "EG4_HYBRID"),
-            ("gen_charge", "EG4_HYBRID EG4_OFFGRID", "EG4_HYBRID"),
+            ("gen_charge", "EG4_HYBRID EG4_OFFGRID", "EG4_HYBRID EG4_OFFGRID"),
         ],
     )
 
@@ -135,12 +135,16 @@ def test_number_families() -> None:
         NUMBER_FAMILIES,
         [
             (
-                "quick_charge_duration ac_charge_power pv_charge_power "
-                "battery_charge_current battery_discharge_current "
+                "pv_charge_power battery_charge_current battery_discharge_current "
                 "system_charge_soc_limit on_grid_soc_cutoff off_grid_soc_cutoff "
                 "system_charge_volt_limit on_grid_cutoff_voltage "
                 "off_grid_cutoff_voltage ac_charge_start_voltage "
-                "ac_charge_end_voltage pv_start_voltage stop_discharge_voltage",
+                "ac_charge_end_voltage stop_discharge_voltage",
+                "EG4_HYBRID LXP EG4_OFFGRID",
+                "EG4_HYBRID LXP EG4_OFFGRID",
+            ),
+            (
+                "quick_charge_duration ac_charge_power pv_start_voltage",
                 "EG4_HYBRID LXP EG4_OFFGRID",
                 "EG4_HYBRID LXP",
             ),
@@ -161,8 +165,12 @@ def test_number_families() -> None:
                 "EG4_HYBRID LXP",
                 "EG4_HYBRID LXP",
             ),
-            ("ac_charge_start_battery_soc", "EG4_HYBRID EG4_OFFGRID", "EG4_HYBRID"),
-            ("ac_charge_end_battery_soc", "EG4_OFFGRID", ""),
+            (
+                "ac_charge_start_battery_soc",
+                "EG4_HYBRID EG4_OFFGRID",
+                "EG4_HYBRID EG4_OFFGRID",
+            ),
+            ("ac_charge_end_battery_soc", "EG4_OFFGRID", "EG4_OFFGRID"),
         ],
     )
 
@@ -215,7 +223,13 @@ def test_local_pv_input_mode_writes_follow_their_row(family: str) -> None:
 def test_button_families() -> None:
     _check_rows(
         BUTTON_FAMILIES,
-        [("clear_ac_charge_schedule clear_ac_first_schedule", "EG4_OFFGRID", "")],
+        [
+            (
+                "clear_ac_charge_schedule clear_ac_first_schedule",
+                "EG4_OFFGRID",
+                "EG4_OFFGRID",
+            )
+        ],
     )
 
 

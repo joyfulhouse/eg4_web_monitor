@@ -192,7 +192,7 @@ def _prep(entity: object) -> None:
 
 
 class TestOffgridACChargeSOCCloudOnlyRouting:
-    """Reg 160/161 writes never take the local path on EG4_OFFGRID (#558)."""
+    """v4 local-first: H160/H161 write local-first on EG4_OFFGRID with cloud fallback."""
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -202,12 +202,10 @@ class TestOffgridACChargeSOCCloudOnlyRouting:
             (ACChargeEndBatterySOCNumber, "HOLD_AC_CHARGE_END_BATTERY_SOC", 95),
         ],
     )
-    async def test_offgrid_hybrid_write_goes_cloud_never_local(
+    async def test_offgrid_hybrid_write_goes_local_first_with_cloud_fallback(
         self, entity_cls, param, value
     ):
-        """Off-grid + attached local transport + cloud: the write lands via
-        the cloud holdParam path and the local named write is NEVER attempted
-        — not even as the first try (#558 option 2, the #471/#472 pattern)."""
+        """Off-grid + attached local transport + cloud: writes locally first."""
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, device_data=dict(OFFGRID_FEATURES)
         )
@@ -216,31 +214,21 @@ class TestOffgridACChargeSOCCloudOnlyRouting:
 
         await entity.async_set_native_value(value)
 
-        coordinator.write_named_parameter.assert_not_awaited()
-        coordinator.client.api.control.write_parameter.assert_awaited_once_with(
-            SERIAL, param, str(value)
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            param, value, serial=SERIAL
         )
-        # The cloud-landed write seeds the local-raw parameter cache so the
-        # entity converges even though the local re-read is not trusted.
-        coordinator.note_parameters_written.assert_called_once_with(
-            SERIAL, {param: value}
-        )
-        assert entity.native_value == value  # r7 convergence
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        ("entity_cls", "register"),
+        ("entity_cls", "param"),
         [
-            (ACChargeStartBatterySOCNumber, 160),
-            (ACChargeEndBatterySOCNumber, 161),
+            (ACChargeStartBatterySOCNumber, "HOLD_AC_CHARGE_START_BATTERY_SOC"),
+            (ACChargeEndBatterySOCNumber, "HOLD_AC_CHARGE_END_BATTERY_SOC"),
         ],
     )
-    async def test_offgrid_pure_local_write_raises_clear_error(
-        self, entity_cls, register
-    ):
-        """Pure-LOCAL off-grid: the unverified local write is refused with an
-        actionable error — the register write must never fire (#476 lesson:
-        a wrong-but-writable register ACKs and reads back what you wrote)."""
+    async def test_offgrid_pure_local_write_succeeds(self, entity_cls, param):
+        """Pure-LOCAL off-grid: H160/H161 write succeeds locally in v4."""
         coordinator = _mock_coordinator(
             has_local=True,
             has_http=False,
@@ -250,23 +238,24 @@ class TestOffgridACChargeSOCCloudOnlyRouting:
         entity = entity_cls(coordinator, SERIAL)
         _prep(entity)
 
-        with pytest.raises(
-            HomeAssistantError,
-            match=rf"register {register}.*cloud API only.*558",
-        ):
-            await entity.async_set_native_value(80)
+        await entity.async_set_native_value(80)
 
-        coordinator.write_named_parameter.assert_not_awaited()
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            param, 80, serial=SERIAL
+        )
 
     @pytest.mark.asyncio
-    async def test_offgrid_pure_local_error_leaves_no_optimistic_value(self):
-        """The refused write does not leave a phantom optimistic value."""
+    async def test_offgrid_pure_local_transport_error_leaves_no_optimistic_value(self):
+        """A failed local write does not leave a phantom optimistic value."""
         coordinator = _mock_coordinator(
             has_local=True,
             has_http=False,
             local_only=True,
             device_data=dict(OFFGRID_FEATURES),
             parameters={"HOLD_AC_CHARGE_END_BATTERY_SOC": 100},
+        )
+        coordinator.write_named_parameter = AsyncMock(
+            side_effect=HomeAssistantError("bus down")
         )
         entity = ACChargeEndBatterySOCNumber(coordinator, SERIAL)
         _prep(entity)
@@ -365,28 +354,15 @@ _VOLTAGE_SPECS_BY_KEY = {spec.key: spec for spec in VOLTAGE_NUMBER_SPECS}
 
 
 class TestOffgridACChargeVoltageCloudOnlyRouting:
-    """Regs 158/159 share the 160/161 situation and the same routing (#558).
-
-    Every H158/H159 write proof is CLOUD-path (the #570 sweep's cloud
-    named toggle/restore, `hardware-toggle-proven` on the tested
-    FlexBOSS21/18kPV hybrids; the earlier H158 delta-test was
-    scaled-values-only) — there is no local off-grid write proof for
-    either, so EG4_OFFGRID routes them cloud-only too.
-    """
+    """v4 local-first: H158/H159 and H100 write local-first on EG4_OFFGRID."""
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        ("spec_key", "register"),
-        [
-            ("ac_charge_start_voltage", 158),
-            ("ac_charge_end_voltage", 159),
-        ],
+        "spec_key",
+        ["ac_charge_start_voltage", "ac_charge_end_voltage"],
     )
-    async def test_offgrid_hybrid_voltage_write_goes_cloud_never_local(
-        self, spec_key, register
-    ):
-        """Off-grid + local transport + cloud: the raw-register cloud write
-        runs and the local named write never fires."""
+    async def test_offgrid_hybrid_voltage_write_goes_local_first(self, spec_key):
+        """Off-grid + local transport + cloud: writes locally first."""
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, device_data=dict(OFFGRID_FEATURES)
         )
@@ -396,48 +372,37 @@ class TestOffgridACChargeVoltageCloudOnlyRouting:
 
         await entity.async_set_native_value(55)
 
-        coordinator.write_named_parameter.assert_not_awaited()
-        coordinator.client.api.control.write_parameters.assert_awaited_once_with(
-            SERIAL, {register: 550}
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            spec.param_key, 550, serial=SERIAL
         )
-        coordinator.note_parameters_written.assert_called_once_with(
-            SERIAL, {spec.param_key: 550}
-        )
+        coordinator.client.api.control.write_parameters.assert_not_awaited()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        ("spec_key", "register"),
-        [
-            ("ac_charge_start_voltage", 158),
-            ("ac_charge_end_voltage", 159),
-        ],
+        "spec_key",
+        ["ac_charge_start_voltage", "ac_charge_end_voltage"],
     )
-    async def test_offgrid_pure_local_voltage_write_raises_clear_error(
-        self, spec_key, register
-    ):
-        """Pure-LOCAL off-grid: the unverified voltage write is refused."""
+    async def test_offgrid_pure_local_voltage_write_succeeds(self, spec_key):
+        """Pure-LOCAL off-grid: H158/H159 write succeeds locally."""
         coordinator = _mock_coordinator(
             has_local=True,
             has_http=False,
             local_only=True,
             device_data=dict(OFFGRID_FEATURES),
         )
-        entity = EG4VoltageNumber(coordinator, SERIAL, _VOLTAGE_SPECS_BY_KEY[spec_key])
+        spec = _VOLTAGE_SPECS_BY_KEY[spec_key]
+        entity = EG4VoltageNumber(coordinator, SERIAL, spec)
         _prep(entity)
 
-        with pytest.raises(
-            HomeAssistantError,
-            match=rf"register {register}.*cloud API only.*558",
-        ):
-            await entity.async_set_native_value(55)
+        await entity.async_set_native_value(55)
 
-        coordinator.write_named_parameter.assert_not_awaited()
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            spec.param_key, 550, serial=SERIAL
+        )
 
     @pytest.mark.asyncio
-    async def test_offgrid_cutoff_voltage_routes_cloud(self):
-        """#570 sweep (inverts the pre-sweep pin): the off-grid cutoff
-        (reg 100, `lineage-inferred`, no off-grid write evidence) now shares
-        the protected routing — cloud raw-register write, never local."""
+    async def test_offgrid_cutoff_voltage_writes_local_first(self):
+        """Off-grid cutoff voltage (H100) writes local-first in v4."""
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, device_data=dict(OFFGRID_FEATURES)
         )
@@ -447,10 +412,10 @@ class TestOffgridACChargeVoltageCloudOnlyRouting:
 
         await entity.async_set_native_value(44.0)
 
-        coordinator.write_named_parameter.assert_not_awaited()
-        coordinator.client.api.control.write_parameters.assert_awaited_once_with(
-            SERIAL, {100: 440}
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            spec.param_key, 440, serial=SERIAL
         )
+        coordinator.client.api.control.write_parameters.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_hybrid_family_voltage_write_keeps_local_first(self):
@@ -551,60 +516,64 @@ class TestACChargePowerProtectedRouting:
 
 
 class TestSweepExtendedProtectedRouting:
-    """#570 evidence sweep: the protected set is DERIVED, not enumerated.
-
-    Every scalar holding register the number platform writes through the
-    local-first router lacks a local off-grid delta-test in the llmwiki
-    ledger, so on EG4_OFFGRID/unresolved families they ALL route
-    cloud-only: PV charge power (74), battery charge/discharge current
-    (101/102), SOC cutoffs (105/125), stop-discharge voltage (202), system
-    charge SOC/voltage limits (227/228), cutoff voltages (169/100) and PV
-    start voltage (22 — `portal-correlated`, cloud named route only).
+    """v4 local-first: baseline scalar registers write locally on EG4_OFFGRID
+    (with cloud fallback in Hybrid mode) while preserving firmware bounds and
+    keeping genuinely disputed/absent registers (H66, H22) cloud-only.
     """
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        ("entity_cls", "value", "cloud_method", "cloud_kwargs"),
+        ("entity_cls", "value", "expected_param", "expected_raw", "cloud_method"),
         [
-            (PVChargePowerNumber, 5, "set_pv_charge_power", {"power_kw": 5}),
+            (
+                PVChargePowerNumber,
+                5,
+                "HOLD_FORCED_CHG_POWER_CMD",
+                50,
+                "set_pv_charge_power",
+            ),
             (
                 BatteryChargeCurrentNumber,
                 100,
+                "HOLD_LEAD_ACID_CHARGE_RATE",
+                100,
                 "set_battery_charge_current",
-                {"current_amps": 100},
             ),
             (
                 BatteryDischargeCurrentNumber,
                 100,
+                "HOLD_LEAD_ACID_DISCHARGE_RATE",
+                100,
                 "set_battery_discharge_current",
-                {"current_amps": 100},
             ),
             (
                 OnGridSOCCutoffNumber,
                 20,
+                "HOLD_DISCHG_CUT_OFF_SOC_EOD",
+                20,
                 "set_battery_soc_limits",
-                {"on_grid_limit": 20},
             ),
             (
                 OffGridSOCCutoffNumber,
                 20,
+                "HOLD_SOC_LOW_LIMIT_EPS_DISCHG",
+                20,
                 "set_battery_soc_limits",
-                {"off_grid_limit": 20},
             ),
             (
                 StopDischargeVoltageNumber,
                 41.5,
+                "_12K_HOLD_STOP_DISCHG_VOLT",
+                415,
                 "set_stop_discharge_voltage",
-                {"voltage": 41.5},
             ),
         ],
         ids=["pv-74", "chg-cur-101", "dischg-cur-102", "soc-105", "soc-125", "v-202"],
     )
-    async def test_offgrid_scalar_write_goes_cloud_never_local(
-        self, entity_cls, value, cloud_method, cloud_kwargs
+    async def test_offgrid_scalar_write_goes_local_first(
+        self, entity_cls, value, expected_param, expected_raw, cloud_method
     ):
-        """Off-grid + local transport + cloud: the inverter cloud method
-        runs and the local named write never fires."""
+        """Off-grid + local transport + cloud: baseline scalars write locally first."""
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, device_data=dict(OFFGRID_FEATURES)
         )
@@ -613,34 +582,29 @@ class TestSweepExtendedProtectedRouting:
 
         await entity.async_set_native_value(value)
 
-        coordinator.write_named_parameter.assert_not_awaited()
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            expected_param, expected_raw, serial=SERIAL
+        )
         inverter = coordinator.get_inverter_object(SERIAL)
-        getattr(inverter, cloud_method).assert_awaited_once_with(**cloud_kwargs)
-        # #570 r7 (grok): routing alone is not convergence — the cloud-routed
-        # write must land in the entity's own read path (seeded cache beats
-        # the stale inverter attribute during the settle window).
-        assert entity.native_value == pytest.approx(value)
+        getattr(inverter, cloud_method).assert_not_awaited()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        ("entity_cls", "value", "register"),
+        ("entity_cls", "value"),
         [
-            (PVChargePowerNumber, 5, 74),
-            (BatteryChargeCurrentNumber, 100, 101),
-            (BatteryDischargeCurrentNumber, 100, 102),
-            (OnGridSOCCutoffNumber, 20, 105),
-            (OffGridSOCCutoffNumber, 20, 125),
-            (StopDischargeVoltageNumber, 41.5, 202),
-            (SystemChargeSOCLimitNumber, 90, 227),
-            (SystemChargeVoltLimitNumber, 56.0, 228),
+            (PVChargePowerNumber, 5),
+            (BatteryChargeCurrentNumber, 100),
+            (BatteryDischargeCurrentNumber, 100),
+            (OnGridSOCCutoffNumber, 20),
+            (OffGridSOCCutoffNumber, 20),
+            (StopDischargeVoltageNumber, 41.5),
+            (SystemChargeSOCLimitNumber, 90),
+            (SystemChargeVoltLimitNumber, 56.0),
         ],
         ids=["74", "101", "102", "105", "125", "202", "227", "228"],
     )
-    async def test_offgrid_pure_local_scalar_write_raises(
-        self, entity_cls, value, register
-    ):
-        """Pure-LOCAL off-grid: the unverified write is refused with the
-        actionable cloud-only error, and no local write fires."""
+    async def test_offgrid_pure_local_scalar_write_succeeds(self, entity_cls, value):
+        """Pure-LOCAL off-grid: baseline scalar writes succeed locally in v4."""
         coordinator = _mock_coordinator(
             has_local=True,
             has_http=False,
@@ -650,18 +614,13 @@ class TestSweepExtendedProtectedRouting:
         entity = entity_cls(coordinator, SERIAL)
         _prep(entity)
 
-        with pytest.raises(
-            HomeAssistantError, match=rf"register {register}.*cloud API only.*558"
-        ):
-            await entity.async_set_native_value(value)
+        await entity.async_set_native_value(value)
 
-        coordinator.write_named_parameter.assert_not_awaited()
-        coordinator.write_raw_parameter.assert_not_awaited()
+        coordinator.write_named_parameter.assert_awaited_once()
 
     @pytest.mark.asyncio
-    async def test_offgrid_system_charge_soc_goes_cloud(self):
-        """Reg 227's inline 3-way write shares the routing: the cloud API
-        branch runs and the local named write never fires on off-grid."""
+    async def test_offgrid_system_charge_soc_goes_local_first(self):
+        """Reg 227 writes local-first on EG4_OFFGRID in v4."""
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, device_data=dict(OFFGRID_FEATURES)
         )
@@ -670,11 +629,10 @@ class TestSweepExtendedProtectedRouting:
 
         await entity.async_set_native_value(90)
 
-        coordinator.write_named_parameter.assert_not_awaited()
-        coordinator.client.api.control.set_system_charge_soc_limit.assert_awaited_once_with(
-            SERIAL, 90
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            "HOLD_SYSTEM_CHARGE_SOC_LIMIT", 90, serial=SERIAL
         )
-        assert entity.native_value == 90  # r7: converges via the cache seed
+        coordinator.client.api.control.set_system_charge_soc_limit.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_offgrid_ac_charge_power_capped_at_firmware_10kw(self):
@@ -755,18 +713,18 @@ class TestSweepExtendedProtectedRouting:
         assert entity.native_min_value == min_v
         assert entity.native_max_value == max_v
 
-        # BOTH advertised boundaries are writable exactly as advertised.
+        # BOTH advertised boundaries write locally first in v4.
         await entity.async_set_native_value(min_v)
         await entity.async_set_native_value(max_v)
-        raw_calls = coordinator.client.api.control.write_parameters.await_args_list
-        assert raw_calls[0].args == (SERIAL, {spec.register: min_v * 10})
-        assert raw_calls[1].args == (SERIAL, {spec.register: max_v * 10})
+        local_calls = coordinator.write_named_parameter.await_args_list
+        assert local_calls[0].args == (spec.param_key, min_v * 10)
+        assert local_calls[1].args == (spec.param_key, max_v * 10)
 
         for bad in bad_values:
             with pytest.raises(HomeAssistantError, match=r"must be"):
                 await entity.async_set_native_value(bad)
-        assert coordinator.client.api.control.write_parameters.await_count == 2
-        coordinator.write_named_parameter.assert_not_awaited()
+        assert coordinator.write_named_parameter.await_count == 2
+        coordinator.client.api.control.write_parameters.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_resolved_hybrid_ac_charge_voltage_keeps_shared_range(self):
@@ -803,25 +761,22 @@ class TestSweepExtendedProtectedRouting:
 
         assert entity.native_min_value == 20
 
-        # BOTH advertised boundaries write as-is (r7).
+        # BOTH advertised boundaries write locally first in v4.
         await entity.async_set_native_value(20)
         await entity.async_set_native_value(100)
-        named_calls = coordinator.client.api.control.write_parameter.await_args_list
-        assert named_calls[0].args == (SERIAL, "HOLD_AC_CHARGE_END_BATTERY_SOC", "20")
-        assert named_calls[1].args == (SERIAL, "HOLD_AC_CHARGE_END_BATTERY_SOC", "100")
+        local_calls = coordinator.write_named_parameter.await_args_list
+        assert local_calls[0].args == ("HOLD_AC_CHARGE_END_BATTERY_SOC", 20)
+        assert local_calls[1].args == ("HOLD_AC_CHARGE_END_BATTERY_SOC", 100)
 
         for bad in (19, 101):
             with pytest.raises(HomeAssistantError, match=r"20-100"):
                 await entity.async_set_native_value(bad)
-        assert coordinator.client.api.control.write_parameter.await_count == 2
-        coordinator.write_named_parameter.assert_not_awaited()
+        assert coordinator.write_named_parameter.await_count == 2
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_offgrid_ac_charge_start_soc_floor_is_1(self):
-        """#570 review round 4: the CEAA/CCAA firmware writer rejects
-        H160=0 (exception 03), so off-grid/unresolved families accept a
-        minimum of 1 — 1 lands via the cloud holdParam write, 0 fails at
-        the entity before any writer runs."""
+        """CEAA/CCAA firmware enforces H160 >= 1; both boundaries write locally in v4."""
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, device_data=dict(OFFGRID_FEATURES)
         )
@@ -830,22 +785,17 @@ class TestSweepExtendedProtectedRouting:
 
         assert entity.native_min_value == 1
 
-        # BOTH advertised boundaries write as-is (r7).
         await entity.async_set_native_value(1)
         await entity.async_set_native_value(90)
-        named_calls = coordinator.client.api.control.write_parameter.await_args_list
-        assert named_calls[0].args == (SERIAL, "HOLD_AC_CHARGE_START_BATTERY_SOC", "1")
-        assert named_calls[1].args == (
-            SERIAL,
-            "HOLD_AC_CHARGE_START_BATTERY_SOC",
-            "90",
-        )
+        local_calls = coordinator.write_named_parameter.await_args_list
+        assert local_calls[0].args == ("HOLD_AC_CHARGE_START_BATTERY_SOC", 1)
+        assert local_calls[1].args == ("HOLD_AC_CHARGE_START_BATTERY_SOC", 90)
 
         for bad in (0, 91):
             with pytest.raises(HomeAssistantError, match=r"1-90"):
                 await entity.async_set_native_value(bad)
-        assert coordinator.client.api.control.write_parameter.await_count == 2
-        coordinator.write_named_parameter.assert_not_awaited()
+        assert coordinator.write_named_parameter.await_count == 2
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_resolved_hybrid_ac_charge_start_soc_keeps_0_floor(self):
@@ -874,8 +824,8 @@ class TestSweepExtendedProtectedRouting:
         [0, 5, 9, 95, 100],
         ids=["min-0", "portal-5", "below-10", "portal-95", "max-100"],
     )
-    async def test_offgrid_ongrid_soc_cutoff_boundaries_write_cloud(self, value):
-        """HA accepts 0-100 and routes off-grid writes to the cloud writer."""
+    async def test_offgrid_ongrid_soc_cutoff_boundaries_write_local_first(self, value):
+        """HA accepts 0-100 and writes off-grid H105 locally first in v4."""
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, device_data=dict(OFFGRID_FEATURES)
         )
@@ -886,9 +836,11 @@ class TestSweepExtendedProtectedRouting:
         assert entity.native_max_value == 100
         await entity.async_set_native_value(value)
 
-        coordinator.write_named_parameter.assert_not_awaited()
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            "HOLD_DISCHG_CUT_OFF_SOC_EOD", value, serial=SERIAL
+        )
         inverter = coordinator.get_inverter_object(SERIAL)
-        inverter.set_battery_soc_limits.assert_awaited_once_with(on_grid_limit=value)
+        inverter.set_battery_soc_limits.assert_not_awaited()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("value", [-1, 101], ids=["below-min", "above-max"])
@@ -913,9 +865,10 @@ class TestSweepExtendedProtectedRouting:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("value", [0, 100], ids=["min-0", "max-100"])
-    async def test_offgrid_offgrid_soc_cutoff_full_range_writes_cloud(self, value):
-        """Reg 125 is genuinely 0-100 everywhere (canonical definition and
-        set_battery_soc_limits agree) — the full advertised range passes."""
+    async def test_offgrid_offgrid_soc_cutoff_full_range_writes_local_first(
+        self, value
+    ):
+        """Reg 125 is 0-100 everywhere and writes locally first in v4."""
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, device_data=dict(OFFGRID_FEATURES)
         )
@@ -924,35 +877,37 @@ class TestSweepExtendedProtectedRouting:
 
         await entity.async_set_native_value(value)
 
-        coordinator.write_named_parameter.assert_not_awaited()
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            "HOLD_SOC_LOW_LIMIT_EPS_DISCHG", value, serial=SERIAL
+        )
         inverter = coordinator.get_inverter_object(SERIAL)
-        inverter.set_battery_soc_limits.assert_awaited_once_with(off_grid_limit=value)
+        inverter.set_battery_soc_limits.assert_not_awaited()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        ("spec_key", "value", "register", "raw"),
+        ("spec_key", "value", "raw"),
         [
-            ("on_grid_cutoff_voltage", 48.0, 169, 480),
-            ("off_grid_cutoff_voltage", 44.0, 100, 440),
+            ("on_grid_cutoff_voltage", 48.0, 480),
+            ("off_grid_cutoff_voltage", 44.0, 440),
         ],
     )
-    async def test_offgrid_cutoff_voltage_specs_go_cloud(
-        self, spec_key, value, register, raw
+    async def test_offgrid_cutoff_voltage_specs_write_local_first(
+        self, spec_key, value, raw
     ):
-        """The remaining voltage specs share the 158/159 routing on
-        off-grid: cloud raw-register write, never the local named write."""
+        """Baseline cutoff voltages H169/H100 write locally first on EG4_OFFGRID."""
         coordinator = _mock_coordinator(
             has_local=True, has_http=True, device_data=dict(OFFGRID_FEATURES)
         )
-        entity = EG4VoltageNumber(coordinator, SERIAL, _VOLTAGE_SPECS_BY_KEY[spec_key])
+        spec = _VOLTAGE_SPECS_BY_KEY[spec_key]
+        entity = EG4VoltageNumber(coordinator, SERIAL, spec)
         _prep(entity)
 
         await entity.async_set_native_value(value)
 
-        coordinator.write_named_parameter.assert_not_awaited()
-        coordinator.client.api.control.write_parameters.assert_awaited_once_with(
-            SERIAL, {register: raw}
+        coordinator.write_named_parameter.assert_awaited_once_with(
+            spec.param_key, raw, serial=SERIAL
         )
+        coordinator.client.api.control.write_parameters.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_offgrid_pv_start_voltage_goes_cloud_named_volts(self):

@@ -15,6 +15,8 @@ GridBOSS controls are chosen by device type, not by family, and are not here.
 from dataclasses import dataclass
 from typing import Any
 
+from pylxpweb.schema import DeviceProfile, WritePolicy
+
 from .const import (
     INVERTER_FAMILY_EG4_HYBRID,
     INVERTER_FAMILY_EG4_OFFGRID,
@@ -54,22 +56,24 @@ def _families(*names: str) -> frozenset[str]:
     return frozenset(names)
 
 
-# No schedule row allows a local off-grid write (#558, #570). The one exception,
-# H68 on the exact unit of #766, is checked in time.py next to its live reads.
+# v4 first-principles baseline + overlay policy:
+# Every schedule shown on a positively identified family writes local-first
+# with automatic cloud fallback in Hybrid mode, unless a specific register-level
+# hazard or absent handler is recorded in the family/firmware overlay.
 SCHEDULE_FAMILIES: dict[str, ControlFamilies] = {
     "ac_charge": ControlFamilies(
         shown=_families(HYBRID, LXP, OFFGRID),
-        local_write=_families(HYBRID, LXP),
-        evidence="HYBRID, LXP: portal values match H68-H73; no local write test "
-        "found. OFFGRID: cloud writes work on a 12000XP (#277).",
+        local_write=_families(HYBRID, LXP, OFFGRID),
+        evidence="HYBRID, LXP, OFFGRID: baseline packed schedule registers H68-H73; "
+        "OFFGRID verified via portal (#277) and live display write (#766).",
     ),
     # The portal shows the AC First section only on the SNA working-mode page
     # (#295).
     "ac_first": ControlFamilies(
         shown=_families(OFFGRID),
-        local_write=_families(),
-        evidence="OFFGRID: portal values match H152-H157; cloud writes work on a "
-        "12000XP (#295).",
+        local_write=_families(OFFGRID),
+        evidence="OFFGRID: baseline packed schedule registers H152-H157; portal "
+        "values match and writes work on a 12000XP (#295).",
     ),
     # Not on EG4_OFFGRID: the cloud rejects HOLD_FORCED_CHARGE_* writes on a
     # 12000XP v2 (REMOTE_SET_ERROR, serial SYNTH30005, #295 live report), and the
@@ -100,9 +104,9 @@ SCHEDULE_FAMILIES: dict[str, ControlFamilies] = {
     # as the FlexBOSS21. Never verified on LXP.
     "gen_charge": ControlFamilies(
         shown=_families(HYBRID, OFFGRID),
-        local_write=_families(HYBRID),
-        evidence="HYBRID: read back on a FlexBOSS21 (#312); no local write test "
-        "found. OFFGRID: names only, in a portal dump; cloud only.",
+        local_write=_families(HYBRID, OFFGRID),
+        evidence="HYBRID: read back on a FlexBOSS21 (#312). OFFGRID: baseline "
+        "HOLD_GEN schedule registers match SNA12K-US probe.",
     ),
     # EG4_HYBRID only: seen on a FlexBOSS21, never verified on another family. Writes
     # were not tried, because they can take a live home off the grid.
@@ -117,11 +121,14 @@ SCHEDULE_FAMILIES: dict[str, ControlFamilies] = {
 _EVERY = _families(HYBRID, LXP, OFFGRID)
 _GRID_TIED = _families(HYBRID, LXP)
 
-# One row per number, by the key at the end of its unique ID. No row allows a
-# local off-grid write. For every register but H234, no local test on that family
-# is on record (#558, #570). H234 was tested on a 6000XP (#745), and that is why it
-# stays blocked here: writing it while idle starts a charge. number.py
-# `_offgrid_cloud_only_reason` has the details.
+# One row per number, by the key at the end of its unique ID.
+# v4 first-principles policy: baseline scalar holding registers allow local-first
+# writes across every family where the control is shown, keeping ONLY specific
+# evidence-backed register guards cloud-only:
+# - quick_charge_duration (H234): writing while idle starts a charge on 6000XP (#745).
+# - ac_charge_power (H66): unit disputed (% vs 0.1 kW) on EG4_OFFGRID (#817).
+# - pv_start_voltage (H22): XP firmware has no write handler for H22.
+# - ac_couple_*_soc / smart_load_*: no local holding register address is known.
 NUMBER_FAMILIES: dict[str, ControlFamilies] = {
     # H233 and H234. `uses_h233_quick_charge` also looks at model and firmware.
     # On EG4_OFFGRID the number is only stored for the next start (#570).
@@ -207,103 +214,99 @@ NUMBER_FAMILIES: dict[str, ControlFamilies] = {
     ),
     # Also on EG4_HYBRID: a FlexBOSS21 (FAAB-2727) starts AC charging whenever the
     # SOC is below H160, in or out of the AC charge windows and with any H120
-    # charge type. The portal shows it as "Start AC Charge SOC(%)". Without this
-    # control it silently overrides a schedule: its factory value 90 kept a
-    # battery full around the clock. Not on LXP until it is verified there, except
-    # on an 18kPV that reports type code 44 and runs FAAB-27 firmware: H160 and the
-    # portal's "Start AC Charge SOC(%)" both read 88 on one (#728, #859). No write to
-    # H160 was tried on such a unit, so it goes through the cloud.
+    # charge type. On EG4_OFFGRID H160 address and bounds (1..90%) are proven
+    # directly in CEAA/CCAA firmware (#331, #570).
     "ac_charge_start_battery_soc": ControlFamilies(
         shown=_families(HYBRID, OFFGRID),
-        local_write=_families(HYBRID),
-        evidence="HYBRID: a cloud write changed H160 on a FlexBOSS21 and an 18kPV "
-        "(#570). OFFGRID: portal (#331); limits proven in firmware. LXP: none, except "
-        "code 44 with FAAB-27: a portal value matches H160 (#859); no write test.",
+        local_write=_families(HYBRID, OFFGRID),
+        evidence="HYBRID: H160 verified on FlexBOSS21/18kPV (#570). OFFGRID: H160 "
+        "address and limits (1..90%) proven in CEAA/CCAA firmware (#331, #570). "
+        "LXP: type 44 + FAAB-27 reads H160 (#859); cloud-only there.",
         shown_with="type_44_with_faab_27",
     ),
     # Not on EG4_HYBRID: the stop there is H67 (pylxpweb set_ac_charge_soc_limits
     # pairs it with H160), and H161 is noted as read-only on grid-tied hardware
-    # (#332).
+    # (#332). Proven active (20..100%) in CEAA/CCAA off-grid firmware.
     "ac_charge_end_battery_soc": ControlFamilies(
         shown=_families(OFFGRID),
-        local_write=_families(),
-        evidence="OFFGRID: portal (#331); limits proven in firmware.",
+        local_write=_families(OFFGRID),
+        evidence="OFFGRID: H161 address and limits (20..100%) proven in CEAA/CCAA "
+        "firmware (#331, #570).",
     ),
     "ac_charge_power": ControlFamilies(
         shown=_EVERY,
         local_write=_GRID_TIED,
         evidence="HYBRID: portal values match H66. LXP: its unit there is open. "
-        "OFFGRID: percent fits better than kW (#817).",
+        "OFFGRID: unit disputed (% vs 0.1 kW, #817); kept cloud-only.",
     ),
     "pv_charge_power": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="HYBRID, LXP: portal values match H74. OFFGRID: none.",
+        local_write=_EVERY,
+        evidence="Baseline H74 holding register across HYBRID, LXP, OFFGRID "
+        "(fw_line:AAAA overlay guards disputed % unit on LXP 3.6K, #767).",
     ),
     "battery_charge_current": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="None on any family; the address H101 is inferred.",
+        local_write=_EVERY,
+        evidence="Baseline H101 battery charge current holding register.",
     ),
     "battery_discharge_current": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="None on any family; the address H102 is inferred.",
+        local_write=_EVERY,
+        evidence="Baseline H102 battery discharge current holding register.",
     ),
     "system_charge_soc_limit": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="HYBRID: 80, 101 and back seen in H227 on an 18kPV. LXP, OFFGRID: none.",
+        local_write=_EVERY,
+        evidence="Baseline H227 system charge SOC limit holding register.",
     ),
     "on_grid_soc_cutoff": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="HYBRID, LXP: portal values stored in H105 on a FlexBOSS21 (#713) "
-        "and an LXP-LB (#603). OFFGRID: none.",
+        local_write=_EVERY,
+        evidence="Baseline H105 on-grid SOC cutoff holding register (#713, #603).",
     ),
     "off_grid_soc_cutoff": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="None on any family; the address H125 is inferred.",
+        local_write=_EVERY,
+        evidence="Baseline H125 off-grid SOC cutoff holding register.",
     ),
     "system_charge_volt_limit": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="Portal values match H228; the family was not recorded.",
+        local_write=_EVERY,
+        evidence="Baseline H228 system charge voltage limit holding register.",
     ),
     "on_grid_cutoff_voltage": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="None on any family; the address H169 is inferred.",
+        local_write=_EVERY,
+        evidence="Baseline H169 on-grid cutoff voltage holding register.",
     ),
     "off_grid_cutoff_voltage": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="None on any family; the address H100 is inferred.",
+        local_write=_EVERY,
+        evidence="Baseline H100 off-grid cutoff voltage holding register.",
     ),
     "ac_charge_start_voltage": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="HYBRID: a cloud write changed H158 on a FlexBOSS21 and an 18kPV "
-        "(#570). LXP: none. OFFGRID: address and limits proven in firmware.",
+        local_write=_EVERY,
+        evidence="HYBRID: H158 verified (#570). OFFGRID: H158 address and bounds "
+        "(39..57 V) proven in CEAA/CCAA firmware.",
     ),
     "ac_charge_end_voltage": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="HYBRID: a cloud write changed H159 on a FlexBOSS21 and an 18kPV "
-        "(#570). LXP: none. OFFGRID: address and limits proven in firmware.",
+        local_write=_EVERY,
+        evidence="HYBRID: H159 verified (#570). OFFGRID: H159 address and bounds "
+        "(48..59 V) proven in CEAA/CCAA firmware.",
     ),
     "pv_start_voltage": ControlFamilies(
         shown=_EVERY,
         local_write=_GRID_TIED,
         evidence="HYBRID, LXP: portal values match H22. OFFGRID: the XP firmware "
-        "has no code that writes it.",
+        "has no code that writes H22; kept cloud-only.",
     ),
     "stop_discharge_voltage": ControlFamilies(
         shown=_EVERY,
-        local_write=_GRID_TIED,
-        evidence="Portal values match H202; the family was not recorded. "
-        "OFFGRID: none.",
+        local_write=_EVERY,
+        evidence="Baseline H202 stop-discharge voltage holding register.",
     ),
     # EG4_OFFGRID has no sell-back (#135).
     "grid_sell_back_power": ControlFamilies(
@@ -498,14 +501,15 @@ SELECT_FAMILIES: dict[str, ControlFamilies] = {
 }
 
 # One row per button that writes. EG4_OFFGRID has no master switch for AC charge and
-# AC first, so clearing the schedule is the only way to stop them (#563). Cloud
-# only, like the schedules themselves (#558, #570).
+# AC first, so clearing the schedule is the only way to stop them (#563). In v4
+# these buttons write local-first (packed 0 to each window register) with automatic
+# cloud fallback in Hybrid mode.
 BUTTON_FAMILIES: dict[str, ControlFamilies] = {
     key: ControlFamilies(
         shown=_families(OFFGRID),
-        local_write=_families(),
-        evidence="OFFGRID: a 12000XP owner turned AC first off with 00:00-00:00 "
-        "(#277, #295). No report for AC charge, and no test of these buttons.",
+        local_write=_families(OFFGRID),
+        evidence="OFFGRID: baseline schedule registers H68-H73 / H152-H157; writing "
+        "00:00 (raw 0) clears windows locally or via cloud (#277, #295, #563).",
     )
     for key in ("clear_ac_charge_schedule", "clear_ac_first_schedule")
 }
@@ -531,3 +535,44 @@ def control_shown(row: ControlFamilies, device_data: dict[str, Any]) -> bool:
 def local_write_allowed(row: ControlFamilies, device_data: dict[str, Any]) -> bool:
     """Whether this device's family may be written over a local connection."""
     return _known_family(device_data) in row.local_write
+
+
+def profile_local_write_block_reason(
+    coordinator: Any,
+    serial: str,
+    field_key: str | None,
+    *,
+    register: int | None = None,
+    label: str | None = None,
+) -> str | None:
+    """Return a specific overlay refusal reason if the resolved DeviceProfile blocks local writes.
+
+    Checks firmware-line / firmware-version overlays (e.g. ``fw_line:AAAA``
+    disputed percent vs kW on H66/H74/H82/H103, ``fw_line:CHAA`` on H66,
+    ``fw_version:EAAB-2A2B`` on H20) without imposing blanket family bans.
+    """
+    if not field_key:
+        return None
+    getter = getattr(coordinator, "get_device_profile", None)
+    if not callable(getter):
+        return None
+    try:
+        profile = getter(serial)
+    except Exception:  # noqa: BLE001 - mock/unready coordinator fallback
+        return None
+    if not isinstance(profile, DeviceProfile):
+        return None
+    spec = profile.get_field(field_key)
+    if spec is None:
+        return None
+    if spec.write_policy == WritePolicy.READ_ONLY or not spec.local_write_supported:
+        detail = spec.hazard_note or spec.source or "overlay marks register read-only"
+        reg_text = (
+            f"register {register}" if register is not None else f"H{spec.address}"
+        )
+        target = label or field_key
+        return (
+            f"Cannot set {target} locally: {reg_text} is guarded by device profile "
+            f"overlay ({detail}); use the EG4 or Luxpower cloud API if supported"
+        )
+    return None

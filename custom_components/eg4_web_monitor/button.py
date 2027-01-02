@@ -23,7 +23,11 @@ from .const import (
     DOMAIN,
     ScheduleTimeSpec,
 )
-from .control_families import BUTTON_FAMILIES, control_shown
+from .control_families import (
+    BUTTON_FAMILIES,
+    control_shown,
+    local_write_allowed,
+)
 from .coordinator import (
     DISCOVERY_LISTENER_CONTEXT,
     EG4DataUpdateCoordinator,
@@ -41,6 +45,8 @@ from .utils import (
 _LOGGER = logging.getLogger(__name__)
 
 # Silver tier requirement: Specify parallel update count
+# Serialize concurrent device action button presses.
+PARALLEL_UPDATES = 1
 MAX_PARALLEL_UPDATES = 2
 
 
@@ -204,6 +210,17 @@ async def async_setup_entry(
     )
 
 
+def _has_local_schedule_route(
+    coordinator: EG4DataUpdateCoordinator,
+    serial: str,
+    button: "EG4ClearScheduleButton",
+    device_data: dict[str, Any],
+) -> bool:
+    """Return True when a live local transport can write this schedule button."""
+    has_local = coordinator.has_local_transport(serial) is True
+    return has_local and local_write_allowed(button.families, device_data)
+
+
 def _new_clear_schedule_buttons(
     coordinator: EG4DataUpdateCoordinator,
     known: set[tuple[str, str]],
@@ -212,28 +229,23 @@ def _new_clear_schedule_buttons(
 
     ``time.offgrid_schedule_devices`` (shared with the schedule-state
     sensors) lists the off-grid devices, and ``BUTTON_FAMILIES`` has to allow
-    the family too. The button platform ALONE additionally gates on a cloud
-    client: the clear is cloud-routed only — local off-grid schedule writes
-    remain evidence-gated (#558/#570), so a LOCAL-only install gets no
-    button rather than an unsanctioned write path (the read-only sensors
-    must not be cloud-gated).
-
-    Args:
-        coordinator: The data update coordinator.
-        known: ``(serial, schedule key)`` pairs already registered; updated
-            in place with every pair this call returns.
-
-    Returns:
-        The newly built entities and the updated known set.
+    the family too. In v4, clear-schedule buttons are created for both local
+    (Modbus/Dongle) and cloud/hybrid off-grid installs and route local-first
+    with automatic cloud fallback.
     """
-    if not coordinator.has_http_api():
-        return [], known
     entities: list[EG4ClearScheduleButton] = []
+    has_http = coordinator.has_http_api() is True
     for serial, spec in offgrid_schedule_devices(coordinator):
         if (serial, spec.key) in known:
             continue
+        device_data = coordinator.data["devices"][serial]
         button = EG4ClearScheduleButton(coordinator, serial, spec)
-        if not control_shown(button.families, coordinator.data["devices"][serial]):
+        if not control_shown(button.families, device_data):
+            continue
+        if not (
+            has_http
+            or _has_local_schedule_route(coordinator, serial, button, device_data)
+        ):
             continue
         known.add((serial, spec.key))
         entities.append(button)
@@ -529,62 +541,114 @@ class EG4ClearScheduleButton(EG4DeviceEntity, ButtonEntity):
 
     @property
     def available(self) -> bool:
-        """Available only while the clear remains sanctioned for this device.
-
-        Discovery is add-only: if the family re-resolves away from
-        EG4_OFFGRID, or the cloud client (the only sanctioned write route)
-        goes away, a registered button must go unavailable instead of staying
-        actionable — pressing it on a hybrid/LXP unit or without the cloud
-        route would be exactly the unsanctioned write the creation gate
-        exists to prevent. Recovers automatically when both hold again.
-        """
-        if not super().available or not self.coordinator.has_http_api():
+        """Available while either a local write route or cloud API is sanctioned."""
+        if not super().available:
             return False
         device_data = (
             (self.coordinator.data or {}).get("devices", {}).get(self._serial, {})
         )
-        return device_data.get("type") == "inverter" and control_shown(
+        if device_data.get("type") != "inverter" or not control_shown(
             self.families, device_data
+        ):
+            return False
+        return self.coordinator.has_http_api() is True or _has_local_schedule_route(
+            self.coordinator, self._serial, self, device_data
         )
 
     async def async_press(self) -> None:
-        """Write 00:00 to every window boundary of the schedule via the cloud.
-
-        The whole schedule is written under every window's transaction lock
-        (acquired in register order, so a concurrent single-boundary time
-        write — which holds exactly one of them — cannot deadlock), followed
-        by a parameter re-read so the time entities and the schedule-state
-        binary sensor converge on what the device actually holds.
-
-        The classic cloud schedule write is one call per field (hour and
-        minute separately), so a mid-sequence failure leaves the schedule
-        PARTIALLY cleared: on any failure after at least one acknowledged
-        write the parameters are re-read (best effort) BEFORE the error
-        propagates, and the raised error says the clear may be partial.
-
-        Raises:
-            HomeAssistantError: If a write fails, or no cloud client exists.
-        """
+        """Write 00:00 to every window boundary of the schedule (local-first, cloud fallback)."""
         if not self.available:
             raise HomeAssistantError("Schedule clearing is unavailable")
         # One pass over schedule_boundary_params yields both the cloud field
         # writes and the registers to lock — the register arithmetic has a
         # single source.
         writes: list[str] = []
-        registers: set[int] = set()
+        registers: list[int] = []
         for window in range(1, self._spec.windows + 1):
             for is_end in (False, True):
                 register, hour_param, minute_param = schedule_boundary_params(
                     self._spec, window, is_end=is_end
                 )
                 writes.extend((hour_param, minute_param))
-                registers.add(register)
+                if register not in registers:
+                    registers.append(register)
 
-        async with schedule_register_locks(self.coordinator, self._serial, registers):
-            await self._async_clear_locked(writes)
+        async with schedule_register_locks(
+            self.coordinator, self._serial, set(registers)
+        ):
+            await self._async_clear_locked(writes, registers)
 
-    async def _async_clear_locked(self, writes: list[str]) -> None:
-        """Execute the clear with all of the schedule's locks held."""
+    async def _async_clear_locked(
+        self, writes: list[str], registers: list[int]
+    ) -> None:
+        """Execute the clear local-first with automatic cloud fallback."""
+        device_data = (
+            (self.coordinator.data or {}).get("devices", {}).get(self._serial, {})
+        )
+        use_local = _has_local_schedule_route(
+            self.coordinator, self._serial, self, device_data
+        )
+        if use_local:
+            local_written = 0
+            local_failed_err: Exception | None = None
+            local_failed_reg: int | None = None
+            _LOGGER.info(
+                "Clearing %s schedule for %s locally (%d register writes)",
+                self._spec.key,
+                self._serial,
+                len(registers),
+            )
+            for reg in registers:
+                try:
+                    if not self.available:
+                        raise HomeAssistantError("Schedule clearing is unavailable")
+                    await self.coordinator.write_register(reg, 0, serial=self._serial)
+                except asyncio.CancelledError:
+                    if local_written:
+                        await self._async_converge_partial_clear(f"H{reg}")
+                    raise
+                except Exception as err:  # noqa: BLE001
+                    local_failed_err = err
+                    local_failed_reg = reg
+                    break
+                local_written += 1
+
+            if local_failed_err is None:
+                if not await self.coordinator.async_refresh_device_parameters(
+                    self._serial
+                ):
+                    _LOGGER.warning(
+                        "Post-clear parameter refresh did not complete for %s; the "
+                        "%s schedule entities converge on the next poll",
+                        self._serial,
+                        self._spec.key,
+                    )
+                return
+
+            if self.coordinator.has_http_api() is True:
+                _LOGGER.warning(
+                    "Local clear of %s schedule for %s failed at H%s (%s); "
+                    "falling back to cloud API",
+                    self._spec.key,
+                    self._serial,
+                    local_failed_reg,
+                    local_failed_err,
+                )
+            else:
+                if local_written:
+                    await self._async_converge_partial_clear(f"H{local_failed_reg}")
+                raise HomeAssistantError(
+                    f"Failed to clear {self._spec.key} schedule for "
+                    f"{self._serial}: H{local_failed_reg} write failed ({local_failed_err})",
+                    translation_domain=DOMAIN,
+                    translation_key=f"clear_schedule_write_failed_{self._spec.key}",
+                    translation_placeholders={
+                        "serial": self._serial,
+                        "param": f"H{local_failed_reg}",
+                        "error": str(local_failed_err),
+                    },
+                ) from local_failed_err
+
         _LOGGER.info(
             "Clearing %s schedule for %s (%d cloud field writes)",
             self._spec.key,

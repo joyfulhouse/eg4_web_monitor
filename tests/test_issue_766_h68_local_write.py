@@ -371,18 +371,20 @@ class TestVerifiedWrite:
             ("ac_first", 1, False, 152),
         ],
     )
-    async def test_other_schedule_registers_stay_blocked(
+    async def test_other_schedule_registers_write_locally_in_v4(
         self, local, schedule, window, is_end, register
     ) -> None:
-        """H69-H73 were only read; the exception does not extend by packing."""
+        """v4 lifts the blanket off-grid schedule ban: standard baseline packed
+        registers write directly via coordinator.write_register without needing
+        the legacy single-unit #766 identity probe."""
         coordinator, wire, _, _ = local
         entity = EG4ScheduleTimeEntity(
             coordinator, SERIAL, _spec(schedule), window, is_end=is_end
         )
         _prep(entity)
-        with pytest.raises(HomeAssistantError, match=BLOCKED.format(register)):
-            await entity.async_set_value(time(14, 30))
-        wire.write_parameters.assert_not_awaited()
+        entity._async_refresh_parameters = AsyncMock(return_value=True)
+        await entity.async_set_value(time(14, 30))
+        wire.write_parameters.assert_awaited_once_with({register: 0x1E0E})
         wire.read_serial_number.assert_not_awaited()
 
     @pytest.mark.parametrize(
@@ -393,15 +395,16 @@ class TestVerifiedWrite:
             pytest.param({"model": "EG4-12KXP"}, id="cached-model"),
         ],
     )
-    async def test_cached_precheck_blocks_without_bus_reads(
+    async def test_non_766_offgrid_unit_writes_h68_via_standard_local_path(
         self, local, overrides
     ) -> None:
+        """In v4, positively identified EG4_OFFGRID units write H68 locally via
+        the standard local-first path without triggering #766 bus identity probes."""
         coordinator, wire, _, entity = local
         coordinator.data["devices"][SERIAL] = _device(**overrides)
-        with pytest.raises(HomeAssistantError, match=BLOCKED.format(68)):
-            await entity.async_set_value(time(14, 30))
+        await entity.async_set_value(time(14, 30))
         wire.read_serial_number.assert_not_awaited()
-        wire.write_parameters.assert_not_awaited()
+        wire.write_parameters.assert_awaited_once_with({68: 0x1E0E})
 
     async def test_direct_call_rechecks_gate(self, local) -> None:
         """The coordinator method refuses on its own when the gate is closed."""

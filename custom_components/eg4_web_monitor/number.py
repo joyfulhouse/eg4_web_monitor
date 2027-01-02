@@ -172,6 +172,7 @@ from .control_families import (
     ControlFamilies,
     control_shown,
     local_write_allowed,
+    profile_local_write_block_reason,
 )
 from .smart_port_options import create_port_option_entities
 from .utils import (
@@ -194,6 +195,8 @@ QUICK_CHARGE_UNREADABLE = (
 )
 
 # Silver tier requirement: Specify parallel update count
+# Serialize concurrent write actions against inverter holding registers.
+PARALLEL_UPDATES = 1
 MAX_PARALLEL_UPDATES = 3
 
 
@@ -316,6 +319,7 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
 
     def _stable_control_unique_id(self, entity_key: str) -> str:
         """Build the unique ID, and look up the families of this control."""
+        self._entity_key = entity_key
         self._families = NUMBER_FAMILIES[entity_key]
         return super()._stable_control_unique_id(entity_key)
 
@@ -418,6 +422,15 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
         inventory of those surfaces.
         """
         if local_write_allowed(self._families, self._device_data):
+            overlay_reason = profile_local_write_block_reason(
+                self.coordinator,
+                self.serial,
+                getattr(self, "_entity_key", None),
+                register=register,
+                label=label,
+            )
+            if overlay_reason is not None:
+                return overlay_reason
             return None
         return (
             f"Cannot set {label}: local Modbus writes to register {register} "

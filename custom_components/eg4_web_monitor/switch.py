@@ -49,6 +49,7 @@ from .control_families import (
     SWITCH_FAMILIES,
     control_shown,
     local_write_allowed,
+    profile_local_write_block_reason,
 )
 from .smart_port_options import create_port_option_entities
 from .utils import (
@@ -113,6 +114,8 @@ def _local_params_can_carry(param: str) -> bool:
 
 
 # Silver tier requirement: Specify parallel update count
+# Serialize concurrent bitfield read-modify-write switch actions.
+PARALLEL_UPDATES = 1
 MAX_PARALLEL_UPDATES = 3
 
 
@@ -395,12 +398,21 @@ class EG4InverterSwitch(EG4BaseSwitch):
         **kwargs: Any,
     ) -> None:
         """Initialize the switch, and look up the families of this control."""
+        self._entity_key = entity_key
         self._families = SWITCH_FAMILIES[entity_key]
         super().__init__(coordinator, serial, entity_key, name, **kwargs)
 
     def _local_write_blocked_reason(self, action_name: str) -> str | None:
-        """Write locally only on a family that the row allows to."""
+        """Write locally only on a family and overlay profile that allows it."""
         if local_write_allowed(self._families, self._device_data):
+            overlay_reason = profile_local_write_block_reason(
+                self.coordinator,
+                self._serial,
+                self._entity_key,
+                label=action_name,
+            )
+            if overlay_reason is not None:
+                return overlay_reason
             return None
         return f"Cannot set {action_name}: no local write for this inverter family"
 

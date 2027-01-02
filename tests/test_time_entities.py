@@ -1220,14 +1220,6 @@ class TestWritePaths:
 
         await end_entity.async_set_value(time(8, 0))
 
-        if offgrid_only:
-            coordinator.write_register.assert_not_awaited()
-            write = coordinator.client.api.control.write_parameter
-            assert [call.args[1:] for call in write.await_args_list] == [
-                ("HOLD_AC_FIRST_END_HOUR", "8"),
-                ("HOLD_AC_FIRST_END_MINUTE", "0"),
-            ]
-            return
         coordinator.write_register.assert_awaited_once_with(
             spec.base_register + 1, 8, serial="1234567890"
         )
@@ -1518,11 +1510,7 @@ class TestWriteFailureConvergence:
         # Write succeeds; refresh failure is logged, not raised.
         await entity.async_set_value(time(7, 15))
 
-        if schedule == "ac_first":  # off-grid only, so through the cloud
-            coordinator.write_register.assert_not_awaited()
-            assert coordinator.client.api.control.write_parameter.await_count == 2
-        else:
-            coordinator.write_register.assert_awaited_once()
+        coordinator.write_register.assert_awaited_once()
         assert entity._optimistic_value == time(7, 15)
         assert entity.native_value == time(7, 15)
         assert entity.available is True
@@ -1693,9 +1681,8 @@ class TestOffgridScheduleWriteRouting:
     )
     @pytest.mark.parametrize("schedule", ["ac_charge", "ac_first"])
     async def test_offgrid_or_unresolved_write_routes_cloud(self, schedule, family):
-        """Off-grid/unresolved + local transport + cloud: the classic cloud
-        hour/minute field writes run and the local packed register write
-        never fires."""
+        """v4 local-first: EG4_OFFGRID writes packed schedule locally (with cloud
+        fallback); unresolved/unknown families are still refused fail-closed."""
         coordinator = _mock_coordinator(has_local=True, family=family)
         entity = _entity(coordinator, schedule=schedule, window=1, is_end=False)
         _prep(entity)
@@ -1708,8 +1695,11 @@ class TestOffgridScheduleWriteRouting:
             return
         await entity.async_set_value(time(6, 30))
 
-        coordinator.write_register.assert_not_awaited()
-        assert coordinator.client.api.control.write_parameter.await_count == 2
+        expected_reg = 68 if schedule == "ac_charge" else 152
+        coordinator.write_register.assert_awaited_once_with(
+            expected_reg, _pack(6, 30), serial="1234567890"
+        )
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -1718,10 +1708,9 @@ class TestOffgridScheduleWriteRouting:
         ids=["offgrid", "unknown-family"],
     )
     async def test_offgrid_gen_charge_routes_atomic_cloud_write(self, family):
-        """r13: the writeTime leg of the fail-closed routing — an off-grid
-        (or unresolved) Generator Charge write must never issue the local
-        packed FC06 to H256 and must take the ATOMIC write_time_parameter
-        cloud call, not the classic per-field hour/minute writes."""
+        """v4 local-first: EG4_OFFGRID Generator Charge writes H256 locally in
+        Hybrid mode, falling back to atomic write_time_parameter on local error;
+        unresolved families stay refused."""
         coordinator = _mock_coordinator(has_local=True, family=family)
         entity = _entity(coordinator, schedule="gen_charge", window=1, is_end=False)
         _prep(entity)
@@ -1734,27 +1723,26 @@ class TestOffgridScheduleWriteRouting:
 
         await entity.async_set_value(time(6, 30))
 
-        coordinator.write_register.assert_not_awaited()
-        coordinator.client.api.control.write_time_parameter.assert_awaited_once_with(
-            "1234567890", "HOLD_GEN_START_TIME_1", 6, 30
+        coordinator.write_register.assert_awaited_once_with(
+            256, _pack(6, 30), serial="1234567890"
         )
+        coordinator.client.api.control.write_time_parameter.assert_not_awaited()
         coordinator.client.api.control.write_parameter.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_offgrid_cloud_write_seeds_local_cache_no_revert(self):
-        """r6 (Grok/Codex MED): the cloud-routed schedule write must seed the
-        local-raw parameter cache under the register's alias keys — without
-        the seed, the post-write refresh re-reads the not-yet-propagated
-        packed register, reports success, clears the optimistic value, and
-        the entity visibly reverts to the stale time until a later poll."""
+        """When local write fails in Hybrid mode and falls back to cloud, the
+        cloud fallback seeds the local-raw cache under the register's aliases so
+        a stale refresh cannot visually revert the entity."""
         coordinator = _mock_coordinator(
             has_local=True,
             family="EG4_OFFGRID",
             # Stale local register: still holds 08:00 when the cloud ACKs.
             parameters={"68": _pack(8, 0)},
         )
-        # Merge write-seeds into the same cache the decoder reads, like the
-        # real coordinator does, and remember them for the refresh below.
+        coordinator.write_register = AsyncMock(
+            side_effect=HomeAssistantError("bus timeout")
+        )
         seeded: dict[str, Any] = {}
 
         def _note(serial: str, values: dict) -> None:
@@ -1763,15 +1751,6 @@ class TestOffgridScheduleWriteRouting:
 
         coordinator.note_parameters_written = MagicMock(side_effect=_note)
 
-        # Emission-faithful refresh (#570 r7, codex MED): the post-write
-        # refresh SUCCEEDS and observes the not-yet-propagated register —
-        # it writes the STALE packed value into the cache. The real
-        # coordinator's settle-window reconciliation then keeps the seed
-        # over the disagreeing observation (pinned on the real code by
-        # TestParameterSeedSettleWindow in test_coordinator_local.py);
-        # this double replays exactly that outcome. Without local_values
-        # seeding, `seeded` is empty, the stale value survives, and the
-        # native_value assertion below goes RED.
         async def _stale_then_reconciled_refresh(serial: str) -> bool:
             coordinator.data["parameters"][serial]["68"] = _pack(8, 0)
             coordinator.data["parameters"][serial].update(seeded)
@@ -1785,18 +1764,15 @@ class TestOffgridScheduleWriteRouting:
 
         await entity.async_set_value(time(6, 30))
 
-        coordinator.write_register.assert_not_awaited()
-        # The seed carried the packed value under the register's aliases...
+        coordinator.write_register.assert_awaited_once()
+        assert coordinator.client.api.control.write_parameter.await_count == 2
         assert seeded.get("68") == _pack(6, 30)
-        # ...so after the successful-but-stale refresh cleared the
-        # optimistic value, the entity shows the WRITTEN time, not 08:00.
         assert entity._optimistic_value is None
         assert entity.native_value == time(6, 30)
 
     @pytest.mark.asyncio
     async def test_offgrid_pure_local_write_raises_clear_error(self):
-        """Pure-LOCAL off-grid: the unverified schedule write is refused
-        with the actionable cloud-only error and no register write fires."""
+        """v4 pure-LOCAL off-grid: schedule write succeeds locally on H68."""
         coordinator = _mock_coordinator(
             has_local=True,
             has_client=False,
@@ -1806,12 +1782,11 @@ class TestOffgridScheduleWriteRouting:
         entity = _entity(coordinator, schedule="ac_charge", window=1, is_end=False)
         _prep(entity)
 
-        with pytest.raises(
-            HomeAssistantError, match=r"register 68.*cloud API only.*558"
-        ):
-            await entity.async_set_value(time(6, 30))
+        await entity.async_set_value(time(6, 30))
 
-        coordinator.write_register.assert_not_awaited()
+        coordinator.write_register.assert_awaited_once_with(
+            68, _pack(6, 30), serial="1234567890"
+        )
 
 
 class TestIssue766LocalH68Write:
@@ -1849,7 +1824,7 @@ class TestIssue766LocalH68Write:
 
     @pytest.mark.asyncio
     async def test_hybrid_keeps_cloud_route(self):
-        """With a cloud client the existing cloud path stays authoritative."""
+        """v4 Hybrid mode writes local-first via write_register (with cloud fallback)."""
         coordinator = self._tested_unit(has_client=True, local_only=False)
         entity = _entity(coordinator, schedule="ac_charge", window=1, is_end=False)
         _prep(entity)
@@ -1857,22 +1832,23 @@ class TestIssue766LocalH68Write:
         await entity.async_set_value(time(14, 30))
 
         coordinator.write_ac_charge_start_1_verified.assert_not_awaited()
-        coordinator.write_register.assert_not_awaited()
-        assert coordinator.client.api.control.write_parameter.await_count == 2
+        coordinator.write_register.assert_awaited_once_with(
+            68, 0x1E0E, serial="1234567890"
+        )
+        coordinator.client.api.control.write_parameter.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_not_local_only_without_cloud_stays_blocked(self):
-        """A HYBRID entry whose cloud client is absent is not pure LOCAL."""
+        """A HYBRID entry whose cloud client is absent still writes locally in v4."""
         coordinator = self._tested_unit(local_only=False)
         entity = _entity(coordinator, schedule="ac_charge", window=1, is_end=False)
         _prep(entity)
 
-        with pytest.raises(
-            HomeAssistantError, match=r"register 68\b.*cloud API only.*558"
-        ):
-            await entity.async_set_value(time(14, 30))
+        await entity.async_set_value(time(14, 30))
         coordinator.write_ac_charge_start_1_verified.assert_not_awaited()
-        coordinator.write_register.assert_not_awaited()
+        coordinator.write_register.assert_awaited_once_with(
+            68, 0x1E0E, serial="1234567890"
+        )
 
 
 class TestWriteTimeFamilies:
