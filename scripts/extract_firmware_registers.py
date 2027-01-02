@@ -4,7 +4,7 @@ Reads the decompiled C code, data tables, numeric tables, and live register dump
 from the firmware RE directory, then cross-references with pylxpweb register definitions
 to identify known vs newly-discovered registers.
 
-Output: docs/reference/firmware_re/REGISTER_MAP_FROM_FIRMWARE.md
+Output: docs/reference/firmware/re/REGISTER_MAP_FROM_FIRMWARE.md
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 # Paths
-RE_DIR = Path("docs/reference/firmware_re")
+RE_DIR = Path("docs/reference/firmware/re")
 PYLXPWEB_REG_DIR = Path(
     "/Users/bryanli/Projects/joyfulhouse/python/pylxpweb/src/pylxpweb/registers"
 )

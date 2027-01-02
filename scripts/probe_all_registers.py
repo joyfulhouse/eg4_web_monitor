@@ -40,7 +40,7 @@ STANDARD_INPUT_RANGES = [(0, 999), (5000, 5200)]
 EXTENDED_HOLDING_RANGES = [(1000, 2100)]
 EXTENDED_INPUT_RANGES = [(1000, 2100)]
 
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "reference" / "firmware_re"
+OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "reference" / "firmware" / "re"
 
 # =============================================================================
 # KNOWN REGISTER MAP (from pylxpweb)

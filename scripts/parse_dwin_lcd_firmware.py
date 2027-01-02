@@ -11,7 +11,7 @@ Files parsed:
   - 22_Config.bin:     Data variable configuration (VP enable/format settings)
   - 0.bin:             DGUS OS firmware (strings, version info)
 
-Output: LCD_DWIN_ANALYSIS.md in docs/reference/firmware_re/
+Output: LCD_DWIN_ANALYSIS.md in docs/reference/firmware/re/
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ FIRMWARE_BASE = Path(
 
 OUTPUT_DIR = Path(
     "/Users/bryanli/Projects/joyfulhouse/homeassistant-dev/"
-    "eg4_web_monitor/docs/reference/firmware_re"
+    "eg4_web_monitor/docs/reference/firmware/re"
 )
 
 

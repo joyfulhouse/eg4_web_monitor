@@ -63,7 +63,14 @@ This document tracks the completed v4.0 implementation across the local `v4` bra
 - **`pylxpweb.transports._batch` & `BaseTransport` / `_ModbusBaseTransport`**:
   - `coalesce_holding_ranges()` & `coalesce_register_addresses()` merge contiguous and intra-40-register-block holding spans without ever crossing 40-register firmware block boundaries, with automatic per-member fallback on older firmware via `read_parameters_batch()` / `read_named_parameters_batch()` under a single `_op_guard()` lock acquisition.
   - `plan_holding_writes()` caps contiguous FC16 writes at 40 registers while automatically splitting schedule registers (`FC06_ONLY_SCHEDULE_REGISTERS`) into single-register FC06 writes.
-- **`eg4_web_monitor` (`coordinator_mixins.py`, `button.py`)**:
-  - `async_refresh_register_targets(serial, registers)` performs minimal coalesced post-write readback (1 FC03 read instead of a ~20-range bank sweep) and dispatches selectively to ONLY that serial's entities.
+- **`eg4_web_monitor` (`coordinator_mixins.py`, `button.py`, `time.py`, `number.py`, `utils.py`, `diagnostics.py`, `device_overrides.py`)**:
+  - `async_refresh_register_targets(serial, registers)` performs minimal coalesced post-write readback (1 FC03 read instead of a ~20-range bank sweep) and dispatches selectively to ONLY that serial's entities — wired into `button.py`, `time.py`, and `number.py`.
   - `EG4ClearScheduleButton` skips already-zero schedule registers on local-raw caches (cutting typical Window-1 clears from 6 FC06 writes to 2) followed by targeted readback.
+  - `async_write_with_cloud_fallback()` emits bounded opt-in OTel `eg4.control.write` spans when telemetry is enabled.
+  - `apply_profile_input_masks()` derives FC04 absent-sensor masks directly from `pylxpweb.schema.DeviceProfile`, and `diagnostics.py` includes a redacted `v4` profile/overlay/catalog/telemetry summary.
   - Full local parameter refreshes strictly preserve family-gated register boundaries (never bridging unmapped or family-gated zones such as Peak Shaving `206..232` on off-grid inverters).
+
+### Release Readiness (`pylxpweb` `1.0.0b1` / `eg4_web_monitor` `4.0.0-beta.1`) & Docs Hygiene
+- Bumped `pylxpweb` to **`1.0.0b1`** (`pyproject.toml`, Python 3.13/3.14 classifiers) and `eg4_web_monitor` to **`4.0.0-beta.1`** (`manifest.json` & `tests/requirements-test.txt` aligned on `pylxpweb==1.0.0b1`).
+- Scrubbed remaining real-looking `plantId: 19147` examples from `pylxpweb/docs/luxpower-api.yaml`.
+- Retired duplicate refuted `eg4_web_monitor/docs/reference/firmware_re/` (repointing analysis scripts to `docs/reference/firmware/re/` with a superseded banner on `00_SUMMARY.md`) and removed 21 obsolete Nov 2025 `docs/claude/` session logs.

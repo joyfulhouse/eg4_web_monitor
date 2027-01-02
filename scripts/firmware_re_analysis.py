@@ -8,7 +8,7 @@ Performs:
 4. DSP code structure analysis (TI C28x)
 5. Block checksum scheme extraction
 
-Output: docs/reference/firmware_re/
+Output: docs/reference/firmware/re/
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
 FW_DIR = BASE_DIR / "scratchpad" / "firmware"
-OUT_DIR = BASE_DIR / "docs" / "reference" / "firmware_re"
+OUT_DIR = BASE_DIR / "docs" / "reference" / "firmware" / "re"
 
 FW_18KPV = FW_DIR / "18kpv_fAAB-xx27_Para375_20260330.bin"
 FW_FLEX = FW_DIR / "flexboss21_fAAB-xx27_Para075_20260330.bin"

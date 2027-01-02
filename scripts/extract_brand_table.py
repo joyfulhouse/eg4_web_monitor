@@ -31,7 +31,7 @@ FIRMWARE_PATH = (
     / "18kpv_FAAB-27xx_20260330_App.bin"
 )
 OUTPUT_DIR = (
-    Path(__file__).resolve().parent.parent / "docs" / "reference" / "firmware_re"
+    Path(__file__).resolve().parent.parent / "docs" / "reference" / "firmware" / "re"
 )
 BASE_ADDR = 0x0801_0000  # Flash base for STM32F4
 

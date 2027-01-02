@@ -1,3 +1,9 @@
+> [!WARNING]
+> **SUPERSEDED HISTORICAL ARTIFACT — DO NOT CITE AS HARDWARE TRUTH.**
+> Earlier automated ARM/DSP disassembly claims in this directory were refuted by live-bus and capture evidence.
+> Only `REGISTER_MAP_LIVE_PROBE.md` contains raw live-probe readings.
+> For authoritative v4 register & OTA findings, see `docs/v4/research/unknown-registers-and-firmware-re.md` and `docs/v4/research/server0-corroboration.md`.
+
 # EG4 Para/DSP Firmware Reverse Engineering Summary
 
 > ## ⛔ These artifacts are INVALID — do not cite them (2026-08-08)
