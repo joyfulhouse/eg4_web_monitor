@@ -34,6 +34,7 @@ import secrets
 import time
 from typing import Any, Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+import uuid
 
 import aiohttp
 from homeassistant.core import HomeAssistant
@@ -44,6 +45,7 @@ from pylxpweb.schema import DeviceProfile
 from .const import (
     DEFAULT_TELEMETRY_TIER,
     REPOSITORY_TELEMETRY_ENDPOINT,
+    REPOSITORY_TELEMETRY_WRITE_KEY,
     TELEMETRY_TIER_CATALOG_AND_HEALTH,
     TELEMETRY_TIER_OFF,
     TELEMETRY_TIER_REGISTER_EVIDENCE,
@@ -82,9 +84,11 @@ _DAILY_BUDGET_BYTES: dict[str, int] = {
     TELEMETRY_TIER_REGISTER_EVIDENCE: 256 * 1024,
 }
 
-# Maximum queued spans/logs before dropping oldest
+# Maximum queued spans/logs and otel.joyful.house ingest guardrails
 _MAX_QUEUE_ITEMS = 64
 _MAX_DEDUP_ENTRIES = 2048
+_MAX_REQUEST_BODY_BYTES = 262_144  # 256 KiB HTTP cap on otel.joyful.house
+_MAX_LOG_BODY_BYTES = 65_536  # 64 KiB VictoriaLogs line cap
 _CIRCUIT_BREAKER_THRESHOLD = 3
 _CIRCUIT_BREAKER_COOLDOWN_S = 3600.0
 _MIN_RETRY_AFTER_S = 60.0
@@ -231,8 +235,9 @@ def _otlp_attr(key: str, value: Any) -> dict[str, Any]:
 class TelemetryConfig:
     """User-controlled OpenTelemetry opt-in/opt-out configuration.
 
-    The collector endpoint is intentionally NOT part of user configuration; it
-    is fixed inside the repository (:data:`REPOSITORY_TELEMETRY_ENDPOINT`).
+    The collector endpoint and public write-only ingest key are intentionally
+    NOT part of user configuration; they are fixed inside the repository
+    (:data:`REPOSITORY_TELEMETRY_ENDPOINT` / :data:`REPOSITORY_TELEMETRY_WRITE_KEY`).
     """
 
     tier: str = DEFAULT_TELEMETRY_TIER
@@ -241,11 +246,12 @@ class TelemetryConfig:
     integration_version: str = "4.0.0-beta.1"
     library_version: str = getattr(pylxpweb, "__version__", "1.0.0b1")
     ha_version: str = "unknown"
+    install_id: str = ""
     install_salt: str = ""
 
 
 class EG4TelemetryPipeline:
-    """Bounded, opt-in OTLP/HTTP JSON emitter for EG4 Web Monitor v4."""
+    """Bounded, async OTLP/HTTP JSON emitter aligned with ``otel.joyful.house``."""
 
     def __init__(
         self,
@@ -253,15 +259,37 @@ class EG4TelemetryPipeline:
         config: TelemetryConfig,
         *,
         session: aiohttp.ClientSession | None = None,
+        write_key: str | None = None,
     ) -> None:
         self._hass = hass
         self._config = config
         self._session = session
         self._endpoint: str = REPOSITORY_TELEMETRY_ENDPOINT
+        self._write_key: str = (
+            REPOSITORY_TELEMETRY_WRITE_KEY if write_key is None else write_key
+        )
         self._int_ver = parse_version_info(config.integration_version)
         self._lib_ver = parse_version_info(config.library_version)
+        self._install_id = config.install_id or str(uuid.uuid4())
         self._salt = config.install_salt or secrets.token_hex(16)
         self._known_serials: set[str] = set()
+
+        # Resource-level install summary (aligned with otel.joyful.house projects.yaml)
+        self._connection_mode: str = "unknown"
+        self._transport: str = "unknown"
+        self._inverter_model: str | None = None
+        self._device_type_code: str | None = None
+        self._firmware_family: str | None = None
+        self._firmware_version: str | None = None
+        self._has_gridboss: bool = False
+
+        # OTLP metrics state (exported to POST /v1/metrics)
+        self._start_time_ns: str = str(time.time_ns())
+        self._heartbeat_count: int = 0
+        self._inverter_count: int = 0
+        self._battery_count: int = 0
+        self._write_counts: dict[tuple[str, str], int] = {}
+        self._metrics_dirty: bool = False
 
         self._span_queue: deque[dict[str, Any]] = deque(maxlen=_MAX_QUEUE_ITEMS)
         self._log_queue: deque[dict[str, Any]] = deque(maxlen=_MAX_QUEUE_ITEMS)
@@ -288,6 +316,10 @@ class EG4TelemetryPipeline:
     def queued_log_count(self) -> int:
         return len(self._log_queue)
 
+    @property
+    def has_pending_metrics(self) -> bool:
+        return self._metrics_dirty
+
     def pseudonymous_device_id(self, serial: str) -> str:
         """Return a stable install-salted SHA-256 prefix (never reversible)."""
         self._known_serials.add(serial)
@@ -295,23 +327,86 @@ class EG4TelemetryPipeline:
         return digest[:16]
 
     def _resource_attributes(self) -> list[dict[str, Any]]:
+        """Build OTLP resource attributes matching ``joyfulhouse/otel`` ``projects.yaml``."""
+        deploy_env = (
+            f"prerelease-{self._int_ver.prerelease_channel}"
+            if self._int_ver.is_prerelease
+            else "production"
+        )
         attrs: dict[str, Any] = {
             "service.name": "eg4_web_monitor",
             "service.version": self._int_ver.raw,
+            "service.namespace": "joyfulhouse-oss",
+            "deployment.environment.name": deploy_env,
+            "ha.version": self._config.ha_version,
+            "eg4.install_id": self._install_id,
+            "eg4.connection_mode": self._connection_mode,
+            "eg4.transport": self._transport,
+            "eg4.has_gridboss": self._has_gridboss,
+            "eg4.major_version": "4",
+        }
+        if self._inverter_model:
+            attrs["eg4.inverter_model"] = self._inverter_model
+        if self._device_type_code:
+            attrs["eg4.device_type_code"] = self._device_type_code
+        if self._firmware_family:
+            attrs["eg4.firmware_family"] = self._firmware_family
+        if self._firmware_version:
+            attrs["eg4.firmware_version"] = self._firmware_version
+        return [_otlp_attr(k, v) for k, v in attrs.items()]
+
+    def _cohort_log_attrs(self) -> dict[str, Any]:
+        """Attach pre-release & library cohort attributes onto structured log records."""
+        attrs: dict[str, Any] = {
             "eg4.integration.is_prerelease": self._int_ver.is_prerelease,
             "eg4.integration.prerelease_channel": self._int_ver.prerelease_channel,
             "eg4.library.name": "pylxpweb",
             "eg4.library.version": self._lib_ver.raw,
             "eg4.library.is_prerelease": self._lib_ver.is_prerelease,
             "eg4.library.prerelease_channel": self._lib_ver.prerelease_channel,
-            "eg4.ha.version": self._config.ha_version,
             "eg4.telemetry.tier": self._config.tier,
         }
         if self._int_ver.prerelease_number is not None:
             attrs["eg4.integration.prerelease_number"] = self._int_ver.prerelease_number
         if self._lib_ver.prerelease_number is not None:
             attrs["eg4.library.prerelease_number"] = self._lib_ver.prerelease_number
-        return [_otlp_attr(k, v) for k, v in attrs.items()]
+        return attrs
+
+    def record_install_heartbeat(
+        self,
+        *,
+        connection_mode: str,
+        transport: str,
+        inverter_count: int,
+        battery_count: int,
+        has_gridboss: bool = False,
+        inverter_model: str | None = None,
+        device_type_code: int | str | None = None,
+        firmware_family: str | None = None,
+        firmware_version: str | None = None,
+    ) -> bool:
+        """Update install context and record an hourly adoption heartbeat metric."""
+        if not self.enabled:
+            return False
+        self._connection_mode = connection_mode
+        self._transport = transport
+        self._inverter_count = max(0, int(inverter_count))
+        self._battery_count = max(0, int(battery_count))
+        self._has_gridboss = bool(has_gridboss)
+        if inverter_model:
+            self._inverter_model = inverter_model
+        if device_type_code is not None:
+            self._device_type_code = str(device_type_code)
+        if firmware_family:
+            self._firmware_family = firmware_family
+        if firmware_version:
+            self._firmware_version = firmware_version
+
+        if not self._dedup_allow("eg4.install.heartbeat", ttl_seconds=3600.0):
+            return False
+        self._heartbeat_count += 1
+        self._metrics_dirty = True
+        return True
 
     def _device_attrs(
         self,
@@ -366,29 +461,47 @@ class EG4TelemetryPipeline:
         return True
 
     def _enqueue_log(
-        self, event_name: str, attrs: Mapping[str, Any], *, dedup_ttl: float = 0.0
+        self,
+        event_name: str,
+        attrs: Mapping[str, Any],
+        *,
+        dedup_ttl: float = 0.0,
+        body_text: str | None = None,
     ) -> bool:
         if not self.enabled:
             return False
+        canonical_event = (
+            event_name if event_name.startswith("eg4.") else f"eg4.{event_name}"
+        )
+        merged_attrs = {
+            "event.name": canonical_event,
+            **self._cohort_log_attrs(),
+            **attrs,
+        }
         scrubbed = scrub_attributes(
-            attrs,
+            merged_attrs,
             known_serials=frozenset(self._known_serials),
             allow_serial=self._config.include_serial,
         )
         if dedup_ttl > 0:
             fingerprint = hashlib.sha256(
-                json.dumps({"e": event_name, "a": scrubbed}, sort_keys=True).encode(
-                    "utf-8"
-                )
+                json.dumps(
+                    {"e": canonical_event, "a": scrubbed}, sort_keys=True
+                ).encode("utf-8")
             ).hexdigest()
             if not self._dedup_allow(fingerprint, ttl_seconds=dedup_ttl):
                 return False
 
+        body_str = body_text if body_text is not None else canonical_event
+        if len(body_str.encode("utf-8")) > _MAX_LOG_BODY_BYTES:
+            return False
+
         now_ns = str(time.time_ns())
         record = {
             "timeUnixNano": now_ns,
+            "severityNumber": 9,
             "severityText": "INFO",
-            "body": {"stringValue": event_name},
+            "body": {"stringValue": body_str},
             "attributes": [_otlp_attr(k, v) for k, v in scrubbed.items()],
         }
         self._log_queue.append(record)
@@ -481,9 +594,19 @@ class EG4TelemetryPipeline:
         latency_ms: float,
         input_deltas: Mapping[int, tuple[int, int]] | None = None,
     ) -> bool:
-        """Record a sampled before/after write span (FC03 delta + optional FC04 corroboration)."""
-        if not self.register_evidence_enabled:
+        """Record control write metric (all tiers) + detailed before/after event (Tier 2).
+
+        Emits the detailed write record to ``/v1/logs`` (``event.name =
+        eg4.control.write``) because ``otel.joyful.house`` disables ``/v1/traces``.
+        """
+        if not self.enabled:
             return False
+        key = (route_used, status)
+        self._write_counts[key] = self._write_counts.get(key, 0) + 1
+        self._metrics_dirty = True
+
+        if not self.register_evidence_enabled:
+            return True
         attrs = self._device_attrs(serial, profile)
         attrs.update(
             {
@@ -524,6 +647,8 @@ class EG4TelemetryPipeline:
             "attributes": [_otlp_attr(k, v) for k, v in scrubbed.items()],
         }
         self._span_queue.append(span)
+        # Emit structured log event for otel.joyful.house (/v1/logs)
+        self._enqueue_log("eg4.control.write", attrs, dedup_ttl=0.0)
         return True
 
     def record_register_delta_snapshot(
@@ -631,6 +756,101 @@ class EG4TelemetryPipeline:
     # Payload assembly & fail-closed OTLP/HTTP JSON export
     # ------------------------------------------------------------------
 
+    def build_metrics_payload(self) -> dict[str, Any] | None:
+        """Build OTLP/HTTP JSON ``resourceMetrics`` matching ``otel.joyful.house`` dashboards."""
+        if not self._metrics_dirty:
+            return None
+        now_ns = str(time.time_ns())
+        metrics: list[dict[str, Any]] = []
+        if self._heartbeat_count > 0:
+            metrics.append(
+                {
+                    "name": "eg4.install.heartbeat",
+                    "unit": "1",
+                    "sum": {
+                        "aggregationTemporality": 2,
+                        "isMonotonic": True,
+                        "dataPoints": [
+                            {
+                                "startTimeUnixNano": self._start_time_ns,
+                                "timeUnixNano": now_ns,
+                                "asInt": str(self._heartbeat_count),
+                            }
+                        ],
+                    },
+                }
+            )
+            metrics.append(
+                {
+                    "name": "eg4.inverter.count",
+                    "unit": "1",
+                    "gauge": {
+                        "dataPoints": [
+                            {
+                                "timeUnixNano": now_ns,
+                                "asInt": str(self._inverter_count),
+                            }
+                        ]
+                    },
+                }
+            )
+            metrics.append(
+                {
+                    "name": "eg4.battery.count",
+                    "unit": "1",
+                    "gauge": {
+                        "dataPoints": [
+                            {
+                                "timeUnixNano": now_ns,
+                                "asInt": str(self._battery_count),
+                            }
+                        ]
+                    },
+                }
+            )
+        if self._write_counts:
+            write_points = [
+                {
+                    "startTimeUnixNano": self._start_time_ns,
+                    "timeUnixNano": now_ns,
+                    "asInt": str(count),
+                    "attributes": [
+                        _otlp_attr("route", route),
+                        _otlp_attr("result", status),
+                    ],
+                }
+                for (route, status), count in sorted(self._write_counts.items())
+            ]
+            metrics.append(
+                {
+                    "name": "eg4.write.count",
+                    "unit": "1",
+                    "sum": {
+                        "aggregationTemporality": 2,
+                        "isMonotonic": True,
+                        "dataPoints": write_points,
+                    },
+                }
+            )
+        if not metrics:
+            return None
+        return {
+            "resourceMetrics": [
+                {
+                    "resource": {"attributes": self._resource_attributes()},
+                    "scopeMetrics": [
+                        {
+                            "scope": {
+                                "name": "eg4_web_monitor",
+                                "version": self._int_ver.raw,
+                            },
+                            "metrics": metrics,
+                        }
+                    ],
+                }
+            ]
+        }
+
     def build_traces_payload(self) -> dict[str, Any] | None:
         if not self._span_queue:
             return None
@@ -678,12 +898,16 @@ class EG4TelemetryPipeline:
             self._bytes_sent_today = 0
 
     async def async_flush(self) -> bool:
-        """Export queued OTLP spans/logs with fail-closed scrubbing, budgets & circuit breaker."""
+        """Export queued OTLP metrics & logs to ``otel.joyful.house``."""
         if not self.enabled or self._permanently_disabled:
             return False
         base = validate_telemetry_endpoint(self._endpoint)
         if base is None:
             _LOGGER.debug("Refusing telemetry export: invalid repository endpoint")
+            return False
+        if not self._write_key:
+            # Public write-only ingest key (OTEL_KEY_EG4_V4) not yet configured;
+            # skip silently instead of triggering 401s.
             return False
 
         now = time.monotonic()
@@ -701,12 +925,21 @@ class EG4TelemetryPipeline:
         if session is None:
             return False
 
+        headers = {
+            "Authorization": f"Bearer {self._write_key}",
+            "Content-Type": "application/json",
+            "Content-Encoding": "gzip",
+            "User-Agent": f"eg4_web_monitor/{self._int_ver.raw}",
+        }
         sent_any = False
 
-        for signal_path, payload_builder, queue in (
-            ("/v1/traces", self.build_traces_payload, self._span_queue),
+        # otel.joyful.house exposes POST /v1/metrics and POST /v1/logs only
+        # (/v1/traces is disabled with 404).
+        signals: tuple[tuple[str, Any, Any], ...] = (
+            ("/v1/metrics", self.build_metrics_payload, None),
             ("/v1/logs", self.build_logs_payload, self._log_queue),
-        ):
+        )
+        for signal_path, payload_builder, queue in signals:
             payload = payload_builder()
             if payload is None:
                 continue
@@ -716,7 +949,10 @@ class EG4TelemetryPipeline:
                 _LOGGER.error(
                     "Dropping telemetry batch: fail-closed k= token guard triggered"
                 )
-                queue.clear()
+                if queue is not None:
+                    queue.clear()
+                else:
+                    self._metrics_dirty = False
                 continue
             raw_bytes = body.encode("utf-8")
             if self._bytes_sent_today + len(raw_bytes) > budget:
@@ -727,26 +963,38 @@ class EG4TelemetryPipeline:
                 )
                 break
             compressed_bytes = gzip.compress(raw_bytes, compresslevel=6)
+            if len(compressed_bytes) > _MAX_REQUEST_BODY_BYTES:
+                _LOGGER.debug(
+                    "Dropping oversized telemetry batch (%d > %d bytes)",
+                    len(compressed_bytes),
+                    _MAX_REQUEST_BODY_BYTES,
+                )
+                if queue is not None:
+                    queue.clear()
+                else:
+                    self._metrics_dirty = False
+                continue
             try:
                 timeout = aiohttp.ClientTimeout(total=5.0, connect=3.0)
                 async with session.post(
                     f"{base}{signal_path}",
                     data=compressed_bytes,
-                    headers={
-                        "Content-Type": "application/json",
-                        "Content-Encoding": "gzip",
-                    },
+                    headers=headers,
                     timeout=timeout,
                 ) as resp:
                     if 200 <= resp.status < 300:
                         self._bytes_sent_today += len(raw_bytes)
                         self._consecutive_failures = 0
-                        queue.clear()
+                        if queue is not None:
+                            queue.clear()
+                        else:
+                            self._metrics_dirty = False
                         sent_any = True
                     elif resp.status == 410:
                         self._permanently_disabled = True
                         self._span_queue.clear()
                         self._log_queue.clear()
+                        self._metrics_dirty = False
                         _LOGGER.warning(
                             "Telemetry collector returned 410 Gone; disabling exports for this session"
                         )

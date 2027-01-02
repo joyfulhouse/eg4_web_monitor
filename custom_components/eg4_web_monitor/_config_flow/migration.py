@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
+import uuid
 
 from ..const import (
     CONF_CATALOG_REMOTE_REFRESH,
@@ -19,6 +20,7 @@ from ..const import (
     CONF_LOCAL_TRANSPORTS,
     CONF_TELEMETRY_INCLUDE_MODEL,
     CONF_TELEMETRY_INCLUDE_SERIAL,
+    CONF_TELEMETRY_INSTALL_ID,
     CONF_TELEMETRY_TIER,
     DEFAULT_TELEMETRY_TIER,
 )
@@ -111,6 +113,7 @@ def migrate_entry_3_1_to_3_2(
     new_options.setdefault(CONF_TELEMETRY_TIER, DEFAULT_TELEMETRY_TIER)
     new_options.setdefault(CONF_TELEMETRY_INCLUDE_MODEL, False)
     new_options.setdefault(CONF_TELEMETRY_INCLUDE_SERIAL, False)
+    new_options.setdefault(CONF_TELEMETRY_INSTALL_ID, str(uuid.uuid4()))
     new_options.setdefault(CONF_CATALOG_REMOTE_REFRESH, True)
 
     return new_data, new_options

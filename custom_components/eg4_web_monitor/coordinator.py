@@ -56,6 +56,7 @@ from .const import (
     CONF_MODBUS_BLOCK_SIZE,
     CONF_TELEMETRY_INCLUDE_MODEL,
     CONF_TELEMETRY_INCLUDE_SERIAL,
+    CONF_TELEMETRY_INSTALL_ID,
     CONF_TELEMETRY_TIER,
     CONTROL_MODE_SOC,
     CONTROL_MODE_VOLTAGE,
@@ -828,6 +829,7 @@ class EG4DataUpdateCoordinator(
                     entry.options.get(CONF_TELEMETRY_INCLUDE_SERIAL, False)
                 ),
                 ha_version=str(getattr(hass.config, "version", "unknown")),
+                install_id=str(entry.options.get(CONF_TELEMETRY_INSTALL_ID, "")),
             ),
         )
         self.write_engine = ControlWriteEngine(telemetry=self.telemetry)
@@ -3247,14 +3249,36 @@ class EG4DataUpdateCoordinator(
 
         devices = data.get("devices") or {}
         parameters = data.get("parameters") or {}
+        inverter_count = 0
+        battery_count = 0
+        has_gridboss = False
+        primary_model: str | None = None
+        primary_type_code: int | None = None
+        primary_fw_family: str | None = None
+        primary_fw_version: str | None = None
+
         for serial, device_data in devices.items():
             if not isinstance(device_data, Mapping):
                 continue
             dev_type = device_data.get("type")
+            if dev_type == "gridboss":
+                has_gridboss = True
+            elif dev_type == "inverter":
+                inverter_count += 1
+                bats = device_data.get("batteries")
+                if isinstance(bats, Mapping):
+                    battery_count += len(bats)
             if dev_type not in ("inverter", "gridboss"):
                 continue
 
             profile = self.get_device_profile(str(serial))
+            if dev_type == "inverter" and primary_model is None:
+                primary_model = profile.model_name or (
+                    str(device_data["model"]) if device_data.get("model") else None
+                )
+                primary_type_code = profile.type_code
+                primary_fw_family = profile.firmware_line
+                primary_fw_version = profile.firmware_version
             params = parameters.get(serial)
             hold_words: tuple[int, int] | None = None
             if isinstance(params, Mapping):
@@ -3333,7 +3357,40 @@ class EG4DataUpdateCoordinator(
                     ),
                 )
 
-        if self.telemetry.queued_log_count > 0 or self.telemetry.queued_span_count > 0:
+        # Record hourly install heartbeat & counts (feeds otel.joyful.house Grafana)
+        transport_label = (
+            str(self._local_transport_configs[0].get("transport_type", "local"))
+            if getattr(self, "_local_transport_configs", None)
+            else (
+                "http"
+                if self.connection_type == CONNECTION_TYPE_HTTP
+                else self.connection_type
+            )
+        )
+        conn_mode = (
+            "cloud"
+            if self.connection_type == CONNECTION_TYPE_HTTP
+            else (
+                "hybrid" if self.connection_type == CONNECTION_TYPE_HYBRID else "local"
+            )
+        )
+        self.telemetry.record_install_heartbeat(
+            connection_mode=conn_mode,
+            transport=transport_label,
+            inverter_count=inverter_count,
+            battery_count=battery_count,
+            has_gridboss=has_gridboss,
+            inverter_model=primary_model,
+            device_type_code=primary_type_code,
+            firmware_family=primary_fw_family,
+            firmware_version=primary_fw_version,
+        )
+
+        if (
+            self.telemetry.has_pending_metrics
+            or self.telemetry.queued_log_count > 0
+            or self.telemetry.queued_span_count > 0
+        ):
             now = time.monotonic()
             last_flush = getattr(self, "_last_v4_telemetry_flush", 0.0)
             if now - last_flush >= 300.0:

@@ -183,6 +183,7 @@ class TestTelemetryPipelineBehavior:
             None,
             TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
             session=ok_session,
+            write_key="test-public-write-key",
         )
         pipe.record_device_fingerprint(serial="SN12345678", profile=inv)
         assert await pipe.async_flush() is True
@@ -195,6 +196,7 @@ class TestTelemetryPipelineBehavior:
             None,
             TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
             session=fail_session,
+            write_key="test-public-write-key",
         )
         pipe2.record_device_fingerprint(serial="SN12345678", profile=inv)
         assert await pipe2.async_flush() is False
@@ -334,38 +336,116 @@ class TestTelemetryPipelineBehavior:
             session.post.side_effect = _post
             return session
 
-        # 1. Sends gzip-compressed JSON exclusively to repository-pinned HTTPS endpoint
+        # 1. Empty write key safely no-ops without sending unauthenticated 401 traffic
+        noop_session = _make_session(200)
+        pipe_nokey = EG4TelemetryPipeline(
+            None,
+            TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
+            session=noop_session,
+            write_key="",
+        )
+        pipe_nokey.record_device_fingerprint(serial="SN12345678", profile=inv)
+        assert await pipe_nokey.async_flush() is False
+        assert len(captured) == 0
+
+        # 2. Sends gzip-compressed metrics & logs with Bearer auth and User-Agent
         ok_session = _make_session(200)
         pipe_ok = EG4TelemetryPipeline(
             None,
-            TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
+            TelemetryConfig(
+                tier=TELEMETRY_TIER_REGISTER_EVIDENCE,
+                integration_version="4.0.0-beta.1",
+                ha_version="2026.12.3",
+            ),
             session=ok_session,
+            write_key="test-eg4-v4-key",
         )
-        pipe_ok.record_device_fingerprint(serial="SN12345678", profile=inv)
+        pipe_ok.record_install_heartbeat(
+            connection_mode="hybrid",
+            transport="modbus_tcp",
+            inverter_count=2,
+            battery_count=6,
+            has_gridboss=True,
+            inverter_model="18kPV",
+            device_type_code=2092,
+            firmware_family="FAAB",
+            firmware_version="FAAB-2727",
+        )
+        pipe_ok.record_control_write(
+            serial="SN12345678",
+            profile=inv,
+            field_key="ac_charge_soc_limit",
+            address=67,
+            before_raw=80,
+            after_raw=90,
+            route_used="local",
+            status="ok",
+            verified=True,
+            latency_ms=42.5,
+        )
         assert await pipe_ok.async_flush() is True
-        assert len(captured) == 1
-        assert captured[0]["url"] == f"{REPOSITORY_TELEMETRY_ENDPOINT}/v1/logs"
-        assert captured[0]["headers"]["Content-Encoding"] == "gzip"
-        decompressed = json.loads(gzip.decompress(captured[0]["data"]).decode("utf-8"))
-        assert "resourceLogs" in decompressed
+        # Posts ONLY /v1/metrics and /v1/logs — NEVER /v1/traces (404 on otel.joyful.house)
+        urls = [c["url"] for c in captured]
+        assert urls == [
+            f"{REPOSITORY_TELEMETRY_ENDPOINT}/v1/metrics",
+            f"{REPOSITORY_TELEMETRY_ENDPOINT}/v1/logs",
+        ]
+        for req in captured:
+            assert req["headers"]["Authorization"] == "Bearer test-eg4-v4-key"
+            assert req["headers"]["User-Agent"] == "eg4_web_monitor/4.0.0-beta.1"
+            assert req["headers"]["Content-Encoding"] == "gzip"
 
-        # 2. 429 honors Retry-After and opens backoff window
+        metrics_body = json.loads(gzip.decompress(captured[0]["data"]).decode("utf-8"))
+        metric_names = [
+            m["name"]
+            for m in metrics_body["resourceMetrics"][0]["scopeMetrics"][0]["metrics"]
+        ]
+        assert metric_names == [
+            "eg4.install.heartbeat",
+            "eg4.inverter.count",
+            "eg4.battery.count",
+            "eg4.write.count",
+        ]
+        res_keys = {
+            a["key"]
+            for a in metrics_body["resourceMetrics"][0]["resource"]["attributes"]
+        }
+        assert {
+            "service.name",
+            "service.version",
+            "service.namespace",
+            "deployment.environment.name",
+            "ha.version",
+            "eg4.install_id",
+            "eg4.connection_mode",
+            "eg4.transport",
+            "eg4.has_gridboss",
+            "eg4.major_version",
+            "eg4.inverter_model",
+        }.issubset(res_keys)
+
+        logs_body = json.loads(gzip.decompress(captured[1]["data"]).decode("utf-8"))
+        assert "resourceLogs" in logs_body
+
+        # 3. 429 honors Retry-After and opens backoff window
         rate_session = _make_session(429, headers={"Retry-After": "120"})
         pipe_429 = EG4TelemetryPipeline(
             None,
             TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
             session=rate_session,
+            write_key="test-eg4-v4-key",
         )
         pipe_429.record_device_fingerprint(serial="SN12345678", profile=inv)
         assert await pipe_429.async_flush() is False
         assert pipe_429._circuit_open_until > 0
 
-        # 3. 410 Gone permanently disables session exports & clears queues
+        # 4. 410 Gone permanently disables session exports & clears queues
         gone_session = _make_session(410)
         pipe_410 = EG4TelemetryPipeline(
             None,
             TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
             session=gone_session,
+            write_key="test-eg4-v4-key",
         )
         pipe_410.record_device_fingerprint(serial="SN12345678", profile=inv)
         assert await pipe_410.async_flush() is False
