@@ -53,7 +53,8 @@
           "network_scan_config": "Сканировать сеть (автообнаружение)",
           "local_modbus": "Modbus TCP (ручной ввод)",
           "local_serial": "USB Serial (адаптер RS485)",
-          "local_dongle": "WiFi Dongle (ручной ввод)"
+          "local_dongle": "WiFi Dongle (ручной ввод)",
+          "battery_bridge": "Только батареи (Без инвертора — RS485 / Modbus TCP)"
         }
       },
       "network_scan_config": {
@@ -88,7 +89,8 @@
           "local_modbus": "Ввести Modbus вручную",
           "local_dongle": "Ввести Dongle вручную",
           "reconfigure_add_modbus": "Ввести Modbus вручную",
-          "reconfigure_add_dongle": "Ввести Dongle вручную"
+          "reconfigure_add_dongle": "Ввести Dongle вручную",
+          "battery_bridge": "Только батареи (Без инвертора — RS485 / Modbus TCP)"
         }
       },
       "local_modbus": {
@@ -374,7 +376,9 @@
           "modbus_port": "Bridge port",
           "battery_unit_ids": "Unit IDs (comma separated)",
           "battery_poll_interval": "Polling interval (seconds)",
-          "dedicated_bus": "This is a dedicated battery bus with no other polling master"
+          "dedicated_bus": "This is a dedicated battery bus with no other polling master",
+          "battery_bank_name": "Имя банка батарей (необязательно)",
+          "battery_topology_complete": "Перечислены все физические батареи на этой шине (включает реконструкцию SOC ведущей батареи)"
         }
       }
     },
@@ -456,7 +460,8 @@
       "battery_bus": {
         "title": "Battery polling",
         "data": {
-          "battery_poll_interval": "Polling interval (seconds)"
+          "battery_poll_interval": "Polling interval (seconds)",
+          "battery_topology_complete": "Перечислены все физические батареи на этой шине (включает реконструкцию SOC ведущей батареи)"
         }
       },
       "options_menu": {
@@ -465,7 +470,9 @@
           "settings": "Настройки",
           "model_device": "Модель инвертора",
           "model_reset": "Вернуться к автоопределению",
-          "share_model": "Поделиться данными о модели"
+          "share_model": "Поделиться данными о модели",
+          "device_override": "Профиль устройства и переопределения",
+          "telemetry_settings": "OpenTelemetry и каталог прошивок"
         }
       },
       "model_device": {
@@ -510,6 +517,34 @@
         "title": "Некоторые инверторы были пропущены",
         "description": "Режим управления батареей обновлён для инверторов с известным текущим режимом, но следующие инверторы были пропущены, так как их текущий режим ещё не считан: {skipped_inverters}.\n\nКогда эти инверторы будут в сети и их параметры обновятся, обновите их по отдельности с помощью сущностей выбора Battery Charge Control и Battery Discharge Control каждого инвертора.",
         "submit": "OK"
+      },
+      "device_override": {
+        "data": {
+          "device": "Устройство"
+        },
+        "title": "Профиль устройства и переопределения"
+      },
+      "device_override_edit": {
+        "data": {
+          "allow_disruptive_opt_in": "Разрешить критичные элементы управления (opt-in)",
+          "custom_nameplate": "Пользовательское название модели (необязательно)",
+          "grid_type": "Фазы сети",
+          "model_id": "Профиль устройства",
+          "pv_string_count": "Входы PV / MPPT"
+        },
+        "description": "Переопределите обнаруженный профиль устройства, фазы сети, число MPPT или название модели. Оставьте «Автоматически» для определения по регистрам.",
+        "title": "Переопределить профиль устройства ({device})"
+      },
+      "telemetry_settings": {
+        "data": {
+          "catalog_remote_refresh": "Ежедневно проверять каталог устройств и прошивок на GitHub",
+          "telemetry_endpoint": "Пользовательский URL OTLP/HTTP (необязательно)",
+          "telemetry_include_model": "Включать модель устройства",
+          "telemetry_include_serial": "Включать серийный номер устройства",
+          "telemetry_tier": "Уровень телеметрии"
+        },
+        "description": "OpenTelemetry отключен по умолчанию. При включении отправляются только редкие выборочные события (без паролей, токенов и локальных IP).",
+        "title": "OpenTelemetry и каталог прошивок"
       }
     },
     "error": {

@@ -53,6 +53,8 @@ def _get_model(
 
 
 # Silver tier requirement: Specify parallel update count
+# Serialize concurrent inverter configuration select writes.
+PARALLEL_UPDATES = 1
 MAX_PARALLEL_UPDATES = 2
 
 # Operating mode options (FUNC_SET_TO_STANDBY: true = Normal, false = Standby)

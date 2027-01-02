@@ -1,6 +1,6 @@
-# v4.0 Implementation Status (Both `pylxpweb` and `eg4_web_monitor` `v4` Branches)
+# v4.0 Implementation Status (`pylxpweb` & `eg4_web_monitor` `v4` Branches)
 
-This document tracks the concrete v4.0 foundation implemented on the local `v4` branches of `pylxpweb` and `eg4_web_monitor`, built from the synthesized requirements in [README.md](README.md) and the 5 multi-model research reports in [research/](research/).
+This document tracks the completed v4.0 implementation across the local `v4` branches of `pylxpweb` and `eg4_web_monitor`, built from first principles per [README.md](README.md), the 5 multi-model research reports in [research/](research/), and the read-only homelab/portal/pcap corroboration in [server0-corroboration.md](research/server0-corroboration.md).
 
 ---
 
@@ -11,12 +11,17 @@ This document tracks the concrete v4.0 foundation implemented on the local `v4` 
 - **`baseline.py`**: Canonical `INVERTER_BASELINE` covering **both FC03/06 holding AND FC04 input registers**, plus completely independent `MID_BASELINE` (`H19 == 50`, covering both **EG4 GridBOSS** and **Luxpower PowerHub**, including `GB-H224` and hard-refused `GB-H225` Remote Turn On/Off).
 - **`overlays.py`**: Evidence-backed overlays applied by ascending specificity (`family` → `type_code` → `firmware_line` → `firmware_version`): `EG4_HYBRID`, `EG4_OFFGRID`, `CEAA` (`#893`, `#296`, `#544`, `#818`), `CCAA` (`#745`), `CHAA` (`#760`), `AAAA` (`#767`), `EAAB-2A2B` (`#798`).
 - **`resolver.py`**: `resolve_profile()`, composite fingerprints (`H19 == 0` `#767`, `H19 == 44 + FAAB` `#859`, `H19 == 16390 + CHAA` `#760`), `decode_firmware_words()` & `parse_firmware_version_words()` (preserving `H9` low byte on 3-component lines like 6000XP `ccaa-1E1515` while keeping 4-digit lines like `FAAB-2525` portal-compatible; wired into `transports/_register_readers.py`).
+- **`grid_inference.py`**: Regional grid priors + live AC input register corroboration (`I12–I15`, `I193–I194`, `I20–I23`, `I127–I128`, `I113`), explicitly handling mixed-voltage regions including **Brazil (`BR`: 127 V & 220 V monofásico, 127/220 V bifásico, 220/380 V trifásico at 60 Hz)**.
 - **Device integration**: `BaseInverter` and `MIDDevice` expose `apply_device_override()`, `get_profile()`, and `authorize_write()` without breaking any existing 3.x property snapshots (`test_family_baseline.py`).
 - **Evidence-as-data (`evidence/*.toml`)**: Masked hardware assertion fixtures (`EG4_OFFGRID-54-CEAA.toml`, `LXP-0-AAAA.toml`, `SNA-16390-CHAA.toml`) validated directly by unit tests.
 
 ### Versions & Device Repository (`src/pylxpweb/catalog/`)
-- **`devices.json` & `firmware_releases.json`**: Offline-first bundled catalog covering EG4 & Luxpower inverters and brand-agnostic `mid` (**EG4 GridBOSS / Luxpower PowerHub**) aliases.
+- **`devices.json` & `firmware_releases.json`**: Offline-first bundled catalog synchronized with `server0`'s 173-record portal verification, including `portal_crc32`, chunk counts, image tags (`EAA1` / `a2ea` / `A2EA`), clean App SHA-256, and GridBOSS `encrypted: "yes"` protection (`checkUpdates` returns `encryptedFirmware=true`).
 - **`resolver.py`**: `DeviceCatalog`, `CatalogClient` with ETag-cached GitHub JSON refresh over injected `aiohttp.ClientSession`, strict read-only boundary (never alters write allowlists/codecs), and `FirmwareCheckResult(state="update"|"current"|"unknown")` so unknown devices never falsely report "Up to date".
+
+### Verified Local OTA Wire Protocol & Safe Orchestrator (`src/pylxpweb/ota/`)
+- **`frames.py`**: Exact `0x21`/`0x22`/`0x23` codec verified against 3,392 live capture frames (Modbus CRC-16 LE over `frame[20:-2]`, 10-byte `0x21` body `tag + chunk_count LE16 + portal_crc32 LE32`, 1-indexed `0x22` chunks with `0x42`/`0x02` component type and `length16LE` including 4-byte address, 7-byte `0x23` body `0x02 + chunk_count LE16 + portal_crc32 LE32`).
+- **`updater.py`**: Safe `LocalOTAUpdater` defaulting to `dry_run=True`, refusing encrypted firmware (`OTAUnsupportedImageError`), enforcing catalog SHA-256 verification (`OTAIntegrityError`), self-verifying CRC-16 on every generated & received frame, and supporting bounded retries + progress callbacks over an injectable `OTATransportProtocol`.
 
 ### Standalone Inverter-Agnostic Battery Package (`src/pylxpweb/batteries/`)
 - **`__init__.py`**: Clean public API (`BatteryModbusTransport`, `EG4MasterProtocol`, `EG4SlaveProtocol`, `detect_protocol`, `BatteryData`, `BatteryBankData`) usable with zero inverter or cloud dependency.
@@ -32,35 +37,24 @@ This document tracks the concrete v4.0 foundation implemented on the local `v4` 
 ### Real Config & Reconfigure Device Profile Override Pane
 - **`device_overrides.py` & `_config_flow/options.py` & `strings.json` / `translations/en.json`**: Executable per-device overrides (`model_id`, `grid_type` single/split/three-phase, `pv_string_count` 0–4, `custom_nameplate`, `allow_disruptive_opt_in`) that feed directly into `pylxpweb.schema.resolve_profile()` via `coordinator.get_device_profile(serial)`.
 
-### Unified Local-First `ControlWriteEngine`
-- **`write_engine.py` & `coordinator.py`**: 7-stage deterministic write pipeline enforcing:
-  1. Executable `DeviceProfile` resolution.
-  2. Risk-class + overlay authorization (refused/disputed/installer fields halt without cloud bypass).
-  3. Pre-flight idempotency (`#887` / `restarts_device` skips identical writes).
-  4. Strictly **local-first** execution in Hybrid mode with automatic **cloud fallback** only on local transport/protocol errors (halting immediately on `WrongDeviceKindError`).
-  5. Targeted 1-register readback verification (`#738`/`#794`).
-  6. Unified cache seeding.
-  7. Bounded OTel `eg4.control.write` span emission.
+### Full Local-First Control Parity & Granular Overlay Guarding
+- **`control_families.py`, `number.py`, `time.py`, `button.py`, `switch.py`, `write_engine.py`**:
+  - Lifted the legacy v3.6 blanket `#558/#570` off-grid read-only ban across all safe baseline & firmware-verified holding registers (schedules `ac_charge` H68–H73, `ac_first` H152–H157, `gen_charge` H196–H198/H256–H259; scalars H74, H100, H101, H102, H105, H125, H158, H159, H160, H161, H169, H202, H227, H228; clear-schedule buttons `clear_ac_charge_schedule` & `clear_ac_first_schedule`), routing strictly **local-first with automatic cloud fallback** in Hybrid mode.
+  - Preserved every specific evidence-backed guard (`ac_charge_power` H66 off-grid `#817`, `pv_start_voltage` H22 off-grid, `quick_charge` H233/H234 `#296`/`#745`, `pv_input_mode` H20 `#815`, unresolved/unknown families) and wired `profile_local_write_block_reason()` so firmware-line overlays (`fw_line:AAAA` `#767`, `fw_line:CHAA` `#760`, `fw_version:EAAB-2A2B` `#798`) automatically guard disputed registers without blocking unrelated controls.
+  - Unified 7-stage `ControlWriteEngine` enforces profile authorization, idempotency (`#887`), strict local-first + cloud fallback (halting on `WrongDeviceKindError`), readback verify, cache seeding, and OTel span emission.
+
+### HA Location + Live Inverter Register Corroboration
+- **`grid_inference.py` & `_config_flow/discovery.py` & `_config_flow/__init__.py`**: Captures live AC voltage & frequency registers during local probe at zero extra bus cost, corroborates with `hass.config.country` / `hass.config.time_zone` (including mixed-voltage countries like Brazil), pre-selects the corroborated `grid_type` during setup, and emits coarse region-level `grid.inference` telemetry when opted in.
 
 ### Decoupled Battery Association, RS485 Fusion & Batteries-Only Mode (No Inverter)
 - **`battery_association.py`**: Validates/sanitizes bank serials (`#574`), preserves 3.6.x device keys & entity `unique_id`s while dynamically updating HA `via_device_id` when a battery moves between inverters (`#836`), and fuses direct RS485 cell-level telemetry onto inverter-reported batteries (`#176`) without duplicate devices.
-- **`battery_bus.py` & `_config_flow/battery.py`**: First-class **Batteries Only (No Inverter)** setup option directly in the initial onboarding menu (no inverter and no cloud account required), supporting:
-  - Automatic Modbus unit ID discovery when unit IDs are left blank / `"auto"` (scans units `1..16`), or explicit comma-separated IDs.
-  - Dedicated **EG4 Battery Bank** summary device (`BatteryBusBankSensor`: bank SOC, voltage, aggregate current, power W, total & remaining capacity Ah, bank min/max cell voltage & cell delta, max temperature, online pack count) alongside per-pack `Battery unit N` devices.
-  - Garbage/duplicate RS485 serial filtering (`#574`) via `pylxpweb.batteries.sanitize_bank_serials`.
-  - Optional `battery_topology_complete` opt-in (in setup, reconfigure, and options) enabling register-27 verified master-pack SOC & remaining-capacity reconstruction.
+- **`battery_bus.py` & `_config_flow/battery.py` & `_config_flow/__init__.py`**: First-class **Batteries Only (No Inverter)** setup option directly in initial onboarding, inside local connection selection, automatically offered when LAN discovery finds 0 inverters (`network_scan_empty`), and when Modbus TCP probe detects a standalone battery (`StandaloneBatteryDetectedError`, pre-filling host & port). Supports auto-discovery of responding unit IDs (`1..16`), dedicated **EG4 Battery Bank** summary device (`BatteryBusBankSensor`), `#574` serial sanitization, and opt-in `battery_topology_complete` reconstruction.
 
-### Pure-Local Firmware Catalog Updates
-- **`catalog_service.py` & `update.py`**: Wraps `CatalogClient` with HA's injected `aiohttp` session and daily ETag refreshes. Pure-local `EG4FirmwareUpdateEntity` now reports real update availability, release notes, or `None` (`unknown`) instead of falsely showing "Up to date", and strips `INSTALL` when no install path is available.
+### Pure-Local Firmware Catalog Updates & Opt-In OpenTelemetry Pipeline
+- **`catalog_service.py` & `update.py` & `coordinator.py`**: Non-blocking daily GitHub ETag catalog refresh wired into coordinator post-refresh cadence; pure-local `EG4FirmwareUpdateEntity` reports real updates, release notes, or honest `None` (`unknown`).
+- **`telemetry.py` & `coordinator.py` & `_config_flow/options.py`**: Zero extra PyPI dependencies; OTLP/HTTP JSON v1.3+ over HA's injected `aiohttp` session; default-OFF tiered opt-in (`off` / `catalog_and_health` / `register_evidence`); pre-release cohort attributes (`is_prerelease`, `prerelease_channel`, `prerelease_number`) for both `eg4_web_monitor` and `pylxpweb`; brand-agnostic `mid` kind; **both FC04 input and FC03 holding** register signals; 3-layer `infoForwardUrl` `k=` token & serial scrubber with fail-closed guard; wired into post-refresh hooks and shutdown flush.
 
-### Opt-In, Low-Volume OpenTelemetry Pipeline
-- **`telemetry.py` & `_config_flow/options.py`**: Zero extra PyPI dependencies; OTLP/HTTP JSON v1.3+ over HA's injected `aiohttp` session; default-OFF tiered opt-in (`off` / `catalog_and_health` / `register_evidence`); pre-release cohort attributes (`is_prerelease`, `prerelease_channel`, `prerelease_number`) for both `eg4_web_monitor` and `pylxpweb`; brand-agnostic `mid` kind; **both FC04 input and FC03 holding** register snapshots/writes/diffs/unknowns; 3-layer `infoForwardUrl` `k=` token & serial scrubber with fail-closed guard; daily raw byte caps (64 KB / 256 KB), SHA-256 dedup, and 3-failure circuit breaker.
-
----
-
-## 3. Active Parallel Work & Next Milestones
-- **`server0` Sibling Session (`4f8e0352a9514741a2e705101500006b`)**: Actively running read-only homelab corroboration (offline OTA pcap CRC/header verification, portal firmware metadata & 4-byte digest matching, live production HA corroboration, and FAAB-27/CEAA static disassembly). Findings will fold directly into `pylxpweb/catalog/firmware_releases.json`, `pylxpweb/schema/overlays.py`, and local OTA protocol docs.
-- **Next implementation wave**:
-  - Migrate entity platforms (`number.py`, `switch.py`, `time.py`, `select.py`) incrementally onto `coordinator.async_execute_profile_write()` and lift the legacy v3.6 blanket `_offgrid_cloud_only_reason` blocks using `DeviceProfile` once `server0` corroboration completes.
-  - Wire `CatalogUpdateService.async_maybe_refresh()` and `EG4TelemetryPipeline.async_flush()` into coordinator background refresh cadence & lifecycle teardown.
-  - Implement local OTA push protocol in `pylxpweb` once `server0` confirms the `0x21`/`0x22` CRC/digest contract and encryption flags.
+### CI/CD Pipeline & Home Assistant Core 54-Rule Integration Quality Scale
+- **`custom_components/eg4_web_monitor/quality_scale.yaml` & `tests/validate_quality_scale.py`**: Tracks and validates all **54 official Home Assistant Core rules** (20 Bronze + 10 Silver + 21 Gold + 3 Platinum) mirrored directly from `home-assistant/core/script/hassfest/quality_scale.py`.
+- **Canonical `PARALLEL_UPDATES` across all 8 platforms**: `PARALLEL_UPDATES = 0` on coordinator-driven read-only platforms (`sensor.py`, `binary_sensor.py`) and `PARALLEL_UPDATES = 1` on write/action platforms (`number.py`, `switch.py`, `button.py`, `select.py`, `time.py`, `update.py`).
+- **Upgraded Tier Validators (`tests/validate_{silver,gold,platinum}_tier.py`) & Workflows (`.github/workflows/{quality-validation,home-assistant-validation}.yml`, `pylxpweb/.github/workflows/ci.yml`)**: Added `v4` branch triggers and `concurrency`, upgraded Python to `3.14` (and `["3.13", "3.14"]` + HA `2026.12.3` in `pylxpweb`), enforced all 8 platforms for `PARALLEL_UPDATES`/unique IDs/availability, validated Gold `diagnostics.py`/`stale-devices`/`exceptions`/`issues`/`repair-issues`, enforced Platinum websession injection across `catalog_service.py` and `telemetry.py` with zero standalone `ClientSession()`, made Platinum v4 tests blocking, and synchronized all 13 translation locales (1,052 keys each).

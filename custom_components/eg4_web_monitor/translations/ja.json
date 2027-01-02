@@ -53,7 +53,8 @@
           "network_scan_config": "ネットワークスキャン（自動検出）",
           "local_modbus": "Modbus TCP（手動入力）",
           "local_serial": "USBシリアル（RS485アダプター）",
-          "local_dongle": "WiFiドングル（手動入力）"
+          "local_dongle": "WiFiドングル（手動入力）",
+          "battery_bridge": "バッテリーのみ（インバーターなし — RS485 / Modbus TCP）"
         }
       },
       "network_scan_config": {
@@ -88,7 +89,8 @@
           "local_modbus": "Modbusを手動で入力",
           "local_dongle": "ドングルを手動で入力",
           "reconfigure_add_modbus": "Modbusを手動で入力",
-          "reconfigure_add_dongle": "ドングルを手動で入力"
+          "reconfigure_add_dongle": "ドングルを手動で入力",
+          "battery_bridge": "バッテリーのみ（インバーターなし — RS485 / Modbus TCP）"
         }
       },
       "local_modbus": {
@@ -374,7 +376,9 @@
           "modbus_port": "Bridge port",
           "battery_unit_ids": "Unit IDs (comma separated)",
           "battery_poll_interval": "Polling interval (seconds)",
-          "dedicated_bus": "This is a dedicated battery bus with no other polling master"
+          "dedicated_bus": "This is a dedicated battery bus with no other polling master",
+          "battery_bank_name": "バッテリーバンク名（任意）",
+          "battery_topology_complete": "このバス上の全物理パックが記載されている（マスターパックSOC復元を有効化）"
         }
       }
     },
@@ -456,7 +460,8 @@
       "battery_bus": {
         "title": "Battery polling",
         "data": {
-          "battery_poll_interval": "Polling interval (seconds)"
+          "battery_poll_interval": "Polling interval (seconds)",
+          "battery_topology_complete": "このバス上の全物理パックが記載されている（マスターパックSOC復元を有効化）"
         }
       },
       "options_menu": {
@@ -465,7 +470,9 @@
           "settings": "設定",
           "model_device": "インバーターのモデル",
           "model_reset": "自動に戻す",
-          "share_model": "このモデルを共有"
+          "share_model": "このモデルを共有",
+          "device_override": "デバイスプロファイルと上書き",
+          "telemetry_settings": "OpenTelemetry とファームウェアカタログ"
         }
       },
       "model_device": {
@@ -510,6 +517,34 @@
         "title": "一部のインバーターがスキップされました",
         "description": "現在のモードが確認できているインバーターのバッテリー制御モードを更新しましたが、次のインバーターは現在のモードがまだ読み取られていないためスキップされました: {skipped_inverters}。\n\nこれらのインバーターがオンラインになり、パラメーターが更新された後、各インバーターの Battery Charge Control および Battery Discharge Control セレクトエンティティから個別に更新してください。",
         "submit": "OK"
+      },
+      "device_override": {
+        "data": {
+          "device": "デバイス"
+        },
+        "title": "デバイスプロファイルと上書き"
+      },
+      "device_override_edit": {
+        "data": {
+          "allow_disruptive_opt_in": "影響の大きい制御を許可（オプトイン）",
+          "custom_nameplate": "カスタムモデル名（任意）",
+          "grid_type": "系統相数",
+          "model_id": "デバイスプロファイル",
+          "pv_string_count": "PV / MPPT 入力数"
+        },
+        "description": "検出されたデバイスプロファイル、系統相数、MPPT数、カスタムモデル名を上書きします。レジスタ検出を使う項目は自動のままにしてください。",
+        "title": "デバイスプロファイルの上書き ({device})"
+      },
+      "telemetry_settings": {
+        "data": {
+          "catalog_remote_refresh": "GitHub デバイス・ファームウェアカタログを毎日確認",
+          "telemetry_endpoint": "カスタム OTLP/HTTP エンドポイント URL（任意）",
+          "telemetry_include_model": "デバイスモデル名を含める",
+          "telemetry_include_serial": "デバイスシリアル番号を含める",
+          "telemetry_tier": "テレメトリレベル"
+        },
+        "description": "OpenTelemetry はデフォルトで無効です。有効にした場合でも低頻度のサンプルイベントのみ送信されます（パスワード、トークン、ローカルIPは送信されません）。",
+        "title": "OpenTelemetry とファームウェアカタログ"
       }
     },
     "error": {

@@ -253,6 +253,8 @@ def _device_sensor_class(sensor_key: str) -> "type[EG4InverterSensor]":
 
 # Silver tier requirement: Specify parallel update count
 # Limit concurrent sensor updates to prevent overwhelming the coordinator
+# Coordinator handles all data polling; read-only entities need no platform semaphore.
+PARALLEL_UPDATES = 0
 MAX_PARALLEL_UPDATES = 5
 
 

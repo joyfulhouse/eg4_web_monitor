@@ -53,7 +53,8 @@
           "network_scan_config": "Skanuj siec (auto-wykrywanie)",
           "local_modbus": "Modbus TCP (wprowadz recznie)",
           "local_serial": "USB Serial (adapter RS485)",
-          "local_dongle": "WiFi Dongle (wprowadz recznie)"
+          "local_dongle": "WiFi Dongle (wprowadz recznie)",
+          "battery_bridge": "Tylko baterie (Bez falownika — RS485 / Modbus TCP)"
         }
       },
       "network_scan_config": {
@@ -88,7 +89,8 @@
           "local_modbus": "Wprowadz Modbus recznie",
           "local_dongle": "Wprowadz Dongle recznie",
           "reconfigure_add_modbus": "Wprowadz Modbus recznie",
-          "reconfigure_add_dongle": "Wprowadz Dongle recznie"
+          "reconfigure_add_dongle": "Wprowadz Dongle recznie",
+          "battery_bridge": "Tylko baterie (Bez falownika — RS485 / Modbus TCP)"
         }
       },
       "local_modbus": {
@@ -374,7 +376,9 @@
           "modbus_port": "Bridge port",
           "battery_unit_ids": "Unit IDs (comma separated)",
           "battery_poll_interval": "Polling interval (seconds)",
-          "dedicated_bus": "This is a dedicated battery bus with no other polling master"
+          "dedicated_bus": "This is a dedicated battery bus with no other polling master",
+          "battery_bank_name": "Nazwa banku baterii (opcjonalna)",
+          "battery_topology_complete": "Wszystkie fizyczne pakiety na tej magistrali są wymienione (włącza rekonstrukcję SOC pakietu master)"
         }
       }
     },
@@ -456,7 +460,8 @@
       "battery_bus": {
         "title": "Battery polling",
         "data": {
-          "battery_poll_interval": "Polling interval (seconds)"
+          "battery_poll_interval": "Polling interval (seconds)",
+          "battery_topology_complete": "Wszystkie fizyczne pakiety na tej magistrali są wymienione (włącza rekonstrukcję SOC pakietu master)"
         }
       },
       "options_menu": {
@@ -465,7 +470,9 @@
           "settings": "Ustawienia",
           "model_device": "Model falownika",
           "model_reset": "Wróć do trybu automatycznego",
-          "share_model": "Udostępnij ten model"
+          "share_model": "Udostępnij ten model",
+          "device_override": "Profil urządzenia i nadpisania",
+          "telemetry_settings": "OpenTelemetry i katalog firmware"
         }
       },
       "model_device": {
@@ -510,6 +517,34 @@
         "title": "Pominięto niektóre falowniki",
         "description": "Tryb sterowania baterią został zaktualizowany dla falowników o znanym bieżącym trybie, ale pominięto następujące falowniki, ponieważ ich bieżący tryb nie został jeszcze odczytany: {skipped_inverters}.\n\nGdy te falowniki będą online, a ich parametry zostaną odświeżone, zaktualizuj je indywidualnie za pomocą encji wyboru Battery Charge Control i Battery Discharge Control każdego falownika.",
         "submit": "OK"
+      },
+      "device_override": {
+        "data": {
+          "device": "Urządzenie"
+        },
+        "title": "Profil urządzenia i nadpisania"
+      },
+      "device_override_edit": {
+        "data": {
+          "allow_disruptive_opt_in": "Zezwól na inwazyjne sterowanie (opt-in)",
+          "custom_nameplate": "Niestandardowa nazwa modelu (opcjonalna)",
+          "grid_type": "Fazy sieci",
+          "model_id": "Profil urządzenia",
+          "pv_string_count": "Wejścia PV / MPPT"
+        },
+        "description": "Nadpisz wykryty profil urządzenia, fazy sieci, liczbę MPPT lub nazwę modelu. Pozostaw pole jako Automatyczne, aby użyć wykrywania z rejestrów.",
+        "title": "Nadpisz profil urządzenia ({device})"
+      },
+      "telemetry_settings": {
+        "data": {
+          "catalog_remote_refresh": "Codziennie sprawdzaj katalog urządzeń i firmware na GitHubie",
+          "telemetry_endpoint": "Niestandardowy URL punktu końcowego OTLP/HTTP (opcjonalny)",
+          "telemetry_include_model": "Dołącz model urządzenia",
+          "telemetry_include_serial": "Dołącz numer seryjny urządzenia",
+          "telemetry_tier": "Poziom telemetrii"
+        },
+        "description": "OpenTelemetry jest domyślnie wyłączone. Po włączeniu wysyłane są wyłącznie próbkowane zdarzenia o małej objętości (nigdy hasła, tokeny ani lokalne adresy IP).",
+        "title": "OpenTelemetry i katalog firmware"
       }
     },
     "error": {

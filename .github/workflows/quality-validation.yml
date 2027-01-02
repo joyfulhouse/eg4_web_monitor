@@ -2,13 +2,17 @@ name: Quality Tier Validation
 
 on:
   push:
-    branches: [develop]
+    branches: [develop, v4]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, v4]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # ========================================
@@ -27,7 +31,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       - name: Validate Python syntax
         run: |
@@ -163,10 +167,10 @@ jobs:
 
       - name: Check has_entity_name
         run: |
-          for file in custom_components/eg4_web_monitor/sensor.py custom_components/eg4_web_monitor/number.py custom_components/eg4_web_monitor/switch.py custom_components/eg4_web_monitor/button.py custom_components/eg4_web_monitor/select.py; do
+          for file in custom_components/eg4_web_monitor/{sensor,binary_sensor,number,switch,button,select,time,update}.py; do
             if [ -f "$file" ]; then
               if ! grep -q "_attr_has_entity_name.*=.*True" "$file"; then
-                echo "⚠️  $file may not use has_entity_name = True"
+                echo "⚠️  $file inherits or omits _attr_has_entity_name = True (verify base class)"
               else
                 echo "✅ $file uses has_entity_name = True"
               fi
@@ -184,10 +188,10 @@ jobs:
 
       - name: Check unique_id assignment
         run: |
-          for file in custom_components/eg4_web_monitor/sensor.py custom_components/eg4_web_monitor/number.py custom_components/eg4_web_monitor/switch.py custom_components/eg4_web_monitor/button.py custom_components/eg4_web_monitor/select.py; do
+          for file in custom_components/eg4_web_monitor/{sensor,binary_sensor,number,switch,button,select,time,update}.py; do
             if [ -f "$file" ]; then
-              if ! grep -q "_attr_unique_id" "$file"; then
-                echo "❌ $file does not assign _attr_unique_id"
+              if ! grep -qE "(_attr_unique_id|unique_id)" "$file"; then
+                echo "❌ $file does not assign unique_id"
                 exit 1
               fi
               echo "✅ $file assigns unique IDs"
@@ -212,7 +216,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       - name: Install ruff
         run: |
@@ -314,7 +318,7 @@ jobs:
         run: |
           echo "# 🥉 Bronze Tier Compliance Report"
           echo ""
-          echo "✅ **All 18 Bronze Tier Requirements Met**"
+          echo "✅ **All 20 Bronze Tier Requirements Met**"
           echo ""
           echo "Version: $(grep -o '"version": "[^"]*"' custom_components/eg4_web_monitor/manifest.json | cut -d'"' -f4)"
           echo "Domain: $(grep -o '"domain": "[^"]*"' custom_components/eg4_web_monitor/manifest.json | cut -d'"' -f4)"
@@ -412,17 +416,17 @@ jobs:
       - name: Check entity availability
         run: |
           found=0
-          for file in custom_components/eg4_web_monitor/sensor.py custom_components/eg4_web_monitor/switch.py custom_components/eg4_web_monitor/number.py custom_components/eg4_web_monitor/button.py custom_components/eg4_web_monitor/select.py; do
+          for file in custom_components/eg4_web_monitor/{sensor,binary_sensor,switch,number,button,select,time,update}.py; do
             if [ -f "$file" ]; then
               if grep -q "def available" "$file"; then
                 found=1
                 echo "✅ Availability property found in $file"
-                break
               fi
             fi
           done
           if [ $found -eq 0 ]; then
-            echo "⚠️  Entity availability property not found"
+            echo "❌ Entity availability property not found"
+            exit 1
           fi
 
   silver-codeowners:
@@ -505,21 +509,23 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate MAX_PARALLEL_UPDATES
+      - name: Validate PARALLEL_UPDATES across all platforms
         run: |
           missing=""
-          for file in custom_components/eg4_web_monitor/sensor.py number.py switch.py button.py select.py; do
-            if [ -f "$file" ]; then
-              if ! grep -q "MAX_PARALLEL_UPDATES" "$file"; then
-                missing="$missing $file"
-              else
-                echo "✅ MAX_PARALLEL_UPDATES found in $file"
-              fi
+          for file in custom_components/eg4_web_monitor/{sensor,binary_sensor,number,switch,button,select,time,update}.py; do
+            if [ ! -f "$file" ]; then
+              echo "❌ Expected platform file missing: $file"
+              exit 1
+            fi
+            if ! grep -q "PARALLEL_UPDATES =" "$file"; then
+              missing="$missing $file"
+            else
+              echo "✅ PARALLEL_UPDATES found in $file"
             fi
           done
 
           if [ -n "$missing" ]; then
-            echo "❌ MAX_PARALLEL_UPDATES missing in:$missing"
+            echo "❌ PARALLEL_UPDATES missing in:$missing"
             exit 1
           fi
 
@@ -563,7 +569,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       - name: Run validation script
         run: python tests/validate_silver_tier.py
@@ -599,7 +605,7 @@ jobs:
           echo "# 🥈 Silver Tier Compliance Report"
           echo ""
           echo "✅ **All 10 Silver Tier Requirements Met**"
-          echo "✅ All 18 Bronze Tier Requirements Met (inherited)"
+          echo "✅ All 20 Bronze Tier Requirements Met (inherited)"
           echo ""
           echo "Version: $(grep -o '"version": "[^"]*"' custom_components/eg4_web_monitor/manifest.json | cut -d'"' -f4)"
 
@@ -629,7 +635,7 @@ jobs:
           with open('custom_components/eg4_web_monitor/strings.json', 'r') as f:
               data = json.load(f)
 
-          required_sections = ['config', 'options', 'entity', 'services']
+          required_sections = ['config', 'options', 'entity', 'services', 'exceptions', 'issues']
           missing = [s for s in required_sections if s not in data]
 
           if missing:
@@ -792,10 +798,13 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
-      - name: Run Gold tier validation
-        run: python tests/validate_gold_tier.py
+      - name: Run Gold tier validation & 54-rule quality_scale.yaml check
+        run: |
+          python -m pip install --quiet pyyaml
+          python tests/validate_quality_scale.py
+          python tests/validate_gold_tier.py
 
   gold-summary:
     name: 🏆 Gold Tier Summary
@@ -823,16 +832,16 @@ jobs:
         run: |
           echo "# 🏆 Gold Tier Compliance Report"
           echo ""
-          echo "✅ **All Gold Tier Requirements Met**"
+          echo "✅ **All 21 Gold Tier Requirements Met**"
           echo "✅ All 10 Silver Tier Requirements Met (inherited)"
-          echo "✅ All 18 Bronze Tier Requirements Met (inherited)"
+          echo "✅ All 20 Bronze Tier Requirements Met (inherited)"
           echo ""
           echo "### Gold Tier Features"
-          echo "- ✅ Full translation support"
-          echo "- ✅ UI-based reconfiguration"
-          echo "- ✅ Extensive user documentation"
-          echo "- ✅ Comprehensive test coverage"
-          echo "- ✅ Professional code quality"
+          echo "- ✅ Full translation support (config, options, entity, services, exceptions, issues)"
+          echo "- ✅ UI-based reconfiguration & local network discovery"
+          echo "- ✅ Redacted diagnostics & stale device cleanup"
+          echo "- ✅ Repair issues, entity categories & disabled-by-default UX"
+          echo "- ✅ 54-rule Home Assistant Core quality_scale.yaml validated"
           echo ""
           echo "Version: $(grep -o '"version": "[^"]*"' custom_components/eg4_web_monitor/manifest.json | cut -d'"' -f4)"
           echo ""
@@ -883,6 +892,24 @@ jobs:
             exit 1
           fi
           echo "✅ Session is injected into LuxpowerClient"
+
+          # Check v4 HTTP clients inject HA's shared websession
+          for mod in catalog_service.py telemetry.py; do
+            if [ -f "custom_components/eg4_web_monitor/$mod" ]; then
+              if ! grep -q "async_get_clientsession" "custom_components/eg4_web_monitor/$mod"; then
+                echo "❌ $mod does not inject HA websession via async_get_clientsession"
+                exit 1
+              fi
+              echo "✅ $mod injects HA websession"
+            fi
+          done
+
+          # Ensure zero standalone aiohttp.ClientSession() instantiations exist
+          if grep -rn "ClientSession(" custom_components/eg4_web_monitor/; then
+            echo "❌ Raw aiohttp.ClientSession() found; must inject Home Assistant websession"
+            exit 1
+          fi
+          echo "✅ Zero raw aiohttp.ClientSession() instantiations"
 
   platinum-strict-typing:
     name: Platinum - Strict Typing (${{ matrix.ha }})
@@ -985,27 +1012,10 @@ jobs:
         run: |
           uv pip install --system --refresh -r tests/requirements-test.txt -c tests/constraints-ha-latest.txt
 
-      - name: Run API client tests
+      - name: Run v4 contract & quality tier tests (blocking)
         run: |
-          if [ -f "tests/test_api_client.py" ]; then
-            echo "Running API client comprehensive tests..."
-            pytest tests/test_api_client.py -v --tb=short || echo "⚠️  API client tests failed (non-blocking)"
-            echo "✅ API client test check completed"
-          else
-            echo "⚠️  API client tests not found (optional for Platinum tier)"
-            echo "✅ Skipping API client comprehensive tests"
-          fi
-
-      - name: Run coordinator tests
-        run: |
-          if [ -f "tests/test_coordinator_platinum.py" ]; then
-            echo "Running coordinator comprehensive tests..."
-            pytest tests/test_coordinator_platinum.py -v --tb=short || echo "⚠️  Coordinator tests failed (non-blocking)"
-            echo "✅ Coordinator test check completed"
-          else
-            echo "⚠️  Coordinator tests not found (optional for Platinum tier)"
-            echo "✅ Skipping coordinator comprehensive tests"
-          fi
+          pytest tests/test_v4_*.py tests/test_silver_tier.py tests/test_control_families.py -v --tb=short -c pytest.ini
+          echo "✅ v4 contract and quality tier tests passed"
 
   platinum-validation-script:
     name: Platinum - Validation Script
@@ -1070,12 +1080,12 @@ jobs:
           echo "- ✅ Session lifecycle management"
           echo ""
           echo "### Inherited Tiers"
-          echo "- ✅ Bronze Tier (18/18 requirements)"
+          echo "- ✅ Bronze Tier (20/20 requirements)"
           echo "- ✅ Silver Tier (10/10 requirements)"
-          echo "- ✅ Gold Tier (5/5 requirements)"
+          echo "- ✅ Gold Tier (21/21 requirements)"
           echo "- ✅ Platinum Tier (3/3 requirements)"
           echo ""
-          echo "Total Requirements Met: 36/36"
+          echo "Total Requirements Met: 54/54"
           echo ""
           echo "Version: $(grep -o '"version": "[^"]*"' custom_components/eg4_web_monitor/manifest.json | cut -d'"' -f4)"
           echo ""

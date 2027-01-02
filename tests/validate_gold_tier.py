@@ -38,14 +38,23 @@ def validate_translations():
         with open(strings_file, "r", encoding="utf-8") as f:
             strings_data = json.load(f)
 
-        # Check for required sections
-        required_sections = ["config", "options", "entity", "services"]
+        # Check for required sections (including modern HA Gold exceptions & issues)
+        required_sections = [
+            "config",
+            "options",
+            "entity",
+            "services",
+            "exceptions",
+            "issues",
+        ]
         for section in required_sections:
             if section not in strings_data:
                 print(f"  ❌ Missing '{section}' section in strings.json")
                 return False
 
-        print("  ✅ strings.json has required sections")
+        print(
+            "  ✅ strings.json has required sections (config, options, entity, services, exceptions, issues)"
+        )
 
         # Check for reconfigure steps in translations
         if not any(k.startswith("reconfigure") for k in strings_data["config"]["step"]):
@@ -278,19 +287,70 @@ def validate_manifest():
     return True
 
 
+def validate_diagnostics_and_devices():
+    """Validate Gold tier diagnostics, stale-devices, repairs, and entity UX rules."""
+    print("🩺 Validating diagnostics, stale devices, repairs, and entity UX...")
+    base = Path("custom_components/eg4_web_monitor")
+
+    diag_file = base / "diagnostics.py"
+    if not diag_file.exists():
+        print("  ❌ diagnostics.py not found")
+        return False
+    diag_content = diag_file.read_text(encoding="utf-8")
+    if (
+        "async_get_config_entry_diagnostics" not in diag_content
+        or "async_redact_data" not in diag_content
+    ):
+        print(
+            "  ❌ diagnostics.py must implement async_get_config_entry_diagnostics and async_redact_data"
+        )
+        return False
+    print("  ✅ diagnostics.py implements redacted diagnostics")
+
+    init_content = (base / "__init__.py").read_text(encoding="utf-8")
+    if "async_remove_config_entry_device" not in init_content:
+        print("  ❌ async_remove_config_entry_device not exported in __init__.py")
+        return False
+    print("  ✅ stale-devices (async_remove_config_entry_device) implemented")
+
+    all_py = "\n".join(p.read_text(encoding="utf-8") for p in base.rglob("*.py"))
+    if "EntityCategory" not in all_py:
+        print("  ❌ EntityCategory not used (entity-category rule)")
+        return False
+    if "entity_registry_enabled_default" not in all_py:
+        print(
+            "  ❌ entity_registry_enabled_default not used (entity-disabled-by-default rule)"
+        )
+        return False
+    if "async_create_issue" not in all_py:
+        print("  ❌ Repair issues (async_create_issue) not used (repair-issues rule)")
+        return False
+    print(
+        "  ✅ entity-category, entity-disabled-by-default, and repair-issues verified"
+    )
+    print("✅ Diagnostics, devices, repairs, and entity UX validated\n")
+    return True
+
+
 def check_bronze_silver_compliance():
-    """Check that Bronze and Silver tier validations still pass."""
-    print("🥉🥈 Checking Bronze and Silver tier compliance...")
+    """Check Bronze/Silver scripts and 54-rule quality_scale.yaml consistency."""
+    print("🥉🥈 Checking Bronze/Silver compliance & quality_scale.yaml...")
 
     silver_script = Path("tests/validate_silver_tier.py")
-
     if silver_script.exists():
         print("  ✅ Silver tier validation script exists")
-        # Note: We're not running it here to avoid circular dependencies
     else:
-        print("  ⚠️  Silver tier validation script not found")
+        print("  ❌ Silver tier validation script not found")
+        return False
 
-    print("  ℹ️  Run Bronze and Silver validation scripts separately")
+    from validate_quality_scale import validate_quality_scale
+
+    iqs_errors = validate_quality_scale(Path("custom_components/eg4_web_monitor"))
+    if iqs_errors:
+        for err in iqs_errors:
+            print(f"  ❌ quality_scale.yaml: {err}")
+        return False
+    print("  ✅ quality_scale.yaml matches all 54 HA Core Quality Scale rules")
     print("✅ Prerequisite tier check complete\n")
     return True
 
@@ -312,9 +372,10 @@ def main():
     print(f"Working directory: {os.getcwd()}\n")
 
     validations = [
-        ("Bronze/Silver Compliance", check_bronze_silver_compliance),
-        ("Translation Support", validate_translations),
+        ("Bronze/Silver & Quality Scale Schema", check_bronze_silver_compliance),
+        ("Translation Support (inc. Exceptions & Issues)", validate_translations),
         ("Reconfiguration Support", validate_reconfiguration),
+        ("Diagnostics, Stale Devices & Entity UX", validate_diagnostics_and_devices),
         ("User Documentation", validate_documentation),
         ("Automated Tests", validate_tests),
         ("Manifest Configuration", validate_manifest),

@@ -53,7 +53,8 @@
           "network_scan_config": "扫描网络（自动发现）",
           "local_modbus": "Modbus TCP（手动输入）",
           "local_serial": "USB 串口（RS485 适配器）",
-          "local_dongle": "WiFi Dongle（手动输入）"
+          "local_dongle": "WiFi Dongle（手动输入）",
+          "battery_bridge": "仅电池（无逆变器 — RS485 / Modbus TCP）"
         }
       },
       "network_scan_config": {
@@ -88,7 +89,8 @@
           "local_modbus": "手动输入 Modbus",
           "local_dongle": "手动输入 Dongle",
           "reconfigure_add_modbus": "手动输入 Modbus",
-          "reconfigure_add_dongle": "手动输入 Dongle"
+          "reconfigure_add_dongle": "手动输入 Dongle",
+          "battery_bridge": "仅电池（无逆变器 — RS485 / Modbus TCP）"
         }
       },
       "local_modbus": {
@@ -374,7 +376,9 @@
           "modbus_port": "Bridge port",
           "battery_unit_ids": "Unit IDs (comma separated)",
           "battery_poll_interval": "Polling interval (seconds)",
-          "dedicated_bus": "This is a dedicated battery bus with no other polling master"
+          "dedicated_bus": "This is a dedicated battery bus with no other polling master",
+          "battery_bank_name": "电池组名称（可选）",
+          "battery_topology_complete": "已列出此总线上的所有物理电池包（启用主电池包 SOC 还原）"
         }
       }
     },
@@ -456,7 +460,8 @@
       "battery_bus": {
         "title": "Battery polling",
         "data": {
-          "battery_poll_interval": "Polling interval (seconds)"
+          "battery_poll_interval": "Polling interval (seconds)",
+          "battery_topology_complete": "已列出此总线上的所有物理电池包（启用主电池包 SOC 还原）"
         }
       },
       "options_menu": {
@@ -465,7 +470,9 @@
           "settings": "设置",
           "model_device": "逆变器型号",
           "model_reset": "恢复自动检测",
-          "share_model": "分享此型号"
+          "share_model": "分享此型号",
+          "device_override": "设备配置文件与覆盖",
+          "telemetry_settings": "OpenTelemetry 与固件目录"
         }
       },
       "model_device": {
@@ -510,6 +517,34 @@
         "title": "已跳过部分逆变器",
         "description": "已更新当前模式已知的逆变器的电池控制模式，但以下逆变器因尚未读取到当前模式而被跳过：{skipped_inverters}。\n\n请在这些逆变器上线并刷新参数后，使用各逆变器的 Battery Charge Control 和 Battery Discharge Control 选择实体分别更新。",
         "submit": "确定"
+      },
+      "device_override": {
+        "data": {
+          "device": "设备"
+        },
+        "title": "设备配置文件与覆盖"
+      },
+      "device_override_edit": {
+        "data": {
+          "allow_disruptive_opt_in": "允许高影响控制（可选启用）",
+          "custom_nameplate": "自定义型号铭牌（可选）",
+          "grid_type": "电网相数",
+          "model_id": "设备配置文件",
+          "pv_string_count": "PV / MPPT 输入数"
+        },
+        "description": "覆盖检测到的设备配置文件、电网相数、MPPT 数量或自定义型号。保留为自动即可使用寄存器检测。",
+        "title": "覆盖设备配置文件 ({device})"
+      },
+      "telemetry_settings": {
+        "data": {
+          "catalog_remote_refresh": "每日检查 GitHub 设备与固件目录",
+          "telemetry_endpoint": "自定义 OTLP/HTTP 端点 URL（可选）",
+          "telemetry_include_model": "包含设备型号/铭牌",
+          "telemetry_include_serial": "包含设备序列号",
+          "telemetry_tier": "遥测级别"
+        },
+        "description": "OpenTelemetry 默认关闭。启用后仅发送低频采样事件（绝不包含密码、令牌或本地 IP）。",
+        "title": "OpenTelemetry 与固件目录"
       }
     },
     "error": {

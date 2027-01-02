@@ -53,7 +53,8 @@
           "network_scan_config": "Escanear Rede (Auto-descoberta)",
           "local_modbus": "Modbus TCP (Entrada Manual)",
           "local_serial": "USB Serial (Adaptador RS485)",
-          "local_dongle": "WiFi Dongle (Entrada Manual)"
+          "local_dongle": "WiFi Dongle (Entrada Manual)",
+          "battery_bridge": "Somente baterias (Sem inversor — RS485 / Modbus TCP)"
         }
       },
       "network_scan_config": {
@@ -88,7 +89,8 @@
           "local_modbus": "Inserir Modbus Manualmente",
           "local_dongle": "Inserir Dongle Manualmente",
           "reconfigure_add_modbus": "Inserir Modbus Manualmente",
-          "reconfigure_add_dongle": "Inserir Dongle Manualmente"
+          "reconfigure_add_dongle": "Inserir Dongle Manualmente",
+          "battery_bridge": "Somente baterias (Sem inversor — RS485 / Modbus TCP)"
         }
       },
       "local_modbus": {
@@ -374,7 +376,9 @@
           "modbus_port": "Bridge port",
           "battery_unit_ids": "Unit IDs (comma separated)",
           "battery_poll_interval": "Polling interval (seconds)",
-          "dedicated_bus": "This is a dedicated battery bus with no other polling master"
+          "dedicated_bus": "This is a dedicated battery bus with no other polling master",
+          "battery_bank_name": "Nome do banco de baterias (opcional)",
+          "battery_topology_complete": "Todos os pacotes físicos neste barramento estão listados (habilita reconstrução do SOC do pacote mestre)"
         }
       }
     },
@@ -456,7 +460,8 @@
       "battery_bus": {
         "title": "Battery polling",
         "data": {
-          "battery_poll_interval": "Polling interval (seconds)"
+          "battery_poll_interval": "Polling interval (seconds)",
+          "battery_topology_complete": "Todos os pacotes físicos neste barramento estão listados (habilita reconstrução do SOC do pacote mestre)"
         }
       },
       "options_menu": {
@@ -465,7 +470,9 @@
           "settings": "Configurações",
           "model_device": "Modelo do inversor",
           "model_reset": "Voltar ao automático",
-          "share_model": "Compartilhar este modelo"
+          "share_model": "Compartilhar este modelo",
+          "device_override": "Perfil do dispositivo e substituições",
+          "telemetry_settings": "OpenTelemetry e catálogo de firmware"
         }
       },
       "model_device": {
@@ -510,6 +517,34 @@
         "title": "Alguns inversores foram ignorados",
         "description": "O modo de controlo da bateria foi atualizado nos inversores cujo modo atual é conhecido, mas os seguintes inversores foram ignorados porque o seu modo atual ainda não foi lido: {skipped_inverters}.\n\nDepois de esses inversores ficarem online e os seus parâmetros serem atualizados, atualize-os individualmente utilizando as entidades de seleção Battery Charge Control e Battery Discharge Control de cada inversor.",
         "submit": "OK"
+      },
+      "device_override": {
+        "data": {
+          "device": "Dispositivo"
+        },
+        "title": "Perfil do dispositivo e substituições"
+      },
+      "device_override_edit": {
+        "data": {
+          "allow_disruptive_opt_in": "Permitir controles disruptivos (opcional)",
+          "custom_nameplate": "Nome do modelo personalizado (opcional)",
+          "grid_type": "Fases da rede",
+          "model_id": "Perfil do dispositivo",
+          "pv_string_count": "Entradas PV / MPPT"
+        },
+        "description": "Substitua o perfil detectado, fases da rede, número de MPPTs ou modelo personalizado. Deixe qualquer campo em Automático para usar a detecção por registradores.",
+        "title": "Substituir perfil do dispositivo ({device})"
+      },
+      "telemetry_settings": {
+        "data": {
+          "catalog_remote_refresh": "Verificar diariamente o catálogo de dispositivos e firmware no GitHub",
+          "telemetry_endpoint": "URL de endpoint OTLP/HTTP personalizado (opcional)",
+          "telemetry_include_model": "Incluir modelo do dispositivo",
+          "telemetry_include_serial": "Incluir número de série do dispositivo",
+          "telemetry_tier": "Nível de telemetria"
+        },
+        "description": "OpenTelemetry está desativado por padrão. Quando ativado, apenas eventos amostrados de baixo volume são enviados (nunca senhas, tokens ou IPs locais).",
+        "title": "OpenTelemetry e catálogo de firmware"
       }
     },
     "error": {

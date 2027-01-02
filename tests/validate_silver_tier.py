@@ -157,10 +157,13 @@ class SilverTierValidator:
         # Check at least one platform file for availability property
         platform_files = [
             "sensor.py",
+            "binary_sensor.py",
             "switch.py",
             "number.py",
             "button.py",
             "select.py",
+            "time.py",
+            "update.py",
         ]
         availability_found = False
 
@@ -243,16 +246,19 @@ class SilverTierValidator:
         print("   ✅ Unavailability and reconnection logging implemented\n")
 
     def check_parallel_updates(self):
-        """8. Parallel update count must be specified."""
+        """8. Parallel update count (PARALLEL_UPDATES) must be specified in every platform."""
         self.checks_total += 1
-        print("8️⃣  Checking parallel update count specification...")
+        print("8️⃣  Checking parallel update count specification (PARALLEL_UPDATES)...")
 
         platform_files = [
             "sensor.py",
+            "binary_sensor.py",
             "number.py",
             "switch.py",
             "button.py",
             "select.py",
+            "time.py",
+            "update.py",
         ]
         missing_platforms = []
 
@@ -260,17 +266,17 @@ class SilverTierValidator:
             file_path = self.base_path / platform_file
             if file_path.exists():
                 content = file_path.read_text()
-                if "MAX_PARALLEL_UPDATES" not in content:
+                if "PARALLEL_UPDATES =" not in content:
                     missing_platforms.append(platform_file)
 
         if missing_platforms:
             self.errors.append(
-                f"MAX_PARALLEL_UPDATES not specified in: {', '.join(missing_platforms)}"
+                f"PARALLEL_UPDATES not specified in: {', '.join(missing_platforms)}"
             )
             return
 
         self.checks_passed += 1
-        print("   ✅ Parallel update count specified in all platforms\n")
+        print("   ✅ PARALLEL_UPDATES specified in all 8 platforms\n")
 
     def check_reauthentication(self):
         """9. Reauthentication available through UI."""

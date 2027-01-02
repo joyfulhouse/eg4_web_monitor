@@ -46,6 +46,8 @@ from .utils import is_offgrid_family
 _LOGGER = logging.getLogger(__name__)
 
 # Silver tier requirement: Specify parallel update count
+# Coordinator handles all data polling; read-only entities need no platform semaphore.
+PARALLEL_UPDATES = 0
 MAX_PARALLEL_UPDATES = 2
 
 

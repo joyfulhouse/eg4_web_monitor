@@ -56,14 +56,25 @@ def check_async_dependency() -> bool:
         # Check for pylxpweb (which uses aiohttp internally)
         has_pylxpweb = any("pylxpweb" in req for req in requirements)
         has_aiohttp = any("aiohttp" in req for req in requirements)
+        if not (has_pylxpweb or has_aiohttp):
+            print("  ❌ No async HTTP library found in requirements")
+            return False
+
+        # Verify no blocking synchronous HTTP libraries are imported in the integration
+        integration_dir = Path("custom_components/eg4_web_monitor")
+        for py_file in integration_dir.rglob("*.py"):
+            text = py_file.read_text(encoding="utf-8")
+            if "\nimport requests" in text or text.startswith("import requests"):
+                print(f"  ❌ Blocking 'requests' import found in {py_file}")
+                return False
+
         if has_pylxpweb:
-            print("  ✅ Using pylxpweb library (uses aiohttp internally)")
-            return True
-        if has_aiohttp:
+            print(
+                "  ✅ Using async pylxpweb library (aiohttp) with zero blocking HTTP imports"
+            )
+        else:
             print("  ✅ Using aiohttp (async HTTP library)")
-            return True
-        print("  ❌ No async HTTP library found in requirements")
-        return False
+        return True
 
 
 def check_websession_injection() -> bool:
@@ -116,6 +127,36 @@ def check_websession_injection() -> bool:
         else:
             print("  ❌ Config flow does not inject session")
             return False
+
+    # Check v4 HTTP clients (catalog & telemetry) inject HA's shared websession
+    for mod_name, label in (
+        ("catalog_service.py", "CatalogUpdateService"),
+        ("telemetry.py", "EG4TelemetryPipeline"),
+    ):
+        mod_path = Path("custom_components/eg4_web_monitor") / mod_name
+        if mod_path.exists():
+            mod_text = mod_path.read_text(encoding="utf-8")
+            if "async_get_clientsession" in mod_text:
+                print(f"  ✅ {label} ({mod_name}) injects Home Assistant websession")
+            else:
+                print(
+                    f"  ❌ {label} ({mod_name}) does not inject HA websession via async_get_clientsession"
+                )
+                return False
+
+    # Guard against accidental standalone aiohttp.ClientSession() creation anywhere
+    integration_dir = Path("custom_components/eg4_web_monitor")
+    for py_file in integration_dir.rglob("*.py"):
+        text = py_file.read_text(encoding="utf-8")
+        if "ClientSession(" in text:
+            print(
+                f"  ❌ Raw aiohttp.ClientSession() instantiation found in {py_file}; "
+                "must inject HA websession"
+            )
+            return False
+    print(
+        "  ✅ Zero standalone aiohttp.ClientSession() instantiations across integration"
+    )
 
     return True
 

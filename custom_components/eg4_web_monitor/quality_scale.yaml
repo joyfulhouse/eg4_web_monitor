@@ -1,0 +1,76 @@
+rules:
+  # Bronze (20 rules)
+  action-setup: done
+  appropriate-polling: done
+  brands:
+    status: exempt
+    comment: Custom integration distributed via HACS; brand assets are maintained in the integration repository.
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency: done
+  docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: Integration does not define custom device conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: Integration does not define custom device triggers.
+  entity-event-setup:
+    status: exempt
+    comment: Entities subscribe to DataUpdateCoordinator updates rather than registering external event listeners.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver (10 rules)
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow: done
+  test-coverage: done
+
+  # Gold (21 rules)
+  devices: done
+  diagnostics: done
+  discovery:
+    status: done
+    comment: Local LAN subnet discovery and Modbus/WiFi dongle auto-probing are built into the config flow.
+  discovery-update-info:
+    status: done
+    comment: Config and reconfigure flows update endpoint host, port, and serial metadata cleanly.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices: done
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations: done
+  icon-translations:
+    status: exempt
+    comment: Entity icons are specified via standard device classes and entity descriptions across dynamic inverter families.
+  reconfiguration-flow: done
+  repair-issues: done
+  stale-devices: done
+
+  # Platinum (3 rules)
+  async-dependency: done
+  inject-websession: done
+  strict-typing: done

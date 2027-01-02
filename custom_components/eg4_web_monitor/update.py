@@ -27,6 +27,9 @@ from pylxpweb.catalog import FirmwareCheckResult
 
 _LOGGER = logging.getLogger(__name__)
 
+# Serialize firmware update install actions per platform.
+PARALLEL_UPDATES = 1
+
 # Install locks keyed by device serial, at MODULE level so they survive
 # config-entry reloads: a reload creates a replacement entity (and would
 # create a fresh per-instance lock) while an in-flight install coroutine

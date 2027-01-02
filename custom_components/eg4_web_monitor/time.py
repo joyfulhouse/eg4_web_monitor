@@ -76,6 +76,8 @@ from .utils import (
 _LOGGER = logging.getLogger(__name__)
 
 # Silver tier requirement: Specify parallel update count
+# Serialize concurrent schedule holding-register writes.
+PARALLEL_UPDATES = 1
 MAX_PARALLEL_UPDATES = 3
 
 # The Generator/Off-Grid/Peak Shaving families write via pylxpweb's atomic

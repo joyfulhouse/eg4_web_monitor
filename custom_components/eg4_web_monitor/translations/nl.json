@@ -53,7 +53,8 @@
           "network_scan_config": "Netwerk scannen (Auto-ontdekking)",
           "local_modbus": "Modbus TCP (Handmatige invoer)",
           "local_serial": "USB Serieel (RS485-adapter)",
-          "local_dongle": "WiFi Dongle (Handmatige invoer)"
+          "local_dongle": "WiFi Dongle (Handmatige invoer)",
+          "battery_bridge": "Alleen batterijen (Geen omvormer — RS485 / Modbus TCP)"
         }
       },
       "network_scan_config": {
@@ -88,7 +89,8 @@
           "local_modbus": "Modbus handmatig invoeren",
           "local_dongle": "Dongle handmatig invoeren",
           "reconfigure_add_modbus": "Modbus handmatig invoeren",
-          "reconfigure_add_dongle": "Dongle handmatig invoeren"
+          "reconfigure_add_dongle": "Dongle handmatig invoeren",
+          "battery_bridge": "Alleen batterijen (Geen omvormer — RS485 / Modbus TCP)"
         }
       },
       "local_modbus": {
@@ -374,7 +376,9 @@
           "modbus_port": "Bridge port",
           "battery_unit_ids": "Unit IDs (comma separated)",
           "battery_poll_interval": "Polling interval (seconds)",
-          "dedicated_bus": "This is a dedicated battery bus with no other polling master"
+          "dedicated_bus": "This is a dedicated battery bus with no other polling master",
+          "battery_bank_name": "Naam batterijbank (optioneel)",
+          "battery_topology_complete": "Alle fysieke pakketten op deze bus zijn vermeld (schakelt master-pack SOC-reconstructie in)"
         }
       }
     },
@@ -456,7 +460,8 @@
       "battery_bus": {
         "title": "Battery polling",
         "data": {
-          "battery_poll_interval": "Polling interval (seconds)"
+          "battery_poll_interval": "Polling interval (seconds)",
+          "battery_topology_complete": "Alle fysieke pakketten op deze bus zijn vermeld (schakelt master-pack SOC-reconstructie in)"
         }
       },
       "options_menu": {
@@ -465,7 +470,9 @@
           "settings": "Instellingen",
           "model_device": "Omvormermodel",
           "model_reset": "Terug naar automatisch",
-          "share_model": "Dit model delen"
+          "share_model": "Dit model delen",
+          "device_override": "Apparaatprofiel & overschrijvingen",
+          "telemetry_settings": "OpenTelemetry & firmwarecatalogus"
         }
       },
       "model_device": {
@@ -510,6 +517,34 @@
         "title": "Enkele omvormers zijn overgeslagen",
         "description": "De batterijbesturingsmodus is bijgewerkt voor de omvormers waarvan de huidige modus bekend is, maar de volgende omvormers zijn overgeslagen omdat hun huidige modus nog niet is uitgelezen: {skipped_inverters}.\n\nZodra deze omvormers online zijn en hun parameters zijn vernieuwd, werk je ze afzonderlijk bij via de selectie-entiteiten Battery Charge Control en Battery Discharge Control van elke omvormer.",
         "submit": "OK"
+      },
+      "device_override": {
+        "data": {
+          "device": "Apparaat"
+        },
+        "title": "Apparaatprofiel & overschrijvingen"
+      },
+      "device_override_edit": {
+        "data": {
+          "allow_disruptive_opt_in": "Ingrijpende bediening toestaan (opt-in)",
+          "custom_nameplate": "Aangepaste modelnaam (optioneel)",
+          "grid_type": "Netfasen",
+          "model_id": "Apparaatprofiel",
+          "pv_string_count": "PV- / MPPT-ingangen"
+        },
+        "description": "Overschrijf het gedetecteerde apparaatprofiel, netfasen, aantal MPPT's of modelnaam. Laat een veld op Automatisch voor registerdetectie.",
+        "title": "Apparaatprofiel overschrijven ({device})"
+      },
+      "telemetry_settings": {
+        "data": {
+          "catalog_remote_refresh": "Controleer dagelijks de GitHub apparaat- & firmwarecatalogus",
+          "telemetry_endpoint": "Aangepaste OTLP/HTTP-eindpunt-URL (optioneel)",
+          "telemetry_include_model": "Apparaatmodel opnemen",
+          "telemetry_include_serial": "Serienummer van apparaat opnemen",
+          "telemetry_tier": "Telemetrieniveau"
+        },
+        "description": "OpenTelemetry is standaard uitgeschakeld. Indien ingeschakeld worden alleen laag-volume steekproefgebeurtenissen verzonden (nooit wachtwoorden, tokens of lokale IP's).",
+        "title": "OpenTelemetry & firmwarecatalogus"
       }
     },
     "error": {

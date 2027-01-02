@@ -2,15 +2,19 @@ name: Home Assistant Validation
 
 on:
   push:
-    branches: [develop]
+    branches: [develop, v4]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, v4]
   schedule:
     - cron: "0 0 * * *"  # Daily at midnight
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # ========================================
@@ -31,6 +35,11 @@ jobs:
           docker run --rm
           --mount type=bind,source="${{ github.workspace }}",target=/github/workspace,readonly
           ghcr.io/home-assistant/hassfest:latest
+
+      - name: Validate quality_scale.yaml (54-rule HA Core schema)
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 tests/validate_quality_scale.py
 
   # ========================================
   # HACS VALIDATION

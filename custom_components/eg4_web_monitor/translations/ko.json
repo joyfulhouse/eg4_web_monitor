@@ -53,7 +53,8 @@
           "network_scan_config": "네트워크 스캔 (자동 검색)",
           "local_modbus": "Modbus TCP (수동 입력)",
           "local_serial": "USB 시리얼 (RS485 어댑터)",
-          "local_dongle": "WiFi 동글 (수동 입력)"
+          "local_dongle": "WiFi 동글 (수동 입력)",
+          "battery_bridge": "배터리 전용 (인버터 없음 — RS485 / Modbus TCP)"
         }
       },
       "network_scan_config": {
@@ -88,7 +89,8 @@
           "local_modbus": "Modbus 수동 입력",
           "local_dongle": "동글 수동 입력",
           "reconfigure_add_modbus": "Modbus 수동 입력",
-          "reconfigure_add_dongle": "동글 수동 입력"
+          "reconfigure_add_dongle": "동글 수동 입력",
+          "battery_bridge": "배터리 전용 (인버터 없음 — RS485 / Modbus TCP)"
         }
       },
       "local_modbus": {
@@ -374,7 +376,9 @@
           "modbus_port": "Bridge port",
           "battery_unit_ids": "Unit IDs (comma separated)",
           "battery_poll_interval": "Polling interval (seconds)",
-          "dedicated_bus": "This is a dedicated battery bus with no other polling master"
+          "dedicated_bus": "This is a dedicated battery bus with no other polling master",
+          "battery_bank_name": "배터리 뱅크 이름 (선택 사항)",
+          "battery_topology_complete": "이 버스의 모든 물리 팩이 나열됨 (마스터 팩 SOC 복원 활성화)"
         }
       }
     },
@@ -456,7 +460,8 @@
       "battery_bus": {
         "title": "Battery polling",
         "data": {
-          "battery_poll_interval": "Polling interval (seconds)"
+          "battery_poll_interval": "Polling interval (seconds)",
+          "battery_topology_complete": "이 버스의 모든 물리 팩이 나열됨 (마스터 팩 SOC 복원 활성화)"
         }
       },
       "options_menu": {
@@ -465,7 +470,9 @@
           "settings": "설정",
           "model_device": "인버터 모델",
           "model_reset": "자동으로 복귀",
-          "share_model": "이 모델 공유"
+          "share_model": "이 모델 공유",
+          "device_override": "장치 프로필 및 재정의",
+          "telemetry_settings": "OpenTelemetry 및 펌웨어 카탈로그"
         }
       },
       "model_device": {
@@ -510,6 +517,34 @@
         "title": "일부 인버터를 건너뛰었습니다",
         "description": "현재 모드가 확인된 인버터의 배터리 제어 모드는 업데이트되었지만, 다음 인버터는 현재 모드를 아직 읽지 못해 건너뛰었습니다: {skipped_inverters}.\n\n해당 인버터가 온라인 상태가 되고 매개변수가 새로고침된 후, 각 인버터의 Battery Charge Control 및 Battery Discharge Control 선택 엔티티를 사용하여 개별적으로 업데이트하세요.",
         "submit": "확인"
+      },
+      "device_override": {
+        "data": {
+          "device": "장치"
+        },
+        "title": "장치 프로필 및 재정의"
+      },
+      "device_override_edit": {
+        "data": {
+          "allow_disruptive_opt_in": "중단 가능 제어 허용 (옵트인)",
+          "custom_nameplate": "사용자 지정 모델명 (선택 사항)",
+          "grid_type": "계통 위상",
+          "model_id": "장치 프로필",
+          "pv_string_count": "PV / MPPT 입력 수"
+        },
+        "description": "감지된 장치 프로필, 계통 위상, MPPT 수 또는 모델명을 재정의합니다. 레지스터 감지를 사용하려면 필드를 자동으로 두세요.",
+        "title": "장치 프로필 재정의 ({device})"
+      },
+      "telemetry_settings": {
+        "data": {
+          "catalog_remote_refresh": "매일 GitHub 장치 및 펌웨어 카탈로그 확인",
+          "telemetry_endpoint": "사용자 지정 OTLP/HTTP 엔드포인트 URL (선택 사항)",
+          "telemetry_include_model": "장치 모델명 포함",
+          "telemetry_include_serial": "장치 일련번호 포함",
+          "telemetry_tier": "텔레메트리 수준"
+        },
+        "description": "OpenTelemetry는 기본적으로 비활성화되어 있습니다. 활성화 시 소량의 샘플 이벤트만 전송됩니다(비밀번호, 토큰, 로컬 IP 제외).",
+        "title": "OpenTelemetry 및 펌웨어 카탈로그"
       }
     },
     "error": {

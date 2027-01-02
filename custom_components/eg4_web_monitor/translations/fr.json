@@ -53,7 +53,8 @@
           "network_scan_config": "Scanner le reseau (Decouverte automatique)",
           "local_modbus": "Modbus TCP (Saisie manuelle)",
           "local_serial": "USB Serie (Adaptateur RS485)",
-          "local_dongle": "Dongle WiFi (Saisie manuelle)"
+          "local_dongle": "Dongle WiFi (Saisie manuelle)",
+          "battery_bridge": "Batteries uniquement (Sans onduleur — RS485 / Modbus TCP)"
         }
       },
       "network_scan_config": {
@@ -88,7 +89,8 @@
           "local_modbus": "Saisir Modbus manuellement",
           "local_dongle": "Saisir Dongle manuellement",
           "reconfigure_add_modbus": "Saisir Modbus manuellement",
-          "reconfigure_add_dongle": "Saisir Dongle manuellement"
+          "reconfigure_add_dongle": "Saisir Dongle manuellement",
+          "battery_bridge": "Batteries uniquement (Sans onduleur — RS485 / Modbus TCP)"
         }
       },
       "local_modbus": {
@@ -374,7 +376,9 @@
           "modbus_port": "Bridge port",
           "battery_unit_ids": "Unit IDs (comma separated)",
           "battery_poll_interval": "Polling interval (seconds)",
-          "dedicated_bus": "This is a dedicated battery bus with no other polling master"
+          "dedicated_bus": "This is a dedicated battery bus with no other polling master",
+          "battery_bank_name": "Nom du banc de batteries (facultatif)",
+          "battery_topology_complete": "Tous les packs physiques sur ce bus sont listés (active la reconstruction du SOC du pack maître)"
         }
       }
     },
@@ -456,7 +460,8 @@
       "battery_bus": {
         "title": "Battery polling",
         "data": {
-          "battery_poll_interval": "Polling interval (seconds)"
+          "battery_poll_interval": "Polling interval (seconds)",
+          "battery_topology_complete": "Tous les packs physiques sur ce bus sont listés (active la reconstruction du SOC du pack maître)"
         }
       },
       "options_menu": {
@@ -465,7 +470,9 @@
           "settings": "Paramètres",
           "model_device": "Modèle d’onduleur",
           "model_reset": "Revenir au mode automatique",
-          "share_model": "Partager ce modèle"
+          "share_model": "Partager ce modèle",
+          "device_override": "Profil d'appareil et remplacements",
+          "telemetry_settings": "OpenTelemetry et catalogue firmware"
         }
       },
       "model_device": {
@@ -510,6 +517,34 @@
         "title": "Certains onduleurs ont été ignorés",
         "description": "Le mode de contrôle de batterie a été mis à jour sur les onduleurs dont le mode actuel est connu, mais les onduleurs suivants ont été ignorés car leur mode actuel n'a pas encore été lu : {skipped_inverters}.\n\nUne fois ces onduleurs en ligne et leurs paramètres actualisés, mettez-les à jour individuellement à l'aide des entités de sélection Battery Charge Control et Battery Discharge Control de chaque onduleur.",
         "submit": "OK"
+      },
+      "device_override": {
+        "data": {
+          "device": "Appareil"
+        },
+        "title": "Profil d'appareil et remplacements"
+      },
+      "device_override_edit": {
+        "data": {
+          "allow_disruptive_opt_in": "Autoriser les commandes disruptives (opt-in)",
+          "custom_nameplate": "Nom de modèle personnalisé (facultatif)",
+          "grid_type": "Phases réseau",
+          "model_id": "Profil d'appareil",
+          "pv_string_count": "Entrées PV / MPPT"
+        },
+        "description": "Remplacez le profil détecté, les phases réseau, le nombre de MPPT ou le modèle personnalisé. Laissez un champ sur Automatique pour utiliser la détection par registres.",
+        "title": "Remplacer le profil d'appareil ({device})"
+      },
+      "telemetry_settings": {
+        "data": {
+          "catalog_remote_refresh": "Vérifier quotidiennement le catalogue d'appareils et de firmwares GitHub",
+          "telemetry_endpoint": "URL de point de terminaison OTLP/HTTP personnalisée (facultatif)",
+          "telemetry_include_model": "Inclure le modèle de l'appareil",
+          "telemetry_include_serial": "Inclure le numéro de série de l'appareil",
+          "telemetry_tier": "Niveau de télémétrie"
+        },
+        "description": "OpenTelemetry est désactivé par défaut. Lorsqu'il est activé, seuls des événements échantillonnés à faible volume sont envoyés (jamais de mots de passe, jetons ou IP locales).",
+        "title": "OpenTelemetry et catalogue firmware"
       }
     },
     "error": {
