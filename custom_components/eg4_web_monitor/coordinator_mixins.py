@@ -14,7 +14,7 @@ from builtins import BaseExceptionGroup
 import logging
 import time
 import weakref
-from collections.abc import Awaitable, Callable, Collection, Coroutine
+from collections.abc import Awaitable, Callable, Collection, Coroutine, Sequence
 from contextlib import nullcontext
 from copy import copy
 from dataclasses import dataclass, replace
@@ -1241,6 +1241,10 @@ if TYPE_CHECKING:
         ) -> TransportConfig | None: ...
 
         def has_configured_local_transport(self, serial: str) -> bool: ...
+        def get_local_transport(
+            self, serial: str | None = None
+        ) -> EndpointBusCapability | None: ...
+        def is_transport_link_down(self, serial: str) -> bool: ...
 
         # ── DeviceProcessingMixin methods ──
         @staticmethod
@@ -5104,6 +5108,57 @@ class ParameterManagementMixin(_MixinBase):
     def _publish_device_parameter_update(self, serial: str) -> None:
         """Publish one serial through the shared batched dispatch seam."""
         self._publish_parameter_updates((serial,))
+
+    async def async_refresh_register_targets(
+        self, serial: str, registers: Sequence[int]
+    ) -> bool:
+        """Streamlined post-write targeted refresh for specific holding registers.
+
+        Reads ONLY the coalesced minimal FC03 span(s) covering ``registers``
+        over the local transport (1 round-trip instead of a ~20-range full
+        parameter bank sweep), merges decoded parameters into the device cache,
+        and dispatches selectively to ONLY ``serial``'s entities. Falls back to
+        :meth:`async_refresh_device_parameters` when no healthy local transport
+        is available or the targeted local read fails.
+        """
+        if not registers:
+            return True
+        transport = self.get_local_transport(serial)
+        if transport is None or self.is_transport_link_down(serial):
+            return await self.async_refresh_device_parameters(serial)
+
+        from pylxpweb.transports import coalesce_register_addresses
+
+        blocks = coalesce_register_addresses(
+            registers, max_block_size=40, max_gap=4, respect_block_boundary=True
+        )
+        merged: dict[str, Any] = {}
+        try:
+            for block in blocks:
+                named = await transport.read_named_parameters(block.start, block.count)
+                merged.update(named)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug(
+                "Targeted post-write readback for %s (%s) failed (%s); "
+                "falling back to full parameter refresh",
+                serial,
+                sorted(set(registers)),
+                err,
+            )
+            return await self.async_refresh_device_parameters(serial)
+
+        if not merged:
+            return await self.async_refresh_device_parameters(serial)
+
+        if self.data is not None:
+            params_map = self.data.setdefault("parameters", {})
+            existing = params_map.get(serial)
+            if isinstance(existing, dict):
+                existing.update(merged)
+            else:
+                params_map[serial] = dict(merged)
+            self._publish_device_parameter_update(serial)
+        return True
 
     async def async_refresh_device_parameters(self, serial: str) -> bool:
         """Public method to refresh parameters for a specific device.

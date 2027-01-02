@@ -592,13 +592,26 @@ class EG4ClearScheduleButton(EG4DeviceEntity, ButtonEntity):
             local_written = 0
             local_failed_err: Exception | None = None
             local_failed_reg: int | None = None
+            # Streamline serial/bus writes: skip registers already known to be 0
+            # in the local-raw parameter cache (e.g. clearing Window 1 writes 2
+            # FC06 registers instead of 6).
+            cached_params = (self.coordinator.data or {}).get("parameters", {}).get(
+                self._serial
+            ) or {}
+            local_raw = self.coordinator.params_are_local_raw(self._serial) is True
+            regs_to_write = [
+                reg
+                for reg in registers
+                if not (local_raw and cached_params.get(str(reg)) == 0)
+            ]
             _LOGGER.info(
-                "Clearing %s schedule for %s locally (%d register writes)",
+                "Clearing %s schedule for %s locally (%d/%d register writes)",
                 self._spec.key,
                 self._serial,
+                len(regs_to_write),
                 len(registers),
             )
-            for reg in registers:
+            for reg in regs_to_write:
                 try:
                     if not self.available:
                         raise HomeAssistantError("Schedule clearing is unavailable")
@@ -614,15 +627,17 @@ class EG4ClearScheduleButton(EG4DeviceEntity, ButtonEntity):
                 local_written += 1
 
             if local_failed_err is None:
-                if not await self.coordinator.async_refresh_device_parameters(
-                    self._serial
-                ):
-                    _LOGGER.warning(
-                        "Post-clear parameter refresh did not complete for %s; the "
-                        "%s schedule entities converge on the next poll",
-                        self._serial,
-                        self._spec.key,
+                if local_written:
+                    refreshed = await self.coordinator.async_refresh_register_targets(
+                        self._serial, regs_to_write
                     )
+                    if not refreshed:
+                        _LOGGER.warning(
+                            "Post-clear parameter refresh did not complete for %s; the "
+                            "%s schedule entities converge on the next poll",
+                            self._serial,
+                            self._spec.key,
+                        )
                 return
 
             if self.coordinator.has_http_api() is True:

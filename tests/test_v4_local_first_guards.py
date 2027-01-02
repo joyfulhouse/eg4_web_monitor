@@ -36,7 +36,9 @@ def _button_coordinator(
     coordinator.has_local_transport = MagicMock(return_value=has_local)
     coordinator.has_http_api = MagicMock(return_value=has_http)
     coordinator.write_register = AsyncMock(return_value=True)
+    coordinator.params_are_local_raw = MagicMock(return_value=False)
     coordinator.async_refresh_device_parameters = AsyncMock(return_value=True)
+    coordinator.async_refresh_register_targets = AsyncMock(return_value=True)
     coordinator.async_add_listener = MagicMock(return_value=lambda: None)
     coordinator.control_transaction_lock = MagicMock(
         side_effect=lambda _s, _c: asyncio.Lock()
@@ -82,7 +84,9 @@ class TestV4LocalFirstClearScheduleButton:
             (reg, 0) for reg in range(68, 74)
         ]
         coordinator.require_client.assert_not_called()
-        coordinator.async_refresh_device_parameters.assert_awaited_once_with(SERIAL)
+        coordinator.async_refresh_register_targets.assert_awaited_once_with(
+            SERIAL, list(range(68, 74))
+        )
 
     @pytest.mark.asyncio
     async def test_hybrid_clear_schedule_falls_back_to_cloud_on_local_error(

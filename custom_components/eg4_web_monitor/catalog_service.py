@@ -73,7 +73,15 @@ class CatalogUpdateService:
             if self._base_url is not None:
                 kwargs["base_url"] = self._base_url
             self._client = CatalogClient(**kwargs)
-        updated = await self._client.refresh()
+        try:
+            updated = await self._client.refresh()
+        except Exception as err:  # noqa: BLE001 - best-effort offline-safe catalog refresh
+            _LOGGER.debug(
+                "Remote device/firmware catalog refresh skipped (%s: %s); using bundled catalog",
+                type(err).__name__,
+                err,
+            )
+            return False
         if updated:
             _LOGGER.info(
                 "Updated EG4/Luxpower device & firmware catalog to version %s",
