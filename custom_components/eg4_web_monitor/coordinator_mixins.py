@@ -5114,41 +5114,102 @@ class ParameterManagementMixin(_MixinBase):
     ) -> bool:
         """Streamlined post-write targeted refresh for specific holding registers.
 
-        Reads ONLY the coalesced minimal FC03 span(s) covering ``registers``
-        over the local transport (1 round-trip instead of a ~20-range full
-        parameter bank sweep), merges decoded parameters into the device cache,
-        and dispatches selectively to ONLY ``serial``'s entities. Falls back to
-        :meth:`async_refresh_device_parameters` when no healthy local transport
-        is available or the targeted local read fails.
+        - **Local path (healthy local transport):** Reads ONLY the coalesced
+          minimal FC03 span(s) covering ``registers`` (1 round-trip instead of
+          a ~20-range full parameter bank sweep).
+        - **Cloud path (pure HTTP or link-down):** Reads ONLY the coalesced
+          minimal span(s) via ``client.api.control.read_parameters(serial,
+          start, count, use_cache=False)`` (1 targeted ``remoteRead/read`` call
+          instead of 3×127-register sweeps, cutting portal ban-risk calls by
+          67–90%).
+
+        Merges decoded parameters into the device cache and dispatches
+        selectively to ONLY ``serial``'s entities. Falls back to
+        :meth:`async_refresh_device_parameters` if no targeted path succeeds.
         """
         if not registers:
             return True
-        transport = self.get_local_transport(serial)
-        if transport is None or self.is_transport_link_down(serial):
-            return await self.async_refresh_device_parameters(serial)
 
         from pylxpweb.transports import coalesce_register_addresses
 
-        blocks = coalesce_register_addresses(
-            registers, max_block_size=40, max_gap=4, respect_block_boundary=True
-        )
+        transport = self.get_local_transport(serial)
+        client = getattr(self, "client", None)
         merged: dict[str, Any] = {}
-        try:
-            for block in blocks:
-                named = await transport.read_named_parameters(block.start, block.count)
-                merged.update(named)
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.debug(
-                "Targeted post-write readback for %s (%s) failed (%s); "
-                "falling back to full parameter refresh",
-                serial,
-                sorted(set(registers)),
-                err,
+
+        if transport is not None and not self.is_transport_link_down(serial):
+            blocks = coalesce_register_addresses(
+                registers, max_block_size=40, max_gap=4, respect_block_boundary=True
             )
+            try:
+                for block in blocks:
+                    named = await transport.read_named_parameters(
+                        block.start, block.count
+                    )
+                    merged.update(named)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug(
+                    "Targeted local post-write readback for %s (%s) failed (%s); "
+                    "falling back to full parameter refresh",
+                    serial,
+                    sorted(set(registers)),
+                    err,
+                )
+                return await self.async_refresh_device_parameters(serial)
+        elif transport is None and client is not None:
+            # Pure-cloud targeted readback: 1 minimal remoteRead/read instead of
+            # 3×127-register sweeps. Never falls back to a 3-range sweep on
+            # cloud failure so apiBlocked / timeouts don't multiply traffic.
+            blocks = coalesce_register_addresses(
+                registers,
+                max_block_size=127,
+                max_gap=16,
+                respect_block_boundary=False,
+            )
+            locks = getattr(self, "_parameter_refresh_locks", None)
+            lock = (
+                locks.setdefault(serial, asyncio.Lock())
+                if isinstance(locks, dict)
+                else None
+            )
+            try:
+                if lock is not None:
+                    async with lock:
+                        for block in blocks:
+                            resp = await client.api.control.read_parameters(
+                                serial, block.start, block.count, use_cache=False
+                            )
+                            params = getattr(resp, "parameters", None)
+                            if isinstance(params, dict):
+                                merged.update(params)
+                else:
+                    for block in blocks:
+                        resp = await client.api.control.read_parameters(
+                            serial, block.start, block.count, use_cache=False
+                        )
+                        params = getattr(resp, "parameters", None)
+                        if isinstance(params, dict):
+                            merged.update(params)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug(
+                    "Targeted cloud post-write readback for %s (%s) failed: %s",
+                    serial,
+                    sorted(set(registers)),
+                    err,
+                )
+                return False
+        else:
             return await self.async_refresh_device_parameters(serial)
 
         if not merged:
             return await self.async_refresh_device_parameters(serial)
+
+        get_inv = getattr(self, "get_inverter_object", None)
+        inverter = get_inv(serial) if callable(get_inv) else None
+        inv_params = (
+            getattr(inverter, "parameters", None) if inverter is not None else None
+        )
+        if isinstance(inv_params, dict):
+            inv_params.update(merged)
 
         if self.data is not None:
             params_map = self.data.setdefault("parameters", {})

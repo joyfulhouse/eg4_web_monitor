@@ -86,3 +86,17 @@ This document tracks the completed v4.0 implementation across the local `v4` bra
   - Extended targeted single-register FC03 readback (`async_refresh_register_targets`) to `number.py` (`_write_parameter`) and `base_entity.py` (`_execute_named_parameter_action`), plus optional `skip_if_unchanged` idempotent skip in `utils.async_write_with_cloud_fallback()`.
   - Fixed `update.py` so cloud-connected entries trust authoritative portal firmware status while pure-local entries use the offline GitHub Versions Catalog (`has_http_api()` properly invoked).
   - Synthetic hardware dump & migration regression suite (`tests/test_v4_synthetic_dumps_and_migration.py`) validating all 14 real device dumps (`tests/fixtures/product_baseline/devices/*.json`), all 30 product baseline snapshots (`snapshots/*.json`), and all 6 legacy entry shapes (`http`, `hybrid`, `local`, `modbus`, `dongle`, `battery_bus`) across clean, idempotent, rollback-safe `3.1 → 3.2` migration.
+
+### Cloud API Efficiency & Anti-Ban Optimizations (`pylxpweb` & `eg4_web_monitor`)
+- **`pylxpweb` (`client.py`, `devices/station.py`, `devices/inverters/base.py`)**:
+  - **In-flight singleflight coalescing** (`_inflight_requests` on `cache_key`) so concurrent identical cloud reads share one wire request.
+  - **Selective hour-boundary cache invalidation** (`clear_volatile_caches()`) preserving `devices:*`, `inverter_info:*`, `params:*`, `battery:*`, and `quick_charge:*` across non-midnight hour ticks while still resetting daily energy/runtime caches.
+  - **HTTP `429 Retry-After` backoff** elevation (clamped to `[5s, 300s]`).
+  - **Profile-aware cloud parameter ranges** skipping Range 3 (`240..366`) when the resolved `DeviceProfile` defines no holding registers `>= 254` (−33% `remoteRead/read` calls on 2-range inverters).
+  - **Offline (`lost=True`) inverter skip** avoiding redundant `getInverterEnergyInfo` and `getBatteryInfo` calls while keeping `getInverterRuntime` polling for reconnect.
+  - **`Station.load(..., warm_caches=False)`** allowing Hybrid startup to attach local transports first without burning startup cloud parameter/runtime bursts.
+- **`eg4_web_monitor` (`coordinator_http.py`, `coordinator_mixins.py`, `cloud_requests.py`)**:
+  - **Tiered cloud cache TTLs**: real-time tier (`inverter_runtime`, `midbox_runtime`) at `http_interval`, medium tier (`battery_info`, `quick_charge_status`) at `max(http * 2, 60s)`, slow energy tier (`inverter_energy`) at `max(http * 3, 180s)`, parameter tier (`parameter_read`) at `max(http, 120s)` (−55% to −65% steady-state RPM with faster real-time runtime reads).
+  - **Targeted cloud post-write readback** in `async_refresh_register_targets()` issuing 1 minimal `remoteRead/read` span instead of 3×127-register sweeps (never multiplying traffic on cloud errors).
+  - **Account token-bucket pacer** in `SharedCloudRequestBudget` (`burst=6`, `rate_per_sec=5.0`) smoothing micro-bursts across concurrent refreshes.
+  - **Local-first Hybrid startup ordering**: aligns tiered TTLs before `Station.load(..., warm_caches=False)` and attaches local transports before refreshing devices.

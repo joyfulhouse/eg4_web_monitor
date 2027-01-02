@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+import time
 from typing import Any, Coroutine, TYPE_CHECKING
 
 from pylxpweb import exceptions as pylxpweb_exceptions
@@ -95,6 +96,8 @@ class SharedCloudRequestBudget:
         key: CloudAccountKey | None,
         *,
         limit: int,
+        rate_per_sec: float | None = None,
+        burst: int | None = None,
     ) -> None:
         if limit < 1:
             raise ValueError("Cloud request limit must be at least one")
@@ -105,11 +108,24 @@ class SharedCloudRequestBudget:
         self.ref_count = 0
         self._leases = 0
         self._accepting = False
+        # Optional token-bucket pacer smoothing micro-bursts across an account
+        # (prevents WAF / portal anti-abuse triggers on multi-device gather()).
+        self._rate_per_sec = rate_per_sec
+        self._burst = float(burst if burst is not None else max(limit * 2, 4))
+        self._tokens = self._burst
+        self._last_refill = time.monotonic()
+        self._pace_lock = asyncio.Lock()
 
     @classmethod
-    def local(cls, *, limit: int) -> SharedCloudRequestBudget:
+    def local(
+        cls,
+        *,
+        limit: int,
+        rate_per_sec: float | None = None,
+        burst: int | None = None,
+    ) -> SharedCloudRequestBudget:
         """Create an unmanaged budget for direct limiter/unit-test use."""
-        budget = cls(None, None, limit=limit)
+        budget = cls(None, None, limit=limit, rate_per_sec=rate_per_sec, burst=burst)
         budget.register()
         return budget
 
@@ -141,6 +157,25 @@ class SharedCloudRequestBudget:
         """
         return self._semaphore.locked()
 
+    async def _pace_token(self) -> None:
+        """Consume one token from the optional account token bucket.
+
+        Never holds ``_pace_lock`` while sleeping so concurrent callers compute
+        staggered wake-up slots cleanly without serializing the semaphore.
+        """
+        rate = self._rate_per_sec
+        if rate is None or rate <= 0:
+            return
+        async with self._pace_lock:
+            now = time.monotonic()
+            elapsed = max(0.0, now - self._last_refill)
+            self._tokens = min(self._burst, self._tokens + elapsed * rate)
+            self._last_refill = now
+            self._tokens -= 1.0
+            wait_s = (-self._tokens / rate) if self._tokens < 0.0 else 0.0
+        if wait_s > 0.0:
+            await asyncio.sleep(wait_s)
+
     async def async_acquire(self) -> None:
         """Acquire one chain slot while keeping queued work in lifecycle state."""
         if not self._accepting:
@@ -148,6 +183,11 @@ class SharedCloudRequestBudget:
         self._leases += 1
         try:
             await self._semaphore.acquire()
+            try:
+                await self._pace_token()
+            except BaseException:
+                self._semaphore.release()
+                raise
         except BaseException:
             self._leases -= 1
             self._remove_if_idle()
@@ -412,6 +452,8 @@ def acquire_shared_cloud_request_budget(
     base_url: str,
     verify_ssl: bool,
     limit: int,
+    rate_per_sec: float | None = 5.0,
+    burst: int | None = 6,
 ) -> SharedCloudRequestBudget:
     """Acquire one HA-local raw request budget for an exact cloud account."""
     key = (username, base_url.rstrip("/"), verify_ssl)
@@ -420,7 +462,9 @@ def acquire_shared_cloud_request_budget(
     )
     budget = registry.get(key)
     if budget is None:
-        budget = SharedCloudRequestBudget(hass, key, limit=limit)
+        budget = SharedCloudRequestBudget(
+            hass, key, limit=limit, rate_per_sec=rate_per_sec, burst=burst
+        )
         registry[key] = budget
     elif budget.limit != limit:
         raise ValueError("Cloud request limit does not match existing account budget")

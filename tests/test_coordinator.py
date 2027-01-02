@@ -4067,15 +4067,15 @@ class TestClientCacheAlignment:
             "parameter_read": timedelta(minutes=2),
         }
         coordinator._align_client_cache_with_http_interval()
-        expected = timedelta(seconds=120)
-        for key in (
-            "battery_info",
-            "midbox_runtime",
-            "quick_charge_status",
-            "inverter_runtime",
-            "inverter_energy",
-            "parameter_read",
-        ):
+        expected_ttls = {
+            "inverter_runtime": timedelta(seconds=120),
+            "midbox_runtime": timedelta(seconds=120),
+            "battery_info": timedelta(seconds=240),
+            "quick_charge_status": timedelta(seconds=240),
+            "inverter_energy": timedelta(seconds=360),
+            "parameter_read": timedelta(seconds=120),
+        }
+        for key, expected in expected_ttls.items():
             assert coordinator.client._cache_ttl_config[key] == expected, (
                 f"{key} TTL not aligned"
             )
