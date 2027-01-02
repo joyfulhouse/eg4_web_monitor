@@ -538,7 +538,6 @@
       "telemetry_settings": {
         "data": {
           "catalog_remote_refresh": "Vérifier quotidiennement le catalogue d'appareils et de firmwares GitHub",
-          "telemetry_endpoint": "URL de point de terminaison OTLP/HTTP personnalisée (facultatif)",
           "telemetry_include_model": "Inclure le modèle de l'appareil",
           "telemetry_include_serial": "Inclure le numéro de série de l'appareil",
           "telemetry_tier": "Niveau de télémétrie"

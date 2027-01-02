@@ -106,7 +106,8 @@ def migrate_entry_3_1_to_3_2(
     if overrides:
         new_options[CONF_DEVICE_OVERRIDES] = overrides
 
-    # Default-OFF OpenTelemetry settings (explicit opt-in only)
+    # Default-OFF OpenTelemetry settings (explicit opt-in only; endpoint is in-repo)
+    new_options.pop("telemetry_endpoint", None)
     new_options.setdefault(CONF_TELEMETRY_TIER, TELEMETRY_TIER_OFF)
     new_options.setdefault(CONF_TELEMETRY_INCLUDE_MODEL, False)
     new_options.setdefault(CONF_TELEMETRY_INCLUDE_SERIAL, False)

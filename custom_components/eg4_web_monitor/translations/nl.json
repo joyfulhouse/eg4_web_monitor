@@ -538,7 +538,6 @@
       "telemetry_settings": {
         "data": {
           "catalog_remote_refresh": "Controleer dagelijks de GitHub apparaat- & firmwarecatalogus",
-          "telemetry_endpoint": "Aangepaste OTLP/HTTP-eindpunt-URL (optioneel)",
           "telemetry_include_model": "Apparaatmodel opnemen",
           "telemetry_include_serial": "Serienummer van apparaat opnemen",
           "telemetry_tier": "Telemetrieniveau"

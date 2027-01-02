@@ -187,6 +187,7 @@ async def async_write_with_cloud_fallback(
     cloud_write: Callable[[], Awaitable[Any]] | None = None,
     local_values: dict[str, Any] | None = None,
     local_write_blocked_reason: str | None = None,
+    skip_if_unchanged: bool = False,
 ) -> None:
     """Attempt a local register write, falling back to the cloud API.
 
@@ -254,6 +255,33 @@ async def async_write_with_cloud_fallback(
     target = control_target(coordinator, serial)
     if target is None:
         raise HomeAssistantError("Inverter control is no longer supported")
+    if (
+        skip_if_unchanged
+        and local_values
+        and getattr(coordinator, "params_are_local_raw", lambda _s: False)(serial)
+        is True
+    ):
+        cached_params = (coordinator.data or {}).get("parameters", {}).get(serial)
+        if isinstance(cached_params, Mapping) and all(
+            key in cached_params
+            and type(cached_params[key]) is type(expected)
+            and cached_params[key] == expected
+            for key, expected in local_values.items()
+        ):
+            _LOGGER.debug(
+                "Skipping unchanged write for %s on device %s (cached raw already matches)",
+                action_name,
+                serial,
+            )
+            _emit_v4_write_telemetry(
+                coordinator,
+                serial,
+                action_name,
+                route_used="noop",
+                status="unchanged",
+                start_ns=start_ns,
+            )
+            return
     local_attached = coordinator.has_local_transport(serial)
     cloud_available = cloud_write is not None and coordinator.has_http_api()
     local_failed = False

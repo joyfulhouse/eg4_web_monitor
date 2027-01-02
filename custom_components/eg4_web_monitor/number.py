@@ -689,7 +689,12 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
                 local_values={local_param: write_val, **(cloud_seed_values or {})},
                 local_write_blocked_reason=local_write_blocked_reason,
             )
-            write.refresh_ok = await self._refresh_related_entities()
+            from pylxpweb.constants.registers import PARAM_KEY_TO_REGISTER
+
+            target_reg = PARAM_KEY_TO_REGISTER.get(local_param)
+            write.refresh_ok = await self._refresh_related_entities(
+                target_registers=(target_reg,) if target_reg is not None else None
+            )
 
     async def _write_voltage_register(
         self,

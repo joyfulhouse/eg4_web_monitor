@@ -21,8 +21,10 @@ Design invariants:
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass
+import gzip
 import hashlib
 import json
 import logging
@@ -39,6 +41,7 @@ import pylxpweb
 from pylxpweb.schema import DeviceProfile
 
 from .const import (
+    REPOSITORY_TELEMETRY_ENDPOINT,
     TELEMETRY_TIER_CATALOG_AND_HEALTH,
     TELEMETRY_TIER_OFF,
     TELEMETRY_TIER_REGISTER_EVIDENCE,
@@ -79,8 +82,33 @@ _DAILY_BUDGET_BYTES: dict[str, int] = {
 
 # Maximum queued spans/logs before dropping oldest
 _MAX_QUEUE_ITEMS = 64
+_MAX_DEDUP_ENTRIES = 2048
 _CIRCUIT_BREAKER_THRESHOLD = 3
 _CIRCUIT_BREAKER_COOLDOWN_S = 3600.0
+_MIN_RETRY_AFTER_S = 60.0
+_MAX_RETRY_AFTER_S = 86400.0
+
+
+def validate_telemetry_endpoint(endpoint: str | None) -> str | None:
+    """Validate the repository-defined OTLP collector endpoint URL.
+
+    Requires ``https://`` with no embedded credentials. Collector endpoints
+    are repository-controlled and never user-configurable.
+    """
+    if not endpoint or not isinstance(endpoint, str):
+        return None
+    cleaned = endpoint.strip().rstrip("/")
+    if not cleaned:
+        return None
+    try:
+        parts = urlsplit(cleaned)
+    except ValueError:
+        return None
+    if parts.username or parts.password or not parts.hostname:
+        return None
+    if parts.scheme.lower() == "https":
+        return cleaned
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,14 +227,17 @@ def _otlp_attr(key: str, value: Any) -> dict[str, Any]:
 
 @dataclass(slots=True)
 class TelemetryConfig:
-    """User-controlled OpenTelemetry configuration."""
+    """User-controlled OpenTelemetry opt-in/opt-out configuration.
+
+    The collector endpoint is intentionally NOT part of user configuration; it
+    is fixed inside the repository (:data:`REPOSITORY_TELEMETRY_ENDPOINT`).
+    """
 
     tier: str = TELEMETRY_TIER_OFF
-    endpoint: str | None = None
     include_model: bool = False
     include_serial: bool = False
-    integration_version: str = "4.0.0-alpha.1"
-    library_version: str = getattr(pylxpweb, "__version__", "0.12.1")
+    integration_version: str = "4.0.0-beta.1"
+    library_version: str = getattr(pylxpweb, "__version__", "1.0.0b1")
     ha_version: str = "unknown"
     install_salt: str = ""
 
@@ -224,18 +255,20 @@ class EG4TelemetryPipeline:
         self._hass = hass
         self._config = config
         self._session = session
+        self._endpoint: str = REPOSITORY_TELEMETRY_ENDPOINT
         self._int_ver = parse_version_info(config.integration_version)
         self._lib_ver = parse_version_info(config.library_version)
         self._salt = config.install_salt or secrets.token_hex(16)
         self._known_serials: set[str] = set()
 
-        self._span_queue: list[dict[str, Any]] = []
-        self._log_queue: list[dict[str, Any]] = []
+        self._span_queue: deque[dict[str, Any]] = deque(maxlen=_MAX_QUEUE_ITEMS)
+        self._log_queue: deque[dict[str, Any]] = deque(maxlen=_MAX_QUEUE_ITEMS)
         self._dedup_hashes: dict[str, float] = {}
         self._budget_window_start: float = time.monotonic()
         self._bytes_sent_today: int = 0
         self._consecutive_failures: int = 0
         self._circuit_open_until: float = 0.0
+        self._permanently_disabled: bool = False
 
     @property
     def enabled(self) -> bool:
@@ -322,6 +355,12 @@ class EG4TelemetryPipeline:
             self._dedup_hashes = {
                 k: v for k, v in self._dedup_hashes.items() if v >= cutoff
             }
+            if len(self._dedup_hashes) > _MAX_DEDUP_ENTRIES:
+                # Hard-cap memory even under sustained unique event floods
+                newest = sorted(
+                    self._dedup_hashes.items(), key=lambda item: item[1], reverse=True
+                )[:_MAX_DEDUP_ENTRIES]
+                self._dedup_hashes = dict(newest)
         return True
 
     def _enqueue_log(
@@ -350,8 +389,6 @@ class EG4TelemetryPipeline:
             "body": {"stringValue": event_name},
             "attributes": [_otlp_attr(k, v) for k, v in scrubbed.items()],
         }
-        if len(self._log_queue) >= _MAX_QUEUE_ITEMS:
-            self._log_queue.pop(0)
         self._log_queue.append(record)
         return True
 
@@ -484,8 +521,6 @@ class EG4TelemetryPipeline:
             "endTimeUnixNano": str(end_ns),
             "attributes": [_otlp_attr(k, v) for k, v in scrubbed.items()],
         }
-        if len(self._span_queue) >= _MAX_QUEUE_ITEMS:
-            self._span_queue.pop(0)
         self._span_queue.append(span)
         return True
 
@@ -642,7 +677,11 @@ class EG4TelemetryPipeline:
 
     async def async_flush(self) -> bool:
         """Export queued OTLP spans/logs with fail-closed scrubbing, budgets & circuit breaker."""
-        if not self.enabled or not self._config.endpoint:
+        if not self.enabled or self._permanently_disabled:
+            return False
+        base = validate_telemetry_endpoint(self._endpoint)
+        if base is None:
+            _LOGGER.debug("Refusing telemetry export: invalid repository endpoint")
             return False
 
         now = time.monotonic()
@@ -660,7 +699,6 @@ class EG4TelemetryPipeline:
         if session is None:
             return False
 
-        base = self._config.endpoint.rstrip("/")
         sent_any = False
 
         for signal_path, payload_builder, queue in (
@@ -678,27 +716,47 @@ class EG4TelemetryPipeline:
                 )
                 queue.clear()
                 continue
-            body_bytes = body.encode("utf-8")
-            if self._bytes_sent_today + len(body_bytes) > budget:
+            raw_bytes = body.encode("utf-8")
+            if self._bytes_sent_today + len(raw_bytes) > budget:
                 _LOGGER.debug(
                     "Telemetry daily byte budget reached (%d/%d)",
                     self._bytes_sent_today,
                     budget,
                 )
                 break
+            compressed_bytes = gzip.compress(raw_bytes, compresslevel=6)
             try:
                 timeout = aiohttp.ClientTimeout(total=10.0)
                 async with session.post(
                     f"{base}{signal_path}",
-                    data=body_bytes,
-                    headers={"Content-Type": "application/json"},
+                    data=compressed_bytes,
+                    headers={
+                        "Content-Type": "application/json",
+                        "Content-Encoding": "gzip",
+                    },
                     timeout=timeout,
                 ) as resp:
                     if 200 <= resp.status < 300:
-                        self._bytes_sent_today += len(body_bytes)
+                        self._bytes_sent_today += len(raw_bytes)
                         self._consecutive_failures = 0
                         queue.clear()
                         sent_any = True
+                    elif resp.status == 410:
+                        self._permanently_disabled = True
+                        self._span_queue.clear()
+                        self._log_queue.clear()
+                        _LOGGER.warning(
+                            "Telemetry collector returned 410 Gone; disabling exports for this session"
+                        )
+                        return False
+                    elif resp.status == 429:
+                        retry_after = self._parse_retry_after(resp)
+                        self._circuit_open_until = time.monotonic() + retry_after
+                        _LOGGER.debug(
+                            "Telemetry collector rate-limited (429); backing off for %ds",
+                            int(retry_after),
+                        )
+                        return False
                     else:
                         self._record_failure()
                         return False
@@ -707,6 +765,21 @@ class EG4TelemetryPipeline:
                 return False
 
         return sent_any
+
+    @staticmethod
+    def _parse_retry_after(resp: Any) -> float:
+        """Parse numeric ``Retry-After`` header, clamped to [60s, 24h]."""
+        headers = getattr(resp, "headers", None)
+        if not headers:
+            return _CIRCUIT_BREAKER_COOLDOWN_S
+        raw = headers.get("Retry-After")
+        if raw is None:
+            return _CIRCUIT_BREAKER_COOLDOWN_S
+        try:
+            seconds = float(str(raw).strip())
+        except ValueError:
+            return _CIRCUIT_BREAKER_COOLDOWN_S
+        return max(_MIN_RETRY_AFTER_S, min(_MAX_RETRY_AFTER_S, seconds))
 
     def _record_failure(self) -> None:
         self._consecutive_failures += 1

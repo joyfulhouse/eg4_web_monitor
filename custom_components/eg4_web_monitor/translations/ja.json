@@ -538,7 +538,6 @@
       "telemetry_settings": {
         "data": {
           "catalog_remote_refresh": "GitHub デバイス・ファームウェアカタログを毎日確認",
-          "telemetry_endpoint": "カスタム OTLP/HTTP エンドポイント URL（任意）",
           "telemetry_include_model": "デバイスモデル名を含める",
           "telemetry_include_serial": "デバイスシリアル番号を含める",
           "telemetry_tier": "テレメトリレベル"

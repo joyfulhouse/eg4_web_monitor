@@ -538,7 +538,6 @@
       "telemetry_settings": {
         "data": {
           "catalog_remote_refresh": "每日檢查 GitHub 裝置與韌體目錄",
-          "telemetry_endpoint": "自訂 OTLP/HTTP 端點 URL（選填）",
           "telemetry_include_model": "包含裝置型號/銘牌",
           "telemetry_include_serial": "包含裝置序號",
           "telemetry_tier": "遙測層級"

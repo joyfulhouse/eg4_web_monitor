@@ -20,7 +20,6 @@ from custom_components.eg4_web_monitor.const import (
     CONF_GRID_TYPE,
     CONF_INVERTER_FAMILY,
     CONF_LOCAL_TRANSPORTS,
-    CONF_TELEMETRY_ENDPOINT,
     CONF_TELEMETRY_INCLUDE_MODEL,
     CONF_TELEMETRY_INCLUDE_SERIAL,
     CONF_TELEMETRY_TIER,
@@ -218,11 +217,14 @@ class TestDeviceOverridesAndOptionsUI:
         assert tform["type"] == "form"
         assert tform["step_id"] == "telemetry_settings"
 
+        # Telemetry endpoint must NOT be exposed or configurable in the UI
+        schema_keys = {str(k) for k in tform["data_schema"].schema}
+        assert "telemetry_endpoint" not in schema_keys
+
         tdone = await hass.config_entries.options.async_configure(
             tform["flow_id"],
             {
                 CONF_TELEMETRY_TIER: TELEMETRY_TIER_CATALOG_AND_HEALTH,
-                CONF_TELEMETRY_ENDPOINT: "https://otel.example.test",
                 CONF_TELEMETRY_INCLUDE_MODEL: True,
                 CONF_TELEMETRY_INCLUDE_SERIAL: False,
                 CONF_CATALOG_REMOTE_REFRESH: True,
@@ -230,6 +232,6 @@ class TestDeviceOverridesAndOptionsUI:
         )
         assert tdone["type"] == "create_entry"
         assert entry.options[CONF_TELEMETRY_TIER] == TELEMETRY_TIER_CATALOG_AND_HEALTH
-        assert entry.options[CONF_TELEMETRY_ENDPOINT] == "https://otel.example.test"
+        assert "telemetry_endpoint" not in entry.options
         assert entry.options[CONF_TELEMETRY_INCLUDE_MODEL] is True
         assert entry.options[CONF_TELEMETRY_INCLUDE_SERIAL] is False

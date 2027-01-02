@@ -538,7 +538,6 @@
       "telemetry_settings": {
         "data": {
           "catalog_remote_refresh": "Ежедневно проверять каталог устройств и прошивок на GitHub",
-          "telemetry_endpoint": "Пользовательский URL OTLP/HTTP (необязательно)",
           "telemetry_include_model": "Включать модель устройства",
           "telemetry_include_serial": "Включать серийный номер устройства",
           "telemetry_tier": "Уровень телеметрии"

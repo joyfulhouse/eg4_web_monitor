@@ -180,11 +180,11 @@ DEFAULT_SERIAL_TIMEOUT = 10.0  # seconds
 # pv_string_count, custom_nameplate, allow_disruptive_opt_in).
 CONF_DEVICE_OVERRIDES = "device_overrides"
 
-# Opt-in OpenTelemetry settings (default OFF)
+# Opt-in OpenTelemetry settings (default OFF; collector endpoint is pinned in-repo)
 CONF_TELEMETRY_TIER = "telemetry_tier"
-CONF_TELEMETRY_ENDPOINT = "telemetry_endpoint"
 CONF_TELEMETRY_INCLUDE_MODEL = "telemetry_include_model"
 CONF_TELEMETRY_INCLUDE_SERIAL = "telemetry_include_serial"
+REPOSITORY_TELEMETRY_ENDPOINT = "https://otel.eg4webmonitor.org"
 
 TELEMETRY_TIER_OFF = "off"
 TELEMETRY_TIER_CATALOG_AND_HEALTH = "catalog_and_health"

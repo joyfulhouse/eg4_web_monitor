@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 from typing import Any
 from unittest.mock import MagicMock
@@ -10,6 +11,7 @@ import pytest
 from pylxpweb.schema import resolve_profile
 
 from custom_components.eg4_web_monitor.const import (
+    REPOSITORY_TELEMETRY_ENDPOINT,
     TELEMETRY_TIER_CATALOG_AND_HEALTH,
     TELEMETRY_TIER_OFF,
     TELEMETRY_TIER_REGISTER_EVIDENCE,
@@ -19,6 +21,7 @@ from custom_components.eg4_web_monitor.telemetry import (
     TelemetryConfig,
     parse_version_info,
     scrub_firmware_url,
+    validate_telemetry_endpoint,
 )
 
 
@@ -151,7 +154,7 @@ class TestTelemetryPipelineBehavior:
 
     @pytest.mark.asyncio
     async def test_flush_posts_otlp_and_circuit_breaker_opens(self) -> None:
-        endpoint = "https://otel.example.test"
+        endpoint = REPOSITORY_TELEMETRY_ENDPOINT.rstrip("/")
         inv = resolve_profile(type_code=2092, firmware_version="FAAB-2727")
 
         def _fake_session(status_code: int) -> tuple[Any, list[str]]:
@@ -178,10 +181,7 @@ class TestTelemetryPipelineBehavior:
         ok_session, ok_calls = _fake_session(200)
         pipe = EG4TelemetryPipeline(
             None,
-            TelemetryConfig(
-                tier=TELEMETRY_TIER_CATALOG_AND_HEALTH,
-                endpoint=endpoint,
-            ),
+            TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
             session=ok_session,
         )
         pipe.record_device_fingerprint(serial="SN12345678", profile=inv)
@@ -193,10 +193,7 @@ class TestTelemetryPipelineBehavior:
         fail_session, fail_calls = _fake_session(500)
         pipe2 = EG4TelemetryPipeline(
             None,
-            TelemetryConfig(
-                tier=TELEMETRY_TIER_CATALOG_AND_HEALTH,
-                endpoint=endpoint,
-            ),
+            TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
             session=fail_session,
         )
         pipe2.record_device_fingerprint(serial="SN12345678", profile=inv)
@@ -278,3 +275,97 @@ class TestTelemetryPipelineBehavior:
         assert "k=" not in raw_json
         assert "FAAB-2727" in raw_json
         assert "grid.inference" in raw_json
+
+    def test_validate_telemetry_endpoint_and_dedup_hard_cap(self) -> None:
+        # Repository endpoint is strictly HTTPS-only with no embedded credentials
+        assert validate_telemetry_endpoint(
+            REPOSITORY_TELEMETRY_ENDPOINT
+        ) == REPOSITORY_TELEMETRY_ENDPOINT.rstrip("/")
+        assert validate_telemetry_endpoint("http://otel.example.test") is None
+        assert validate_telemetry_endpoint("http://127.0.0.1:4318") is None
+        assert (
+            validate_telemetry_endpoint("https://user:pass@otel.example.test") is None
+        )
+        assert validate_telemetry_endpoint("ftp://otel.example.test") is None
+
+        # TelemetryConfig must not expose a user-configurable endpoint field
+        assert not hasattr(TelemetryConfig(), "endpoint")
+
+        # Verify _dedup_hashes stays bounded at <= 2048 under unique flood
+        pipe = EG4TelemetryPipeline(
+            None, TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH)
+        )
+        for idx in range(2500):
+            pipe._dedup_allow(f"unique-{idx}", ttl_seconds=3600.0)
+        assert len(pipe._dedup_hashes) <= 2048
+
+    @pytest.mark.asyncio
+    async def test_flush_gzip_429_retry_after_410_gone_and_repo_endpoint_pinned(
+        self,
+    ) -> None:
+        inv = resolve_profile(type_code=2092, firmware_version="FAAB-2727")
+        captured: list[dict[str, Any]] = []
+
+        def _make_session(
+            status_code: int, headers: dict[str, str] | None = None
+        ) -> Any:
+            class _Resp:
+                status = status_code
+
+                def __init__(self) -> None:
+                    self.headers = headers or {}
+
+                async def __aenter__(self) -> _Resp:
+                    return self
+
+                async def __aexit__(self, *args: object) -> None:
+                    return None
+
+            session = MagicMock()
+
+            def _post(url: str, **kwargs: Any) -> _Resp:
+                captured.append({"url": url, **kwargs})
+                return _Resp()
+
+            session.post.side_effect = _post
+            return session
+
+        # 1. Sends gzip-compressed JSON exclusively to repository-pinned HTTPS endpoint
+        ok_session = _make_session(200)
+        pipe_ok = EG4TelemetryPipeline(
+            None,
+            TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
+            session=ok_session,
+        )
+        pipe_ok.record_device_fingerprint(serial="SN12345678", profile=inv)
+        assert await pipe_ok.async_flush() is True
+        assert len(captured) == 1
+        assert captured[0]["url"] == f"{REPOSITORY_TELEMETRY_ENDPOINT}/v1/logs"
+        assert captured[0]["headers"]["Content-Encoding"] == "gzip"
+        decompressed = json.loads(gzip.decompress(captured[0]["data"]).decode("utf-8"))
+        assert "resourceLogs" in decompressed
+
+        # 2. 429 honors Retry-After and opens backoff window
+        rate_session = _make_session(429, headers={"Retry-After": "120"})
+        pipe_429 = EG4TelemetryPipeline(
+            None,
+            TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
+            session=rate_session,
+        )
+        pipe_429.record_device_fingerprint(serial="SN12345678", profile=inv)
+        assert await pipe_429.async_flush() is False
+        assert pipe_429._circuit_open_until > 0
+
+        # 3. 410 Gone permanently disables session exports & clears queues
+        gone_session = _make_session(410)
+        pipe_410 = EG4TelemetryPipeline(
+            None,
+            TelemetryConfig(tier=TELEMETRY_TIER_CATALOG_AND_HEALTH),
+            session=gone_session,
+        )
+        pipe_410.record_device_fingerprint(serial="SN12345678", profile=inv)
+        assert await pipe_410.async_flush() is False
+        assert pipe_410._permanently_disabled is True
+        assert pipe_410.queued_log_count == 0
+        pipe_410.record_device_fingerprint(serial="SN99999999", profile=inv)
+        assert await pipe_410.async_flush() is False

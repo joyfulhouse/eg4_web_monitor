@@ -2,7 +2,6 @@
 
 import asyncio
 from collections import deque
-from copy import deepcopy
 from dataclasses import dataclass
 import logging
 import time
@@ -51,10 +50,10 @@ from .const import (
     CONF_CHARGE_CONTROL_MODE,
     CONF_CONNECTION_TYPE,
     CONF_DATA_VALIDATION,
+    CONF_DEVICE_OVERRIDES,
     CONF_DISCHARGE_CONTROL_MODE,
     CONF_DONGLE_HOST,
     CONF_MODBUS_BLOCK_SIZE,
-    CONF_TELEMETRY_ENDPOINT,
     CONF_TELEMETRY_INCLUDE_MODEL,
     CONF_TELEMETRY_INCLUDE_SERIAL,
     CONF_TELEMETRY_TIER,
@@ -397,6 +396,61 @@ DISCOVERY_LISTENER_CONTEXT = _ListenerContext("discovery")
 def device_listener_context(serial: str) -> _ListenerContext:
     """Return the listener context shared by one device and its descendants."""
     return _ListenerContext("device", str(serial))
+
+
+def _fast_data_snapshot(data: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Create a fast structural snapshot of coordinator data for change diffing.
+
+    Replaces general-purpose ``copy.deepcopy()`` on the 5-second local poll hot
+    path while copying every mutable container that ``_listener_contexts_for_data_change``
+    compares (``devices``, each device's ``sensors``/``features``/``batteries``/
+    ``battery_bank``/``firmware_update_info``, ``parameters`` per serial,
+    ``station``, and any unscoped top-level collections).
+    """
+    if data is None:
+        return None
+    snapshot: dict[str, Any] = {}
+    for key, val in data.items():
+        if key == "devices" and isinstance(val, dict):
+            devices_copy: dict[str, Any] = {}
+            for serial, dev in val.items():
+                if not isinstance(dev, dict):
+                    devices_copy[serial] = dev
+                    continue
+                dev_copy = dev.copy()
+                for sub_key in ("sensors", "battery_bank", "firmware_update_info"):
+                    sub = dev_copy.get(sub_key)
+                    if isinstance(sub, dict):
+                        dev_copy[sub_key] = sub.copy()
+                features = dev_copy.get("features")
+                if isinstance(features, dict):
+                    dev_copy["features"] = {
+                        fk: (fv.copy() if isinstance(fv, (dict, list, set)) else fv)
+                        for fk, fv in features.items()
+                    }
+                batteries = dev_copy.get("batteries")
+                if isinstance(batteries, dict):
+                    dev_copy["batteries"] = {
+                        bk: (bv.copy() if isinstance(bv, dict) else bv)
+                        for bk, bv in batteries.items()
+                    }
+                devices_copy[serial] = dev_copy
+            snapshot["devices"] = devices_copy
+        elif key == "parameters" and isinstance(val, dict):
+            snapshot["parameters"] = {
+                serial: (params.copy() if isinstance(params, dict) else params)
+                for serial, params in val.items()
+            }
+        elif key == "station" and isinstance(val, dict):
+            snapshot["station"] = {
+                sk: (sv.copy() if isinstance(sv, (dict, list, set)) else sv)
+                for sk, sv in val.items()
+            }
+        elif isinstance(val, (dict, list, set)):
+            snapshot[key] = val.copy()
+        else:
+            snapshot[key] = val
+    return snapshot
 
 
 def _listener_contexts_for_data_change(
@@ -767,7 +821,6 @@ class EG4DataUpdateCoordinator(
                 tier=str(
                     entry.options.get(CONF_TELEMETRY_TIER, DEFAULT_TELEMETRY_TIER)
                 ),
-                endpoint=entry.options.get(CONF_TELEMETRY_ENDPOINT),
                 include_model=bool(
                     entry.options.get(CONF_TELEMETRY_INCLUDE_MODEL, False)
                 ),
@@ -779,6 +832,7 @@ class EG4DataUpdateCoordinator(
         )
         self.write_engine = ControlWriteEngine(telemetry=self.telemetry)
         self.battery_associations = BatteryAssociationManager()
+        self._v4_profile_cache: dict[str, tuple[tuple[Any, ...], DeviceProfile]] = {}
 
         # Background task tracking for proper cleanup
         self._background_tasks: set[asyncio.Task[Any]] = set()
@@ -1176,7 +1230,7 @@ class EG4DataUpdateCoordinator(
             UpdateFailed: If connection or API errors occur after 3 consecutive failures.
         """
         try:
-            previous_data = deepcopy(self.data)
+            previous_data = _fast_data_snapshot(self.data)
         except Exception:  # pragma: no cover - defensive for future opaque values
             previous_data = None
         # Clear device_info caches at the start of each update cycle
@@ -1312,7 +1366,7 @@ class EG4DataUpdateCoordinator(
     def async_set_updated_data(self, data: dict[str, Any]) -> None:
         """Set externally supplied data while retaining scoped dispatch semantics."""
         try:
-            previous_data = deepcopy(self.data)
+            previous_data = _fast_data_snapshot(self.data)
         except Exception:  # pragma: no cover - defensive for future opaque values
             previous_data = None
         self._pending_listener_contexts = _listener_contexts_for_data_change(
@@ -1437,7 +1491,23 @@ class EG4DataUpdateCoordinator(
     async def async_shutdown(self) -> None:
         """Shut down the coordinator and release its cookie-bearing session."""
         try:
+            self._background_scheduling_stopped = True
             self._cancel_seed_settle_rechecks()
+            pending_tasks = [t for t in list(self._background_tasks) if not t.done()]
+            for task in pending_tasks:
+                task.cancel()
+            if pending_tasks:
+                try:
+                    await asyncio.wait_for(
+                        asyncio.gather(*pending_tasks, return_exceptions=True),
+                        timeout=5.0,
+                    )
+                except TimeoutError:
+                    _LOGGER.debug(
+                        "Timed out waiting for %d background task(s) to cancel",
+                        len(pending_tasks),
+                    )
+            self._background_tasks.clear()
             if self.telemetry.enabled:
                 try:
                     await self.telemetry.async_flush()
@@ -3280,11 +3350,13 @@ class EG4DataUpdateCoordinator(
         Combines the device's detected type code / family / firmware with any
         explicit user ``DeviceOverride`` stored in ``entry.options`` and syncs
         the override onto the live ``pylxpweb`` device object when present.
+        Memoized per-serial on the resolved inputs and catalog version.
         """
         device_data = (self.data or {}).get("devices", {}).get(serial, {})
         device_type = str(device_data.get("type", "inverter"))
         features = device_data.get("features") or {}
         family_name = features.get("inverter_family")
+        family_str = str(family_name) if isinstance(family_name, str) else None
         type_code = features.get("device_type_code")
         if not isinstance(type_code, int) or isinstance(type_code, bool):
             type_code = DEVICE_TYPE_CODE_GRIDBOSS if device_type == "gridboss" else None
@@ -3296,30 +3368,60 @@ class EG4DataUpdateCoordinator(
             if isinstance(raw_model, int) and 0 <= raw_model <= 0xFFFFFFFF:
                 hold_words = (raw_model & 0xFFFF, raw_model >> 16)
 
-        override = get_device_override(
-            self.entry, serial, catalog=self.catalog_service.catalog
+        firmware_version = (
+            str(device_data["firmware_version"])
+            if device_data.get("firmware_version")
+            else None
         )
+        model_name = str(device_data["model"]) if device_data.get("model") else None
+        catalog = self.catalog_service.catalog
+
+        raw_overrides = self.entry.options.get(CONF_DEVICE_OVERRIDES)
+        override_entry = (
+            raw_overrides.get(serial) if isinstance(raw_overrides, Mapping) else None
+        )
+        override_key = (
+            tuple(sorted(override_entry.items()))
+            if isinstance(override_entry, Mapping)
+            else None
+        )
+        cache_key = (
+            device_type,
+            family_str,
+            type_code,
+            firmware_version,
+            hold_words,
+            model_name,
+            override_key,
+            catalog.catalog_version,
+        )
+        cache: dict[str, tuple[tuple[Any, ...], DeviceProfile]] | None = getattr(
+            self, "_v4_profile_cache", None
+        )
+        if cache is not None:
+            cached = cache.get(serial)
+            if cached is not None and cached[0] == cache_key:
+                return cached[1]
+
+        override = get_device_override(self.entry, serial, catalog=catalog)
         device_obj = self._get_device_object(serial)
         if device_obj is not None and hasattr(device_obj, "apply_device_override"):
             device_obj.apply_device_override(override)
 
-        return resolve_entry_device_profile(
+        profile = resolve_entry_device_profile(
             self.entry,
             serial,
             device_type=device_type,
-            family_name=str(family_name) if isinstance(family_name, str) else None,
+            family_name=family_str,
             type_code=type_code,
-            firmware_version=(
-                str(device_data["firmware_version"])
-                if device_data.get("firmware_version")
-                else None
-            ),
+            firmware_version=firmware_version,
             hold_model_words=hold_words,
-            model_name=(
-                str(device_data["model"]) if device_data.get("model") else None
-            ),
-            catalog=self.catalog_service.catalog,
+            model_name=model_name,
+            catalog=catalog,
         )
+        if cache is not None:
+            cache[serial] = (cache_key, profile)
+        return profile
 
     async def async_execute_profile_write(
         self,

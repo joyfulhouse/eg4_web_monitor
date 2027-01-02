@@ -2259,6 +2259,21 @@ class EG4BaseSwitch(EG4OptimisticEntity, SwitchEntity):
         async def refresh_phase() -> bool:
             # Wait briefly for register write to take effect.
             await asyncio.sleep(0.5)
+            from pylxpweb.constants.registers import PARAM_KEY_TO_REGISTER
+
+            from .coordinator_mixins import ParameterManagementMixin
+
+            target_reg = PARAM_KEY_TO_REGISTER.get(parameter)
+            coordinator_obj: Any = self.coordinator
+            if (
+                target_reg is not None
+                and isinstance(coordinator_obj, ParameterManagementMixin)
+                and coordinator_obj.get_local_transport(self._serial) is not None
+                and not coordinator_obj.is_transport_link_down(self._serial)
+            ):
+                return await coordinator_obj.async_refresh_register_targets(
+                    self._serial, (target_reg,)
+                )
             return await self._refresh_coordinator_data()
 
         await self._settle_acknowledged_write(

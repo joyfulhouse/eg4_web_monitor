@@ -538,7 +538,6 @@
       "telemetry_settings": {
         "data": {
           "catalog_remote_refresh": "매일 GitHub 장치 및 펌웨어 카탈로그 확인",
-          "telemetry_endpoint": "사용자 지정 OTLP/HTTP 엔드포인트 URL (선택 사항)",
           "telemetry_include_model": "장치 모델명 포함",
           "telemetry_include_serial": "장치 일련번호 포함",
           "telemetry_tier": "텔레메트리 수준"

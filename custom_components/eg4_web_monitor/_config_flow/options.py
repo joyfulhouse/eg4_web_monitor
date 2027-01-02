@@ -29,7 +29,6 @@ from ..const import (
     CONF_DATA_VALIDATION,
     CONF_DISCHARGE_CONTROL_MODE,
     CONF_MODBUS_BLOCK_SIZE,
-    CONF_TELEMETRY_ENDPOINT,
     CONF_TELEMETRY_INCLUDE_MODEL,
     CONF_TELEMETRY_INCLUDE_SERIAL,
     CONF_TELEMETRY_TIER,
@@ -379,11 +378,7 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             options = dict(self.config_entry.options)
             options[CONF_TELEMETRY_TIER] = user_input[CONF_TELEMETRY_TIER]
-            endpoint = str(user_input.get(CONF_TELEMETRY_ENDPOINT, "")).strip()
-            if endpoint:
-                options[CONF_TELEMETRY_ENDPOINT] = endpoint
-            else:
-                options.pop(CONF_TELEMETRY_ENDPOINT, None)
+            options.pop("telemetry_endpoint", None)
             options[CONF_TELEMETRY_INCLUDE_MODEL] = bool(
                 user_input.get(CONF_TELEMETRY_INCLUDE_MODEL, False)
             )
@@ -422,10 +417,6 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
                         mode=SelectSelectorMode.DROPDOWN,
                     )
                 ),
-                probatio.Optional(
-                    CONF_TELEMETRY_ENDPOINT,
-                    default=str(opts.get(CONF_TELEMETRY_ENDPOINT, "")),
-                ): str,
                 probatio.Optional(
                     CONF_TELEMETRY_INCLUDE_MODEL,
                     default=bool(opts.get(CONF_TELEMETRY_INCLUDE_MODEL, False)),

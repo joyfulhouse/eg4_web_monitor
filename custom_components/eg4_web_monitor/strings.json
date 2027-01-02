@@ -497,7 +497,6 @@
         "description": "OpenTelemetry is disabled by default. When opted in, only low-volume sampled events are sent (never raw passwords, tokens, or local IPs).",
         "data": {
           "telemetry_tier": "Telemetry level",
-          "telemetry_endpoint": "Custom OTLP/HTTP endpoint URL (optional)",
           "telemetry_include_model": "Include device model / nameplate",
           "telemetry_include_serial": "Include device serial number",
           "catalog_remote_refresh": "Check GitHub device & firmware catalog daily"

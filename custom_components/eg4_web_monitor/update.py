@@ -190,15 +190,19 @@ class EG4FirmwareUpdateEntity(
             type_code=type_code,
         )
 
+    def _has_cloud_api(self) -> bool:
+        """Return whether the coordinator has an active cloud HTTP API."""
+        has_http_api = getattr(self.coordinator, "has_http_api", True)
+        return bool(has_http_api()) if callable(has_http_api) else bool(has_http_api)
+
     @property
     def supported_features(self) -> UpdateEntityFeature:
         """Return supported update features (omit INSTALL on pure-local catalog-only units)."""
-        has_cloud = getattr(self.coordinator, "has_http_api", True)
         if (
             isinstance(
                 getattr(self.coordinator, "catalog_service", None), CatalogUpdateService
             )
-            and has_cloud is False
+            and not self._has_cloud_api()
         ):
             return UpdateEntityFeature.RELEASE_NOTES
         return self._attr_supported_features
@@ -209,15 +213,18 @@ class EG4FirmwareUpdateEntity(
         latest = self._update_info_field("latest_version")
         if latest is not None:
             return latest
-        catalog_res = self._catalog_check()
-        if catalog_res is not None:
-            if catalog_res.state == "update":
-                return catalog_res.latest_version
-            if catalog_res.state == "current":
-                return self.installed_version
-            # Unknown channel/device: report None honestly instead of false 'Up to date'
-            return None
-        # Legacy fallback when no catalog service is attached
+        # Cloud-connected entries already get authoritative firmware status from
+        # the portal (absent latest_version == up to date). Only pure-local
+        # entries without cloud fall back to the offline GitHub Versions Catalog.
+        if not self._has_cloud_api():
+            catalog_res = self._catalog_check()
+            if catalog_res is not None:
+                if catalog_res.state == "update":
+                    return catalog_res.latest_version
+                if catalog_res.state == "current":
+                    return self.installed_version
+                # Unknown channel/device on local-only: report None honestly
+                return None
         return self.installed_version
 
     @property
