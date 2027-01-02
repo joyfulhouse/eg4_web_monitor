@@ -12,6 +12,7 @@ from pylxpweb.schema import resolve_profile
 
 from custom_components.eg4_web_monitor.const import (
     REPOSITORY_TELEMETRY_ENDPOINT,
+    REPOSITORY_TELEMETRY_WRITE_KEY,
     TELEMETRY_TIER_CATALOG_AND_HEALTH,
     TELEMETRY_TIER_OFF,
     TELEMETRY_TIER_REGISTER_EVIDENCE,
@@ -280,8 +281,9 @@ class TestTelemetryPipelineBehavior:
         assert "grid.inference" in raw_json
 
     def test_validate_telemetry_endpoint_and_dedup_hard_cap(self) -> None:
-        # Repository endpoint points at otel.joyful.house and is HTTPS-only
+        # Repository endpoint points at otel.joyful.house and has embedded write-only key
         assert REPOSITORY_TELEMETRY_ENDPOINT == "https://otel.joyful.house"
+        assert REPOSITORY_TELEMETRY_WRITE_KEY.startswith("jh_eg4_v4_")
         assert (
             validate_telemetry_endpoint(REPOSITORY_TELEMETRY_ENDPOINT)
             == "https://otel.joyful.house"

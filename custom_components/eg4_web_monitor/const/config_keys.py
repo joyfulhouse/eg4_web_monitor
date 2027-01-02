@@ -188,10 +188,9 @@ CONF_TELEMETRY_INCLUDE_SERIAL = "telemetry_include_serial"
 CONF_TELEMETRY_INSTALL_ID = "telemetry_install_id"
 REPOSITORY_TELEMETRY_ENDPOINT = "https://otel.joyful.house"
 # Public write-only ingest key matching OTEL_KEY_EG4_V4 on otel.joyful.house
-# (same public-DSN pattern as Sentry/PostHog; filters scanner noise).
-# Set this to the active OTEL_KEY_EG4_V4 value before cutting a release;
-# while empty, async_flush() safely no-ops instead of sending unauthenticated 401s.
-REPOSITORY_TELEMETRY_WRITE_KEY = ""
+# (same public-DSN pattern as Sentry/PostHog; filters scanner noise and allows
+# per-project revocation/rotation on the collector).
+REPOSITORY_TELEMETRY_WRITE_KEY = "jh_eg4_v4_4ETsNIaVMY9O66wufUH3OPuWIcXKnzPh"
 
 TELEMETRY_TIER_OFF = "off"
 TELEMETRY_TIER_CATALOG_AND_HEALTH = "catalog_and_health"
