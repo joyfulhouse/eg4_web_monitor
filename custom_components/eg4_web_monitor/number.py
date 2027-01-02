@@ -743,22 +743,29 @@ class EG4BaseNumberEntity(EG4BaseNumber, NumberEntity):
                 local_values={param_name: raw_value},
                 local_write_blocked_reason=local_write_blocked_reason,
             )
-            write.refresh_ok = await self._refresh_related_entities()
+            write.refresh_ok = await self._refresh_related_entities(
+                target_registers=(register,)
+            )
 
-    async def _refresh_related_entities(self) -> bool:
+    async def _refresh_related_entities(
+        self, *, target_registers: tuple[int, ...] | None = None
+    ) -> bool:
         """Refresh and publish parameters for only this entity's inverter.
 
-        Returns:
-            True when this device's parameter refresh completed; False when
-            it failed or this method raised. Errors are logged, never raised
-            (#362/#379): a post-write caller must be able to
-            tell "write+refresh ok" from "write ok, refresh failed" — the old
-            swallow-and-return-None contract made a failed refresh look
-            identical to success, so the number entity cleared its optimistic
-            value onto the stale pre-write cache value and visibly reverted a
-            write the device had acknowledged.
+        When ``target_registers`` is provided on a real coordinator with a
+        healthy local transport, performs a single targeted FC03 readback
+        instead of a ~20-range full parameter bank sweep.
         """
+        from .coordinator_mixins import ParameterManagementMixin
+
         try:
+            coordinator_obj: Any = self.coordinator
+            if target_registers and isinstance(
+                coordinator_obj, ParameterManagementMixin
+            ):
+                return await coordinator_obj.async_refresh_register_targets(
+                    self.serial, target_registers
+                )
             return await self.coordinator.async_refresh_device_parameters(self.serial)
         except Exception as e:
             _LOGGER.error("Failed to refresh parameters for %s: %s", self.serial, e)

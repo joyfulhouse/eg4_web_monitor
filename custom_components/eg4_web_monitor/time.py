@@ -727,17 +727,19 @@ class EG4ScheduleTimeEntity(EG4BaseTime, TimeEntity):
             await self._async_refresh_parameters()
 
     async def _async_refresh_parameters(self) -> bool:
-        """Re-read parameters so all schedule entities converge on the write.
+        """Re-read parameters so schedule entities converge on the write.
 
-        Returns:
-            True when the refresh completed; False when it failed. The
-            coordinator helper reports failure by returning False (#362 —
-            it logs and swallows its own errors, so before #362 a failed
-            refresh was indistinguishable from success here and the
-            retain-optimistic branch never fired); the try/except is a
-            defensive belt against a raise that cannot occur in production.
+        On a real coordinator with a healthy local transport, reads only this
+        entity's single schedule register (1 FC03 read instead of ~20 ranges).
         """
+        from .coordinator_mixins import ParameterManagementMixin
+
         try:
+            coordinator_obj: Any = self.coordinator
+            if isinstance(coordinator_obj, ParameterManagementMixin):
+                return await coordinator_obj.async_refresh_register_targets(
+                    self.serial, (self._register,)
+                )
             return await self.coordinator.async_refresh_device_parameters(self.serial)
         except Exception as err:
             _LOGGER.error("Failed to refresh parameters after schedule write: %s", err)

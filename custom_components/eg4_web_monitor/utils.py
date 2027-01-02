@@ -2,6 +2,7 @@
 
 import logging
 import re
+import time
 import zoneinfo
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
@@ -141,6 +142,42 @@ def _wrong_device_cause(err: BaseException) -> Exception | None:
     return None
 
 
+def _emit_v4_write_telemetry(
+    coordinator: Any,
+    serial: str,
+    action_name: str,
+    *,
+    route_used: str,
+    status: str,
+    start_ns: int,
+) -> None:
+    """Emit a bounded opt-in OTel write span when v4 telemetry is enabled."""
+    from .telemetry import EG4TelemetryPipeline
+
+    telemetry = getattr(coordinator, "telemetry", None)
+    if not isinstance(telemetry, EG4TelemetryPipeline) or not telemetry.enabled:
+        return
+    get_profile = getattr(coordinator, "get_device_profile", None)
+    if not callable(get_profile):
+        return
+    try:
+        profile = get_profile(serial)
+        telemetry.record_control_write(
+            serial=serial,
+            profile=profile,
+            field_key=action_name,
+            address=None,
+            before_raw=None,
+            after_raw=None,
+            route_used=route_used,
+            status=status,
+            verified=status in ("ok", "fallback_cloud"),
+            latency_ms=(time.monotonic_ns() - start_ns) / 1_000_000.0,
+        )
+    except Exception:  # noqa: BLE001 - telemetry must never interfere with control writes
+        return
+
+
 async def async_write_with_cloud_fallback(
     coordinator: "EG4DataUpdateCoordinator",
     serial: str,
@@ -213,11 +250,13 @@ async def async_write_with_cloud_fallback(
     Raises:
         HomeAssistantError: If all available write paths fail, or none exist.
     """
+    start_ns = time.monotonic_ns()
     target = control_target(coordinator, serial)
     if target is None:
         raise HomeAssistantError("Inverter control is no longer supported")
     local_attached = coordinator.has_local_transport(serial)
     cloud_available = cloud_write is not None and coordinator.has_http_api()
+    local_failed = False
     if local_write_blocked_reason is not None:
         if not cloud_available:
             raise HomeAssistantError(local_write_blocked_reason)
@@ -229,6 +268,7 @@ async def async_write_with_cloud_fallback(
         )
     elif local_attached:
         if cloud_available and coordinator.is_transport_link_down(serial):
+            local_failed = True
             _LOGGER.warning(
                 "Local transport link is down for device %s; writing %s via "
                 "the cloud API",
@@ -238,6 +278,14 @@ async def async_write_with_cloud_fallback(
         else:
             try:
                 await local_write()
+                _emit_v4_write_telemetry(
+                    coordinator,
+                    serial,
+                    action_name,
+                    route_used="local",
+                    status="ok",
+                    start_ns=start_ns,
+                )
                 return
             except HomeAssistantError as err:
                 if (wrong_device := _wrong_device_cause(err)) is not None:
@@ -251,6 +299,7 @@ async def async_write_with_cloud_fallback(
                     raise HomeAssistantError(
                         "Control target changed during local write"
                     )
+                local_failed = True
                 _LOGGER.warning(
                     "Local transport write failed for %s on device %s, "
                     "falling back to cloud API",
@@ -270,6 +319,14 @@ async def async_write_with_cloud_fallback(
             raise HomeAssistantError(
                 f"Failed to set {action_name} via cloud API: {err}"
             ) from err
+        _emit_v4_write_telemetry(
+            coordinator,
+            serial,
+            action_name,
+            route_used="cloud",
+            status="fallback_cloud" if local_failed else "ok",
+            start_ns=start_ns,
+        )
         if local_attached and local_values:
             # Cloud fallback with an attached local transport: seed the
             # (local-raw) parameter cache with the acknowledged write so

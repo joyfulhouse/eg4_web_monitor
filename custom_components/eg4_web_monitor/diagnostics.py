@@ -359,6 +359,53 @@ def _master_reconstruction(coordinator: BatteryBusCoordinator) -> dict[str, Any]
     }
 
 
+def _v4_diagnostics_summary(
+    coordinator: EG4DataUpdateCoordinator,
+    aliases: dict[str, str],
+) -> dict[str, Any]:
+    """Build a redacted v4 profile, catalog & telemetry diagnostic block."""
+    profiles: dict[str, dict[str, Any]] = {}
+    devices = (coordinator.data or {}).get("devices") or {}
+    for serial in sorted(devices):
+        alias = aliases.get(serial.upper(), "SN_UNKNOWN")
+        try:
+            profile = coordinator.get_device_profile(serial)
+        except Exception:  # noqa: BLE001
+            continue
+        profiles[alias] = {
+            "kind": profile.kind.value,
+            "family": profile.family.value if profile.family else None,
+            "type_code": profile.type_code,
+            "firmware_line": profile.firmware_line,
+            "firmware_version": profile.firmware_version,
+            "overlays": list(profile.applied_overlays),
+            "has_user_override": profile.user_override is not None,
+            "grid_type": profile.grid_type.value,
+            "pv_string_count": profile.pv_string_count,
+            "absent_fields": sorted(
+                k for k, spec in profile.fields.items() if spec.absent
+            ),
+        }
+
+    catalog_version = "unknown"
+    catalog_svc = getattr(coordinator, "catalog_service", None)
+    if catalog_svc is not None and hasattr(catalog_svc, "catalog"):
+        catalog_version = str(
+            getattr(catalog_svc.catalog, "catalog_version", "unknown")
+        )
+
+    telemetry = getattr(coordinator, "telemetry", None)
+    telemetry_info = {
+        "enabled": bool(getattr(telemetry, "enabled", False)),
+        "tier": getattr(getattr(telemetry, "config", None), "tier", "off"),
+    }
+    return {
+        "catalog_version": catalog_version,
+        "telemetry": telemetry_info,
+        "profiles": profiles,
+    }
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
@@ -428,6 +475,7 @@ async def async_get_config_entry_diagnostics(
         },
         "data": _clean(coordinator.data or {}),
         "inverter_clock": _inverter_clock(coordinator, redactor),
+        "v4": _v4_diagnostics_summary(coordinator, aliases),
     }
     try:
         result["evidence"] = _redacted_evidence(hass, entry, coordinator, redactor)

@@ -165,6 +165,42 @@ def resolve_entry_device_profile(
     )
 
 
+def apply_profile_input_masks(
+    profile: DeviceProfile,
+    sensors: dict[str, Any],
+) -> list[str]:
+    """Remove FC04 input sensors marked ``Absent`` by ``profile``'s overlays.
+
+    Single source of truth from ``pylxpweb.schema``:
+    - ``CEAA``: masks ``generator_power`` (I123 1 Hz counter), ``generator_energy_*``
+      (I124-I126 status bits), and ``load_energy_*`` (I171-I173 absent, #818).
+    - ``EG4_HYBRID``: masks ``eps_apparent_power_l1/l2`` (I131-I132 DSP words).
+    - ``CHAA``: masks ``eps_voltage_l1`` (I127 1 Hz counter).
+
+    Returns the list of sensor keys removed.
+    """
+    # Map schema field keys to any HA sensor key aliases used in coordinator payloads.
+    key_aliases: dict[str, tuple[str, ...]] = {
+        "generator_power": ("generator_power",),
+        "generator_energy_today": ("generator_energy_today",),
+        "generator_energy_total": ("generator_energy_total",),
+        "load_energy_today": ("load_energy_today", "consumption_today"),
+        "load_energy_total": ("load_energy_total", "consumption_total"),
+        "eps_apparent_power_l1": ("eps_apparent_power_l1", "eps_l1_apparent_power"),
+        "eps_apparent_power_l2": ("eps_apparent_power_l2", "eps_l2_apparent_power"),
+        "eps_voltage_l1": ("eps_voltage_l1", "eps_l1_voltage"),
+    }
+    removed: list[str] = []
+    for absent_key, spec in profile.fields.items():
+        if not spec.absent:
+            continue
+        for sensor_key in key_aliases.get(absent_key, (absent_key,)):
+            if sensor_key in sensors:
+                sensors.pop(sensor_key, None)
+                removed.append(sensor_key)
+    return removed
+
+
 def with_device_override(
     entry: ConfigEntry,
     serial: str,
