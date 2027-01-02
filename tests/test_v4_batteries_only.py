@@ -110,6 +110,87 @@ class TestBatteriesOnlyAutoDiscoveryAndSetup:
         bus.connect.assert_awaited_once()
         bus.disconnect.assert_awaited_once()
 
+    @pytest.mark.asyncio
+    async def test_no_inverters_detected_offers_batteries_only_fallback(
+        self, hass
+    ) -> None:
+        """When local setup or network scan detects no inverters, offer Batteries Only."""
+        flow = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "user"}
+        )
+        local_menu = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {"next_step_id": "local_device_type"}
+        )
+        assert local_menu["step_id"] == "local_device_type"
+        assert "battery_bridge" in local_menu["menu_options"]
+
+        # Empty network scan (0 inverters detected) also offers battery_bridge
+        scan_cfg = await hass.config_entries.flow.async_configure(
+            local_menu["flow_id"], {"next_step_id": "network_scan_config"}
+        )
+        mock_scanner = MagicMock()
+
+        async def empty_scan():
+            return
+            yield
+
+        mock_scanner.scan = empty_scan
+        with patch(
+            "pylxpweb.scanner.NetworkScanner",
+            return_value=mock_scanner,
+        ):
+            scan_res = await hass.config_entries.flow.async_configure(
+                scan_cfg["flow_id"],
+                {
+                    "ip_range": "192.168.1.1-192.168.1.2",
+                    "scan_modbus": True,
+                    "scan_dongle": False,
+                    "timeout": 0.5,
+                },
+            )
+            await hass.async_block_till_done()
+            if scan_res["type"] is FlowResultType.SHOW_PROGRESS:
+                scan_res = await hass.config_entries.flow.async_configure(
+                    scan_res["flow_id"]
+                )
+
+        assert scan_res["step_id"] == "network_scan_empty"
+        assert "battery_bridge" in scan_res["menu_options"]
+
+        # Choosing Batteries Only from network_scan_empty opens battery_bridge directly
+        bat_form = await hass.config_entries.flow.async_configure(
+            scan_res["flow_id"], {"next_step_id": "battery_bridge"}
+        )
+        assert bat_form["type"] is FlowResultType.FORM
+        assert bat_form["step_id"] == "battery_bridge"
+
+    @pytest.mark.asyncio
+    async def test_standalone_battery_detected_prefills_battery_bridge(
+        self, hass
+    ) -> None:
+        from custom_components.eg4_web_monitor._config_flow import EG4ConfigFlow
+        from custom_components.eg4_web_monitor._config_flow.discovery import (
+            StandaloneBatteryDetectedError,
+        )
+
+        flow = EG4ConfigFlow()
+        flow.hass = hass
+        flow.context = {}
+        with patch(
+            "custom_components.eg4_web_monitor._config_flow.discover_modbus_device",
+            new=AsyncMock(side_effect=StandaloneBatteryDetectedError("eg4_slave")),
+        ):
+            err_res = await flow.async_step_local_modbus(
+                {"modbus_host": "192.0.2.77", "modbus_port": 1502, "modbus_unit_id": 2}
+            )
+        assert err_res["errors"] == {"base": "standalone_battery_not_supported"}
+
+        bat_form = await flow.async_step_battery_bridge(None)
+        assert bat_form["step_id"] == "battery_bridge"
+        schema_defaults = bat_form["data_schema"]({})
+        assert schema_defaults[CONF_MODBUS_HOST] == "192.0.2.77"
+        assert schema_defaults[CONF_MODBUS_PORT] == 1502
+
 
 class TestBatteriesOnlyBankDeviceAndTopology:
     def test_bank_summary_uses_master_aggregate_current_and_computes_power(

@@ -192,6 +192,10 @@ class EG4ConfigFlow(
         self._scan_results: list[ScanResult] = []
         self._scan_context: str = "onboard"  # "onboard" or "reconfigure"
 
+        # Pre-fill host/port if inverter Modbus discovery detects a standalone battery
+        self._pending_battery_host: str | None = None
+        self._pending_battery_port: int | None = None
+
         # Reconfigure context flag: when True, device confirmation returns
         # to reconfigure_devices instead of the onboarding menu
         self._reconfigure_after_device: bool = False
@@ -376,15 +380,22 @@ class EG4ConfigFlow(
     async def async_step_local_device_type(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Select local transport type (Modbus, Serial, Dongle, or Scan)."""
+        """Select local transport type (Modbus, Serial, Dongle, Scan, or Batteries Only)."""
+        menu_options = [
+            "network_scan_config",
+            "local_modbus",
+            "local_serial",
+            "local_dongle",
+        ]
+        if (
+            not self._has_cloud
+            and not self._has_local
+            and not self._is_reconfigure_flow
+        ):
+            menu_options.append("battery_bridge")
         return self.async_show_menu(
             step_id="local_device_type",
-            menu_options=[
-                "network_scan_config",
-                "local_modbus",
-                "local_serial",
-                "local_dongle",
-            ],
+            menu_options=menu_options,
         )
 
     # =========================================================================
@@ -566,11 +577,12 @@ class EG4ConfigFlow(
         the new-setup "Device added" menu, whose Finish Setup tries to create a
         second entry for this station and aborts (#725).
         """
-        menu_options = (
-            ["reconfigure_add_modbus", "reconfigure_add_dongle"]
-            if self._scan_context == "reconfigure" or self._is_reconfigure_flow
-            else ["local_modbus", "local_dongle"]
-        )
+        if self._scan_context == "reconfigure" or self._is_reconfigure_flow:
+            menu_options = ["reconfigure_add_modbus", "reconfigure_add_dongle"]
+        else:
+            menu_options = ["local_modbus", "local_dongle"]
+            if not self._has_cloud and not self._has_local:
+                menu_options.append("battery_bridge")
         return self.async_show_menu(
             step_id="network_scan_empty",
             menu_options=menu_options,
@@ -606,6 +618,8 @@ class EG4ConfigFlow(
                         endpoint_bus_registry=get_endpoint_bus_registry(self.hass),
                     )
                 except StandaloneBatteryDetectedError:
+                    self._pending_battery_host = host
+                    self._pending_battery_port = port
                     errors["base"] = "standalone_battery_not_supported"
                 except (TimeoutError, TransportTimeoutError):
                     errors["base"] = "modbus_timeout"
@@ -1432,6 +1446,8 @@ class EG4ConfigFlow(
                         endpoint_bus_registry=get_endpoint_bus_registry(self.hass),
                     )
                 except StandaloneBatteryDetectedError:
+                    self._pending_battery_host = host
+                    self._pending_battery_port = port
                     errors["base"] = "standalone_battery_not_supported"
                 except (TimeoutError, TransportTimeoutError):
                     errors["base"] = "modbus_timeout"

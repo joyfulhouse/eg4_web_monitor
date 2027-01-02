@@ -48,12 +48,13 @@
       },
       "local_device_type": {
         "title": "Select Device Connection",
-        "description": "Choose how your device is connected locally.",
+        "description": "Choose how your device is connected locally, or choose Batteries Only if no inverters are present.",
         "menu_options": {
           "network_scan_config": "Scan Network (Auto-Discover)",
           "local_modbus": "Modbus TCP (Manual Entry)",
           "local_serial": "USB Serial (RS485 adapter)",
-          "local_dongle": "WiFi Dongle (Manual Entry)"
+          "local_dongle": "WiFi Dongle (Manual Entry)",
+          "battery_bridge": "Batteries Only (No Inverter — RS485 / Modbus TCP)"
         }
       },
       "network_scan_config": {
@@ -82,11 +83,12 @@
         }
       },
       "network_scan_empty": {
-        "title": "No Devices Found",
-        "description": "Network scan of {scanned_range} found no {brand_name} devices. You can enter connection details manually.",
+        "title": "No Inverters Detected",
+        "description": "Network scan of {scanned_range} detected no {brand_name} inverters. You can enter connection details manually or set up Batteries Only if no inverters are in the system.",
         "menu_options": {
           "local_modbus": "Enter Modbus Manually",
           "local_dongle": "Enter Dongle Manually",
+          "battery_bridge": "Batteries Only (No Inverter — RS485 / Modbus TCP)",
           "reconfigure_add_modbus": "Enter Modbus Manually",
           "reconfigure_add_dongle": "Enter Dongle Manually"
         }
@@ -391,7 +393,7 @@
       "timeout": "Connection to {brand_name} Web Monitor timed out. Please check your internet connection and try again.",
       "modbus_not_installed": "The pymodbus library is not installed. Please install it using: pip install pymodbus",
       "modbus_timeout": "Modbus connection timed out. Please verify the IP address and ensure the Modbus gateway is powered on and connected.",
-      "standalone_battery_not_supported": "This endpoint is a battery. Add it using Direct battery bridge on a dedicated RS485 bus instead of inverter discovery.",
+      "standalone_battery_not_supported": "This endpoint is a standalone battery (no inverter detected). Set it up using Batteries Only (No Inverter — RS485 / Modbus TCP) on a dedicated RS485 bus instead of inverter discovery.",
       "modbus_connection_failed": "Failed to connect to Modbus gateway. Please check: (1) IP address is correct, (2) port 502 is not blocked, (3) Modbus TCP is enabled on the gateway.",
       "modbus_no_response": "Connected to the Modbus gateway, but the device did not return a valid response for this Unit ID. Please check: (1) the Unit ID matches the inverter's RS485 address, (2) the RS485 A/B wiring, (3) no other Modbus master (for example Solar Assistant) is polling the same gateway or RS485 bus.",
       "dongle_timeout": "WiFi dongle connection timed out. Please verify the IP address and ensure the dongle is connected to your network.",

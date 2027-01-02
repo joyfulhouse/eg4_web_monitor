@@ -54,6 +54,11 @@ async def async_battery_bridge_step(
 ) -> ConfigFlowResult:
     entry = flow.hass.config_entries.async_get_entry(flow.context.get("entry_id", ""))
     defaults = dict(entry.data) if entry is not None else {}
+    if entry is None:
+        if getattr(flow, "_pending_battery_host", None):
+            defaults.setdefault(CONF_MODBUS_HOST, flow._pending_battery_host)
+        if getattr(flow, "_pending_battery_port", None):
+            defaults.setdefault(CONF_MODBUS_PORT, flow._pending_battery_port)
     if entry is not None and CONF_BATTERY_INTERVAL in entry.options:
         defaults[CONF_BATTERY_INTERVAL] = entry.options[CONF_BATTERY_INTERVAL]
     if entry is not None and CONF_BATTERY_TOPOLOGY_COMPLETE in entry.options:
