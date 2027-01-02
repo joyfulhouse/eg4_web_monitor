@@ -18,10 +18,12 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from pylxpweb.models import ParallelFirmwareWarning
 
 from . import repair_registry as ir
+from .catalog_service import CatalogUpdateService
 from .const import DOMAIN
 from .coordinator import EG4DataUpdateCoordinator, device_listener_context
 from .parallel_firmware import ParallelUpdate
 from .repairs import request_confirmation
+from pylxpweb.catalog import FirmwareCheckResult
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -168,24 +170,82 @@ class EG4FirmwareUpdateEntity(
         version = device_data.get("firmware_version")
         return str(version) if version is not None else None
 
+    def _catalog_check(self) -> FirmwareCheckResult | None:
+        """Query the offline-first Versions & Device Catalog when cloud info is absent."""
+        service = getattr(self.coordinator, "catalog_service", None)
+        if not isinstance(service, CatalogUpdateService):
+            return None
+        device_data = self._device_data()
+        if not device_data:
+            return None
+        features = device_data.get("features") or {}
+        type_code = features.get("device_type_code")
+        if not isinstance(type_code, int) or isinstance(type_code, bool):
+            type_code = 50 if device_data.get("type") == "gridboss" else None
+        return service.check_firmware(
+            firmware_version=self.installed_version,
+            type_code=type_code,
+        )
+
+    @property
+    def supported_features(self) -> UpdateEntityFeature:
+        """Return supported update features (omit INSTALL on pure-local catalog-only units)."""
+        has_cloud = getattr(self.coordinator, "has_http_api", True)
+        if (
+            isinstance(
+                getattr(self.coordinator, "catalog_service", None), CatalogUpdateService
+            )
+            and has_cloud is False
+        ):
+            return UpdateEntityFeature.RELEASE_NOTES
+        return self._attr_supported_features
+
     @property
     def latest_version(self) -> str | None:
         """Return the latest available firmware version."""
         latest = self._update_info_field("latest_version")
         if latest is not None:
             return latest
-        # If no update info, current version is latest
+        catalog_res = self._catalog_check()
+        if catalog_res is not None:
+            if catalog_res.state == "update":
+                return catalog_res.latest_version
+            if catalog_res.state == "current":
+                return self.installed_version
+            # Unknown channel/device: report None honestly instead of false 'Up to date'
+            return None
+        # Legacy fallback when no catalog service is attached
         return self.installed_version
 
     @property
     def release_summary(self) -> str | None:
         """Return release summary."""
-        return self._update_info_field("release_summary")
+        summary = self._update_info_field("release_summary")
+        if summary is not None:
+            return summary
+        catalog_res = self._catalog_check()
+        if (
+            catalog_res is not None
+            and catalog_res.release
+            and catalog_res.release.summary
+        ):
+            return catalog_res.release.summary
+        return None
 
     @property
     def release_url(self) -> str | None:
         """Return release URL."""
-        return self._update_info_field("release_url")
+        url = self._update_info_field("release_url")
+        if url is not None:
+            return url
+        catalog_res = self._catalog_check()
+        if (
+            catalog_res is not None
+            and catalog_res.release
+            and catalog_res.release.source_url
+        ):
+            return catalog_res.release.source_url
+        return None
 
     @property
     def title(self) -> str | None:

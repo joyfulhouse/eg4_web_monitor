@@ -463,9 +463,39 @@
         "title": "EG4",
         "menu_options": {
           "settings": "Settings",
+          "device_override": "Device profile & overrides",
           "model_device": "Inverter model",
           "model_reset": "Return to automatic",
-          "share_model": "Share this model"
+          "share_model": "Share this model",
+          "telemetry_settings": "OpenTelemetry & firmware catalog"
+        }
+      },
+      "device_override": {
+        "title": "Device profile & overrides",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "device_override_edit": {
+        "title": "Override device profile ({device})",
+        "description": "Override the detected device profile, grid phases, MPPT count, or custom nameplate. Leave any field on Automatic to use register detection.",
+        "data": {
+          "model_id": "Device profile",
+          "grid_type": "Grid phases",
+          "pv_string_count": "PV / MPPT inputs",
+          "custom_nameplate": "Custom model nameplate (optional)",
+          "allow_disruptive_opt_in": "Allow disruptive controls (opt-in)"
+        }
+      },
+      "telemetry_settings": {
+        "title": "OpenTelemetry & firmware catalog",
+        "description": "OpenTelemetry is disabled by default. When opted in, only low-volume sampled events are sent (never raw passwords, tokens, or local IPs).",
+        "data": {
+          "telemetry_tier": "Telemetry level",
+          "telemetry_endpoint": "Custom OTLP/HTTP endpoint URL (optional)",
+          "telemetry_include_model": "Include device model / nameplate",
+          "telemetry_include_serial": "Include device serial number",
+          "catalog_remote_refresh": "Check GitHub device & firmware catalog daily"
         }
       },
       "model_device": {

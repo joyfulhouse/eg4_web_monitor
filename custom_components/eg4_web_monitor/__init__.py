@@ -34,6 +34,10 @@ from ._config_flow.helpers import (
     find_config_entry_identity_conflicts,
     migrate_legacy_entry,
 )
+from ._config_flow.migration import (
+    TARGET_MINOR_VERSION,
+    migrate_entry_3_1_to_3_2,
+)
 from .battery_moves import async_withdraw_without_devices
 from .const import (
     CONF_CONNECTION_TYPE,
@@ -550,6 +554,23 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
         return False
 
     if config_entry.version == 3:
+        if config_entry.minor_version < TARGET_MINOR_VERSION:
+            new_data, new_options = migrate_entry_3_1_to_3_2(
+                config_entry.data, config_entry.options
+            )
+            hass.config_entries.async_update_entry(
+                config_entry,
+                data=new_data,
+                options=new_options,
+                version=3,
+                minor_version=TARGET_MINOR_VERSION,
+            )
+            _LOGGER.info(
+                "Migrated config entry %s from 3.%s to 3.%s (rollback-safe additive)",
+                config_entry.entry_id,
+                config_entry.minor_version,
+                TARGET_MINOR_VERSION,
+            )
         return True
 
     _LOGGER.info(

@@ -152,6 +152,7 @@ class EG4ConfigFlow(
     """
 
     VERSION = 3
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         """Initialize flow state."""

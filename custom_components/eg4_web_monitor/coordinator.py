@@ -41,22 +41,30 @@ from pylxpweb.devices import Station
 from pylxpweb.devices.inverters import InverterModelInfo
 from pylxpweb.devices.inverters.base import BaseInverter
 from pylxpweb.exceptions import WrongDeviceKindError
+from pylxpweb.schema import DeviceProfile
 from pylxpweb.transports.config import TransportConfig, TransportType
 from .const import (
     INVERTER_FAMILY_LXP,
     BLOCK_SIZE_PRESET_REGISTERS,
     CONF_BASE_URL,
+    CONF_CATALOG_REMOTE_REFRESH,
     CONF_CHARGE_CONTROL_MODE,
     CONF_CONNECTION_TYPE,
     CONF_DATA_VALIDATION,
     CONF_DISCHARGE_CONTROL_MODE,
     CONF_DONGLE_HOST,
     CONF_MODBUS_BLOCK_SIZE,
+    CONF_TELEMETRY_ENDPOINT,
+    CONF_TELEMETRY_INCLUDE_MODEL,
+    CONF_TELEMETRY_INCLUDE_SERIAL,
+    CONF_TELEMETRY_TIER,
     CONTROL_MODE_SOC,
     CONTROL_MODE_VOLTAGE,
+    DEFAULT_CATALOG_REMOTE_REFRESH,
     DEFAULT_CONTROL_MODE,
     DEFAULT_BASE_URL,
     DEFAULT_MODBUS_BLOCK_SIZE,
+    DEFAULT_TELEMETRY_TIER,
     PARAM_FUNC_BAT_CHARGE_CONTROL,
     PARAM_FUNC_BAT_DISCHARGE_CONTROL,
     CONF_DONGLE_PORT,
@@ -98,9 +106,14 @@ from .const import (
     HYBRID_LOCAL_MODBUS,
     PARAMETER_KEYS_WITH_TWO_MEANINGS,
 )
+from .battery_association import BatteryAssociationManager
 from .battery_migration import async_migrate_battery_keys
 from .battery_moves import MoveEvidence, async_check_moved_batteries
+from .catalog_service import CatalogUpdateService
 from .clock_discipline import ClockObserver
+from .device_overrides import get_device_override, resolve_entry_device_profile
+from .telemetry import EG4TelemetryPipeline, TelemetryConfig
+from .write_engine import ControlWriteEngine, WriteResult
 from .bus_eligibility import evaluate_bus_owner_eligibility
 from .cloud_requests import (
     CloudRequestLimiter,
@@ -736,6 +749,36 @@ class EG4DataUpdateCoordinator(
         # DST sync tracking
         self._last_dst_sync: datetime | None = None
         self._dst_sync_interval = timedelta(hours=1)
+
+        # v4 services: offline-first Versions & Device Catalog, opt-in OTel
+        # pipeline (default OFF), unified local-first write engine, and
+        # decoupled battery association manager.
+        self.catalog_service = CatalogUpdateService(
+            hass,
+            allow_remote_refresh=bool(
+                entry.options.get(
+                    CONF_CATALOG_REMOTE_REFRESH, DEFAULT_CATALOG_REMOTE_REFRESH
+                )
+            ),
+        )
+        self.telemetry = EG4TelemetryPipeline(
+            hass,
+            TelemetryConfig(
+                tier=str(
+                    entry.options.get(CONF_TELEMETRY_TIER, DEFAULT_TELEMETRY_TIER)
+                ),
+                endpoint=entry.options.get(CONF_TELEMETRY_ENDPOINT),
+                include_model=bool(
+                    entry.options.get(CONF_TELEMETRY_INCLUDE_MODEL, False)
+                ),
+                include_serial=bool(
+                    entry.options.get(CONF_TELEMETRY_INCLUDE_SERIAL, False)
+                ),
+                ha_version=str(getattr(hass.config, "version", "unknown")),
+            ),
+        )
+        self.write_engine = ControlWriteEngine(telemetry=self.telemetry)
+        self.battery_associations = BatteryAssociationManager()
 
         # Background task tracking for proper cleanup
         self._background_tasks: set[asyncio.Task[Any]] = set()
@@ -3097,3 +3140,78 @@ class EG4DataUpdateCoordinator(
                     return mid_device
 
         return None
+
+    def get_device_profile(self, serial: str) -> DeviceProfile:
+        """Resolve the v4 executable ``DeviceProfile`` for ``serial``.
+
+        Combines the device's detected type code / family / firmware with any
+        explicit user ``DeviceOverride`` stored in ``entry.options`` and syncs
+        the override onto the live ``pylxpweb`` device object when present.
+        """
+        device_data = (self.data or {}).get("devices", {}).get(serial, {})
+        device_type = str(device_data.get("type", "inverter"))
+        features = device_data.get("features") or {}
+        family_name = features.get("inverter_family")
+        type_code = features.get("device_type_code")
+        if not isinstance(type_code, int) or isinstance(type_code, bool):
+            type_code = DEVICE_TYPE_CODE_GRIDBOSS if device_type == "gridboss" else None
+
+        params = (self.data or {}).get("parameters", {}).get(serial, {})
+        hold_words: tuple[int, int] | None = None
+        if isinstance(params, Mapping):
+            raw_model = params.get("HOLD_MODEL")
+            if isinstance(raw_model, int) and 0 <= raw_model <= 0xFFFFFFFF:
+                hold_words = (raw_model & 0xFFFF, raw_model >> 16)
+
+        override = get_device_override(
+            self.entry, serial, catalog=self.catalog_service.catalog
+        )
+        device_obj = self._get_device_object(serial)
+        if device_obj is not None and hasattr(device_obj, "apply_device_override"):
+            device_obj.apply_device_override(override)
+
+        return resolve_entry_device_profile(
+            self.entry,
+            serial,
+            device_type=device_type,
+            family_name=str(family_name) if isinstance(family_name, str) else None,
+            type_code=type_code,
+            firmware_version=(
+                str(device_data["firmware_version"])
+                if device_data.get("firmware_version")
+                else None
+            ),
+            hold_model_words=hold_words,
+            model_name=(
+                str(device_data["model"]) if device_data.get("model") else None
+            ),
+            catalog=self.catalog_service.catalog,
+        )
+
+    async def async_execute_profile_write(
+        self,
+        *,
+        serial: str,
+        field_key: str,
+        value: Any,
+        local_write: Callable[[int, int], Awaitable[bool]] | None = None,
+        cloud_write: Callable[[], Awaitable[bool]] | None = None,
+        read_current_raw: Callable[[int], Awaitable[int | None]] | None = None,
+        seed_cache: Callable[[int], None] | None = None,
+        allow_opt_in: bool = False,
+        force: bool = False,
+    ) -> WriteResult:
+        """Execute a profile-authorized, strictly local-first write with cloud fallback."""
+        profile = self.get_device_profile(serial)
+        return await self.write_engine.execute(
+            serial=serial,
+            profile=profile,
+            field_key=field_key,
+            value=value,
+            local_write=local_write,
+            cloud_write=cloud_write,
+            read_current_raw=read_current_raw,
+            seed_cache=seed_cache,
+            allow_opt_in=allow_opt_in,
+            force=force,
+        )

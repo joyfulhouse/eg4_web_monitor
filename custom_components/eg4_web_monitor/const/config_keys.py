@@ -171,3 +171,26 @@ DEFAULT_SERIAL_BAUDRATE = 19200
 DEFAULT_SERIAL_PARITY = "N"  # None
 DEFAULT_SERIAL_STOPBITS = 1
 DEFAULT_SERIAL_TIMEOUT = 10.0  # seconds
+
+# =============================================================================
+# v4 Additive Configuration & Telemetry Keys (VERSION=3, MINOR_VERSION=2)
+# =============================================================================
+
+# Per-serial executable device profile overrides (model_id, family, grid_type,
+# pv_string_count, custom_nameplate, allow_disruptive_opt_in).
+CONF_DEVICE_OVERRIDES = "device_overrides"
+
+# Opt-in OpenTelemetry settings (default OFF)
+CONF_TELEMETRY_TIER = "telemetry_tier"
+CONF_TELEMETRY_ENDPOINT = "telemetry_endpoint"
+CONF_TELEMETRY_INCLUDE_MODEL = "telemetry_include_model"
+CONF_TELEMETRY_INCLUDE_SERIAL = "telemetry_include_serial"
+
+TELEMETRY_TIER_OFF = "off"
+TELEMETRY_TIER_CATALOG_AND_HEALTH = "catalog_and_health"
+TELEMETRY_TIER_REGISTER_EVIDENCE = "register_evidence"
+DEFAULT_TELEMETRY_TIER = TELEMETRY_TIER_OFF
+
+# Versions & Device Catalog remote ETag refresh (opt-out for air-gapped networks)
+CONF_CATALOG_REMOTE_REFRESH = "catalog_remote_refresh"
+DEFAULT_CATALOG_REMOTE_REFRESH = True

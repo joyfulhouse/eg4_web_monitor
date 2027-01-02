@@ -23,17 +23,30 @@ from ..const import (
     BLOCK_SIZE_CONSERVATIVE,
     BLOCK_SIZE_FAST,
     BRAND_NAME,
+    CONF_CATALOG_REMOTE_REFRESH,
     CONF_CHARGE_CONTROL_MODE,
     CONF_CONNECTION_TYPE,
     CONF_DATA_VALIDATION,
     CONF_DISCHARGE_CONTROL_MODE,
     CONF_MODBUS_BLOCK_SIZE,
+    CONF_TELEMETRY_ENDPOINT,
+    CONF_TELEMETRY_INCLUDE_MODEL,
+    CONF_TELEMETRY_INCLUDE_SERIAL,
+    CONF_TELEMETRY_TIER,
     CONTROL_MODE_SOC,
     CONTROL_MODE_VOLTAGE,
+    DEFAULT_CATALOG_REMOTE_REFRESH,
     DEFAULT_MODBUS_BLOCK_SIZE,
+    DEFAULT_TELEMETRY_TIER,
     DEVICE_TYPE_INVERTER,
+    GRID_TYPE_SINGLE_PHASE,
+    GRID_TYPE_SPLIT_PHASE,
+    GRID_TYPE_THREE_PHASE,
     PARAM_FUNC_BAT_CHARGE_CONTROL,
     PARAM_FUNC_BAT_DISCHARGE_CONTROL,
+    TELEMETRY_TIER_CATALOG_AND_HEALTH,
+    TELEMETRY_TIER_OFF,
+    TELEMETRY_TIER_REGISTER_EVIDENCE,
     CONF_DONGLE_UPDATE_INTERVAL,
     # TODO: Re-enable when AC-coupled PV feature is implemented
     # CONF_INCLUDE_AC_COUPLE_PV,
@@ -68,6 +81,11 @@ from ..const import (
     MIN_SENSOR_UPDATE_INTERVAL,
 )
 
+from ..device_overrides import (
+    catalog_model_choices,
+    raw_device_overrides,
+    with_device_override,
+)
 from ..device_sample import sample_answers, sample_preview, sample_url
 from ..utils import is_supported_control_model
 from ..model_selection import (
@@ -189,15 +207,232 @@ class EG4OptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         items = ["settings"]
+        version = getattr(self.config_entry, "version", 1)
+        minor_version = getattr(self.config_entry, "minor_version", 1)
+        is_v4_entry = (
+            isinstance(version, int)
+            and version >= 3
+            and isinstance(minor_version, int)
+            and minor_version >= 2
+        )
+        if is_v4_entry and self._overridable_devices():
+            items.append("device_override")
         if self._candidates():
             items.append("model_device")
         if selections(self.config_entry):
             items.append("model_reset")
         if self._observed():
             items.append("share_model")
+        if is_v4_entry:
+            items.append("telemetry_settings")
         if len(items) == 1:
             return await self.async_step_settings()
         return self.async_show_menu(step_id="options_menu", menu_options=items)
+
+    def _overridable_devices(self) -> dict[str, dict[str, Any]]:
+        return {
+            serial: data
+            for serial, data in self._devices().items()
+            if isinstance(data, dict)
+            and data.get("type") in (DEVICE_TYPE_INVERTER, "gridboss")
+        }
+
+    _override_serial: str = ""
+
+    async def async_step_device_override(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Select a device whose detected profile/phases/MPPTs to override."""
+        devices = self._overridable_devices()
+        if not devices:
+            return self.async_abort(reason="model_changed")
+        if user_input is None and len(devices) > 1:
+            return self._picker(
+                "device_override",
+                {
+                    serial: str(data.get("model") or "Unknown")
+                    for serial, data in devices.items()
+                },
+            )
+        self._override_serial = (
+            self._choices[user_input["device"]]
+            if user_input is not None
+            else next(iter(sorted(devices)))
+        )
+        return await self.async_step_device_override_edit()
+
+    async def async_step_device_override_edit(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit executable v4 DeviceOverride (model, phases, PV count, nameplate)."""
+        serial = self._override_serial
+        if not serial:
+            return self.async_abort(reason="model_changed")
+
+        if user_input is not None:
+            pv_choice = user_input.get("pv_string_count", "auto")
+            pv_int = int(pv_choice) if pv_choice != "auto" else None
+            override_cfg: dict[str, Any] = {
+                "model_id": user_input.get("model_id", "auto"),
+                "grid_type": user_input.get("grid_type", "auto"),
+                "pv_string_count": pv_int,
+                "custom_nameplate": str(user_input.get("custom_nameplate", "")).strip(),
+                "allow_disruptive_opt_in": bool(
+                    user_input.get("allow_disruptive_opt_in", False)
+                ),
+            }
+            return self.async_create_entry(
+                title="",
+                data=with_device_override(self.config_entry, serial, override_cfg),
+            )
+
+        current = raw_device_overrides(self.config_entry).get(serial, {})
+        model_choices = catalog_model_choices()
+        current_model = str(current.get("model_id", "auto"))
+        if current_model not in model_choices:
+            current_model = "auto"
+        current_grid = str(current.get("grid_type", "auto"))
+        current_pv = (
+            str(current["pv_string_count"])
+            if isinstance(current.get("pv_string_count"), int)
+            else "auto"
+        )
+        current_nameplate = str(current.get("custom_nameplate", ""))
+        current_disruptive = bool(current.get("allow_disruptive_opt_in", False))
+
+        schema = probatio.Schema(
+            {
+                probatio.Required("model_id", default=current_model): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(value=k, label=v)
+                            for k, v in model_choices.items()
+                        ],
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                probatio.Required("grid_type", default=current_grid): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(value="auto", label="Automatic"),
+                            SelectOptionDict(
+                                value=GRID_TYPE_SPLIT_PHASE,
+                                label="Split-phase (US 120/240V)",
+                            ),
+                            SelectOptionDict(
+                                value=GRID_TYPE_SINGLE_PHASE,
+                                label="Single-phase (230V)",
+                            ),
+                            SelectOptionDict(
+                                value=GRID_TYPE_THREE_PHASE, label="Three-phase"
+                            ),
+                        ],
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                probatio.Required(
+                    "pv_string_count", default=current_pv
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(value="auto", label="Automatic"),
+                            SelectOptionDict(value="0", label="0 (MID / no PV)"),
+                            SelectOptionDict(value="1", label="1 MPPT"),
+                            SelectOptionDict(value="2", label="2 MPPTs"),
+                            SelectOptionDict(value="3", label="3 MPPTs"),
+                            SelectOptionDict(value="4", label="4 MPPTs"),
+                        ],
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                probatio.Optional("custom_nameplate", default=current_nameplate): str,
+                probatio.Optional(
+                    "allow_disruptive_opt_in", default=current_disruptive
+                ): bool,
+            }
+        )
+        return self.async_show_form(
+            step_id="device_override_edit",
+            data_schema=schema,
+            description_placeholders={"device": f"…{serial[-4:]}"},
+        )
+
+    async def async_step_telemetry_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Configure opt-in OpenTelemetry & GitHub Catalog refresh."""
+        if user_input is not None:
+            options = dict(self.config_entry.options)
+            options[CONF_TELEMETRY_TIER] = user_input[CONF_TELEMETRY_TIER]
+            endpoint = str(user_input.get(CONF_TELEMETRY_ENDPOINT, "")).strip()
+            if endpoint:
+                options[CONF_TELEMETRY_ENDPOINT] = endpoint
+            else:
+                options.pop(CONF_TELEMETRY_ENDPOINT, None)
+            options[CONF_TELEMETRY_INCLUDE_MODEL] = bool(
+                user_input.get(CONF_TELEMETRY_INCLUDE_MODEL, False)
+            )
+            options[CONF_TELEMETRY_INCLUDE_SERIAL] = bool(
+                user_input.get(CONF_TELEMETRY_INCLUDE_SERIAL, False)
+            )
+            options[CONF_CATALOG_REMOTE_REFRESH] = bool(
+                user_input.get(
+                    CONF_CATALOG_REMOTE_REFRESH, DEFAULT_CATALOG_REMOTE_REFRESH
+                )
+            )
+            return self.async_create_entry(title="", data=options)
+
+        opts = self.config_entry.options
+        schema = probatio.Schema(
+            {
+                probatio.Required(
+                    CONF_TELEMETRY_TIER,
+                    default=opts.get(CONF_TELEMETRY_TIER, DEFAULT_TELEMETRY_TIER),
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(
+                                value=TELEMETRY_TIER_OFF,
+                                label="Off (send nothing)",
+                            ),
+                            SelectOptionDict(
+                                value=TELEMETRY_TIER_CATALOG_AND_HEALTH,
+                                label="Catalog & health (device fingerprints, firmware offers, transport health)",
+                            ),
+                            SelectOptionDict(
+                                value=TELEMETRY_TIER_REGISTER_EVIDENCE,
+                                label="Register evidence (adds sampled FC03/FC04 before/after write deltas & unknown registers)",
+                            ),
+                        ],
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                probatio.Optional(
+                    CONF_TELEMETRY_ENDPOINT,
+                    default=str(opts.get(CONF_TELEMETRY_ENDPOINT, "")),
+                ): str,
+                probatio.Optional(
+                    CONF_TELEMETRY_INCLUDE_MODEL,
+                    default=bool(opts.get(CONF_TELEMETRY_INCLUDE_MODEL, False)),
+                ): bool,
+                probatio.Optional(
+                    CONF_TELEMETRY_INCLUDE_SERIAL,
+                    default=bool(opts.get(CONF_TELEMETRY_INCLUDE_SERIAL, False)),
+                ): bool,
+                probatio.Optional(
+                    CONF_CATALOG_REMOTE_REFRESH,
+                    default=bool(
+                        opts.get(
+                            CONF_CATALOG_REMOTE_REFRESH, DEFAULT_CATALOG_REMOTE_REFRESH
+                        )
+                    ),
+                ): bool,
+            }
+        )
+        return self.async_show_form(
+            step_id="telemetry_settings",
+            data_schema=schema,
+        )
 
     def _devices(self) -> dict[str, Any]:
         co = getattr(self.config_entry, "runtime_data", None)
