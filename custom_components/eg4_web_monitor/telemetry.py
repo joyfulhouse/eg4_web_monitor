@@ -560,6 +560,36 @@ class EG4TelemetryPipeline:
             return False
         return self._enqueue_log("register.unknown_nonzero", attrs, dedup_ttl=86400.0)
 
+    def record_grid_inference(
+        self,
+        *,
+        serial: str,
+        profile: DeviceProfile | None,
+        grid_type: str,
+        nominal_voltage_v: int | None,
+        nominal_frequency_hz: int | None,
+        mixed_voltage_region: bool,
+        corroborated: bool,
+        source: str,
+    ) -> bool:
+        """Record coarse grid/phase/voltage corroboration (never sends coordinates)."""
+        if not self.enabled:
+            return False
+        attrs = self._device_attrs(serial, profile)
+        attrs.update(
+            {
+                "eg4.grid.inferred_type": grid_type,
+                "eg4.grid.mixed_voltage_region": mixed_voltage_region,
+                "eg4.grid.corroborated": corroborated,
+                "eg4.grid.inference_source": source,
+            }
+        )
+        if nominal_voltage_v is not None:
+            attrs["eg4.grid.nominal_voltage_v"] = nominal_voltage_v
+        if nominal_frequency_hz is not None:
+            attrs["eg4.grid.nominal_frequency_hz"] = nominal_frequency_hz
+        return self._enqueue_log("grid.inference", attrs, dedup_ttl=86400.0)
+
     # ------------------------------------------------------------------
     # Payload assembly & fail-closed OTLP/HTTP JSON export
     # ------------------------------------------------------------------

@@ -133,6 +133,18 @@ class DiscoveredDevice:
     parallel_number: int = 0
     parallel_master_slave: int = 0
     parallel_phase: int = 0
+    grid_voltage_r: float | None = None
+    grid_voltage_s: float | None = None
+    grid_voltage_t: float | None = None
+    grid_l1_voltage: float | None = None
+    grid_l2_voltage: float | None = None
+    grid_frequency: float | None = None
+    eps_voltage_r: float | None = None
+    eps_voltage_s: float | None = None
+    eps_voltage_t: float | None = None
+    eps_l1_voltage: float | None = None
+    eps_l2_voltage: float | None = None
+    eps_frequency: float | None = None
 
 
 def _get_model_from_device_type(device_type_code: int) -> tuple[str, str]:
@@ -227,14 +239,38 @@ async def _read_device_info_from_transport(
     except Exception as err:
         _LOGGER.debug("Could not read firmware version: %s", err)
 
-    # Read runtime data for verification (skip for GridBOSS)
+    # Read runtime data for verification and grid/phase corroboration (skip for GridBOSS)
     pv_power = 0.0
     battery_soc = 0
+    grid_voltage_r: float | None = None
+    grid_voltage_s: float | None = None
+    grid_voltage_t: float | None = None
+    grid_l1_voltage: float | None = None
+    grid_l2_voltage: float | None = None
+    grid_frequency: float | None = None
+    eps_voltage_r: float | None = None
+    eps_voltage_s: float | None = None
+    eps_voltage_t: float | None = None
+    eps_l1_voltage: float | None = None
+    eps_l2_voltage: float | None = None
+    eps_frequency: float | None = None
     if not is_gridboss:
         try:
             runtime = await transport.read_runtime()
             pv_power = runtime.pv_total_power or 0.0
             battery_soc = runtime.battery_soc or 0
+            grid_voltage_r = runtime.grid_voltage_r
+            grid_voltage_s = runtime.grid_voltage_s
+            grid_voltage_t = runtime.grid_voltage_t
+            grid_l1_voltage = runtime.grid_l1_voltage
+            grid_l2_voltage = runtime.grid_l2_voltage
+            grid_frequency = runtime.grid_frequency
+            eps_voltage_r = runtime.eps_voltage_r
+            eps_voltage_s = runtime.eps_voltage_s
+            eps_voltage_t = runtime.eps_voltage_t
+            eps_l1_voltage = runtime.eps_l1_voltage
+            eps_l2_voltage = runtime.eps_l2_voltage
+            eps_frequency = runtime.eps_frequency
         except Exception as err:
             _LOGGER.debug("Could not read runtime data: %s", err)
 
@@ -276,6 +312,18 @@ async def _read_device_info_from_transport(
         parallel_number=parallel_number,
         parallel_master_slave=parallel_master_slave,
         parallel_phase=parallel_phase,
+        grid_voltage_r=grid_voltage_r,
+        grid_voltage_s=grid_voltage_s,
+        grid_voltage_t=grid_voltage_t,
+        grid_l1_voltage=grid_l1_voltage,
+        grid_l2_voltage=grid_l2_voltage,
+        grid_frequency=grid_frequency,
+        eps_voltage_r=eps_voltage_r,
+        eps_voltage_s=eps_voltage_s,
+        eps_voltage_t=eps_voltage_t,
+        eps_l1_voltage=eps_l1_voltage,
+        eps_l2_voltage=eps_l2_voltage,
+        eps_frequency=eps_frequency,
     )
 
 

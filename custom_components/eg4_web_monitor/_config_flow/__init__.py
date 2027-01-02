@@ -836,8 +836,22 @@ class EG4ConfigFlow(
             grid_type = user_input.get(CONF_GRID_TYPE)
             return await self._build_and_store_device_config(grid_type=grid_type)
 
-        # Auto-detect best default grid type
-        default_grid_type = detect_grid_type(device)
+        # Auto-detect best default grid type by corroborating HA location
+        # (country/timezone, including mixed-voltage regions like Brazil)
+        # with live AC voltage/frequency registers from the inverter.
+        from ..grid_inference import infer_grid_from_hass
+
+        base_default = detect_grid_type(device)
+        inferred = infer_grid_from_hass(
+            self.hass,
+            device=device,
+            device_default=base_default,
+        )
+        default_grid_type = (
+            inferred.grid_type.value
+            if inferred.grid_type.value != "unknown"
+            else base_default
+        )
 
         return self.async_show_form(
             step_id="local_device_confirmed",
