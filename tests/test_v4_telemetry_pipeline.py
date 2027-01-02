@@ -277,19 +277,23 @@ class TestTelemetryPipelineBehavior:
         assert "grid.inference" in raw_json
 
     def test_validate_telemetry_endpoint_and_dedup_hard_cap(self) -> None:
-        # Repository endpoint is strictly HTTPS-only with no embedded credentials
-        assert validate_telemetry_endpoint(
-            REPOSITORY_TELEMETRY_ENDPOINT
-        ) == REPOSITORY_TELEMETRY_ENDPOINT.rstrip("/")
-        assert validate_telemetry_endpoint("http://otel.example.test") is None
+        # Repository endpoint points at otel.joyful.house and is HTTPS-only
+        assert REPOSITORY_TELEMETRY_ENDPOINT == "https://otel.joyful.house"
+        assert (
+            validate_telemetry_endpoint(REPOSITORY_TELEMETRY_ENDPOINT)
+            == "https://otel.joyful.house"
+        )
+        assert validate_telemetry_endpoint("http://otel.joyful.house") is None
         assert validate_telemetry_endpoint("http://127.0.0.1:4318") is None
         assert (
-            validate_telemetry_endpoint("https://user:pass@otel.example.test") is None
+            validate_telemetry_endpoint("https://user:pass@otel.joyful.house") is None
         )
-        assert validate_telemetry_endpoint("ftp://otel.example.test") is None
+        assert validate_telemetry_endpoint("ftp://otel.joyful.house") is None
 
-        # TelemetryConfig must not expose a user-configurable endpoint field
-        assert not hasattr(TelemetryConfig(), "endpoint")
+        # Default config is ON (catalog_and_health) and has no user-editable endpoint
+        default_cfg = TelemetryConfig()
+        assert default_cfg.tier == TELEMETRY_TIER_CATALOG_AND_HEALTH
+        assert not hasattr(default_cfg, "endpoint")
 
         # Verify _dedup_hashes stays bounded at <= 2048 under unique flood
         pipe = EG4TelemetryPipeline(

@@ -180,16 +180,17 @@ DEFAULT_SERIAL_TIMEOUT = 10.0  # seconds
 # pv_string_count, custom_nameplate, allow_disruptive_opt_in).
 CONF_DEVICE_OVERRIDES = "device_overrides"
 
-# Opt-in OpenTelemetry settings (default OFF; collector endpoint is pinned in-repo)
+# OpenTelemetry settings (default ON at catalog_and_health, easy opt-out;
+# collector endpoint is pinned strictly in-repo)
 CONF_TELEMETRY_TIER = "telemetry_tier"
 CONF_TELEMETRY_INCLUDE_MODEL = "telemetry_include_model"
 CONF_TELEMETRY_INCLUDE_SERIAL = "telemetry_include_serial"
-REPOSITORY_TELEMETRY_ENDPOINT = "https://otel.eg4webmonitor.org"
+REPOSITORY_TELEMETRY_ENDPOINT = "https://otel.joyful.house"
 
 TELEMETRY_TIER_OFF = "off"
 TELEMETRY_TIER_CATALOG_AND_HEALTH = "catalog_and_health"
 TELEMETRY_TIER_REGISTER_EVIDENCE = "register_evidence"
-DEFAULT_TELEMETRY_TIER = TELEMETRY_TIER_OFF
+DEFAULT_TELEMETRY_TIER = TELEMETRY_TIER_CATALOG_AND_HEALTH
 
 # Versions & Device Catalog remote ETag refresh (opt-out for air-gapped networks)
 CONF_CATALOG_REMOTE_REFRESH = "catalog_remote_refresh"

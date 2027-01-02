@@ -72,15 +72,19 @@ class TestMigration31To32:
             "grid_type": "three_phase",
             "family": "EG4_HYBRID",
         }
-        assert new_options[CONF_TELEMETRY_TIER] == TELEMETRY_TIER_OFF
+        assert new_options[CONF_TELEMETRY_TIER] == TELEMETRY_TIER_CATALOG_AND_HEALTH
         assert new_options[CONF_TELEMETRY_INCLUDE_MODEL] is False
         assert new_options[CONF_TELEMETRY_INCLUDE_SERIAL] is False
         assert new_options[CONF_CATALOG_REMOTE_REFRESH] is True
 
-        # Idempotent on second run
+        # Idempotent on second run, and explicit opt-out is preserved
         again_data, again_options = migrate_entry_3_1_to_3_2(new_data, new_options)
         assert again_data == new_data
         assert again_options == new_options
+        _, opted_out_options = migrate_entry_3_1_to_3_2(
+            data, {CONF_TELEMETRY_TIER: TELEMETRY_TIER_OFF}
+        )
+        assert opted_out_options[CONF_TELEMETRY_TIER] == TELEMETRY_TIER_OFF
 
     @pytest.mark.asyncio
     async def test_async_migrate_entry_3_1_to_3_2_offline(self, hass) -> None:
@@ -99,7 +103,7 @@ class TestMigration31To32:
         assert ok is True
         assert entry.version == 3
         assert entry.minor_version == TARGET_MINOR_VERSION
-        assert entry.options[CONF_TELEMETRY_TIER] == TELEMETRY_TIER_OFF
+        assert entry.options[CONF_TELEMETRY_TIER] == TELEMETRY_TIER_CATALOG_AND_HEALTH
 
 
 class TestDeviceOverridesAndOptionsUI:

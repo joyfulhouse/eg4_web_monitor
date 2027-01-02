@@ -21,6 +21,7 @@ Design invariants:
 
 from __future__ import annotations
 
+import asyncio
 from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -41,6 +42,7 @@ import pylxpweb
 from pylxpweb.schema import DeviceProfile
 
 from .const import (
+    DEFAULT_TELEMETRY_TIER,
     REPOSITORY_TELEMETRY_ENDPOINT,
     TELEMETRY_TIER_CATALOG_AND_HEALTH,
     TELEMETRY_TIER_OFF,
@@ -233,7 +235,7 @@ class TelemetryConfig:
     is fixed inside the repository (:data:`REPOSITORY_TELEMETRY_ENDPOINT`).
     """
 
-    tier: str = TELEMETRY_TIER_OFF
+    tier: str = DEFAULT_TELEMETRY_TIER
     include_model: bool = False
     include_serial: bool = False
     integration_version: str = "4.0.0-beta.1"
@@ -726,7 +728,7 @@ class EG4TelemetryPipeline:
                 break
             compressed_bytes = gzip.compress(raw_bytes, compresslevel=6)
             try:
-                timeout = aiohttp.ClientTimeout(total=10.0)
+                timeout = aiohttp.ClientTimeout(total=5.0, connect=3.0)
                 async with session.post(
                     f"{base}{signal_path}",
                     data=compressed_bytes,
@@ -760,7 +762,9 @@ class EG4TelemetryPipeline:
                     else:
                         self._record_failure()
                         return False
-            except (aiohttp.ClientError, TimeoutError):
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - network/socket/SSL faults must never impact HA
                 self._record_failure()
                 return False
 

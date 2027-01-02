@@ -51,7 +51,7 @@ from custom_components.eg4_web_monitor.const import (
     CONNECTION_TYPE_MODBUS,
     DEFAULT_BASE_URL,
     DOMAIN,
-    TELEMETRY_TIER_OFF,
+    TELEMETRY_TIER_CATALOG_AND_HEALTH,
     TELEMETRY_TIER_REGISTER_EVIDENCE,
 )
 from custom_components.eg4_web_monitor.write_engine import ControlWriteEngine
@@ -300,7 +300,7 @@ class TestSyntheticSnapshotMigrations:
             assert entry.data[key] == val
         assert entry.options["custom_flag"] is False
         assert entry.options["zero_keep"] == 0
-        assert entry.options[CONF_TELEMETRY_TIER] == TELEMETRY_TIER_OFF
+        assert entry.options[CONF_TELEMETRY_TIER] == TELEMETRY_TIER_CATALOG_AND_HEALTH
         assert entry.options[CONF_TELEMETRY_INCLUDE_MODEL] is False
         assert entry.options[CONF_TELEMETRY_INCLUDE_SERIAL] is False
         assert entry.options[CONF_CATALOG_REMOTE_REFRESH] is True
@@ -421,7 +421,7 @@ class TestSyntheticSnapshotMigrations:
         # Rollback-safe major version stays 3
         assert entry.version == 3
         assert entry.minor_version == 2
-        assert entry.options[CONF_TELEMETRY_TIER] == TELEMETRY_TIER_OFF
+        assert entry.options[CONF_TELEMETRY_TIER] == TELEMETRY_TIER_CATALOG_AND_HEALTH
         assert entry.options[CONF_CATALOG_REMOTE_REFRESH] is True
         if expect_override_serial:
             assert expect_override_serial in entry.options.get(

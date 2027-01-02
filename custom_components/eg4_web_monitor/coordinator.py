@@ -833,6 +833,9 @@ class EG4DataUpdateCoordinator(
         self.write_engine = ControlWriteEngine(telemetry=self.telemetry)
         self.battery_associations = BatteryAssociationManager()
         self._v4_profile_cache: dict[str, tuple[tuple[Any, ...], DeviceProfile]] = {}
+        # Grace window after startup (~60s) before the first background OTel
+        # flush so Home Assistant boot stays instant and never bursts the collector.
+        self._last_v4_telemetry_flush: float = time.monotonic() - 240.0
 
         # Background task tracking for proper cleanup
         self._background_tasks: set[asyncio.Task[Any]] = set()
@@ -1510,7 +1513,7 @@ class EG4DataUpdateCoordinator(
             self._background_tasks.clear()
             if self.telemetry.enabled:
                 try:
-                    await self.telemetry.async_flush()
+                    await asyncio.wait_for(self.telemetry.async_flush(), timeout=2.0)
                 except Exception:  # noqa: BLE001
                     _LOGGER.debug("Final telemetry flush on shutdown skipped")
             await super().async_shutdown()
@@ -3330,19 +3333,25 @@ class EG4DataUpdateCoordinator(
                     ),
                 )
 
-        if (
-            self.telemetry.queued_log_count > 0 or self.telemetry.queued_span_count > 0
-        ) and hasattr(self.hass, "async_create_task"):
+        if self.telemetry.queued_log_count > 0 or self.telemetry.queued_span_count > 0:
             now = time.monotonic()
             last_flush = getattr(self, "_last_v4_telemetry_flush", 0.0)
             if now - last_flush >= 300.0:
                 self._last_v4_telemetry_flush = now
-                flush_task = self.hass.async_create_task(
-                    self.telemetry.async_flush(),
-                    name="eg4_v4_telemetry_flush",
-                )
-                self._background_tasks.add(flush_task)
-                flush_task.add_done_callback(self._remove_task_from_set)
+                if hasattr(self.hass, "async_create_background_task"):
+                    flush_task = self.hass.async_create_background_task(
+                        self.telemetry.async_flush(),
+                        name="eg4_v4_telemetry_flush",
+                    )
+                    self._background_tasks.add(flush_task)
+                    flush_task.add_done_callback(self._remove_task_from_set)
+                elif hasattr(self.hass, "async_create_task"):
+                    flush_task = self.hass.async_create_task(
+                        self.telemetry.async_flush(),
+                        name="eg4_v4_telemetry_flush",
+                    )
+                    self._background_tasks.add(flush_task)
+                    flush_task.add_done_callback(self._remove_task_from_set)
 
     def get_device_profile(self, serial: str) -> DeviceProfile:
         """Resolve the v4 executable ``DeviceProfile`` for ``serial``.

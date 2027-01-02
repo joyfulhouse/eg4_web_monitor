@@ -20,7 +20,7 @@ from ..const import (
     CONF_TELEMETRY_INCLUDE_MODEL,
     CONF_TELEMETRY_INCLUDE_SERIAL,
     CONF_TELEMETRY_TIER,
-    TELEMETRY_TIER_OFF,
+    DEFAULT_TELEMETRY_TIER,
 )
 from ..model_selection import CATALOG, MODEL_LABELS
 
@@ -106,9 +106,9 @@ def migrate_entry_3_1_to_3_2(
     if overrides:
         new_options[CONF_DEVICE_OVERRIDES] = overrides
 
-    # Default-OFF OpenTelemetry settings (explicit opt-in only; endpoint is in-repo)
+    # OpenTelemetry defaults (enabled at catalog_and_health unless explicitly opted out; endpoint is in-repo)
     new_options.pop("telemetry_endpoint", None)
-    new_options.setdefault(CONF_TELEMETRY_TIER, TELEMETRY_TIER_OFF)
+    new_options.setdefault(CONF_TELEMETRY_TIER, DEFAULT_TELEMETRY_TIER)
     new_options.setdefault(CONF_TELEMETRY_INCLUDE_MODEL, False)
     new_options.setdefault(CONF_TELEMETRY_INCLUDE_SERIAL, False)
     new_options.setdefault(CONF_CATALOG_REMOTE_REFRESH, True)
