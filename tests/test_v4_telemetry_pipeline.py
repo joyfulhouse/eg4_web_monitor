@@ -207,3 +207,74 @@ class TestTelemetryPipelineBehavior:
         # 4th attempt short-circuits without hitting network
         assert await pipe2.async_flush() is False
         assert len(fail_calls) == 3
+
+    def test_coordinator_post_refresh_records_signals_and_scrubs_secrets(
+        self, hass
+    ) -> None:
+        from pytest_homeassistant.common import MockConfigEntry
+
+        from custom_components.eg4_web_monitor.const import (
+            CONF_CONNECTION_TYPE,
+            CONF_DEVICE_OVERRIDES,
+            CONF_LOCAL_TRANSPORTS,
+            CONF_TELEMETRY_TIER,
+            CONNECTION_TYPE_LOCAL,
+            DOMAIN,
+        )
+        from custom_components.eg4_web_monitor.coordinator import (
+            EG4DataUpdateCoordinator,
+        )
+
+        hass.config.country = "BR"
+        hass.config.time_zone = "America/Sao_Paulo"
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            version=3,
+            minor_version=2,
+            data={
+                CONF_CONNECTION_TYPE: CONNECTION_TYPE_LOCAL,
+                CONF_LOCAL_TRANSPORTS: [],
+            },
+            options={
+                CONF_TELEMETRY_TIER: TELEMETRY_TIER_CATALOG_AND_HEALTH,
+                CONF_DEVICE_OVERRIDES: {
+                    "SN88888888": {"model_id": "eg4_18kpv", "grid_type": "single_phase"}
+                },
+            },
+        )
+        entry.add_to_hass(hass)
+        co = EG4DataUpdateCoordinator(hass, entry)
+        co.data = {
+            "devices": {
+                "SN88888888": {
+                    "type": "inverter",
+                    "model": "EG4 18kPV",
+                    "firmware_version": "FAAB-2525",
+                    "features": {
+                        "device_type_code": 2092,
+                        "inverter_family": "EG4_HYBRID",
+                        "grid_type": "split_phase",
+                    },
+                    "firmware_update_info": {
+                        "latest_version": "FAAB-2727",
+                        "download_url": "https://portal.test/fw?k=LEAKED_JWT&id=252",
+                        "release_url": "https://res.solarcloudsystem.com:8443/",
+                    },
+                }
+            },
+            "parameters": {"SN88888888": {"HOLD_MODEL": 0x00011AA6}},
+        }
+        # Disable background flush task spawn during synchronous unit test
+        co._last_v4_telemetry_flush = 1e18
+        co.catalog_service._last_refresh_attempt = None
+        co.catalog_service._allow_remote_refresh = False
+
+        co._run_v4_post_refresh(co.data)
+        # Fingerprint + override + grid inference + firmware offer = 4 log events
+        assert co.telemetry.queued_log_count == 4
+        raw_json = json.dumps(co.telemetry.build_logs_payload())
+        assert "SN88888888" not in raw_json
+        assert "LEAKED_JWT" not in raw_json
+        assert "k=" not in raw_json
+        assert "FAAB-2727" in raw_json
+        assert "grid.inference" in raw_json

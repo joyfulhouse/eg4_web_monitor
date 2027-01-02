@@ -1245,6 +1245,13 @@ class EG4DataUpdateCoordinator(
             if observer is not None:
                 observer.maybe_schedule()
 
+            # v4 peripheral hooks: opt-in OTel evidence recording & daily
+            # catalog ETag refresh (purely non-blocking, never fails update).
+            try:
+                self._run_v4_post_refresh(data)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("v4 post-refresh hook skipped", exc_info=True)
+
             return data
         except ConfigEntryAuthFailed:
             raise
@@ -1431,6 +1438,11 @@ class EG4DataUpdateCoordinator(
         """Shut down the coordinator and release its cookie-bearing session."""
         try:
             self._cancel_seed_settle_rechecks()
+            if self.telemetry.enabled:
+                try:
+                    await self.telemetry.async_flush()
+                except Exception:  # noqa: BLE001
+                    _LOGGER.debug("Final telemetry flush on shutdown skipped")
             await super().async_shutdown()
         finally:
             await self._async_close_cloud_session()
@@ -3140,6 +3152,127 @@ class EG4DataUpdateCoordinator(
                     return mid_device
 
         return None
+
+    def _run_v4_post_refresh(self, data: Mapping[str, Any]) -> None:
+        """Record opt-in OTel signals and trigger background daily catalog refresh."""
+        # 1. Pure-local daily ETag catalog refresh (non-blocking, internally 24h throttled)
+        if self.is_local_only() and self.catalog_service.allow_remote_refresh:
+            last_attempt = getattr(self.catalog_service, "_last_refresh_attempt", None)
+            if last_attempt is None and hasattr(self.hass, "async_create_task"):
+                task = self.hass.async_create_task(
+                    self.catalog_service.async_maybe_refresh(),
+                    name="eg4_v4_catalog_refresh",
+                )
+                self._background_tasks.add(task)
+                task.add_done_callback(self._remove_task_from_set)
+
+        # 2. Opt-in OpenTelemetry recording (zero-cost no-op when tier == 'off')
+        if not self.telemetry.enabled:
+            return
+
+        from .grid_inference import infer_grid_from_hass
+
+        devices = data.get("devices") or {}
+        parameters = data.get("parameters") or {}
+        for serial, device_data in devices.items():
+            if not isinstance(device_data, Mapping):
+                continue
+            dev_type = device_data.get("type")
+            if dev_type not in ("inverter", "gridboss"):
+                continue
+
+            profile = self.get_device_profile(str(serial))
+            params = parameters.get(serial)
+            hold_words: tuple[int, int] | None = None
+            if isinstance(params, Mapping):
+                raw_model = params.get("HOLD_MODEL")
+                if isinstance(raw_model, int) and 0 <= raw_model <= 0xFFFFFFFF:
+                    hold_words = (raw_model & 0xFFFF, raw_model >> 16)
+
+            self.telemetry.record_device_fingerprint(
+                serial=str(serial),
+                profile=profile,
+                hold_model_words=hold_words,
+                connection_type=self.connection_type,
+            )
+
+            features = device_data.get("features") or {}
+            if profile.user_override is not None:
+                self.telemetry.record_override_applied(
+                    serial=str(serial),
+                    profile=profile,
+                    detected_family=(
+                        str(features["inverter_family"])
+                        if isinstance(features.get("inverter_family"), str)
+                        else None
+                    ),
+                    detected_grid_type=(
+                        str(features["grid_type"])
+                        if isinstance(features.get("grid_type"), str)
+                        else None
+                    ),
+                )
+
+            if dev_type == "inverter":
+                inv_obj = self.get_inverter_object(str(serial))
+                runtime_src = getattr(inv_obj, "_transport_runtime", None)
+                grid_res = infer_grid_from_hass(
+                    self.hass,
+                    device=runtime_src,
+                    device_default=profile.grid_type,
+                    user_override=(
+                        profile.user_override.grid_type
+                        if profile.user_override is not None
+                        else None
+                    ),
+                )
+                self.telemetry.record_grid_inference(
+                    serial=str(serial),
+                    profile=profile,
+                    grid_type=grid_res.grid_type.value,
+                    nominal_voltage_v=grid_res.nominal_voltage_v,
+                    nominal_frequency_hz=grid_res.nominal_frequency_hz,
+                    mixed_voltage_region=grid_res.mixed_voltage_region,
+                    corroborated=grid_res.corroborated,
+                    source=grid_res.source,
+                )
+
+            fw_info = device_data.get("firmware_update_info")
+            if isinstance(fw_info, Mapping) and fw_info.get("latest_version"):
+                self.telemetry.record_firmware_offer(
+                    serial=str(serial),
+                    profile=profile,
+                    installed_version=(
+                        str(device_data["firmware_version"])
+                        if device_data.get("firmware_version")
+                        else None
+                    ),
+                    offered_version=str(fw_info["latest_version"]),
+                    download_url=(
+                        str(fw_info["download_url"])
+                        if fw_info.get("download_url")
+                        else None
+                    ),
+                    release_notes_url=(
+                        str(fw_info["release_url"])
+                        if fw_info.get("release_url")
+                        else None
+                    ),
+                )
+
+        if (
+            self.telemetry.queued_log_count > 0 or self.telemetry.queued_span_count > 0
+        ) and hasattr(self.hass, "async_create_task"):
+            now = time.monotonic()
+            last_flush = getattr(self, "_last_v4_telemetry_flush", 0.0)
+            if now - last_flush >= 300.0:
+                self._last_v4_telemetry_flush = now
+                flush_task = self.hass.async_create_task(
+                    self.telemetry.async_flush(),
+                    name="eg4_v4_telemetry_flush",
+                )
+                self._background_tasks.add(flush_task)
+                flush_task.add_done_callback(self._remove_task_from_set)
 
     def get_device_profile(self, serial: str) -> DeviceProfile:
         """Resolve the v4 executable ``DeviceProfile`` for ``serial``.
