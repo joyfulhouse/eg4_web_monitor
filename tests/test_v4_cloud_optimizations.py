@@ -172,7 +172,11 @@ class TestHybridLocalFirstStartupOrdering:
         fake_station = MagicMock()
         fake_station.all_inverters = []
         fake_station.all_mid_devices = []
-        fake_station.refresh_all_data = AsyncMock()
+
+        async def _fake_station_refresh() -> None:
+            call_order.append("refresh_all_data")
+
+        fake_station.refresh_all_data = AsyncMock(side_effect=_fake_station_refresh)
 
         async def _fake_load(
             client: Any, plant_id: int, *, warm_caches: bool = True
@@ -185,11 +189,7 @@ class TestHybridLocalFirstStartupOrdering:
             call_order.append("attach_local")
             co._local_transports_attached = True
 
-        async def _fake_refresh(*, include_mid: bool = True) -> None:
-            call_order.append(f"refresh_devices(mid={include_mid})")
-
         co._attach_local_transports_to_station = _fake_attach  # type: ignore[method-assign]
-        co._refresh_station_devices = _fake_refresh  # type: ignore[method-assign]
         co._process_station_data = AsyncMock(
             return_value={"devices": {}, "parameters": {}}
         )  # type: ignore[method-assign]
@@ -204,8 +204,8 @@ class TestHybridLocalFirstStartupOrdering:
 
         assert call_order == [
             "load(warm=False)",
+            "refresh_all_data",
             "attach_local",
-            "refresh_devices(mid=True)",
         ]
-        fake_station.refresh_all_data.assert_not_awaited()
+        fake_station.refresh_all_data.assert_awaited_once()
         await co.async_shutdown()

@@ -538,10 +538,12 @@ class HTTPUpdateMixin(_MixinBase):
                     and not self._local_transports_attached
                 )
                 if hybrid_with_local:
-                    # Hybrid startup: load hierarchy without burning cloud
-                    # remoteRead/read parameter bursts, attach local transports
-                    # first, then refresh locally (with automatic cloud fallback
-                    # for any device whose local link is unavailable).
+                    # Hybrid startup: skip cloud remoteRead/read parameter
+                    # warming (local transports read parameters locally),
+                    # run one initial HTTP refresh to populate cloud-only
+                    # metadata (individual battery module serials/firmware and
+                    # GridBOSS sw_version), then attach local transports so all
+                    # subsequent polls and writes run local-first.
                     try:
                         self.station = await Station.load(
                             self.client, int(self.plant_id), warm_caches=False
@@ -552,9 +554,12 @@ class HTTPUpdateMixin(_MixinBase):
                         self.station = await Station.load(
                             self.client, int(self.plant_id)
                         )
+                    _LOGGER.debug(
+                        "Refreshing initial station metadata before attaching local transports"
+                    )
+                    await self.station.refresh_all_data()
                     self._rebuild_inverter_cache()
                     await self._attach_local_transports_to_station()
-                    await self._refresh_station_devices(include_mid=True)
                 else:
                     self.station = await Station.load(self.client, int(self.plant_id))
                     _LOGGER.debug(

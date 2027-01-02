@@ -2403,9 +2403,11 @@
   "time|1000000014_smart_port4_smart_load_start_time_3": {
    "modbus dongle hybrid hybrid-dongle": {"entity_id": "time.smart_port_4_1000000014_smart_load_start_time_3", "name": "Smart Load Start Time 3", "category": "config", "device": "1000000014_smart_port_4", "enabled_by_default": false, "disabled_by": "integration"}},
   "update|1000000003_firmware_update": {
-   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "update.flexboss21_1000000003_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000003", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"}},
+   "cloud hybrid hybrid-dongle": {"entity_id": "update.flexboss21_1000000003_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000003", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"},
+   "modbus dongle": {"entity_id": "update.flexboss21_1000000003_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000003", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "on"}},
   "update|1000000004_firmware_update": {
-   "cloud modbus dongle hybrid hybrid-dongle": {"entity_id": "update.flexboss18_1000000004_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"}},
+   "cloud hybrid hybrid-dongle": {"entity_id": "update.flexboss18_1000000004_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"},
+   "modbus dongle": {"entity_id": "update.flexboss18_1000000004_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000004", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "on"}},
   "update|1000000014_firmware_update": {
    "cloud hybrid hybrid-dongle": {"entity_id": "update.grid_boss_1000000014_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"},
    "modbus dongle": {"entity_id": "update.gridboss_1000000014_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000014", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"}}
@@ -2830,34 +2832,44 @@
    "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000003 H88=7686"}},
   "time|1000000003_gen_charge_end_time_1": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_GEN_END_TIME_1"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H257=7686"}},
+   "modbus dongle": {"06:30": "1000000003 H257=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H257=7686"}},
   "time|1000000003_gen_charge_end_time_2": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_GEN_END_TIME_2"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H259=7686"}},
+   "modbus dongle": {"06:30": "1000000003 H259=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H259=7686"}},
   "time|1000000003_gen_charge_start_time_1": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_GEN_START_TIME_1"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H256=7686"}},
+   "modbus dongle": {"06:30": "1000000003 H256=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H256=7686"}},
   "time|1000000003_gen_charge_start_time_2": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_GEN_START_TIME_2"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H258=7686"}},
+   "modbus dongle": {"06:30": "1000000003 H258=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H258=7686"}},
   "time|1000000003_off_grid_end_time_1": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_END_TIME_1"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H270=7686"}},
+   "modbus dongle": {"06:30": "1000000003 H270=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H270=7686"}},
   "time|1000000003_off_grid_end_time_2": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_END_TIME_2"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H272=7686"}},
+   "modbus dongle": {"06:30": "1000000003 H272=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H272=7686"}},
   "time|1000000003_off_grid_end_time_3": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_END_TIME_3"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H274=7686"}},
+   "modbus dongle": {"06:30": "1000000003 H274=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H274=7686"}},
   "time|1000000003_off_grid_start_time_1": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_START_TIME_1"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H269=7686"}},
+   "modbus dongle": {"06:30": "1000000003 H269=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H269=7686"}},
   "time|1000000003_off_grid_start_time_2": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_START_TIME_2"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H271=7686"}},
+   "modbus dongle": {"06:30": "1000000003 H271=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H271=7686"}},
   "time|1000000003_off_grid_start_time_3": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_START_TIME_3"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H273=7686"}},
+   "modbus dongle": {"06:30": "1000000003 H273=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000003 H273=7686"}},
   "time|1000000003_peak_shaving_end_time_1": {
    "cloud": {"06:30": "1000000003 writeTime hour=6 minute=30 timeParam=HOLD_PEAK_SHAVING_END_TIME_1"},
    "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000003 H210=7686"}},
@@ -2926,34 +2938,44 @@
    "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H88=7686"}},
   "time|1000000004_gen_charge_end_time_1": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_GEN_END_TIME_1"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H257=7686"}},
+   "modbus dongle": {"06:30": "1000000004 H257=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H257=7686"}},
   "time|1000000004_gen_charge_end_time_2": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_GEN_END_TIME_2"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H259=7686"}},
+   "modbus dongle": {"06:30": "1000000004 H259=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H259=7686"}},
   "time|1000000004_gen_charge_start_time_1": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_GEN_START_TIME_1"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H256=7686"}},
+   "modbus dongle": {"06:30": "1000000004 H256=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H256=7686"}},
   "time|1000000004_gen_charge_start_time_2": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_GEN_START_TIME_2"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H258=7686"}},
+   "modbus dongle": {"06:30": "1000000004 H258=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H258=7686"}},
   "time|1000000004_off_grid_end_time_1": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_END_TIME_1"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H270=7686"}},
+   "modbus dongle": {"06:30": "1000000004 H270=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H270=7686"}},
   "time|1000000004_off_grid_end_time_2": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_END_TIME_2"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H272=7686"}},
+   "modbus dongle": {"06:30": "1000000004 H272=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H272=7686"}},
   "time|1000000004_off_grid_end_time_3": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_END_TIME_3"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H274=7686"}},
+   "modbus dongle": {"06:30": "1000000004 H274=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H274=7686"}},
   "time|1000000004_off_grid_start_time_1": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_START_TIME_1"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H269=7686"}},
+   "modbus dongle": {"06:30": "1000000004 H269=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H269=7686"}},
   "time|1000000004_off_grid_start_time_2": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_START_TIME_2"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H271=7686"}},
+   "modbus dongle": {"06:30": "1000000004 H271=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H271=7686"}},
   "time|1000000004_off_grid_start_time_3": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_OFF_GRID_START_TIME_3"},
-   "modbus dongle hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H273=7686"}},
+   "modbus dongle": {"06:30": "1000000004 H273=7686"},
+   "hybrid hybrid-dongle": {"unavailable 06:30": "1000000004 H273=7686"}},
   "time|1000000004_peak_shaving_end_time_1": {
    "cloud": {"06:30": "1000000004 writeTime hour=6 minute=30 timeParam=HOLD_PEAK_SHAVING_END_TIME_1"},
    "modbus dongle hybrid hybrid-dongle": {"06:30": "1000000004 H210=7686"}},

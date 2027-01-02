@@ -469,7 +469,7 @@
   "time|1000000010_forced_discharge_start_time_3": {
    "modbus dongle": {"entity_id": "time.18kpv_1000000010_forced_discharge_start_time_3", "name": "Forced Discharge Start Time 3", "translation_key": "forced_discharge_start_time_3", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "00:00:00"}},
   "update|1000000010_firmware_update": {
-   "modbus dongle": {"entity_id": "update.18kpv_1000000010_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"}}
+   "modbus dongle": {"entity_id": "update.18kpv_1000000010_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "unknown"}}
  },
  "controls": {
   "button|1000000010_refresh_data": {

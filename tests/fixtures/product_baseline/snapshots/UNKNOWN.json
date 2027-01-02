@@ -642,7 +642,7 @@
    "cloud hybrid hybrid-dongle": {"entity_id": "switch.station_baseline_daylight_saving_time", "name": "Daylight Saving Time", "category": "config", "device": "station_10001", "enabled_by_default": false, "available": true, "icon": "mdi:clock-time-four", "state": "off"}},
   "update|1000000013_firmware_update": {
    "cloud hybrid hybrid-dongle": {"entity_id": "update.future_model_9k_1000000013_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000013", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"},
-   "modbus dongle": {"entity_id": "update.unknown_1000000013_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000013", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"}}
+   "modbus dongle": {"entity_id": "update.unknown_1000000013_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000013", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "unknown"}}
  },
  "controls": {
   "button|1000000013_1000000013-01_refresh_data": {

@@ -287,7 +287,7 @@
   "sensor|1000000013_yield_lifetime": {
    "modbus dongle": {"entity_id": "sensor.unknown_1000000013_yield_lifetime", "name": "Yield (Lifetime)", "device": "1000000013", "enabled_by_default": false, "precision": 2, "available": true, "unit": "kWh", "device_class": "energy", "state_class": "total_increasing", "icon": "mdi:solar-power", "state": "unknown"}},
   "update|1000000013_firmware_update": {
-   "modbus dongle": {"entity_id": "update.unknown_1000000013_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000013", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"}}
+   "modbus dongle": {"entity_id": "update.unknown_1000000013_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000013", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "unknown"}}
  },
  "controls": {
   "button|1000000013_refresh_data": {

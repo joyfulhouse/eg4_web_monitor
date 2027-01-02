@@ -879,7 +879,7 @@
    "modbus dongle": {"entity_id": "time.lxp_lb_10k_1000000010_forced_discharge_start_time_3", "name": "Forced Discharge Start Time 3", "translation_key": "forced_discharge_start_time_3", "category": "config", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:clock-start", "state": "00:00:00"}},
   "update|1000000010_firmware_update": {
    "cloud hybrid hybrid-dongle": {"entity_id": "update.lxp_lb_us_10k_1000000010_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"},
-   "modbus dongle": {"entity_id": "update.lxp_lb_10k_1000000010_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "off"}}
+   "modbus dongle": {"entity_id": "update.lxp_lb_10k_1000000010_firmware", "name": "Firmware", "category": "diagnostic", "device": "1000000010", "enabled_by_default": false, "available": true, "icon": "mdi:update", "state": "unknown"}}
  },
  "controls": {
   "button|1000000010_1000000010-01_refresh_data": {

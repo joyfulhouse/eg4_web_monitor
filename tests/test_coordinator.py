@@ -7886,7 +7886,11 @@ class TestCloudPVStringEnergy:
             "sensors": {},
         }
 
-        await coordinator._fetch_pv_string_energy(self.SERIAL, target)
+        with patch(
+            "custom_components.eg4_web_monitor.coordinator_mixins.dt_util.now",
+            return_value=self.TODAY,
+        ):
+            await coordinator._fetch_pv_string_energy(self.SERIAL, target)
 
         assert analytics.get_energy_total_breakdown.await_count == 3
         assert target["sensors"]["pv1_yield_lifetime"] == 3.0

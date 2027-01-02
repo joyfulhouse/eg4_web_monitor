@@ -896,8 +896,6 @@
    "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_current_capacity", "name": "Battery Bank Current Capacity", "device": "1000000003_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "icon": "mdi:battery-medium", "state": "515"}},
   "sensor|1000000003_battery_bank_battery_bank_cycle_count": {
    "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_cycle_count", "name": "Battery Bank Cycle Count", "category": "diagnostic", "device": "1000000003_battery_bank", "enabled_by_default": false, "available": true, "state_class": "total_increasing", "icon": "mdi:counter", "state": "19"}},
-  "sensor|1000000003_battery_bank_battery_bank_cycle_count_delta": {
-   "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_cycle_count_delta", "name": "Battery Bank Cycle Count Delta", "category": "diagnostic", "device": "1000000003_battery_bank", "enabled_by_default": false, "available": false, "state_class": "measurement", "icon": "mdi:counter", "state": "unavailable"}},
   "sensor|1000000003_battery_bank_battery_bank_discharge_allowed": {
    "hybrid": {"entity_id": "sensor.battery_bank_1000000003_bms_discharge_allowed", "name": "BMS Discharge Allowed", "category": "diagnostic", "device": "1000000003_battery_bank", "enabled_by_default": false, "available": true, "device_class": "enum", "options": ["Allowed", "Blocked"], "icon": "mdi:battery-arrow-down", "state": "Allowed"}},
   "sensor|1000000003_battery_bank_battery_bank_force_charge": {
@@ -922,18 +920,12 @@
    "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_remaining_capacity", "name": "Battery Bank Remaining Capacity", "device": "1000000003_battery_bank", "enabled_by_default": false, "available": true, "unit": "Ah", "state_class": "measurement", "icon": "mdi:battery", "state": "515"}},
   "sensor|1000000003_battery_bank_battery_bank_soc": {
    "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_soc", "name": "Battery Bank SOC", "device": "1000000003_battery_bank", "enabled_by_default": false, "available": true, "unit": "%", "device_class": "battery", "state_class": "measurement", "icon": "mdi:battery", "state": "92"}},
-  "sensor|1000000003_battery_bank_battery_bank_soc_delta": {
-   "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_soc_delta", "name": "Battery Bank SOC Delta", "category": "diagnostic", "device": "1000000003_battery_bank", "enabled_by_default": false, "available": false, "unit": "%", "state_class": "measurement", "icon": "mdi:battery-sync", "state": "unavailable"}},
-  "sensor|1000000003_battery_bank_battery_bank_soh_delta": {
-   "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_soh_delta", "name": "Battery Bank SOH Delta", "category": "diagnostic", "device": "1000000003_battery_bank", "enabled_by_default": false, "available": false, "unit": "%", "state_class": "measurement", "icon": "mdi:battery-heart-variant", "state": "unavailable"}},
   "sensor|1000000003_battery_bank_battery_bank_status": {
    "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_status", "name": "Battery Bank Status", "category": "diagnostic", "device": "1000000003_battery_bank", "enabled_by_default": false, "available": true, "icon": "mdi:information", "state": "Discharging"}},
   "sensor|1000000003_battery_bank_battery_bank_temp_delta": {
    "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_temperature_delta", "name": "Battery Bank Temperature Delta", "category": "diagnostic", "device": "1000000003_battery_bank", "enabled_by_default": false, "precision": 1, "available": true, "unit": "°C", "device_class": "temperature", "state_class": "measurement", "icon": "mdi:thermometer-lines", "state": "1.0"}},
   "sensor|1000000003_battery_bank_battery_bank_voltage": {
    "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_voltage", "name": "Battery Bank Voltage", "device": "1000000003_battery_bank", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:battery", "state": "52.9"}},
-  "sensor|1000000003_battery_bank_battery_bank_voltage_delta": {
-   "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_voltage_delta", "name": "Battery Bank Voltage Delta", "category": "diagnostic", "device": "1000000003_battery_bank", "enabled_by_default": false, "precision": 2, "available": false, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:battery-sync", "state": "unavailable"}},
   "sensor|1000000003_battery_bank_battery_bank_voltage_inv_sample": {
    "hybrid": {"entity_id": "sensor.battery_bank_1000000003_battery_bank_voltage_inverter_sample", "name": "Battery Bank Voltage (Inverter Sample)", "category": "diagnostic", "device": "1000000003_battery_bank", "enabled_by_default": false, "precision": 2, "available": true, "unit": "V", "device_class": "voltage", "state_class": "measurement", "icon": "mdi:battery", "state": "53.0"}},
   "sensor|1000000003_battery_current": {

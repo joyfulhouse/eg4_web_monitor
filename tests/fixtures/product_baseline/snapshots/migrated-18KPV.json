@@ -632,25 +632,25 @@
   "time|1000000001_forced_discharge_start_time_3": {
    "modbus dongle": {"06:30": "1000000001 H88=7686"}},
   "time|1000000001_gen_charge_end_time_1": {
-   "modbus dongle": {"unavailable 06:30": "1000000001 H257=7686"}},
+   "modbus dongle": {"06:30": "1000000001 H257=7686"}},
   "time|1000000001_gen_charge_end_time_2": {
-   "modbus dongle": {"unavailable 06:30": "1000000001 H259=7686"}},
+   "modbus dongle": {"06:30": "1000000001 H259=7686"}},
   "time|1000000001_gen_charge_start_time_1": {
-   "modbus dongle": {"unavailable 06:30": "1000000001 H256=7686"}},
+   "modbus dongle": {"06:30": "1000000001 H256=7686"}},
   "time|1000000001_gen_charge_start_time_2": {
-   "modbus dongle": {"unavailable 06:30": "1000000001 H258=7686"}},
+   "modbus dongle": {"06:30": "1000000001 H258=7686"}},
   "time|1000000001_off_grid_end_time_1": {
-   "modbus dongle": {"unavailable 06:30": "1000000001 H270=7686"}},
+   "modbus dongle": {"06:30": "1000000001 H270=7686"}},
   "time|1000000001_off_grid_end_time_2": {
-   "modbus dongle": {"unavailable 06:30": "1000000001 H272=7686"}},
+   "modbus dongle": {"06:30": "1000000001 H272=7686"}},
   "time|1000000001_off_grid_end_time_3": {
-   "modbus dongle": {"unavailable 06:30": "1000000001 H274=7686"}},
+   "modbus dongle": {"06:30": "1000000001 H274=7686"}},
   "time|1000000001_off_grid_start_time_1": {
-   "modbus dongle": {"unavailable 06:30": "1000000001 H269=7686"}},
+   "modbus dongle": {"06:30": "1000000001 H269=7686"}},
   "time|1000000001_off_grid_start_time_2": {
-   "modbus dongle": {"unavailable 06:30": "1000000001 H271=7686"}},
+   "modbus dongle": {"06:30": "1000000001 H271=7686"}},
   "time|1000000001_off_grid_start_time_3": {
-   "modbus dongle": {"unavailable 06:30": "1000000001 H273=7686"}},
+   "modbus dongle": {"06:30": "1000000001 H273=7686"}},
   "time|1000000001_peak_shaving_end_time_1": {
    "modbus dongle": {"06:30": "1000000001 H210=7686"}},
   "time|1000000001_peak_shaving_end_time_2": {
