@@ -20,6 +20,7 @@ from custom_components.eg4_web_monitor.telemetry import (
     EG4TelemetryPipeline,
     TelemetryConfig,
     parse_version_info,
+    sanitize_register_bank,
     scrub_firmware_url,
     validate_telemetry_endpoint,
 )
@@ -269,8 +270,8 @@ class TestTelemetryPipelineBehavior:
         co.catalog_service._allow_remote_refresh = False
 
         co._run_v4_post_refresh(co.data)
-        # Fingerprint + override + grid inference + firmware offer = 4 log events
-        assert co.telemetry.queued_log_count == 4
+        # Fingerprint + override + grid inference + firmware offer + setup = 5 log events
+        assert co.telemetry.queued_log_count == 5
         raw_json = json.dumps(co.telemetry.build_logs_payload())
         assert "SN88888888" not in raw_json
         assert "LEAKED_JWT" not in raw_json
@@ -383,6 +384,23 @@ class TestTelemetryPipelineBehavior:
             verified=True,
             latency_ms=42.5,
         )
+        pipe_ok.record_poll_duration(0.32, connection_mode="hybrid")
+        pipe_ok.record_poll_error("timeout")
+        pipe_ok.record_register_snapshot(
+            device_slot=0,
+            profile=inv,
+            input_registers={0: 16, 1: 5120, 115: 0x3132, 116: 0x3334, 119: 0x3930},
+            holding_registers={
+                0: 1,
+                2: 0x3132,
+                3: 0x3334,
+                6: 0x3930,
+                21: 44,
+                115: 0x4142,
+                233: 2,
+            },
+            snapshot_reason="startup",
+        )
         assert await pipe_ok.async_flush() is True
         # Posts ONLY /v1/metrics and /v1/logs — NEVER /v1/traces (404 on otel.joyful.house)
         urls = [c["url"] for c in captured]
@@ -404,6 +422,8 @@ class TestTelemetryPipelineBehavior:
             "eg4.install.heartbeat",
             "eg4.inverter.count",
             "eg4.battery.count",
+            "eg4.poll.duration",
+            "eg4.poll.errors",
             "eg4.write.count",
         ]
         res_keys = {
@@ -426,6 +446,35 @@ class TestTelemetryPipelineBehavior:
 
         logs_body = json.loads(gzip.decompress(captured[1]["data"]).decode("utf-8"))
         assert "resourceLogs" in logs_body
+        log_records = logs_body["resourceLogs"][0]["scopeLogs"][0]["logRecords"]
+        snap_rec = next(
+            r
+            for r in log_records
+            if any(
+                a["key"] == "event.name"
+                and a["value"].get("stringValue") == "eg4.register_snapshot"
+                for a in r["attributes"]
+            )
+        )
+        snap_body = json.loads(snap_rec["body"]["stringValue"])
+        assert snap_body["schema_version"] == 1
+        assert snap_body["snapshot_reason"] == "startup"
+        assert snap_body["device_slot"] == 0
+        # Mandatory client-side serial offset masking verified
+        assert "2" not in snap_body["banks"]["holding"]
+        assert "3" not in snap_body["banks"]["holding"]
+        assert "6" not in snap_body["banks"]["holding"]
+        assert "115" not in snap_body["banks"]["holding"]
+        assert "115" not in snap_body["banks"]["input"]
+        assert "119" not in snap_body["banks"]["input"]
+        assert snap_body["banks"]["holding"]["21"] == 44
+        assert snap_body["banks"]["input"]["1"] == 5120
+        assert [2, 6] in snap_body["redacted_ranges"]["holding"]
+        assert [115, 119] in snap_body["redacted_ranges"]["input"]
+
+        safe_h, red_h = sanitize_register_bank({0: 1, 2: 99, 6: 88, 21: 44}, "holding")
+        assert safe_h == {"0": 1, "21": 44}
+        assert [2, 6] in red_h
 
         # 3. 429 honors Retry-After and opens backoff window
         rate_session = _make_session(429, headers={"Retry-After": "120"})

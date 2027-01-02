@@ -1242,8 +1242,19 @@ class EG4DataUpdateCoordinator(
         # so fresh data is used for any new entity registrations
         self.clear_device_info_caches()
 
+        poll_start = time.monotonic()
+        conn_mode = (
+            "cloud"
+            if self.connection_type == CONNECTION_TYPE_HTTP
+            else (
+                "hybrid" if self.connection_type == CONNECTION_TYPE_HYBRID else "local"
+            )
+        )
         try:
             data = await self._route_update_by_connection_type()
+            self.telemetry.record_poll_duration(
+                time.monotonic() - poll_start, connection_mode=conn_mode
+            )
             # A write can be acknowledged after one endpoint's parameter read
             # completes while another endpoint/group is still awaited. Apply
             # retained seeds at the final no-await publish boundary too.
@@ -1313,8 +1324,20 @@ class EG4DataUpdateCoordinator(
 
             return data
         except ConfigEntryAuthFailed:
+            self.telemetry.record_poll_error("auth")
             raise
         except UpdateFailed as err:
+            err_lower = str(err).lower()
+            err_cat = (
+                "timeout"
+                if "timeout" in err_lower
+                else (
+                    "api_blocked"
+                    if "apiblocked" in err_lower
+                    else ("connection" if "connect" in err_lower else "api_error")
+                )
+            )
+            self.telemetry.record_poll_error(err_cat)
             self._consecutive_update_failures += 1
             if self._consecutive_update_failures < 3 and self.data is not None:
                 # Serving cached data is not a fresh observation: break the
@@ -3384,6 +3407,13 @@ class EG4DataUpdateCoordinator(
             device_type_code=primary_type_code,
             firmware_family=primary_fw_family,
             firmware_version=primary_fw_version,
+        )
+        self.telemetry.record_setup_event(
+            connection_mode=conn_mode,
+            transport=transport_label,
+            inverter_count=inverter_count,
+            battery_count=battery_count,
+            has_gridboss=has_gridboss,
         )
 
         if (

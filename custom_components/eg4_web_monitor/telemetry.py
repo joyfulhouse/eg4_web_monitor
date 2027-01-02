@@ -94,6 +94,48 @@ _CIRCUIT_BREAKER_COOLDOWN_S = 3600.0
 _MIN_RETRY_AFTER_S = 60.0
 _MAX_RETRY_AFTER_S = 86400.0
 
+# Explicit histogram bucket bounds (seconds) for eg4.poll.duration
+_POLL_DURATION_BOUNDS: tuple[float, ...] = (
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    1.0,
+    2.5,
+    5.0,
+    10.0,
+    30.0,
+)
+
+# Mandatory client-side serial/identity register masking ranges per bank
+# (docs/ONBOARDING.md contract on joyfulhouse/otel):
+# - holding 2..6: HOLD_SERIAL_NUM (10-byte ASCII inverter serial)
+# - holding 115..119: serial mirror / identity block on some families
+# - input 115..119: INPUT_SERIAL_NUM (10-byte ASCII inverter serial)
+# - input 5000..5009: battery serial register block
+_REDACTED_REGISTER_RANGES: dict[str, tuple[tuple[int, int], ...]] = {
+    "holding": ((2, 6), (115, 119)),
+    "input": ((115, 119), (5000, 5009)),
+}
+
+
+def sanitize_register_bank(
+    registers: Mapping[int, int], bank: Literal["input", "holding"]
+) -> tuple[dict[str, int], list[list[int]]]:
+    """Strip all serial/identity register offsets before telemetry serialization.
+
+    Returns ``(safe_bank_str_keys, redacted_ranges)`` complying with the
+    ``joyfulhouse/otel`` ``eg4.register_snapshot`` masking contract.
+    """
+    ranges = _REDACTED_REGISTER_RANGES.get(bank, ())
+    safe: dict[str, int] = {}
+    for addr, val in sorted(registers.items()):
+        if any(lo <= addr <= hi for lo, hi in ranges):
+            continue
+        if isinstance(val, int) and not isinstance(val, bool):
+            safe[str(addr)] = val
+    return safe, [[lo, hi] for lo, hi in ranges]
+
 
 def validate_telemetry_endpoint(endpoint: str | None) -> str | None:
     """Validate the repository-defined OTLP collector endpoint URL.
@@ -288,7 +330,10 @@ class EG4TelemetryPipeline:
         self._heartbeat_count: int = 0
         self._inverter_count: int = 0
         self._battery_count: int = 0
-        self._write_counts: dict[tuple[str, str], int] = {}
+        self._write_counts: dict[tuple[str, str, str], int] = {}
+        self._poll_error_counts: dict[str, int] = {}
+        # Histogram state per connection_mode: [count, sum_s, bucket_counts]
+        self._poll_duration_hist: dict[str, tuple[int, float, list[int]]] = {}
         self._metrics_dirty: bool = False
 
         self._span_queue: deque[dict[str, Any]] = deque(maxlen=_MAX_QUEUE_ITEMS)
@@ -407,6 +452,135 @@ class EG4TelemetryPipeline:
         self._heartbeat_count += 1
         self._metrics_dirty = True
         return True
+
+    def record_setup_event(
+        self,
+        *,
+        connection_mode: str,
+        transport: str,
+        inverter_count: int,
+        battery_count: int,
+        has_gridboss: bool = False,
+    ) -> bool:
+        """Record a once-per-session ``eg4.setup`` structured lifecycle event."""
+        if not self.enabled:
+            return False
+        return self._enqueue_log(
+            "eg4.setup",
+            {
+                "eg4.connection_mode": connection_mode,
+                "eg4.transport": transport,
+                "eg4.inverter.count": max(0, int(inverter_count)),
+                "eg4.battery.count": max(0, int(battery_count)),
+                "eg4.has_gridboss": bool(has_gridboss),
+            },
+            dedup_ttl=86400.0,
+        )
+
+    def record_poll_duration(
+        self, duration_seconds: float, *, connection_mode: str
+    ) -> bool:
+        """Record coordinator poll latency into the ``eg4.poll.duration`` histogram."""
+        if not self.enabled or duration_seconds < 0:
+            return False
+        count, total, buckets = self._poll_duration_hist.get(
+            connection_mode,
+            (0, 0.0, [0] * (len(_POLL_DURATION_BOUNDS) + 1)),
+        )
+        bucket_idx = len(_POLL_DURATION_BOUNDS)
+        for idx, bound in enumerate(_POLL_DURATION_BOUNDS):
+            if duration_seconds <= bound:
+                bucket_idx = idx
+                break
+        buckets[bucket_idx] += 1
+        self._poll_duration_hist[connection_mode] = (
+            count + 1,
+            total + duration_seconds,
+            buckets,
+        )
+        self._metrics_dirty = True
+        return True
+
+    def record_poll_error(self, error_category: str) -> bool:
+        """Record a coarse poll failure into ``eg4.poll.errors`` (timeout/auth/etc.)."""
+        if not self.enabled:
+            return False
+        category = error_category.strip().lower()[:32] or "unexpected"
+        self._poll_error_counts[category] = self._poll_error_counts.get(category, 0) + 1
+        self._metrics_dirty = True
+        return True
+
+    def record_register_snapshot(
+        self,
+        *,
+        device_slot: int,
+        profile: DeviceProfile | None,
+        input_registers: Mapping[int, int] | None = None,
+        holding_registers: Mapping[int, int] | None = None,
+        snapshot_reason: Literal["startup", "firmware_change", "daily"] = "startup",
+    ) -> bool:
+        """Emit a masked ``eg4.register_snapshot`` event per ``joyfulhouse/otel`` contract.
+
+        Strictly strips ASCII serial & identity register offsets before
+        serializing ``logRecord.body.stringValue`` and records omitted ranges in
+        ``redacted_ranges``. Never includes hardware serials.
+        """
+        if not self.register_evidence_enabled:
+            return False
+        banks: dict[str, dict[str, int]] = {}
+        redacted_ranges: dict[str, list[list[int]]] = {}
+        if input_registers:
+            safe_in, red_in = sanitize_register_bank(input_registers, "input")
+            if safe_in:
+                banks["input"] = safe_in
+                redacted_ranges["input"] = red_in
+        if holding_registers:
+            safe_hold, red_hold = sanitize_register_bank(holding_registers, "holding")
+            if safe_hold:
+                banks["holding"] = safe_hold
+                redacted_ranges["holding"] = red_hold
+        if not banks:
+            return False
+
+        body_json = json.dumps(
+            {
+                "schema_version": 1,
+                "snapshot_reason": snapshot_reason,
+                "device_slot": max(0, int(device_slot)),
+                "banks": banks,
+                "redacted_ranges": redacted_ranges,
+            },
+            separators=(",", ":"),
+        )
+        if len(body_json.encode("utf-8")) > _MAX_LOG_BODY_BYTES:
+            return False
+
+        fw_ver = (
+            profile.firmware_version if profile and profile.firmware_version else ""
+        )
+        dedup_key = f"register_snapshot:{device_slot}:{fw_ver}:{snapshot_reason}"
+        if not self._dedup_allow(dedup_key, ttl_seconds=86400.0):
+            return False
+
+        attrs: dict[str, Any] = {
+            "schema_version": 1,
+            "snapshot_reason": snapshot_reason,
+            "device_slot": max(0, int(device_slot)),
+            "register_banks": ",".join(sorted(banks.keys())),
+            "register_count": sum(len(b) for b in banks.values()),
+        }
+        if profile is not None:
+            attrs["eg4.device.kind"] = profile.kind.value
+            if profile.type_code is not None:
+                attrs["eg4.device.type_code"] = profile.type_code
+            if profile.firmware_version:
+                attrs["eg4.device.firmware_version"] = profile.firmware_version
+        return self._enqueue_log(
+            "eg4.register_snapshot",
+            attrs,
+            dedup_ttl=0.0,
+            body_text=body_json,
+        )
 
     def _device_attrs(
         self,
@@ -601,7 +775,7 @@ class EG4TelemetryPipeline:
         """
         if not self.enabled:
             return False
-        key = (route_used, status)
+        key = (field_key[:64], route_used, status)
         self._write_counts[key] = self._write_counts.get(key, 0) + 1
         self._metrics_dirty = True
 
@@ -808,6 +982,52 @@ class EG4TelemetryPipeline:
                     },
                 }
             )
+        if self._poll_duration_hist:
+            hist_points = [
+                {
+                    "startTimeUnixNano": self._start_time_ns,
+                    "timeUnixNano": now_ns,
+                    "count": str(count),
+                    "sum": round(total_s, 6),
+                    "explicitBounds": list(_POLL_DURATION_BOUNDS),
+                    "bucketCounts": [str(c) for c in buckets],
+                    "attributes": [_otlp_attr("eg4.connection_mode", mode)],
+                }
+                for mode, (count, total_s, buckets) in sorted(
+                    self._poll_duration_hist.items()
+                )
+            ]
+            metrics.append(
+                {
+                    "name": "eg4.poll.duration",
+                    "unit": "s",
+                    "histogram": {
+                        "aggregationTemporality": 2,
+                        "dataPoints": hist_points,
+                    },
+                }
+            )
+        if self._poll_error_counts:
+            err_points = [
+                {
+                    "startTimeUnixNano": self._start_time_ns,
+                    "timeUnixNano": now_ns,
+                    "asInt": str(count),
+                    "attributes": [_otlp_attr("error_category", cat)],
+                }
+                for cat, count in sorted(self._poll_error_counts.items())
+            ]
+            metrics.append(
+                {
+                    "name": "eg4.poll.errors",
+                    "unit": "1",
+                    "sum": {
+                        "aggregationTemporality": 2,
+                        "isMonotonic": True,
+                        "dataPoints": err_points,
+                    },
+                }
+            )
         if self._write_counts:
             write_points = [
                 {
@@ -815,11 +1035,14 @@ class EG4TelemetryPipeline:
                     "timeUnixNano": now_ns,
                     "asInt": str(count),
                     "attributes": [
+                        _otlp_attr("control_type", control_type),
                         _otlp_attr("route", route),
                         _otlp_attr("result", status),
                     ],
                 }
-                for (route, status), count in sorted(self._write_counts.items())
+                for (control_type, route, status), count in sorted(
+                    self._write_counts.items()
+                )
             ]
             metrics.append(
                 {
